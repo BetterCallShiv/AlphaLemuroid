@@ -1,13 +1,13 @@
 # AlphaLemuroid 🚀
 
-[![Release](https://img.shields.io/github/v/release/BetterCallShiv/Lemuroid?label=Release&color=blue)](https://github.com/BetterCallShiv/Lemuroid/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/BetterCallShiv/Lemuroid/total?label=Downloads&color=brightgreen)](https://github.com/BetterCallShiv/Lemuroid/releases)
-[![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/Lemuroid?color=orange)](https://github.com/BetterCallShiv/Lemuroid/commits)
-[![Stars](https://img.shields.io/github/stars/BetterCallShiv/Lemuroid?style=social)](https://github.com/BetterCallShiv/Lemuroid/stargazers)
+[![Release](https://img.shields.io/github/v/release/BetterCallShiv/Lemuroid?style=flat-square&logo=github&logoColor=00C64E&label=Release&labelColor=000000&color=008F39)](https://github.com/BetterCallShiv/Lemuroid/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/BetterCallShiv/Lemuroid/total?style=flat-square&label=Downloads&labelColor=000000&color=111827)](https://github.com/BetterCallShiv/Lemuroid/releases)
+[![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/Lemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/Lemuroid/commits)
+[![Stars](https://img.shields.io/github/stars/BetterCallShiv/Lemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/Lemuroid/stargazers)
 
 **AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Advanced Controls Editor, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
-[![Download APK](https://img.shields.io/badge/Download_APK-Latest_Release-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/Lemuroid/releases/latest)
+[![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/Lemuroid/releases/latest)
 
 ---
 
