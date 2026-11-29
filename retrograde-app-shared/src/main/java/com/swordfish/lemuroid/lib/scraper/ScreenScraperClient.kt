@@ -1,6 +1,8 @@
 package com.swordfish.lemuroid.lib.scraper
 
 import android.content.Context
+import com.swordfish.lemuroid.common.kotlin.cleanDescriptionText
+import com.swordfish.lemuroid.common.kotlin.decodeHtmlEntities
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -827,6 +829,7 @@ class ScreenScraperClient(
         if (title.isNullOrBlank()) {
             title = jeu.optString("nom").takeIf { it.isNotBlank() }
         }
+        title = title?.decodeHtmlEntities()
 
   
         val synArray = jeu.optJSONArray("synopsis")
@@ -848,11 +851,12 @@ class ScreenScraperClient(
         if (synopsis.isNullOrBlank()) {
             synopsis = jeu.optString("synopsis").takeIf { it.isNotBlank() }
         }
+        synopsis = synopsis?.cleanDescriptionText()
 
-        val developer = jeu.optJSONObject("developpeur")?.optString("text")?.takeIf { it.isNotBlank() }
-            ?: jeu.optString("developpeur").takeIf { it.isNotBlank() }
-        val publisher = jeu.optJSONObject("editeur")?.optString("text")?.takeIf { it.isNotBlank() }
-            ?: jeu.optString("editeur").takeIf { it.isNotBlank() }
+        val developer = (jeu.optJSONObject("developpeur")?.optString("text")?.takeIf { it.isNotBlank() }
+            ?: jeu.optString("developpeur").takeIf { it.isNotBlank() })?.decodeHtmlEntities()
+        val publisher = (jeu.optJSONObject("editeur")?.optString("text")?.takeIf { it.isNotBlank() }
+            ?: jeu.optString("editeur").takeIf { it.isNotBlank() })?.decodeHtmlEntities()
 
         val datesArray = jeu.optJSONArray("dates")
         var releaseDate: String? = null
@@ -1035,7 +1039,7 @@ class ScreenScraperClient(
                 resolved = obj.optString("nom").takeIf { it.isNotBlank() }
                     ?: obj.optString("nomcourt").takeIf { it.isNotBlank() }
             }
-            val cleaned = resolved?.trim()?.takeIf { it.isNotBlank() } ?: continue
+            val cleaned = resolved?.decodeHtmlEntities()?.trim()?.takeIf { it.isNotBlank() } ?: continue
             if (seen.add(cleaned.lowercase(Locale.ROOT))) {
                 results.add(cleaned)
             }

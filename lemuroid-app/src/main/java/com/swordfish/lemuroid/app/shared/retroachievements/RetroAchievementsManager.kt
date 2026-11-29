@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.retroachievements
 
 import android.content.Context
+import android.net.Uri
 import com.swordfish.lemuroid.R
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.RetroAchievementsListener
@@ -86,6 +87,8 @@ object RetroAchievementsManager : RetroAchievementsListener {
     private var appContext: Context? = null
     private var activePreferences: RetroAchievementsPreferences? = null
     private var currentGameKeys = listOf<String>()
+    private var currentGameHashKeys = listOf<String>()
+    private var currentGameHash: String = ""
     private var cachedBannerShown: Boolean = false
     private var cachedSummary: CachedGameSummary? = null
 
@@ -132,9 +135,12 @@ object RetroAchievementsManager : RetroAchievementsListener {
         gameTitle: String = "",
         gameFileName: String = "",
         gamePath: String = "",
+        gameUri: String = "",
     ) {
         appContext = context.applicationContext
-        currentGameKeys = listOfNotNull(gameFileName, gameTitle, gamePath).filter { it.isNotEmpty() }
+        currentGameKeys = listOf(gameFileName, gameTitle, gamePath).filter { it.isNotEmpty() }.distinct()
+        currentGameHashKeys = listOf(gameFileName, gamePath, gameUri).filter { it.isNotEmpty() }.distinct()
+        currentGameHash = ""
         cachedBannerShown = false
         cachedSummary = null
 
@@ -151,7 +157,23 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 return@launch
             }
 
-            val cachedHash = prefs.getCachedGameHash(gameFileName) ?: prefs.getCachedGameHash(gamePath) ?: ""
+            var resolvedHash = prefs.getCachedGameHash(gameFileName)
+                ?: prefs.getCachedGameHash(gamePath)
+                ?: prefs.getCachedGameHash(gameUri)
+                ?: ""
+
+            if (resolvedHash.isEmpty() &&
+                gameUri.isNotEmpty() &&
+                !gameFileName.endsWith(".zip", ignoreCase = true)
+            ) {
+                resolvedHash = generateHashFromUri(
+                    context = context,
+                    consoleId = consoleId,
+                    uri = Uri.parse(gameUri),
+                    fileName = gameFileName,
+                )
+            }
+            currentGameHash = resolvedHash
 
             Timber.i("Initializing RetroAchievements for user: ${prefs.username}, hardcore: ${prefs.hardcore}, consoleId: $consoleId")
             LibretroDroid.initRetroAchievements(
@@ -163,9 +185,39 @@ object RetroAchievementsManager : RetroAchievementsListener {
 
             LibretroDroid.loadRetroAchievementsGame(
                 consoleId,
-                cachedHash,
+                resolvedHash,
                 gamePath,
             )
+        }
+    }
+
+    fun generateHashFromUri(
+        context: Context,
+        consoleId: Int,
+        uri: Uri,
+        fileName: String,
+    ): String = generateHashFromUriWithStatus(context, consoleId, uri, fileName).second.orEmpty()
+
+    fun generateHashFromUriWithStatus(
+        context: Context,
+        consoleId: Int,
+        uri: Uri,
+        fileName: String,
+    ): Pair<Boolean, String?> {
+        if (consoleId <= 0 || fileName.isEmpty()) return Pair(false, null)
+        return try {
+            val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return Pair(false, null)
+            pfd.use { descriptor ->
+                val hash = LibretroDroid.generateRetroAchievementsHashFromFd(
+                    consoleId,
+                    descriptor.fd,
+                    fileName,
+                )
+                Pair(true, hash?.takeIf { it.isNotEmpty() })
+            }
+        } catch (t: Throwable) {
+            Timber.w(t, "RetroAchievements: Failed to hash URI via FD: $fileName")
+            Pair(false, null)
         }
     }
 
@@ -240,6 +292,11 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 totalPoints = totalPoints,
                 badgeUrl = badgeUrl,
             )
+        }
+        if (gameId > 0 && currentGameHash.isNotEmpty()) {
+            currentGameHashKeys.forEach { key ->
+                activePreferences?.setCachedGameHash(key, currentGameHash)
+            }
         }
 
         if (totalAchievements > 0) {

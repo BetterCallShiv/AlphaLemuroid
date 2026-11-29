@@ -82,6 +82,60 @@ enum class CheatType(
         systemIds = setOf(SystemID.GBA.dbname),
         isMultiLineSupported = true,
     ),
+
+    GENESIS_GAME_GENIE(
+        id = "GENESIS_GAME_GENIE",
+        displayName = "Game Genie",
+        formatHint = "e.g. ATBT-AA32 (XXXX-XXXX)",
+        systemIds = setOf(SystemID.GENESIS.dbname),
+        isMultiLineSupported = true,
+    ),
+    GENESIS_ACTION_REPLAY(
+        id = "GENESIS_ACTION_REPLAY",
+        displayName = "Pro Action Replay",
+        formatHint = "e.g. FFE4A2:0020 or FF0000:FFFF",
+        systemIds = setOf(SystemID.GENESIS.dbname, SystemID.SEGACD.dbname),
+        isMultiLineSupported = true,
+    ),
+
+    SMS_GAME_GENIE(
+        id = "SMS_GAME_GENIE",
+        displayName = "Game Genie",
+        formatHint = "e.g. 187-456-4CA or XXX-XXX",
+        systemIds = setOf(SystemID.SMS.dbname, SystemID.GG.dbname),
+        isMultiLineSupported = true,
+    ),
+    SMS_ACTION_REPLAY(
+        id = "SMS_ACTION_REPLAY",
+        displayName = "Pro Action Replay",
+        formatHint = "e.g. 00DF-CE99 or XXXX:YY",
+        systemIds = setOf(SystemID.SMS.dbname, SystemID.GG.dbname),
+        isMultiLineSupported = true,
+    ),
+
+    PSX_GAMESHARK(
+        id = "PSX_GAMESHARK",
+        displayName = "GameShark",
+        formatHint = "e.g. 80097C00 423F (8+4 hex digits)",
+        systemIds = setOf(SystemID.PSX.dbname),
+        isMultiLineSupported = true,
+    ),
+
+    N64_GAMESHARK(
+        id = "N64_GAMESHARK",
+        displayName = "GameShark",
+        formatHint = "e.g. 8033B21E 0008 (8+4 hex digits)",
+        systemIds = setOf(SystemID.N64.dbname),
+        isMultiLineSupported = true,
+    ),
+
+    NDS_ACTION_REPLAY(
+        id = "NDS_ACTION_REPLAY",
+        displayName = "Action Replay",
+        formatHint = "e.g. 020F74EC 0098967F (8+8 hex digits)",
+        systemIds = setOf(SystemID.NDS.dbname),
+        isMultiLineSupported = true,
+    ),
     ;
 
     companion object {

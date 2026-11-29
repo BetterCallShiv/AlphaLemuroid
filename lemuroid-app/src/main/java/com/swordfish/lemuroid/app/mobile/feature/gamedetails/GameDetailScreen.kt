@@ -100,8 +100,11 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameImage
+import com.swordfish.lemuroid.common.kotlin.cleanDescriptionText
+import com.swordfish.lemuroid.common.kotlin.decodeHtmlEntities
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.MetaSystemID
+import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
 import kotlinx.coroutines.Dispatchers
@@ -262,16 +265,16 @@ fun GameDetailScreen(
             val coverReloadKey = details?.lastScrapedAt ?: 0L
             val backCoverUrl = details?.boxArtBackUrl?.takeIf { it.isNotBlank() }
             val coverImages = listOfNotNull(frontCoverUrl?.takeIf { it.isNotBlank() }, backCoverUrl)
-            val developer = details?.publisher ?: game.developer
+            val developer = (details?.publisher ?: game.developer)?.decodeHtmlEntities()
             val genresList = details?.genres
                 ?.split(Regex("[,|/•]"))
-                ?.map { it.trim() }
+                ?.map { it.decodeHtmlEntities().trim() }
                 ?.filter { it.isNotBlank() }
                 ?.distinctBy { it.lowercase(Locale.ROOT) }
                 ?: emptyList()
             val familiesList = details?.families
                 ?.split(Regex("[,|/•]"))
-                ?.map { it.trim() }
+                ?.map { it.decodeHtmlEntities().trim() }
                 ?.filter { it.isNotBlank() }
                 ?.distinctBy { it.lowercase(Locale.ROOT) }
                 ?: emptyList()
@@ -425,7 +428,7 @@ fun GameDetailScreen(
                 val headerTextPlaceable = subcompose("header_text") {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = game.title,
+                            text = game.title.decodeHtmlEntities(),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 3,
@@ -642,6 +645,7 @@ fun GameDetailScreen(
                     }
 
             Spacer(modifier = Modifier.height(12.dp))
+            val showCheatsButton = CheatSupport.isSystemSupported(game.systemId)
             val showManualButton = manualState.manualsEnabled && manualState.availableManuals.isNotEmpty()
             val cheatsText = if (state.cheatCount > 0) {
                 "${stringResource(R.string.game_menu_cheats)} (${state.cheatCount})"
@@ -662,7 +666,60 @@ fun GameDetailScreen(
                 }
             }
 
-            if (showManualButton) {
+            val cheatsButton: @Composable (Modifier) -> Unit = { btnModifier ->
+                OutlinedButton(
+                    onClick = { onOpenCheats(game) },
+                    modifier = btnModifier,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.VideogameAsset,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = cheatsText,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            val manualButton: @Composable (Modifier) -> Unit = { btnModifier ->
+                OutlinedButton(
+                    onClick = onManualClick,
+                    enabled = !manualState.isLoading,
+                    modifier = btnModifier,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    if (manualState.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.MenuBook,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (manualState.isLoading) {
+                            stringResource(R.string.game_details_manual_loading)
+                        } else {
+                            stringResource(R.string.game_details_manual)
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (showCheatsButton && showManualButton) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -673,64 +730,20 @@ fun GameDetailScreen(
                         onClick = { onPlayGame(game) },
                         modifier = Modifier.fillMaxWidth(),
                     )
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        OutlinedButton(
-                            onClick = { onOpenCheats(game) },
-                            modifier = Modifier
+                        cheatsButton(
+                            Modifier
                                 .weight(1f)
                                 .height(46.dp),
-                            shape = RoundedCornerShape(12.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.VideogameAsset,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = cheatsText,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = onManualClick,
-                            enabled = !manualState.isLoading,
-                            modifier = Modifier
+                        )
+                        manualButton(
+                            Modifier
                                 .weight(1f)
                                 .height(46.dp),
-                            shape = RoundedCornerShape(12.dp),
-                        ) {
-                            if (manualState.isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.MenuBook,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (manualState.isLoading) {
-                                    stringResource(R.string.game_details_manual_loading)
-                                } else {
-                                    stringResource(R.string.game_details_manual)
-                                },
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        )
                     }
                 }
             } else {
@@ -744,22 +757,10 @@ fun GameDetailScreen(
                         onClick = { onPlayGame(game) },
                         modifier = Modifier.weight(1f),
                     )
-
-                    OutlinedButton(
-                        onClick = { onOpenCheats(game) },
-                        modifier = Modifier.height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.VideogameAsset,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = cheatsText,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                    if (showCheatsButton) {
+                        cheatsButton(Modifier.height(48.dp))
+                    } else if (showManualButton) {
+                        manualButton(Modifier.height(48.dp))
                     }
                 }
             }
@@ -849,7 +850,7 @@ fun GameDetailScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            val synopsis = details?.synopsis
+            val synopsis = details?.synopsis?.cleanDescriptionText()
             if (!synopsis.isNullOrBlank()) {
                 val hasExpandToggle = synopsis.length > 200
                 Card(

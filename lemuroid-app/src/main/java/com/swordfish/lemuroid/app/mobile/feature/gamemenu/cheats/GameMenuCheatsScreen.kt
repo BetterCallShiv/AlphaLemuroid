@@ -10,7 +10,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -37,8 +35,11 @@ import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
@@ -48,6 +49,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -70,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.cheats.cht.ChtExportManager
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
@@ -84,12 +87,33 @@ fun GameMenuCheatsScreen(
     val cheats by viewModel.cheats.collectAsState()
     val masterCodes by viewModel.masterCodes.collectAsState()
     val importPreview by viewModel.importPreview.collectAsState()
+    val onlineSearchState by viewModel.onlineSearchState.collectAsState()
     val importResult by viewModel.importResult.collectAsState()
     val exportSuccess by viewModel.exportSuccess.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
 
     var cheatToDelete by remember { mutableStateOf<Cheat?>(null) }
     var showClearAllConfirmation by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val isHardcoreActive =
+        remember(context) {
+            val raPrefs = RetroAchievementsPreferences(context)
+            raPrefs.enabled && raPrefs.hardcore
+        }
+
+    val filteredCheats =
+        remember(cheats, searchQuery) {
+            val query = searchQuery.trim()
+            if (cheats.size <= 10 || query.isEmpty()) {
+                cheats
+            } else {
+                cheats.filter {
+                    it.title.contains(query, ignoreCase = true) ||
+                        it.code.contains(query, ignoreCase = true)
+                }
+            }
+        }
 
     val openDocumentLauncher =
         rememberLauncherForActivityResult(
@@ -169,48 +193,146 @@ fun GameMenuCheatsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (cheats.isEmpty()) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.game_menu_no_cheats),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(cheats, key = { it.id }) { cheat ->
-                    val masterCode =
-                        if (cheat.masterCodeId != null) {
-                            masterCodes.firstOrNull { it.id == cheat.masterCodeId }
-                        } else {
-                            null
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (isHardcoreActive) {
+                Card(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Column {
+                            Text(
+                                text = stringResource(R.string.settings_title_retroachievements_hardcore),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_desc_retroachievements_hardcore),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
                         }
-                    val isPrerequisiteUnmet =
-                        cheat.masterCodeId != null && (masterCode == null || !masterCode.enabled)
+                    }
+                }
+            }
 
-                    CheatItemCard(
-                        cheat = cheat,
-                        masterCode = masterCode,
-                        isPrerequisiteUnmet = isPrerequisiteUnmet,
-                        onToggle = { viewModel.toggleCheat(cheat) },
-                        onEdit = {
-                            viewModel.prepareEditCheat(cheat)
-                            onEditCheatClicked(cheat)
-                        },
-                        onDelete = { cheatToDelete = cheat },
+            if (cheats.isEmpty()) {
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.game_menu_no_cheats),
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = { viewModel.openOnlineSearch() }) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(text = stringResource(R.string.cheat_search_online))
+                        }
+                        OutlinedButton(onClick = { viewModel.triggerImport() }) {
+                            Icon(
+                                imageVector = Icons.Default.FileDownload,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(text = stringResource(R.string.cheat_import_cht_file))
+                        }
+                    }
+                }
+            } else {
+                if (cheats.size > 10) {
+                    CompactSearchInput(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp),
                     )
+                }
+
+                if (filteredCheats.isEmpty()) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.cheat_search_online_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(filteredCheats, key = { it.id }) { cheat ->
+                            val masterCode =
+                                if (cheat.masterCodeId != null) {
+                                    masterCodes.firstOrNull { it.id == cheat.masterCodeId }
+                                } else {
+                                    null
+                                }
+                            val isPrerequisiteUnmet =
+                                cheat.masterCodeId != null && (masterCode == null || !masterCode.enabled)
+
+                            CheatItemCard(
+                                cheat = cheat,
+                                masterCode = masterCode,
+                                isPrerequisiteUnmet = isPrerequisiteUnmet,
+                                onToggle = { viewModel.toggleCheat(cheat) },
+                                onEdit = {
+                                    viewModel.prepareEditCheat(cheat)
+                                    onEditCheatClicked(cheat)
+                                },
+                                onDelete = { cheatToDelete = cheat },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -298,7 +420,20 @@ fun GameMenuCheatsScreen(
                 preview = preview,
                 existingCheatsCount = cheats.size,
                 onDismiss = { viewModel.dismissImportPreview() },
-                onConfirmImport = { mode -> viewModel.confirmImport(mode) },
+                onConfirmImport = { mode, selectedIndices ->
+                    viewModel.confirmImport(mode, selectedIndices)
+                },
+            )
+        }
+
+        if (onlineSearchState.isVisible) {
+            OnlineCheatSearchDialog(
+                systemId = viewModel.systemId,
+                state = onlineSearchState,
+                onQueryChange = { viewModel.updateOnlineSearchQuery(it) },
+                onRefresh = { viewModel.refreshOnlineSearch() },
+                onSelectEntry = { viewModel.selectOnlineCheat(it) },
+                onDismiss = { viewModel.closeOnlineSearch() },
             )
         }
     }
@@ -322,6 +457,14 @@ fun CheatsOverflowMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.cheat_search_online)) },
+                leadingIcon = { Icon(Icons.Default.Public, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    viewModel.openOnlineSearch()
+                },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.cheat_import_cht_file)) },
                 leadingIcon = { Icon(Icons.Default.FileDownload, contentDescription = null) },
@@ -390,36 +533,26 @@ private fun CheatItemCard(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
+                Text(
+                    text = cheat.title,
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (cheat.enabled) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(8.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape),
-                        )
-                    }
-                    Text(
-                        text = cheat.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = if (cheat.enabled) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (cheat.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (cheat.enabled) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (cheat.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Switch(
+                    checked = cheat.enabled,
+                    onCheckedChange = { onToggle() },
+                )
                 Icon(
                     imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
@@ -528,30 +661,21 @@ private fun CheatItemCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Switch(
-                                checked = cheat.enabled,
-                                onCheckedChange = { onToggle() },
-                            )
-                            Text(
-                                text =
-                                    if (cheat.enabled) {
-                                        stringResource(R.string.cheat_enabled)
-                                    } else {
-                                        stringResource(R.string.cheat_disabled)
-                                    },
-                                style = MaterialTheme.typography.labelMedium,
-                                color =
-                                    if (cheat.enabled) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                            )
-                        }
+                        Text(
+                            text =
+                                if (cheat.enabled) {
+                                    stringResource(R.string.cheat_enabled)
+                                } else {
+                                    stringResource(R.string.cheat_disabled)
+                                },
+                            style = MaterialTheme.typography.labelMedium,
+                            color =
+                                if (cheat.enabled) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                        )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             IconButton(onClick = onEdit) {

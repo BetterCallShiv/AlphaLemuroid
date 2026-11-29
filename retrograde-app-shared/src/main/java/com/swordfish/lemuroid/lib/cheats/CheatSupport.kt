@@ -10,6 +10,13 @@ object CheatSupport {
             SystemID.GB.dbname,
             SystemID.GBC.dbname,
             SystemID.GBA.dbname,
+            SystemID.GENESIS.dbname,
+            SystemID.SEGACD.dbname,
+            SystemID.SMS.dbname,
+            SystemID.GG.dbname,
+            SystemID.PSX.dbname,
+            SystemID.N64.dbname,
+            SystemID.NDS.dbname,
         )
 
     fun isSystemSupported(systemId: String): Boolean {

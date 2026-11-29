@@ -160,10 +160,12 @@
   * Delete individual save states and thumbnails with instant list refresh.
   * Clean Material 3 context menu accessible via the 3-dots button (`⋮`) or by long-pressing any state card.
 
-* **Native Cheat Support & Automatic .cht Detection:**
-  * Built-in cheat injection for NES, SNES, Game Boy, Game Boy Color and Game Boy Advance.
+* **Cheat Support, Online Cheat Search & Auto .cht Discovery:**
+  * Built-in cheat injection for NES, SNES, Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Sega Genesis / Mega Drive, Sega CD, Sega Master System, Game Gear and PlayStation.
+  * Supports Game Genie, Pro Action Replay, Action Replay, GameShark, CodeBreaker and Raw codes.
+  * Built-in Online Cheat Search powered by the [Libretro](https://github.com/libretro/libretro-database) cheat database.
   * Automatically detects `.cht` cheat files in your ROM folder (e.g. `GameName.cht` for `GameName.zip`) as well as any `.cht` files inside `.zip` archives.
-  * Import and export standard `.cht` files with live preview before applying.
+  * Import and export standard `.cht` files with live search, selective checkboxes and Merge / Replace modes before applying.
 
 * **In-Game IPS ROM Patching:**
   * Built-in IPS patch engine that applies ROM hacks directly in memory without altering your original ROM file.

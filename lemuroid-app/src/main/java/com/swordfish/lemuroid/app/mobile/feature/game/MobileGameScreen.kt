@@ -77,7 +77,6 @@ import com.swordfish.touchinput.radial.layouts.CustomHudOverlay
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.LocalHudControlBoundsRecorder
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
-import com.swordfish.touchinput.radial.ui.GlassSurface
 import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
 import gg.padkit.PadKit
 import gg.padkit.config.HapticFeedbackType
@@ -131,17 +130,22 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
         val showAdvancedHudEditor = viewModel.isAdvancedHudEditorShown().collectAsState(false).value
         val density = LocalDensity.current
+        val screenWidthDp = with(density) { constraints.maxWidth.toDp().value }
+        val screenHeightDp = with(density) { constraints.maxHeight.toDp().value }
+        val topCutoutInsetDp = with(density) { WindowInsets.displayCutout.getTop(density).toDp().value }
         val measuredControlBounds =
             remember(currentControllerConfig?.touchControllerID, isLandscape) {
                 mutableStateMapOf<String, Rect>()
             }
         var editorDraft by remember { mutableStateOf<TouchControllerSettingsManager.Settings?>(null) }
         var editorBaseline by remember { mutableStateOf<TouchControllerSettingsManager.Settings?>(null) }
+        var editorInitialSettings by remember { mutableStateOf<TouchControllerSettingsManager.Settings?>(null) }
         var showHiddenInEditor by remember { mutableStateOf(true) }
 
         LaunchedEffect(isLandscape, currentControllerConfig?.touchControllerID) {
             editorDraft = null
             editorBaseline = null
+            editorInitialSettings = null
             viewModel.showAdvancedHudEditor(false)
         }
 
@@ -153,19 +157,48 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         val touchControlsVisible = touchControlsVisibleState.value
         val isCustomHudActive = effectiveSettings?.customHudEnabled == true
-        val applyCustomViewport = isCustomHudActive && touchControlsVisible
+        val activeCustomViewport =
+            if (touchControlsVisible) {
+                effectiveSettings?.customViewport
+                    ?: if (showAdvancedHudEditor) editorBaseline?.customViewport else null
+            } else {
+                null
+            }
+        val estimatedPadHeightDp =
+            GameScreenLayout.estimatePadHeightDp(
+                scale = effectiveSettings?.scale ?: TouchControllerSettingsManager.DEFAULT_SCALE,
+                screenWidthDp = screenWidthDp,
+                isLandscape = isLandscape,
+                controllerId = currentControllerConfig?.touchControllerID,
+            )
+        val maxVerticalMargin =
+            GameScreenLayout.computeMaxVerticalMargin(
+                screenHeightDp = screenHeightDp,
+                padHeightDp = estimatedPadHeightDp,
+                isLandscape = isLandscape,
+                hasCustomViewport = activeCustomViewport != null,
+                topInsetDp = topCutoutInsetDp,
+            )
+        val clampedPadSettings =
+            effectiveSettings?.let { settings ->
+                settings.copy(marginY = settings.marginY.coerceIn(0f, maxVerticalMargin))
+            }
 
         LaunchedEffect(touchControlsVisible) {
             if (!touchControlsVisible && showAdvancedHudEditor) {
                 editorDraft = null
                 editorBaseline = null
+                editorInitialSettings = null
                 viewModel.showAdvancedHudEditor(false)
             }
         }
 
         val fullScreenPosition = remember { mutableStateOf<Rect?>(null) }
         val viewportPosition = remember { mutableStateOf<Rect?>(null) }
-        val defaultViewportPosition = remember { mutableStateOf<Rect?>(null) }
+        val defaultViewportPosition =
+            remember(currentControllerConfig?.touchControllerID, isLandscape) {
+                mutableStateOf<Rect?>(null)
+            }
 
         PadKit(
             modifier = Modifier.fillMaxSize(),
@@ -215,7 +248,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     GameScreenLayout.buildConstraintSet(
                         isLandscape = isLandscape,
                         allowTouchOverlay = currentControllerConfig?.allowTouchOverlay ?: true,
-                        customViewport = if (applyCustomViewport) effectiveSettings?.customViewport else null,
+                        customViewport = activeCustomViewport,
+                        includeDefaultPads = !isCustomHudActive,
                     ),
             ) {
                 Box(
@@ -223,7 +257,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         Modifier
                             .layoutId(GameScreenLayout.CONSTRAINTS_GAME_VIEW)
                             .let { mod ->
-                                if (!applyCustomViewport) {
+                                if (activeCustomViewport == null) {
                                     mod.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
                                 } else {
                                     mod
@@ -232,7 +266,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             .onGloballyPositioned {
                                 val bounds = it.boundsInRoot()
                                 viewportPosition.value = bounds
-                                if (!applyCustomViewport) {
+                                if (touchControlsVisible && activeCustomViewport == null) {
                                     defaultViewportPosition.value = bounds
                                 }
                             },
@@ -258,38 +292,26 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                 showHiddenInEditor = showHiddenInEditor,
                             )
                         } else {
-                            if (!isLandscape) {
-                                PadContainer(
-                                    modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_BOTTOM_CONTAINER),
-                                )
-                            } else if (!currentControllerConfig.allowTouchOverlay) {
-                                PadContainer(
-                                    modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_LEFT_CONTAINER),
-                                )
-                                PadContainer(
-                                    modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_RIGHT_CONTAINER),
-                                )
-                            }
-
                             CompositionLocalProvider(
                                 LocalHudControlBoundsRecorder provides { id, rect ->
                                     measuredControlBounds[id] = rect
                                 },
                             ) {
+                                val appliedSettings = clampedPadSettings ?: effectiveSettings
                                 leftGamePad?.invoke(
                                     this,
                                     Modifier.layoutId(GameScreenLayout.CONSTRAINTS_LEFT_PAD),
-                                    effectiveSettings,
+                                    appliedSettings,
                                 )
                                 rightGamePad?.invoke(
                                     this,
                                     Modifier.layoutId(GameScreenLayout.CONSTRAINTS_RIGHT_PAD),
-                                    effectiveSettings,
+                                    appliedSettings,
                                 )
                                 centerGamePad?.invoke(
                                     this,
                                     Modifier.layoutId(GameScreenLayout.CONSTRAINTS_CENTER_PAD),
-                                    effectiveSettings,
+                                    appliedSettings,
                                 )
                             }
                         }
@@ -298,6 +320,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_GAME_CONTAINER),
                             controllerConfig = currentControllerConfig,
                             touchControllerSettings = effectiveSettings,
+                            maxVerticalMargin = maxVerticalMargin,
                             viewModel = viewModel,
                             onOpenAdvancedHud = {
                                 val baseline =
@@ -307,7 +330,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                         measuredControlBounds = measuredControlBounds.toMap(),
                                         fullScreenRect = fullScreenPosition.value,
                                         viewportRect =
-                                            if (effectiveSettings.customHudEnabled) {
+                                            if (effectiveSettings.customViewport != null ||
+                                                effectiveSettings.customHudEnabled
+                                            ) {
                                                 defaultViewportPosition.value
                                             } else {
                                                 viewportPosition.value
@@ -316,13 +341,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                         isLandscape = isLandscape,
                                         allowTouchOverlay = currentControllerConfig.allowTouchOverlay,
                                     )
+                                editorInitialSettings = effectiveSettings
                                 editorBaseline = baseline
-                                editorDraft =
-                                    if (effectiveSettings.customHudEnabled) {
-                                        mergeMissingHudOverrides(effectiveSettings, baseline)
-                                    } else {
-                                        baseline
-                                    }
+                                editorDraft = buildInitialEditorDraft(effectiveSettings, baseline)
                                 showHiddenInEditor = true
                                 viewModel.showAdvancedHudEditor(true)
                             },
@@ -347,17 +368,26 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     viewModel.resetTouchControls()
                     editorDraft = null
                     editorBaseline = null
+                    editorInitialSettings = null
                     viewModel.showAdvancedHudEditor(false)
                 },
                 onCancel = {
                     editorDraft = null
                     editorBaseline = null
+                    editorInitialSettings = null
                     viewModel.showAdvancedHudEditor(false)
                 },
                 onSave = {
-                    viewModel.updateTouchControllerSettings(activeDraft)
+                    val finalized =
+                        finalizeHudEditorSettings(
+                            draft = activeDraft,
+                            baseline = activeBaseline,
+                            initialSettings = editorInitialSettings ?: touchControllerSettings ?: activeBaseline,
+                        )
+                    viewModel.updateTouchControllerSettings(finalized)
                     editorDraft = null
                     editorBaseline = null
+                    editorInitialSettings = null
                     viewModel.showAdvancedHudEditor(false)
                 },
             )
@@ -430,22 +460,11 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 }
 
 @Composable
-private fun PadContainer(modifier: Modifier = Modifier) {
-    val theme = LocalLemuroidPadTheme.current
-    GlassSurface(
-        modifier = modifier,
-        cornerRadius = theme.level0CornerRadius,
-        fillColor = theme.level0Fill,
-        shadowColor = theme.level0Shadow,
-        shadowWidth = theme.level0ShadowWidth,
-    )
-}
-
-@Composable
 private fun GameScreenRunningCentralMenu(
     modifier: Modifier = Modifier,
     viewModel: BaseGameScreenViewModel,
     touchControllerSettings: TouchControllerSettingsManager.Settings,
+    maxVerticalMargin: Float,
     controllerConfig: ControllerConfig,
     onOpenAdvancedHud: () -> Unit,
 ) {
@@ -459,7 +478,13 @@ private fun GameScreenRunningCentralMenu(
             animationDurationMillis = MENU_LOADING_ANIMATION_MILLIS,
             icon = R.drawable.button_menu,
         )
-        MenuEditTouchControls(viewModel, controllerConfig, touchControllerSettings, onOpenAdvancedHud)
+        MenuEditTouchControls(
+            viewModel = viewModel,
+            controllerConfig = controllerConfig,
+            touchControllerSettings = touchControllerSettings,
+            maxVerticalMargin = maxVerticalMargin,
+            onOpenAdvancedHud = onOpenAdvancedHud,
+        )
     }
 }
 
@@ -468,6 +493,7 @@ private fun MenuEditTouchControls(
     viewModel: BaseGameScreenViewModel,
     controllerConfig: ControllerConfig,
     touchControllerSettings: TouchControllerSettingsManager.Settings,
+    maxVerticalMargin: Float,
     onOpenAdvancedHud: () -> Unit,
 ) {
     val showEditControls = viewModel.isEditControlShown().collectAsState(false)
@@ -513,11 +539,11 @@ private fun MenuEditTouchControls(
                 }
                 MenuEditTouchControlRow(Icons.Default.Height, "Vertical Margin", 0f) {
                     Slider(
-                        value = touchControllerSettings.marginY,
+                        value = (touchControllerSettings.marginY / maxVerticalMargin).coerceIn(0f, 1f),
                         enabled = !isCustomActive,
                         onValueChange = {
                             viewModel.updateTouchControllerSettings(
-                                touchControllerSettings.copy(marginY = it),
+                                touchControllerSettings.copy(marginY = it * maxVerticalMargin),
                             )
                         },
                     )

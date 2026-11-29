@@ -4,12 +4,15 @@ import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import java.io.OutputStream
 
 object ChtSerializer {
+    private fun escapeValue(value: String): String =
+        value.replace("\\", "\\\\").replace("\"", "\\\"")
+
     fun serialize(cheats: List<Cheat>): String {
         val sb = StringBuilder()
         sb.append("cheats = ${cheats.size}\n\n")
 
         for ((idx, cheat) in cheats.withIndex()) {
-            val escapedDesc = cheat.title.replace("\\", "\\\\").replace("\"", "\\\"")
+            val escapedDesc = escapeValue(cheat.title)
             val chtCode =
                 cheat.code
                     .split(Regex("[\\r\\n+]+"))
@@ -39,7 +42,7 @@ object ChtSerializer {
         sb.append("cheats = ${entries.size}\n\n")
 
         for ((idx, entry) in entries.withIndex()) {
-            val escapedDesc = entry.description.replace("\\", "\\\\").replace("\"", "\\\"")
+            val escapedDesc = escapeValue(entry.description)
             val chtCode =
                 entry.code
                     .split(Regex("[\\r\\n+]+"))
@@ -69,7 +72,7 @@ object ChtSerializer {
                 sb.append("cheat${idx}_repeat_add_to_address = ${entry.repeatAddToAddress}\n")
             }
             for ((k, v) in entry.extraFields) {
-                sb.append("cheat${idx}_$k = \"$v\"\n")
+                sb.append("cheat${idx}_$k = \"${escapeValue(v)}\"\n")
             }
             sb.append("\n")
         }

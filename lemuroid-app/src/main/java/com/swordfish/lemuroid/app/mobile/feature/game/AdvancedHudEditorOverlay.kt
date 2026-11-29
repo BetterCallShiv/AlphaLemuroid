@@ -129,12 +129,7 @@ fun buildBaselineCustomSettings(
     val specs = getHudControlSpecs(controllerId, baseSettings)
     val safeFull = fullScreenRect?.takeIf { it.width > 1f && it.height > 1f }
 
-    val fallbackViewport =
-        when {
-            !isLandscape -> TouchControllerSettingsManager.HudViewportRect(0f, 0f, 1f, 0.55f)
-            allowTouchOverlay -> TouchControllerSettingsManager.HudViewportRect(0f, 0f, 1f, 1f)
-            else -> TouchControllerSettingsManager.HudViewportRect(0.22f, 0f, 0.56f, 1f)
-        }
+    val fallbackViewport = GameScreenLayout.defaultViewportFor(isLandscape, allowTouchOverlay)
 
     val initialViewport =
         if (safeFull != null && viewportRect != null && viewportRect.width > 1f && viewportRect.height > 1f) {
@@ -197,6 +192,58 @@ fun mergeMissingHudOverrides(
         customViewport = current.customViewport ?: baseline.customViewport,
         controlOverrides = mergedControls,
     )
+}
+
+private const val HUD_VALUE_EPSILON = 1e-4f
+
+private fun Float.approxEquals(other: Float): Boolean = abs(this - other) <= HUD_VALUE_EPSILON
+
+internal fun areHudControlOverridesEqual(
+    first: Map<String, TouchControllerSettingsManager.HudControlOverride>,
+    second: Map<String, TouchControllerSettingsManager.HudControlOverride>,
+): Boolean {
+    if (first.keys != second.keys) return false
+    return first.all { (id, firstOverride) ->
+        val secondOverride = second[id] ?: return@all false
+        firstOverride.xFraction.approxEquals(secondOverride.xFraction) &&
+            firstOverride.yFraction.approxEquals(secondOverride.yFraction) &&
+            firstOverride.scale.approxEquals(secondOverride.scale) &&
+            firstOverride.visible == secondOverride.visible
+    }
+}
+
+fun buildInitialEditorDraft(
+    current: TouchControllerSettingsManager.Settings,
+    baseline: TouchControllerSettingsManager.Settings,
+): TouchControllerSettingsManager.Settings {
+    return if (current.customHudEnabled) {
+        mergeMissingHudOverrides(current, baseline)
+    } else {
+        baseline.copy(customViewport = current.customViewport)
+    }
+}
+
+fun finalizeHudEditorSettings(
+    draft: TouchControllerSettingsManager.Settings,
+    baseline: TouchControllerSettingsManager.Settings,
+    initialSettings: TouchControllerSettingsManager.Settings,
+): TouchControllerSettingsManager.Settings {
+    val buttonsCustomized =
+        initialSettings.customHudEnabled ||
+            !areHudControlOverridesEqual(draft.controlOverrides, baseline.controlOverrides)
+
+    return if (buttonsCustomized) {
+        draft.copy(
+            customHudEnabled = true,
+            customViewport = draft.customViewport ?: baseline.customViewport,
+        )
+    } else {
+        draft.copy(
+            customHudEnabled = false,
+            customViewport = draft.customViewport,
+            controlOverrides = emptyMap(),
+        )
+    }
 }
 
 @Composable
@@ -958,7 +1005,7 @@ private fun HudInspectorBar(
                     )
                     IconButton(
                         onClick = {
-                            onDraftChange(draft.copy(customViewport = baseline.customViewport))
+                            onDraftChange(draft.copy(customViewport = null))
                         },
                         modifier = Modifier.size(32.dp),
                     ) {

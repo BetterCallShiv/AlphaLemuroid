@@ -193,6 +193,15 @@
     <string name="cheat_export">Export Cheats</string>
     <string name="cheat_import_cht_file">Import (.cht)</string>
     <string name="cheat_export_cht_file">Export (.cht)</string>
+    <string name="cheat_search_online">Search online</string>
+    <string name="cheat_search_online_hint">Search game cheats…</string>
+    <string name="cheat_search_online_loading">Loading online cheats…</string>
+    <string name="cheat_search_online_downloading">Downloading cheat file…</string>
+    <string name="cheat_search_online_empty">No matching cheats found</string>
+    <string name="cheat_search_online_no_database">No cheats database found for %1$s</string>
+    <string name="cheat_search_online_error_load">Failed to load online cheats</string>
+    <string name="cheat_search_online_no_entries">No cheat entries found in %1$s</string>
+    <string name="cheat_search_online_error_download">Failed to download cheat file</string>
     <string name="cheat_import_file_label">File: %1$s</string>
     <string name="cheat_import_system_label">System: %1$s</string>
     <string name="cheat_import_summary">%1$d found: %2$d valid, %3$d duplicate, %4$d unsupported</string>
@@ -531,6 +540,7 @@
     <string name="cheat_import_stat_issues">%1$d Issues</string>
     <string name="cheat_import_mode_header">Import Mode</string>
     <string name="cheat_import_entries_preview_header">Entries Preview</string>
+    <string name="cheat_import_select_all">Select all</string>
     <string name="cheat_error_name_empty">Cheat name cannot be empty</string>
 
     <!-- Settings Media & Actions -->

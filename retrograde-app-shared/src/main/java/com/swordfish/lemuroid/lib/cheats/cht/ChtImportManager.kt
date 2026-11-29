@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.lib.cheats.cht
 
+import com.swordfish.lemuroid.lib.cheats.CheatFormatter
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.cheats.CheatValidator
@@ -57,10 +58,43 @@ class ChtImportManager(
     companion object {
         private val MASTER_CODE_REGEX =
             Regex("""\b(Master\s*Code|\(M\)|\[M\]|Enable\s*Code)\b""", RegexOption.IGNORE_CASE)
+        private val NON_ALNUM_REGEX = Regex("[^0-9A-Za-z]")
 
         fun normalizeCode(code: String): String {
-            return code.replace(Regex("[^0-9A-Za-z]"), "").uppercase()
+            return code.replace(NON_ALNUM_REGEX, "").uppercase()
         }
+
+        fun filterImportableCandidates(
+            preview: ImportPreview,
+            mode: ImportMode,
+            selectedCandidateIndices: Set<Int>? = null,
+        ): List<ImportCandidate> {
+            if (mode == ImportMode.MERGE) {
+                return preview.candidates.filterIndexed { idx, candidate ->
+                    candidate.status == CandidateStatus.VALID &&
+                        (selectedCandidateIndices == null || idx in selectedCandidateIndices)
+                }
+            }
+            val seen = mutableSetOf<String>()
+            return preview.candidates.filterIndexed { idx, candidate ->
+                val validStatus =
+                    candidate.status == CandidateStatus.VALID ||
+                        candidate.status == CandidateStatus.DUPLICATE
+                validStatus &&
+                    (selectedCandidateIndices == null || idx in selectedCandidateIndices) &&
+                    seen.add(normalizeCode(candidate.code))
+            }
+        }
+    }
+
+    fun generatePreview(
+        content: String,
+        fileName: String,
+        game: Game,
+        existingCheats: List<Cheat>,
+    ): ImportPreview {
+        val chtFile = ChtParser.parse(content)
+        return generatePreview(chtFile, fileName, game, existingCheats)
     }
 
     fun generatePreview(
@@ -86,8 +120,7 @@ class ChtImportManager(
         val candidates =
             chtFile.entries.map { entry ->
                 val title = entry.description.trim().ifEmpty { "Cheat ${entry.index}" }
-                val formattedCode = entry.codeWithNewlines
-                val normalized = normalizeCode(formattedCode)
+                val formattedCode = CheatFormatter.normalizeEntryCode(game.systemId, entry.code)
                 val isMaster = MASTER_CODE_REGEX.containsMatchIn(title)
 
                 if (!isSystemSupported) {
@@ -103,6 +136,19 @@ class ChtImportManager(
                     )
                 }
 
+                if (formattedCode.isEmpty() && (entry.handler == 1 || entry.extraFields.containsKey("address"))) {
+                    return@map ImportCandidate(
+                        entry = entry,
+                        title = title,
+                        code = formattedCode,
+                        detectedType = null,
+                        enabled = entry.enabled,
+                        isMasterCode = isMaster,
+                        status = CandidateStatus.UNSUPPORTED,
+                        reason = "RetroArch RAM handler format is not supported",
+                    )
+                }
+
                 if (formattedCode.isEmpty()) {
                     return@map ImportCandidate(
                         entry = entry,
@@ -115,6 +161,8 @@ class ChtImportManager(
                         reason = "Cheat code is empty",
                     )
                 }
+
+                val normalized = normalizeCode(formattedCode)
 
                 val detectedType = CheatValidator.detectType(game.systemId, formattedCode)
                 if (detectedType == null) {
@@ -195,29 +243,9 @@ class ChtImportManager(
         game: Game,
         preview: ImportPreview,
         mode: ImportMode,
+        selectedCandidateIndices: Set<Int>? = null,
     ): ImportResult {
-        val toImport =
-            if (mode == ImportMode.MERGE) {
-                preview.validEntries
-            } else {
-                val seen = mutableSetOf<String>()
-                preview.candidates.filter { candidate ->
-                    val isInvalidOrUnsupported =
-                        candidate.status == CandidateStatus.UNSUPPORTED ||
-                            candidate.status == CandidateStatus.INVALID
-                    if (isInvalidOrUnsupported) {
-                        false
-                    } else {
-                        val norm = normalizeCode(candidate.code)
-                        if (seen.contains(norm)) {
-                            false
-                        } else {
-                            seen.add(norm)
-                            true
-                        }
-                    }
-                }
-            }
+        val toImport = filterImportableCandidates(preview, mode, selectedCandidateIndices)
 
         val existingCheats = cheatDao.getCheatsForGameSync(game.id)
         val startOrderIndex = if (mode == ImportMode.MERGE) existingCheats.size else 0
@@ -242,12 +270,21 @@ class ChtImportManager(
             cheatDao.insertCheats(cheatEntities)
         }
 
+        val selectableCount =
+            preview.candidates.withIndex().count { (idx, candidate) ->
+                val importable =
+                    candidate.status == CandidateStatus.VALID ||
+                        (mode == ImportMode.REPLACE && candidate.status == CandidateStatus.DUPLICATE)
+                importable && (selectedCandidateIndices == null || idx in selectedCandidateIndices)
+            }
         val skippedDuplicates =
-            preview.totalEntries - toImport.size - preview.unsupportedEntries.size - preview.invalidEntries.size
+            (selectableCount - toImport.size +
+                if (mode == ImportMode.MERGE) preview.duplicateEntries.size else 0)
+                .coerceAtLeast(0)
 
         return ImportResult(
             importedCount = cheatEntities.size,
-            skippedDuplicatesCount = skippedDuplicates.coerceAtLeast(0),
+            skippedDuplicatesCount = skippedDuplicates,
             skippedUnsupportedCount = preview.unsupportedEntries.size + preview.invalidEntries.size,
             mode = mode,
         )

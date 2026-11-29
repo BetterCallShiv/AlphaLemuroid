@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.lib.scraper
 
+import com.swordfish.lemuroid.common.kotlin.cleanDescriptionText
+import com.swordfish.lemuroid.common.kotlin.decodeHtmlEntities
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -159,9 +161,9 @@ class AlphaLemuroidClient(
             val root = JSONObject(jsonString)
             if (root.has("error")) return null
 
-            val name = root.optString("name").takeIf { it.isNotBlank() }
-            val summary = root.optString("summary").takeIf { it.isNotBlank() }
-            val storyline = root.optString("storyline").takeIf { it.isNotBlank() }
+            val name = root.optString("name").takeIf { it.isNotBlank() }?.decodeHtmlEntities()
+            val summary = root.optString("summary").takeIf { it.isNotBlank() }?.cleanDescriptionText()
+            val storyline = root.optString("storyline").takeIf { it.isNotBlank() }?.cleanDescriptionText()
             val rawRating = root.optDouble("rating", -1.0).takeIf { it >= 0 }
             val rating = rawRating?.let { (it / 20.0).toFloat() }
             val ratingCount = root.optInt("total_rating_count", -1).takeIf { it > 0 }
@@ -247,7 +249,7 @@ class AlphaLemuroidClient(
         val array = obj.optJSONArray(key) ?: return emptyList()
         val list = mutableListOf<String>()
         for (i in 0 until array.length()) {
-            val item = array.optString(i)
+            val item = array.optString(i).decodeHtmlEntities()
             if (item.isNotBlank()) {
                 list.add(item)
             }

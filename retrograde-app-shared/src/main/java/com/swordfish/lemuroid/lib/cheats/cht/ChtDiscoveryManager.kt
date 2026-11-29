@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.swordfish.lemuroid.lib.cheats.CheatFormatter
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.cheats.CheatValidator
 import com.swordfish.lemuroid.lib.cheats.ValidationResult
@@ -204,7 +205,7 @@ object ChtDiscoveryManager {
             }.getOrNull() ?: continue
 
             for (entry in chtFile.entries) {
-                val formattedCode = entry.codeWithNewlines
+                val formattedCode = CheatFormatter.normalizeEntryCode(game.systemId, entry.code)
                 if (formattedCode.isEmpty()) continue
 
                 val normalized = ChtImportManager.normalizeCode(formattedCode)

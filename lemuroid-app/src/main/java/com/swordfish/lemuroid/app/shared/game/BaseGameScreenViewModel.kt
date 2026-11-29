@@ -162,13 +162,16 @@ class BaseGameScreenViewModel(
         return raPrefs.enabled && raPrefs.hardcore
     }
 
-    private fun applyCheatsIfAllowed(view: GLRetroView?) {
+    private fun applyCheatsIfAllowed(
+        view: GLRetroView?,
+        force: Boolean = false,
+    ) {
         if (view == null || isHardcoreActive()) return
-        CheatManager.applyCheats(view, game.systemId, currentCheats)
+        CheatManager.applyCheats(view, game.systemId, currentCheats, force = force)
     }
 
-    fun reapplyCheats() {
-        applyCheatsIfAllowed(retroGameView.retroGameView)
+    fun reapplyCheats(force: Boolean = false) {
+        applyCheatsIfAllowed(retroGameView.retroGameView, force = force)
     }
 
     private val saves =
@@ -183,7 +186,7 @@ class BaseGameScreenViewModel(
             statesManager,
             statesPreviewManager,
             sideEffects,
-            onSaveStateLoaded = { reapplyCheats() },
+            onSaveStateLoaded = { reapplyCheats(force = true) },
         )
 
     val loadingState = MutableStateFlow(false)
@@ -238,7 +241,7 @@ class BaseGameScreenViewModel(
             try {
                 retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
                 if (!isHardcore) {
-                    CheatManager.applyCheats(result, game.systemId, currentCheats)
+                    CheatManager.applyCheats(result, game.systemId, currentCheats, force = true)
                 }
             } catch (e: Throwable) {
                 Timber.e(e, "Error applying initial cheats")
@@ -246,6 +249,7 @@ class BaseGameScreenViewModel(
         }
         viewModelScope.launch {
             try {
+                retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
                 val firstFilePath = when (val files = gameData.gameFiles) {
                     is com.swordfish.lemuroid.lib.storage.RomFiles.Standard -> files.files.firstOrNull()?.absolutePath ?: ""
                     is com.swordfish.lemuroid.lib.storage.RomFiles.Virtual -> files.files.firstOrNull()?.filePath ?: ""
@@ -256,6 +260,7 @@ class BaseGameScreenViewModel(
                     gameTitle = game.title,
                     gameFileName = game.fileName,
                     gamePath = firstFilePath,
+                    gameUri = game.fileUri,
                 )
             } catch (e: Throwable) {
                 Timber.e(e, "Error initializing RetroAchievements")

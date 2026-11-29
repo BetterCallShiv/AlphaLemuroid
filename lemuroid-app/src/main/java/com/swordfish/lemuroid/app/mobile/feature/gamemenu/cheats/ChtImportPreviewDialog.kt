@@ -1,31 +1,36 @@
 package com.swordfish.lemuroid.app.mobile.feature.gamemenu.cheats
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,16 +41,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.lib.cheats.cht.CandidateStatus
+import com.swordfish.lemuroid.lib.cheats.cht.ChtImportManager
 import com.swordfish.lemuroid.lib.cheats.cht.ImportCandidate
 import com.swordfish.lemuroid.lib.cheats.cht.ImportMode
 import com.swordfish.lemuroid.lib.cheats.cht.ImportPreview
@@ -55,154 +62,324 @@ fun ChtImportPreviewDialog(
     preview: ImportPreview,
     existingCheatsCount: Int,
     onDismiss: () -> Unit,
-    onConfirmImport: (ImportMode) -> Unit,
+    onConfirmImport: (ImportMode, Set<Int>) -> Unit,
 ) {
     var selectedMode by remember { mutableStateOf(ImportMode.MERGE) }
     var showReplaceConfirmation by remember { mutableStateOf(false) }
+    var filterQuery by remember(preview) { mutableStateOf("") }
 
-    val toImportCount =
-        if (selectedMode == ImportMode.MERGE) {
-            preview.validEntries.size
-        } else {
-            preview.totalEntries - preview.unsupportedEntries.size - preview.invalidEntries.size
+    val stats =
+        remember(preview) {
+            var valid = 0
+            var duplicates = 0
+            var issues = 0
+            for (candidate in preview.candidates) {
+                when (candidate.status) {
+                    CandidateStatus.VALID -> valid++
+                    CandidateStatus.DUPLICATE -> duplicates++
+                    CandidateStatus.UNSUPPORTED, CandidateStatus.INVALID -> issues++
+                }
+            }
+            Triple(valid, duplicates, issues)
+        }
+    val (validCount, duplicateCount, issuesCount) = stats
+
+    var showIssues by remember(preview) { mutableStateOf(validCount == 0 && duplicateCount == 0) }
+
+    var selectedIndices by
+        remember(preview) {
+            mutableStateOf(
+                preview.candidates
+                    .mapIndexedNotNull { idx, c ->
+                        if (c.status == CandidateStatus.VALID || c.status == CandidateStatus.DUPLICATE) idx else null
+                    }.toSet(),
+            )
         }
 
-    AlertDialog(
+    val orderedCandidates =
+        remember(preview) {
+            preview.candidates
+                .mapIndexed { idx, candidate -> idx to candidate }
+                .sortedBy { (_, candidate) ->
+                    when (candidate.status) {
+                        CandidateStatus.VALID -> 0
+                        CandidateStatus.DUPLICATE -> 1
+                        CandidateStatus.UNSUPPORTED -> 2
+                        CandidateStatus.INVALID -> 3
+                    }
+                }
+        }
+
+    val displayedCandidates =
+        remember(orderedCandidates, filterQuery, showIssues) {
+            val query = filterQuery.trim()
+            orderedCandidates.filter { (_, candidate) ->
+                val isIssue =
+                    candidate.status == CandidateStatus.UNSUPPORTED ||
+                        candidate.status == CandidateStatus.INVALID
+                if (isIssue && !showIssues) {
+                    false
+                } else if (query.isEmpty()) {
+                    true
+                } else {
+                    candidate.title.contains(query, ignoreCase = true) ||
+                        candidate.code.contains(query, ignoreCase = true)
+                }
+            }
+        }
+
+    val toImportCount =
+        remember(preview, selectedMode, selectedIndices) {
+            ChtImportManager.filterImportableCandidates(preview, selectedMode, selectedIndices).size
+        }
+
+    Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.92f),
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.FileDownload,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-                Text(text = stringResource(R.string.cheat_import))
-            }
-        },
-        text = {
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .fillMaxWidth(0.92f)
+                    .heightIn(max = 640.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FileDownload,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = stringResource(R.string.cheat_import_file_label, preview.fileName),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = stringResource(R.string.cheat_import),
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = stringResource(R.string.cheat_import_system_label, preview.systemId.uppercase()),
-                        style = MaterialTheme.typography.bodySmall,
+                        text = preview.systemId.uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
+                Text(
+                    text = preview.fileName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                val showSearchInput = preview.candidates.size > 12
+                val hasSelectable = validCount > 0 || (selectedMode == ImportMode.REPLACE && duplicateCount > 0)
+                val chipCount = listOf(validCount > 0, duplicateCount > 0, issuesCount > 0).count { it }
+                val inlineSelectionActions = hasSelectable && !showSearchInput && chipCount <= 2
+
+                val onSelectAllFiltered = {
+                    val filteredSelectable =
+                        displayedCandidates.mapNotNull { (idx, c) ->
+                            val selectable =
+                                c.status == CandidateStatus.VALID ||
+                                    (selectedMode == ImportMode.REPLACE && c.status == CandidateStatus.DUPLICATE)
+                            if (selectable) idx else null
+                        }
+                    selectedIndices = selectedIndices + filteredSelectable
+                }
+
+                if (chipCount > 0 || inlineSelectionActions) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (validCount > 0) {
+                            CompactStatChip(
+                                label = stringResource(R.string.cheat_import_stat_valid, validCount),
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                        if (duplicateCount > 0) {
+                            CompactStatChip(
+                                label = stringResource(R.string.cheat_import_stat_dups, duplicateCount),
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                        }
+                        if (issuesCount > 0) {
+                            CompactStatChip(
+                                label = stringResource(R.string.cheat_import_stat_issues, issuesCount),
+                                containerColor =
+                                    if (showIssues) {
+                                        MaterialTheme.colorScheme.errorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                contentColor =
+                                    if (showIssues) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                onClick =
+                                    if (validCount > 0 || duplicateCount > 0) {
+                                        { showIssues = !showIssues }
+                                    } else {
+                                        null
+                                    },
+                            )
+                        }
+                        if (inlineSelectionActions) {
+                            Spacer(modifier = Modifier.weight(1f))
+                            SelectionActionButtons(
+                                onSelectAll = onSelectAllFiltered,
+                                onClear = { selectedIndices = emptySet() },
+                                canClear = selectedIndices.isNotEmpty(),
+                            )
+                        }
+                    }
+                }
+
+                if (existingCheatsCount > 0) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            ModeSegment(
+                                selected = selectedMode == ImportMode.MERGE,
+                                label = stringResource(R.string.cheat_import_mode_merge),
+                                onClick = { selectedMode = ImportMode.MERGE },
+                                modifier = Modifier.weight(1f),
+                            )
+                            ModeSegment(
+                                selected = selectedMode == ImportMode.REPLACE,
+                                label = stringResource(R.string.cheat_import_mode_replace),
+                                onClick = { selectedMode = ImportMode.REPLACE },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                if (showSearchInput || (hasSelectable && !inlineSelectionActions)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (showSearchInput) {
+                            CompactSearchInput(
+                                value = filterQuery,
+                                onValueChange = { filterQuery = it },
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                        if (hasSelectable) {
+                            SelectionActionButtons(
+                                onSelectAll = onSelectAllFiltered,
+                                onClear = { selectedIndices = emptySet() },
+                                canClear = selectedIndices.isNotEmpty(),
+                            )
+                        }
+                    }
+                }
+
+                Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                if (displayedCandidates.isEmpty()) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.cheat_search_online_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .heightIn(max = 380.dp),
+                    ) {
+                        items(displayedCandidates, key = { it.first }) { (idx, candidate) ->
+                            val isSelectable =
+                                candidate.status == CandidateStatus.VALID ||
+                                    (selectedMode == ImportMode.REPLACE && candidate.status == CandidateStatus.DUPLICATE)
+                            CandidateRowItem(
+                                candidate = candidate,
+                                isSelectable = isSelectable,
+                                selected = isSelectable && idx in selectedIndices,
+                                onToggle = {
+                                    selectedIndices =
+                                        if (idx in selectedIndices) {
+                                            selectedIndices - idx
+                                        } else {
+                                            selectedIndices + idx
+                                        }
+                                },
+                            )
+                            Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    StatBadge(
-                        label = stringResource(R.string.cheat_import_stat_total, preview.totalEntries),
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatBadge(
-                        label = stringResource(R.string.cheat_import_stat_valid, preview.validEntries.size),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (preview.duplicateEntries.isNotEmpty()) {
-                        StatBadge(
-                            label = stringResource(R.string.cheat_import_stat_dups, preview.duplicateEntries.size),
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.weight(1f),
-                        )
+                    TextButton(onClick = onDismiss) {
+                        Text(text = stringResource(R.string.cancel))
                     }
-                    val issuesCount = preview.unsupportedEntries.size + preview.invalidEntries.size
-                    if (issuesCount > 0) {
-                        StatBadge(
-                            label = stringResource(R.string.cheat_import_stat_issues, issuesCount),
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                Text(
-                    text = stringResource(R.string.cheat_import_mode_header),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Column(
-                    modifier =
-                        Modifier
-                            .selectableGroup()
-                            .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    ModeRadioButton(
-                        selected = selectedMode == ImportMode.MERGE,
-                        title = stringResource(R.string.cheat_import_mode_merge),
-                        description = stringResource(R.string.cheat_import_mode_merge_desc),
-                        onClick = { selectedMode = ImportMode.MERGE },
-                    )
-                    ModeRadioButton(
-                        selected = selectedMode == ImportMode.REPLACE,
-                        title = stringResource(R.string.cheat_import_mode_replace),
-                        description = stringResource(R.string.cheat_import_mode_replace_desc),
-                        onClick = { selectedMode = ImportMode.REPLACE },
-                    )
-                }
-
-                Divider()
-
-                Text(
-                    text = stringResource(R.string.cheat_import_entries_preview_header),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-
-                LazyColumn(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(preview.candidates) { candidate ->
-                        CandidateItemView(candidate)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Button(
+                        onClick = {
+                            if (selectedMode == ImportMode.REPLACE && existingCheatsCount > 0) {
+                                showReplaceConfirmation = true
+                            } else {
+                                onConfirmImport(selectedMode, selectedIndices)
+                            }
+                        },
+                        enabled = toImportCount > 0,
+                    ) {
+                        Text(text = stringResource(R.string.cheat_import_action) + " ($toImportCount)")
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (selectedMode == ImportMode.REPLACE && existingCheatsCount > 0) {
-                        showReplaceConfirmation = true
-                    } else {
-                        onConfirmImport(selectedMode)
-                    }
-                },
-                enabled = toImportCount > 0,
-            ) {
-                Text(text = stringResource(R.string.cheat_import_action) + " ($toImportCount)")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.cancel))
-            }
-        },
-    )
+        }
+    }
 
     if (showReplaceConfirmation) {
         AlertDialog(
@@ -213,7 +390,7 @@ fun ChtImportPreviewDialog(
                 Button(
                     onClick = {
                         showReplaceConfirmation = false
-                        onConfirmImport(ImportMode.REPLACE)
+                        onConfirmImport(ImportMode.REPLACE, selectedIndices)
                     },
                 ) {
                     Text(text = stringResource(R.string.cheat_import_mode_replace))
@@ -229,96 +406,208 @@ fun ChtImportPreviewDialog(
 }
 
 @Composable
-private fun ModeRadioButton(
-    selected: Boolean,
-    title: String,
-    description: String,
-    onClick: () -> Unit,
+private fun CompactStatChip(
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: (() -> Unit)? = null,
 ) {
-    Row(
+    Surface(
         modifier =
-            Modifier
-                .fillMaxWidth()
-                .selectable(
-                    selected = selected,
-                    onClick = onClick,
-                    role = Role.RadioButton,
-                )
-                .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            if (onClick != null) {
+                Modifier.clickable(onClick = onClick)
+            } else {
+                Modifier
+            },
+        shape = RoundedCornerShape(6.dp),
+        color = containerColor,
     ) {
-        RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.width(8.dp))
-        Column {
-            Text(text = title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = contentColor,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
+
+@Composable
+private fun ModeSegment(
+    selected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.height(30.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
             Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color =
+                    if (selected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
             )
         }
     }
 }
 
 @Composable
-private fun StatBadge(
-    label: String,
-    containerColor: Color,
-    contentColor: Color,
-    modifier: Modifier = Modifier,
+private fun SelectionActionButtons(
+    onSelectAll: () -> Unit,
+    onClear: () -> Unit,
+    canClear: Boolean,
 ) {
-    Box(
-        modifier =
-            modifier
-                .background(containerColor, RoundedCornerShape(8.dp))
-                .padding(vertical = 4.dp, horizontal = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = contentColor,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        TextButton(
+            onClick = onSelectAll,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.height(30.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.cheat_import_select_all),
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+        TextButton(
+            onClick = onClear,
+            enabled = canClear,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.height(30.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.search_recent_clear),
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
     }
 }
 
 @Composable
-private fun CandidateItemView(candidate: ImportCandidate) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(6.dp),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            ),
+internal fun CompactSearchInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholderText: String = stringResource(R.string.title_search),
+    enabled: Boolean = true,
+) {
+    Surface(
+        modifier = modifier.height(36.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholderText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    enabled = enabled,
+                    singleLine = true,
+                    textStyle =
+                        MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (value.isNotEmpty() && enabled) {
+                IconButton(
+                    onClick = { onValueChange("") },
+                    modifier = Modifier.size(24.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.search_recent_clear),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CandidateRowItem(
+    candidate: ImportCandidate,
+    isSelectable: Boolean,
+    selected: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (isSelectable) {
+                        Modifier.clickable(onClick = onToggle)
+                    } else {
+                        Modifier
+                    },
+                ).padding(vertical = 6.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isSelectable) {
+            Checkbox(
+                checked = selected,
+                onCheckedChange = null,
+                modifier = Modifier.size(32.dp),
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = candidate.title,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f),
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                StatusChip(candidate.status)
+                if (candidate.status != CandidateStatus.VALID) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    StatusTag(candidate.status)
+                }
             }
             if (candidate.code.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = candidate.code.replace('\n', ' '),
                     fontFamily = FontFamily.Monospace,
@@ -329,8 +618,7 @@ private fun CandidateItemView(candidate: ImportCandidate) {
                 )
             }
             val reason = candidate.reason
-            if (reason != null) {
-                Spacer(modifier = Modifier.height(2.dp))
+            if (reason != null && candidate.status != CandidateStatus.VALID) {
                 Text(
                     text = reason,
                     style = MaterialTheme.typography.labelSmall,
@@ -339,8 +627,10 @@ private fun CandidateItemView(candidate: ImportCandidate) {
                             CandidateStatus.DUPLICATE -> MaterialTheme.colorScheme.tertiary
                             CandidateStatus.UNSUPPORTED -> MaterialTheme.colorScheme.onSurfaceVariant
                             CandidateStatus.INVALID -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            CandidateStatus.VALID -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -348,7 +638,7 @@ private fun CandidateItemView(candidate: ImportCandidate) {
 }
 
 @Composable
-private fun StatusChip(status: CandidateStatus) {
+private fun StatusTag(status: CandidateStatus) {
     val (label, containerColor, contentColor) =
         when (status) {
             CandidateStatus.VALID ->
@@ -377,17 +667,14 @@ private fun StatusChip(status: CandidateStatus) {
                 )
         }
 
-    Box(
+    Text(
+        text = label,
+        color = contentColor,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
         modifier =
             Modifier
                 .background(containerColor, RoundedCornerShape(4.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-    ) {
-        Text(
-            text = label,
-            color = contentColor,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-        )
-    }
+                .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
 }

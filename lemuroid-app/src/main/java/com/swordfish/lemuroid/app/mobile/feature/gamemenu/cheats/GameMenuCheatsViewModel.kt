@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.cheats.CheatValidator
@@ -16,10 +17,15 @@ import com.swordfish.lemuroid.lib.cheats.cht.ChtImportManager
 import com.swordfish.lemuroid.lib.cheats.cht.ImportMode
 import com.swordfish.lemuroid.lib.cheats.cht.ImportPreview
 import com.swordfish.lemuroid.lib.cheats.cht.ImportResult
+import com.swordfish.lemuroid.lib.cheats.cht.OnlineCheatEntry
+import com.swordfish.lemuroid.lib.cheats.cht.OnlineCheatRepository
 import com.swordfish.lemuroid.lib.library.db.dao.CheatDao
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -31,6 +37,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.InputStream
 import java.io.OutputStream
+
+data class OnlineCheatSearchState(
+    val isVisible: Boolean = false,
+    val query: String = "",
+    val isLoadingIndex: Boolean = false,
+    val isDownloading: Boolean = false,
+    val results: List<OnlineCheatEntry> = emptyList(),
+    val error: String? = null,
+)
 
 class GameMenuCheatsViewModel(
     private val context: Context,
@@ -63,6 +78,9 @@ class GameMenuCheatsViewModel(
 
     private val _importPreview = MutableStateFlow<ImportPreview?>(null)
     val importPreview: StateFlow<ImportPreview?> = _importPreview.asStateFlow()
+
+    private val _onlineSearchState = MutableStateFlow(OnlineCheatSearchState())
+    val onlineSearchState: StateFlow<OnlineCheatSearchState> = _onlineSearchState.asStateFlow()
 
     private val _importResult = MutableStateFlow<ImportResult?>(null)
     val importResult: StateFlow<ImportResult?> = _importResult.asStateFlow()
@@ -106,6 +124,123 @@ class GameMenuCheatsViewModel(
 
     private val importManager = ChtImportManager(cheatDao)
     private val exportManager = ChtExportManager()
+    private val onlineCheatRepository = OnlineCheatRepository(context.applicationContext)
+    private var onlineSystemFiles: List<String> = emptyList()
+    private var onlineSearchJob: Job? = null
+
+    fun openOnlineSearch() {
+        val initialQuery = ScreenScraperClient.cleanSearchTitle(game.customName ?: game.title)
+            .ifBlank { game.fileName.substringBeforeLast('.') }
+        val cached = onlineSystemFiles
+        if (cached.isNotEmpty()) {
+            _onlineSearchState.value = OnlineCheatSearchState(
+                isVisible = true,
+                query = initialQuery,
+                results = onlineCheatRepository.searchEntries(game.systemId, cached, initialQuery, game),
+            )
+            return
+        }
+        _onlineSearchState.value = OnlineCheatSearchState(
+            isVisible = true,
+            query = initialQuery,
+            isLoadingIndex = true,
+        )
+        loadOnlineIndex(forceRefresh = false)
+    }
+
+    fun refreshOnlineSearch() {
+        loadOnlineIndex(forceRefresh = true)
+    }
+
+    private fun loadOnlineIndex(forceRefresh: Boolean) {
+        onlineSearchJob?.cancel()
+        onlineSearchJob = viewModelScope.launch(Dispatchers.IO) {
+            _onlineSearchState.value = _onlineSearchState.value.copy(
+                isLoadingIndex = true,
+                error = null,
+            )
+            try {
+                val files = onlineCheatRepository.getSystemCheatFiles(
+                    systemId = game.systemId,
+                    game = game,
+                    forceRefresh = forceRefresh,
+                )
+                onlineSystemFiles = files
+                val query = _onlineSearchState.value.query
+                _onlineSearchState.value = _onlineSearchState.value.copy(
+                    isLoadingIndex = false,
+                    results = onlineCheatRepository.searchEntries(game.systemId, files, query, game),
+                    error = if (files.isEmpty()) {
+                        context.getString(R.string.cheat_search_online_no_database, game.systemId.uppercase())
+                    } else {
+                        null
+                    },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _onlineSearchState.value = _onlineSearchState.value.copy(
+                    isLoadingIndex = false,
+                    error = e.message ?: context.getString(R.string.cheat_search_online_error_load),
+                )
+            }
+        }
+    }
+
+    fun updateOnlineSearchQuery(query: String) {
+        val results = if (onlineSystemFiles.isNotEmpty()) {
+            onlineCheatRepository.searchEntries(game.systemId, onlineSystemFiles, query, game)
+        } else {
+            emptyList()
+        }
+        _onlineSearchState.value = _onlineSearchState.value.copy(
+            query = query,
+            results = results,
+        )
+    }
+
+    fun selectOnlineCheat(entry: OnlineCheatEntry) {
+        if (_onlineSearchState.value.isDownloading) return
+        onlineSearchJob?.cancel()
+        onlineSearchJob = viewModelScope.launch(Dispatchers.IO) {
+            _onlineSearchState.value = _onlineSearchState.value.copy(
+                isDownloading = true,
+                error = null,
+            )
+            try {
+                val content = onlineCheatRepository.downloadChtContent(entry)
+                val existing = cheatDao.getCheatsForGameSync(game.id)
+                val preview = importManager.generatePreview(
+                    content,
+                    entry.fileName,
+                    game,
+                    existing,
+                )
+                if (preview.candidates.isEmpty()) {
+                    _onlineSearchState.value = _onlineSearchState.value.copy(
+                        isDownloading = false,
+                        error = context.getString(R.string.cheat_search_online_no_entries, entry.displayTitle),
+                    )
+                } else {
+                    _onlineSearchState.value = OnlineCheatSearchState()
+                    _importPreview.value = preview
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _onlineSearchState.value = _onlineSearchState.value.copy(
+                    isDownloading = false,
+                    error = e.message ?: context.getString(R.string.cheat_search_online_error_download),
+                )
+            }
+        }
+    }
+
+    fun closeOnlineSearch() {
+        onlineSearchJob?.cancel()
+        onlineSearchJob = null
+        _onlineSearchState.value = OnlineCheatSearchState()
+    }
 
     fun loadChtContentForImport(
         content: String,
@@ -114,7 +249,7 @@ class GameMenuCheatsViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val existing = cheatDao.getCheatsForGameSync(game.id)
-                val preview = importManager.generatePreview(content.byteInputStream(Charsets.UTF_8), fileName, game, existing)
+                val preview = importManager.generatePreview(content, fileName, game, existing)
                 if (preview.candidates.isEmpty()) {
                     _errorMessage.value = "No cheat entries found in this file"
                 } else {
@@ -138,11 +273,14 @@ class GameMenuCheatsViewModel(
         }
     }
 
-    fun confirmImport(mode: ImportMode) {
+    fun confirmImport(
+        mode: ImportMode,
+        selectedCandidateIndices: Set<Int>? = null,
+    ) {
         val preview = _importPreview.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val result = importManager.executeImport(game, preview, mode)
+                val result = importManager.executeImport(game, preview, mode, selectedCandidateIndices)
                 _importResult.value = result
                 _importPreview.value = null
             } catch (e: Exception) {

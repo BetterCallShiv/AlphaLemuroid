@@ -488,6 +488,29 @@ class RetroAchievementsRepository(private val context: Context) {
             }
         }
 
+        if (!isArcade) {
+            val isZipFile =
+                game.fileUri.endsWith(".zip", ignoreCase = true) ||
+                    game.fileName.endsWith(".zip", ignoreCase = true) ||
+                    hasZipMagicHeader(uri)
+            if (!isZipFile) {
+                val (fdOpened, fdHash) =
+                    RetroAchievementsManager.generateHashFromUriWithStatus(
+                        context = context,
+                        consoleId = consoleId,
+                        uri = uri,
+                        fileName = game.fileName,
+                    )
+                if (!fdHash.isNullOrEmpty()) {
+                    Timber.d("RetroAchievements: Native hash generated via FD: $fdHash for console $consoleId")
+                    return listOf(fdHash)
+                }
+                if (fdOpened) {
+                    return emptyList()
+                }
+            }
+        }
+
         val result = mutableListOf<String>()
         try {
             context.contentResolver.openInputStream(uri)?.use { rawStream ->
@@ -497,11 +520,7 @@ class RetroAchievementsRepository(private val context: Context) {
                 if (headerLen > 0) {
                     pushback.unread(header, 0, headerLen)
                 }
-                val hasZipMagic = headerLen == 4 &&
-                    header[0] == 0x50.toByte() &&
-                    header[1] == 0x4B.toByte() &&
-                    header[2] == 0x03.toByte() &&
-                    header[3] == 0x04.toByte()
+                val hasZipMagic = isZipMagicBytes(header, headerLen)
 
                 val isZip = hasZipMagic ||
                     game.fileUri.endsWith(".zip", ignoreCase = true) ||
@@ -606,6 +625,29 @@ class RetroAchievementsRepository(private val context: Context) {
         }
 
         return result.distinct()
+    }
+
+    private fun isZipMagicBytes(
+        header: ByteArray,
+        length: Int,
+    ): Boolean {
+        return length == 4 &&
+            header[0] == 0x50.toByte() &&
+            header[1] == 0x4B.toByte() &&
+            header[2] == 0x03.toByte() &&
+            header[3] == 0x04.toByte()
+    }
+
+    private fun hasZipMagicHeader(uri: android.net.Uri): Boolean {
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val header = ByteArray(4)
+                val read = stream.read(header)
+                isZipMagicBytes(header, read)
+            } ?: false
+        } catch (t: Throwable) {
+            false
+        }
     }
 
     private fun hashTempRomFile(
