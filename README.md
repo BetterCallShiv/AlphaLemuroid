@@ -1,11 +1,13 @@
 # AlphaLemuroid 🚀
 
-[![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B-green.svg)](https://android.com)
-[![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Kotlin](https://img.shields.io/badge/Kotlin-1.9%2B-purple.svg)](https://kotlinlang.org)
-[![RetroAchievements](https://img.shields.io/badge/RetroAchievements-Supported-gold.svg)](https://retroachievements.org)
+[![Release](https://img.shields.io/github/v/release/BetterCallShiv/Lemuroid?label=Release&color=blue)](https://github.com/BetterCallShiv/Lemuroid/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/BetterCallShiv/Lemuroid/total?label=Downloads&color=brightgreen)](https://github.com/BetterCallShiv/Lemuroid/releases)
+[![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/Lemuroid?color=orange)](https://github.com/BetterCallShiv/Lemuroid/commits)
+[![Stars](https://img.shields.io/github/stars/BetterCallShiv/Lemuroid?style=social)](https://github.com/BetterCallShiv/Lemuroid/stargazers)
 
 **AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Advanced Controls Editor, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+
+[![Download APK](https://img.shields.io/badge/Download_APK-Latest_Release-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/Lemuroid/releases/latest)
 
 ---
 
@@ -238,6 +240,6 @@ Build the release APK:
 ## 🤝 Acknowledgements & Credits
 
 * **[Swordfish90](https://github.com/Swordfish90)** for the original [Lemuroid](https://github.com/Swordfish90/Lemuroid) and [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) projects.
-* **[RetroAchievements](https://retroachievements.org)** and the `rcheevos` team for their C library.
+* **[RetroAchievements](https://retroachievements.org)** for their amazing [rcheevos](https://github.com/RetroAchievements/rcheevos) library.
 * **[Libretro](https://www.libretro.com/)** and core maintainers for cross-platform emulation backends.
 * **[Hasheous](https://hasheous.org/)**, **[ScreenScraper](https://www.screenscraper.fr/)** and **[IGDB](https://www.igdb.com/)** for ROM identification, metadata and media assets.
