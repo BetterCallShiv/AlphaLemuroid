@@ -39,6 +39,16 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     suspend fun viewportAlignment() = stringPreference(R.string.pref_key_viewport_alignment, "center")
 
+    suspend fun appTheme() = stringPreference(R.string.pref_key_app_theme, "auto")
+
+    fun appThemeFlow(): Flow<String> =
+        sharedPreferences.getString(getString(R.string.pref_key_app_theme), "auto").asFlow()
+
+    suspend fun amoledBlack() = booleanPreference(R.string.pref_key_amoled_black, false)
+
+    fun amoledBlackFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_amoled_black), false).asFlow()
+
     suspend fun fastForwardSpeed(): Int =
         withContext(Dispatchers.IO) {
             val key = getString(R.string.pref_key_fast_forward_speed)

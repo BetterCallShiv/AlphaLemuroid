@@ -1,13 +1,20 @@
 package com.swordfish.lemuroid.app.mobile.shared.compose.ui
 
-import android.os.Build
+import android.content.SharedPreferences
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
+import com.swordfish.lemuroid.app.utils.settings.safeGetString
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 
 private val LightColorScheme =
     lightColorScheme(
@@ -42,51 +49,49 @@ private val LightColorScheme =
         scrim = md_theme_light_scrim,
     )
 
-private val DarkColorScheme =
-    darkColorScheme(
-        primary = md_theme_dark_primary,
-        onPrimary = md_theme_dark_onPrimary,
-        primaryContainer = md_theme_dark_primaryContainer,
-        onPrimaryContainer = md_theme_dark_onPrimaryContainer,
-        secondary = md_theme_dark_secondary,
-        onSecondary = md_theme_dark_onSecondary,
-        secondaryContainer = md_theme_dark_secondaryContainer,
-        onSecondaryContainer = md_theme_dark_onSecondaryContainer,
-        tertiary = md_theme_dark_tertiary,
-        onTertiary = md_theme_dark_onTertiary,
-        tertiaryContainer = md_theme_dark_tertiaryContainer,
-        onTertiaryContainer = md_theme_dark_onTertiaryContainer,
-        error = md_theme_dark_error,
-        errorContainer = md_theme_dark_errorContainer,
-        onError = md_theme_dark_onError,
-        onErrorContainer = md_theme_dark_onErrorContainer,
-        background = md_theme_dark_background,
-        onBackground = md_theme_dark_onBackground,
-        surface = md_theme_dark_surface,
-        onSurface = md_theme_dark_onSurface,
-        surfaceVariant = md_theme_dark_surfaceVariant,
-        onSurfaceVariant = md_theme_dark_onSurfaceVariant,
-        outline = md_theme_dark_outline,
-        inverseOnSurface = md_theme_dark_inverseOnSurface,
-        inverseSurface = md_theme_dark_inverseSurface,
-        inversePrimary = md_theme_dark_inversePrimary,
-        surfaceTint = md_theme_dark_surfaceTint,
-        outlineVariant = md_theme_dark_outlineVariant,
-        scrim = md_theme_dark_scrim,
-    )
-
 @Composable
 fun AppTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val context = LocalContext.current
+    val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
+    val themePrefKey = context.getString(R.string.pref_key_app_theme)
+    val amoledPrefKey = context.getString(R.string.pref_key_amoled_black)
+
+    var selectedThemeKey by remember(prefs, themePrefKey) {
+        mutableStateOf(prefs.safeGetString(themePrefKey, AppThemeOption.AUTO_KEY))
+    }
+    var amoledBlack by remember(prefs, amoledPrefKey) {
+        mutableStateOf(prefs.safeGetBoolean(amoledPrefKey, false))
+    }
+
+    DisposableEffect(prefs, themePrefKey, amoledPrefKey) {
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                if (changedKey == null || changedKey == themePrefKey) {
+                    selectedThemeKey = prefs.safeGetString(themePrefKey, AppThemeOption.AUTO_KEY)
+                }
+                if (changedKey == null || changedKey == amoledPrefKey) {
+                    amoledBlack = prefs.safeGetBoolean(amoledPrefKey, false)
+                }
+            }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
     val colors =
-        when {
-            dynamicColor && darkTheme -> dynamicDarkColorScheme(LocalContext.current)
-            dynamicColor && !darkTheme -> dynamicLightColorScheme(LocalContext.current)
-            darkTheme -> DarkColorScheme
-            else -> LightColorScheme
+        if (!darkTheme) {
+            if (AppThemeOption.supportsDynamicColor()) {
+                dynamicLightColorScheme(context)
+            } else {
+                LightColorScheme
+            }
+        } else {
+            AppThemeOption.resolve(selectedThemeKey)
+                .resolveColorScheme(context, amoledBlack = amoledBlack)
         }
 
     MaterialTheme(colorScheme = colors) {

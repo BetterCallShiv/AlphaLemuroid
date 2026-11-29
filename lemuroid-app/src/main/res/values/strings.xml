@@ -749,4 +749,18 @@
     <string name="about_credit_metadata_title">Metadata &amp; Artwork</string>
     <string name="about_credit_metadata_subtitle">ScreenScraper, IGDB &amp; Hasheous</string>
 
+    <string name="settings_category_appearance">Appearance</string>
+    <string name="settings_title_app_theme">Theme color</string>
+    <string name="settings_title_amoled_black">AMOLED Mode</string>
+    <string name="settings_description_amoled_black">Use pitch black background</string>
+    <string name="theme_dialog_title">Choose theme color</string>
+    <string name="theme_option_dynamic">System wallpaper</string>
+    <string name="theme_option_dynamic_subtitle">Matches your wallpaper colour</string>
+    <string name="theme_option_alpha_blue">Alpha Blue</string>
+    <string name="theme_option_classic_green">Classic Green</string>
+    <string name="theme_option_crimson">Crimson Red</string>
+    <string name="theme_option_amethyst">Amethyst Purple</string>
+    <string name="theme_option_amber_gold">Amber Gold</string>
+    <string name="theme_option_ocean_teal">Ocean Teal</string>
+
 </resources>

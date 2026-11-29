@@ -7,6 +7,7 @@ import androidx.work.ListenableWorker
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.google.android.material.color.DynamicColors
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.shared.startup.GameProcessInitializer
 import com.swordfish.lemuroid.app.shared.startup.MainProcessInitializer
@@ -35,7 +36,12 @@ class LemuroidApplication : DaggerApplication(), HasWorkerInjector, ImageLoaderF
 
         AppInitializer.getInstance(this).initializeComponent(initializeComponent)
 
-        DynamicColors.applyToActivitiesIfAvailable(this)
+        DynamicColors.applyToActivitiesIfAvailable(
+            this,
+            DynamicColors.Precondition { activity, _ ->
+                AppThemeOption.readSelectedOption(activity) == AppThemeOption.DYNAMIC
+            },
+        )
     }
 
     override fun attachBaseContext(base: Context) {

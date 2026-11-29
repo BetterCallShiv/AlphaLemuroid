@@ -1,10 +1,12 @@
 package com.swordfish.lemuroid.app.mobile.feature.settings.general
 
+import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -30,14 +35,17 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,8 +57,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -61,6 +73,7 @@ import coil.imageLoader
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
@@ -75,6 +88,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.intIndexPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.intPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.stringsSetPreferenceState
 import com.swordfish.lemuroid.app.utils.android.stringListResource
+import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
@@ -126,6 +140,7 @@ fun SettingsScreen(
             indexingInProgress = indexingInProgress,
             scanInProgress = scanInProgress,
         )
+        AppearanceSettings()
         GeneralSettings()
         ScraperSettings()
         RetroAchievementsSettings()
@@ -817,6 +832,189 @@ private fun ScraperSettings() {
                     Text(stringResource(R.string.cancel))
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun AppearanceSettings() {
+    val context = LocalContext.current
+    val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
+    val themePrefKey = stringResource(id = R.string.pref_key_app_theme)
+    val amoledState = booleanPreferenceState(R.string.pref_key_amoled_black, false)
+
+    var storedThemeKey by remember(prefs, themePrefKey) {
+        mutableStateOf(prefs.safeGetString(themePrefKey, AppThemeOption.AUTO_KEY))
+    }
+
+    DisposableEffect(prefs, themePrefKey) {
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                if (changedKey == null || changedKey == themePrefKey) {
+                    storedThemeKey = prefs.safeGetString(themePrefKey, AppThemeOption.AUTO_KEY)
+                }
+            }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
+    val selectedOption = remember(storedThemeKey) { AppThemeOption.resolve(storedThemeKey) }
+    val selectedScheme =
+        remember(selectedOption, amoledState.value) {
+            selectedOption.resolveColorScheme(context, amoledBlack = amoledState.value)
+        }
+    var showThemeDialog by remember { mutableStateOf(false) }
+
+    LemuroidCardSettingsGroup(
+        title = { Text(text = stringResource(id = R.string.settings_category_appearance)) },
+    ) {
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.settings_title_app_theme)) },
+            subtitle = { Text(text = stringResource(id = selectedOption.labelRes)) },
+            action = {
+                ThemePreviewSwatch(
+                    scheme = selectedScheme,
+                    modifier = Modifier.size(28.dp),
+                )
+            },
+            onClick = { showThemeDialog = true },
+        )
+        LemuroidSettingsSwitch(
+            state = amoledState,
+            title = { Text(text = stringResource(id = R.string.settings_title_amoled_black)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_amoled_black)) },
+        )
+    }
+
+    if (showThemeDialog) {
+        ThemePickerDialog(
+            selectedOption = selectedOption,
+            amoledBlack = amoledState.value,
+            onSelect = { option ->
+                storedThemeKey = option.key
+                prefs.edit().putString(themePrefKey, option.key).apply()
+            },
+            onDismiss = { showThemeDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun ThemePickerDialog(
+    selectedOption: AppThemeOption,
+    amoledBlack: Boolean,
+    onSelect: (AppThemeOption) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val options = remember { AppThemeOption.availableOptions() }
+    val scrollState = rememberScrollState()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(id = R.string.theme_dialog_title)) },
+        text = {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState)
+                        .selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                options.forEach { option ->
+                    val optionScheme =
+                        remember(option, amoledBlack) {
+                            option.resolveColorScheme(context, amoledBlack = amoledBlack)
+                        }
+                    val isSelected = option == selectedOption
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = { onSelect(option) },
+                                    role = Role.RadioButton,
+                                )
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ThemePreviewSwatch(
+                            scheme = optionScheme,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(id = option.labelRes),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            if (option == AppThemeOption.DYNAMIC) {
+                                Text(
+                                    text = stringResource(id = R.string.theme_option_dynamic_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = null,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(id = R.string.ok))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ThemePreviewSwatch(
+    scheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val diameter = size.minDimension
+        val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+        val arcSize = Size(diameter, diameter)
+
+        drawArc(
+            color = scheme.primary,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = true,
+            topLeft = topLeft,
+            size = arcSize,
+        )
+        drawArc(
+            color = scheme.primaryContainer,
+            startAngle = 90f,
+            sweepAngle = 90f,
+            useCenter = true,
+            topLeft = topLeft,
+            size = arcSize,
+        )
+        drawArc(
+            color = scheme.surfaceContainerHigh,
+            startAngle = 0f,
+            sweepAngle = 90f,
+            useCenter = true,
+            topLeft = topLeft,
+            size = arcSize,
+        )
+        drawCircle(
+            color = scheme.outline.copy(alpha = 0.7f),
+            radius = diameter / 2f,
+            style = Stroke(width = 1.5.dp.toPx()),
         )
     }
 }

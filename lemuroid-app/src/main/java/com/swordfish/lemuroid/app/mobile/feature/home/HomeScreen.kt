@@ -12,6 +12,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -76,6 +78,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -425,7 +428,7 @@ private fun HomeScreenContent(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ContinuePlayingHeroCard(
     game: Game,
@@ -435,6 +438,10 @@ private fun ContinuePlayingHeroCard(
     onLongClick: () -> Unit,
 ) {
     val context = LocalContext.current
+    val isCompactWidth = LocalConfiguration.current.screenWidthDp < 380
+    val heroPadding = if (isCompactWidth) 12.dp else 14.dp
+    val coverWidth = if (isCompactWidth) 96.dp else 112.dp
+    val buttonGap = if (isCompactWidth) 6.dp else 8.dp
     val fallbackDrawable = remember(game) { CoverUtils.getFallbackDrawable(game) }
     val fallbackPainter = rememberDrawablePainter(drawable = fallbackDrawable)
     val coverUrl = game.displayCoverUrl()
@@ -497,9 +504,9 @@ private fun ContinuePlayingHeroCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
-                    .padding(14.dp),
+                    .padding(heroPadding),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(heroPadding),
             ) {
                 AsyncImage(
                     model = ImageRequest.Builder(context)
@@ -511,7 +518,7 @@ private fun ContinuePlayingHeroCard(
                     fallback = fallbackPainter,
                     error = fallbackPainter,
                     modifier = Modifier
-                        .width(112.dp)
+                        .width(coverWidth)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(10.dp)),
                 )
@@ -594,13 +601,16 @@ private fun ContinuePlayingHeroCard(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(buttonGap),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Button(
                             onClick = onPlay,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            contentPadding = PaddingValues(
+                                horizontal = if (isCompactWidth) 11.dp else 14.dp,
+                                vertical = 0.dp,
+                            ),
                             modifier = Modifier.height(36.dp),
                         ) {
                             Icon(
@@ -612,12 +622,18 @@ private fun ContinuePlayingHeroCard(
                             Text(
                                 text = stringResource(R.string.game_context_menu_resume),
                                 style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
 
                         FilledTonalButton(
                             onClick = onClick,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            contentPadding = PaddingValues(
+                                horizontal = if (isCompactWidth) 10.dp else 12.dp,
+                                vertical = 0.dp,
+                            ),
                             modifier = Modifier.height(36.dp),
                         ) {
                             Icon(
@@ -629,6 +645,9 @@ private fun ContinuePlayingHeroCard(
                             Text(
                                 text = stringResource(R.string.home_continue_details),
                                 style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

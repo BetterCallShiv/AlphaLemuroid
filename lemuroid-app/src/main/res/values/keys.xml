@@ -88,4 +88,6 @@
     <string translatable="false" name="pref_key_recent_searches">pref_key_recent_searches</string>
     <string translatable="false" name="pref_key_hud_editor_show_grid">hud_editor_show_grid</string>
     <string translatable="false" name="pref_key_hud_editor_snap_to_grid">hud_editor_snap_to_grid</string>
+    <string translatable="false" name="pref_key_app_theme">app_theme</string>
+    <string translatable="false" name="pref_key_amoled_black">amoled_black</string>
 </resources>
