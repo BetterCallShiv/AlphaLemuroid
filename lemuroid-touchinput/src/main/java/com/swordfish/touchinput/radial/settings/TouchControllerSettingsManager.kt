@@ -46,6 +46,9 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val marginX: Float = DEFAULT_MARGIN_X,
         val marginY: Float = DEFAULT_MARGIN_Y,
         val customHudEnabled: Boolean = false,
+        val ungroupDpad: Boolean = false,
+        val ungroupFaceButtons: Boolean = false,
+        val ungroupSecondaryDpad: Boolean = false,
         val customViewport: HudViewportRect? = null,
         val controlOverrides: Map<String, HudControlOverride> = emptyMap(),
     )

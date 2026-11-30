@@ -179,4 +179,14 @@ object ComposeTouchLayouts {
     const val MOTION_SOURCE_RIGHT_STICK = 2
     const val MOTION_SOURCE_DPAD_AND_LEFT_STICK = 3
     const val MOTION_SOURCE_RIGHT_DPAD = 4
+
+    const val VIRTUAL_KEY_ARCADE_DPAD_UP = -1001
+    const val VIRTUAL_KEY_ARCADE_DPAD_DOWN = -1002
+    const val VIRTUAL_KEY_ARCADE_DPAD_LEFT = -1003
+    const val VIRTUAL_KEY_ARCADE_DPAD_RIGHT = -1004
+
+    const val VIRTUAL_KEY_RIGHT_DPAD_UP = -1011
+    const val VIRTUAL_KEY_RIGHT_DPAD_DOWN = -1012
+    const val VIRTUAL_KEY_RIGHT_DPAD_LEFT = -1013
+    const val VIRTUAL_KEY_RIGHT_DPAD_RIGHT = -1014
 }

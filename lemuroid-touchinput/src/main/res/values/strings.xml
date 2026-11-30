@@ -21,4 +21,12 @@
     <string name="touch_hud_editor_reset_confirm_message">This will restore all buttons and game screen position for this console and orientation back to default.</string>
     <string name="touch_hud_editor_save">Save</string>
     <string name="touch_hud_editor_cancel">Cancel</string>
+    <string name="touch_hud_editor_split_dpad">Split D-Pad</string>
+    <string name="touch_hud_editor_group_dpad">Group D-Pad</string>
+    <string name="touch_hud_editor_split_buttons">Split Buttons</string>
+    <string name="touch_hud_editor_group_buttons">Group Buttons</string>
+    <string name="touch_hud_editor_split_cpad">Split C-Buttons</string>
+    <string name="touch_hud_editor_group_cpad">Group C-Buttons</string>
+    <string name="touch_hud_editor_split_right_dpad">Split Right D-Pad</string>
+    <string name="touch_hud_editor_group_right_dpad">Group Right D-Pad</string>
 </resources>

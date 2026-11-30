@@ -29,11 +29,9 @@ import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.withContext
 import retrofit2.Retrofit
 import timber.log.Timber
 import java.io.File
@@ -66,7 +64,11 @@ class CoreUpdaterImpl(
         context: Context,
         coreID: CoreID,
     ) {
-        findBundledLibrary(context, coreID) ?: downloadCoreFromGithub(coreID)
+        CoreUpdater.findBundledLibrary(context, coreID) ?: if (coreID.buildbotZipName != null) {
+            CoreUpdater.downloadCoreFromBuildbot(api, directoriesManager, coreID, CORES_VERSION)
+        } else {
+            downloadCoreFromGithub(coreID)
+        }
     }
 
     private suspend fun retrieveAssets(
@@ -126,16 +128,6 @@ class CoreUpdaterImpl(
 
         response.body()?.writeToFile(destFile)
     }
-
-    private suspend fun findBundledLibrary(
-        context: Context,
-        coreID: CoreID,
-    ): File? =
-        withContext(Dispatchers.IO) {
-            File(context.applicationInfo.nativeLibraryDir)
-                .walkBottomUp()
-                .firstOrNull { it.name == coreID.libretroFileName }
-        }
 
     private fun deleteOutdatedCores(
         mainCoresDirectory: File,

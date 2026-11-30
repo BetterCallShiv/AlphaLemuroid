@@ -36,13 +36,25 @@ class CoreUpdaterImpl(
         context: Context,
         coreIDs: List<CoreID>,
     ) {
-        val installManager = SplitInstallManagerFactory.create(context)
-        val installSession = installCores(installManager, coreIDs, context)
+        val (buildbotCores, playCores) = coreIDs.partition { it.buildbotZipName != null }
 
-        try {
-            cancelPendingInstalls(installManager, installSession)
-        } catch (e: Throwable) {
-            log("Error while canceling pending installs: ${e.message}")
+        buildbotCores.forEach { coreID ->
+            if (CoreUpdater.findBundledLibrary(context, coreID) == null) {
+                CoreUpdater.downloadCoreFromBuildbot(api, directoriesManager, coreID)
+            }
+        }
+
+        if (playCores.isNotEmpty()) {
+            val installManager = SplitInstallManagerFactory.create(context)
+            val installSession = installCores(installManager, playCores, context)
+
+            try {
+                cancelPendingInstalls(installManager, installSession)
+            } catch (e: Throwable) {
+                log("Error while canceling pending installs: ${e.message}")
+            }
+        } else {
+            installAssets(context, coreIDs)
         }
 
         log("downloadCores has terminated")

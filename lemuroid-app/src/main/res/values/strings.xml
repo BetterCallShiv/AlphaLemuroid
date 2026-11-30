@@ -433,7 +433,7 @@
     <string name="game_details_best_by_staff">Best By Staff</string>
     <string name="game_details_manual">Manual</string>
     <string name="game_details_manual_choose_language">Choose language</string>
-    <string name="game_details_manual_loading">Downloading manual…</string>
+    <string name="game_details_manual_loading">Downloading…</string>
     <string name="game_details_manual_error">Unable to open manual. Check your connection and try again.</string>
     <string name="game_details_manual_page_counter">Page %1$d / %2$d</string>
     <string name="content_desc_boxart_front">Front box art</string>
@@ -613,6 +613,9 @@
     <string name="ra_game_details_locked">Locked</string>
     <string name="ra_game_details_checking">Checking achievements…</string>
     <string name="ra_game_details_no_achievements">No achievements found for this game</string>
+    <string name="ra_game_details_unsupported_title">Unsupported ROM Version</string>
+    <string name="ra_game_details_unsupported_desc">This ROM version isn\'t linked to the RetroAchievements set for %1$s. Try another region or revision dump.</string>
+    <string name="ra_game_details_supported_hashes">Supported Hashes</string>
     <string name="ra_game_details_filter_all">All (%1$d)</string>
     <string name="ra_game_details_filter_unlocked">Unlocked (%1$d)</string>
     <string name="ra_game_details_filter_locked">Locked (%1$d)</string>

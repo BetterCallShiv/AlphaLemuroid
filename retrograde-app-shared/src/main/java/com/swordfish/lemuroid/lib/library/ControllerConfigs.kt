@@ -389,4 +389,45 @@ object ControllerConfigs {
                     TILT_CONFIGURATION_L_R,
                 ),
         )
+
+    val VB =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.VB,
+            mergeDPADAndLeftStickEvents = true,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                    TILT_CONFIGURATION_L_R,
+                ),
+        )
+
+    val POKEMINI =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.POKEMINI,
+            mergeDPADAndLeftStickEvents = true,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                ),
+        )
+
+    val VECTREX =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.VECTREX,
+            mergeDPADAndLeftStickEvents = true,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                    TILT_CONFIGURATION_ANALOG_LEFT,
+                ),
+        )
 }

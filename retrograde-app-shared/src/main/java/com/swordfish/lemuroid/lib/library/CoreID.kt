@@ -10,6 +10,7 @@ enum class CoreID(
     val coreName: String,
     val coreDisplayName: String,
     val libretroFileName: String,
+    val buildbotZipName: String? = null,
 ) {
     STELLA(
         "stella",
@@ -110,6 +111,42 @@ enum class CoreID(
         "dosbox_pure",
         "DosBox Pure",
         "libdosbox_pure_libretro_android.so",
+    ),
+    PICODRIVE(
+        "picodrive",
+        "PicoDrive",
+        "libpicodrive_libretro_android.so",
+        "picodrive_libretro_android.so.zip",
+    ),
+    GEARSYSTEM(
+        "gearsystem",
+        "Gearsystem",
+        "libgearsystem_libretro_android.so",
+        "gearsystem_libretro_android.so.zip",
+    ),
+    MEDNAFEN_SUPERGRAFX(
+        "mednafen_supergrafx",
+        "Beetle SuperGrafx",
+        "libmednafen_supergrafx_libretro_android.so",
+        "mednafen_supergrafx_libretro_android.so.zip",
+    ),
+    MEDNAFEN_VB(
+        "mednafen_vb",
+        "Beetle VB",
+        "libmednafen_vb_libretro_android.so",
+        "mednafen_vb_libretro_android.so.zip",
+    ),
+    POKEMINI(
+        "pokemini",
+        "PokeMini",
+        "libpokemini_libretro_android.so",
+        "pokemini_libretro_android.so.zip",
+    ),
+    VECX(
+        "vecx",
+        "vecx",
+        "libvecx_libretro_android.so",
+        "vecx_libretro_android.so.zip",
     ),
     ;
 

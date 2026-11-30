@@ -23,7 +23,7 @@ object deps {
         const val serialization   = "1.2.2"
         const val fragment        = "1.5.1"
         const val activity        = "1.7.2"
-        const val libretrodroid   = "6e16327588"
+        const val libretrodroid   = "f3be7dd28b"
         const val composeBom      = "2024.02.02"
         const val kotlinExtension = "1.4.6"
         const val padkit          = "1.0.0-beta1"
@@ -167,7 +167,6 @@ object deps {
         const val collectionsImmutable     = "org.jetbrains.kotlinx:kotlinx-collections-immutable:0.3.8"
         const val padkit                   = "io.github.swordfish90:padkit:${versions.padkit}"
         const val libretrodroid            = "com.github.BetterCallShiv:LibretroDroid:${versions.libretrodroid}"
-//        const val libretrodroid            = "com.swordfish:libretrodroid:unspecified"
     }
 
     object plugins {

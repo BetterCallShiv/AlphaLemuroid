@@ -26,4 +26,10 @@ enum class SystemID(val dbname: String) {
     WSC("wsc"),
     DOS("dos"),
     NINTENDO_3DS("3ds"),
+    SEGA_32X("32x"),
+    SG1000("sg1000"),
+    SUPERGRAFX("sgx"),
+    VB("vb"),
+    POKEMINI("pokemini"),
+    VECTREX("vectrex"),
 }

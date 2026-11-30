@@ -31,7 +31,7 @@ object DocumentFileParser {
         "gb", "gbc", "gba", "nes", "sfc", "smc", "gen", "smd", "md",
         "sms", "gg", "n64", "z64", "v64", "nds", "a26", "a78", "lnx",
         "pce", "ngp", "ngc", "ws", "wsc", "dosz", "3ds", "iso", "cso",
-        "chd", "pbp"
+        "chd", "pbp", "32x", "sg", "sgx", "vb", "vboy", "min", "vec"
     )
 
     fun parseDocumentFile(

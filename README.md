@@ -194,7 +194,9 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip` | [desmume](https://docs.libretro.com/library/desmume/) / [melonDS](https://docs.libretro.com/library/melonds/) |
 | **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.zip` | [citra](https://docs.libretro.com/library/citra/) |
 | **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
+| **Sega 32X** | `32x` | `.32x`, `.bin`, `.md`, `.zip` | [picodrive](https://docs.libretro.com/library/picodrive/) |
 | **Sega Master System (SMS)** | `sms` | `.sms`, `.zip` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
+| **Sega SG-1000** | `sg1000` | `.sg`, `.bin`, `.rom`, `.zip` | [gearsystem](https://docs.libretro.com/library/gearsystem/) |
 | **Sega Game Gear (GG)** | `gg` | `.gg`, `.zip` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
 | **Sega CD (SCD)** | `scd` | `.cue`, `.iso`, `.chd` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
 | **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) |
@@ -205,8 +207,12 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Atari 7800** | `atari7800` | `.a78`, `.bin`, `.zip` | [prosystem](https://docs.libretro.com/library/prosystem/) |
 | **Atari Lynx** | `lynx` | `.lnx`, `.zip` | [handy](https://docs.libretro.com/library/handy/) |
 | **PC Engine / TurboGrafx-16** | `pce` | `.pce`, `.bin`, `.zip` | [beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/) |
+| **PC Engine SuperGrafx** | `sgx` | `.sgx`, `.pce`, `.zip` | [beetle_supergrafx](https://docs.libretro.com/library/beetle_supergrafx/) |
 | **Neo Geo Pocket / Color** | `ngp` / `ngc` | `.ngp`, `.ngc`, `.zip` | [mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/) |
 | **WonderSwan / Color** | `ws` / `wsc` | `.ws`, `.wsc`, `.zip` | [beetle_cygne](https://docs.libretro.com/library/beetle_cygne/) |
+| **Virtual Boy** | `vb` | `.vb`, `.vboy`, `.bin`, `.zip` | [beetle_vb](https://docs.libretro.com/library/beetle_vb/) |
+| **Pokémon mini** | `pokemini` | `.min`, `.zip` | [pokemini](https://docs.libretro.com/library/pokemini/) |
+| **Vectrex** | `vectrex` | `.vec`, `.bin`, `.zip` | [vecx](https://docs.libretro.com/library/vecx/) |
 | **MS-DOS** | `dos` | `.dosz` | [dosbox_pure](https://docs.libretro.com/library/dosbox_pure/) |
 
 ---

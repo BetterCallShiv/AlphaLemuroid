@@ -30,6 +30,12 @@ object IgdbPlatformMapper {
             SystemID.WSC -> 123
             SystemID.DOS -> 13
             SystemID.NINTENDO_3DS -> 37
+            SystemID.SEGA_32X -> 30
+            SystemID.SG1000 -> 84
+            SystemID.SUPERGRAFX -> 128
+            SystemID.VB -> 87
+            SystemID.POKEMINI -> 166
+            SystemID.VECTREX -> 70
         }
     }
 

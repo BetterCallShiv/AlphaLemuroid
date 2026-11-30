@@ -16,6 +16,7 @@ import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LE
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RIGHT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
+import com.swordfish.touchinput.radial.layouts.shared.VirtualDirectionPadTracker
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import gg.padkit.inputevents.InputEvent
@@ -50,6 +51,7 @@ class GameViewModelTouchControls(
     private val showEditControls = MutableStateFlow(false)
     private val showAdvancedHudEditor = MutableStateFlow(false)
     private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
+    private val virtualDirectionTracker = VirtualDirectionPadTracker()
 
     private var loadingMenuJob: Job? = null
 
@@ -209,11 +211,31 @@ class GameViewModelTouchControls(
     fun showAdvancedHudEditor(show: Boolean) {
         if (show) {
             showEditControls.value = false
+            resetVirtualDirections()
         }
         showAdvancedHudEditor.value = show
     }
 
+    override fun onPause(owner: LifecycleOwner) {
+        resetVirtualDirections()
+    }
+
+    private fun resetVirtualDirections() {
+        virtualDirectionTracker.resetAll().forEach { update ->
+            handleVirtualInputDirection(update.motionSource, update.xAxis, update.yAxis)
+        }
+    }
+
     private fun handleVirtualInputButton(event: InputEvent.Button) {
+        val directionUpdate = virtualDirectionTracker.onKeyEvent(event.id, event.pressed)
+        if (directionUpdate != null) {
+            handleVirtualInputDirection(
+                directionUpdate.motionSource,
+                directionUpdate.xAxis,
+                directionUpdate.yAxis,
+            )
+            return
+        }
         val action = if (event.pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
         retroGameView.retroGameView?.sendKeyEvent(action, event.id)
     }

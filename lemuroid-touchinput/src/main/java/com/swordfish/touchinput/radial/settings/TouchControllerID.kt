@@ -45,10 +45,17 @@ import com.swordfish.touchinput.radial.layouts.PSXDualShockLeft
 import com.swordfish.touchinput.radial.layouts.PSXDualShockRight
 import com.swordfish.touchinput.radial.layouts.PSXLeft
 import com.swordfish.touchinput.radial.layouts.PSXRight
+import com.swordfish.touchinput.radial.layouts.PokeminiCenter
+import com.swordfish.touchinput.radial.layouts.PokeminiLeft
+import com.swordfish.touchinput.radial.layouts.PokeminiRight
 import com.swordfish.touchinput.radial.layouts.SMSLeft
 import com.swordfish.touchinput.radial.layouts.SMSRight
 import com.swordfish.touchinput.radial.layouts.SNESLeft
 import com.swordfish.touchinput.radial.layouts.SNESRight
+import com.swordfish.touchinput.radial.layouts.VBLeft
+import com.swordfish.touchinput.radial.layouts.VBRight
+import com.swordfish.touchinput.radial.layouts.VectrexLeft
+import com.swordfish.touchinput.radial.layouts.VectrexRight
 import com.swordfish.touchinput.radial.layouts.WSLandscapeLeft
 import com.swordfish.touchinput.radial.layouts.WSLandscapeRight
 import com.swordfish.touchinput.radial.layouts.WSPortraitLeft
@@ -81,6 +88,9 @@ enum class TouchControllerID {
     WS_LANDSCAPE,
     WS_PORTRAIT,
     NINTENDO_3DS,
+    VB,
+    POKEMINI,
+    VECTREX,
     ;
 
     class Config(
@@ -250,6 +260,25 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> Nintendo3DSLeft(modifier, settings) },
                         { modifier, settings -> Nintendo3DSRight(modifier, settings) },
+                    )
+
+                VB ->
+                    Config(
+                        { modifier, settings -> VBLeft(modifier, settings) },
+                        { modifier, settings -> VBRight(modifier, settings) },
+                    )
+
+                POKEMINI ->
+                    Config(
+                        { modifier, settings -> PokeminiLeft(modifier, settings) },
+                        { modifier, settings -> PokeminiRight(modifier, settings) },
+                        { modifier, settings -> PokeminiCenter(modifier, settings) },
+                    )
+
+                VECTREX ->
+                    Config(
+                        { modifier, settings -> VectrexLeft(modifier, settings) },
+                        { modifier, settings -> VectrexRight(modifier, settings) },
                     )
             }
         }

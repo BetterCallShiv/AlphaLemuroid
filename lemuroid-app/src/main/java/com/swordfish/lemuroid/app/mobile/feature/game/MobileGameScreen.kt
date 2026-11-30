@@ -383,6 +383,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             draft = activeDraft,
                             baseline = activeBaseline,
                             initialSettings = editorInitialSettings ?: touchControllerSettings ?: activeBaseline,
+                            controllerId = activeControllerConfig.touchControllerID,
                         )
                     viewModel.updateTouchControllerSettings(finalized)
                     editorDraft = null

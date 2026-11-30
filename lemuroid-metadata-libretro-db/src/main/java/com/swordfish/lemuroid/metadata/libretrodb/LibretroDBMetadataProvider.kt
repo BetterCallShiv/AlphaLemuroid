@@ -16,6 +16,17 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
     GameMetadataProvider {
     companion object {
         private val THUMB_REPLACE = Regex("[&*/:`<>?\\\\|]")
+
+        private val SYSTEM_FOLDER_ALIASES =
+            mapOf(
+                "pce" to listOf("pce", "pcengine", "pc-engine", "pc engine", "turbografx", "tg16"),
+                "32x" to listOf("32x", "sega32x", "sega 32x", "sega-32x"),
+                "sg1000" to listOf("sg1000", "sg-1000", "sg 1000"),
+                "sgx" to listOf("sgx", "supergrafx", "super grafx"),
+                "vb" to listOf("vb", "virtualboy", "virtual boy", "virtual-boy", "vboy"),
+                "pokemini" to listOf("pokemini", "pokemon mini", "pokemonmini", "pokemon-mini", "poke mini"),
+                "vectrex" to listOf("vectrex", "vecx"),
+            )
     }
 
     private val sortedSystemIds: List<String> by lazy {
@@ -35,9 +46,9 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                     ?: findBySerial(storageFile, db)
                     ?: findByFilename(db, storageFile)
                     ?: findByPathAndFilename(db, storageFile)
-                    ?: findByUniqueExtension(storageFile)
                     ?: findByKnownSystem(storageFile)
                     ?: findByPathAndSupportedExtension(storageFile)
+                    ?: findByUniqueExtension(storageFile)
             }.getOrElse {
                 Timber.e("Error in retrieving $storageFile metadata: $it... Skipping.")
                 null
@@ -101,7 +112,18 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         parent: String?,
         dbname: String,
     ): Boolean {
-        return parent?.toLowerCase(Locale.getDefault())?.contains(dbname) == true
+        val normalized = parent?.toLowerCase(Locale.getDefault()) ?: return false
+        val aliases = SYSTEM_FOLDER_ALIASES[dbname]
+        if (aliases != null) {
+            val segments = normalized.split('/', '\\', ':').filter { it.isNotBlank() }
+            val parentSegments = if (segments.size > 1) segments.dropLast(1) else segments
+            return parentSegments.any { segment ->
+                aliases.any { alias ->
+                    if (alias.length <= 3) segment == alias else segment.contains(alias)
+                }
+            }
+        }
+        return normalized.contains(dbname)
     }
 
     private suspend fun findByCRC(

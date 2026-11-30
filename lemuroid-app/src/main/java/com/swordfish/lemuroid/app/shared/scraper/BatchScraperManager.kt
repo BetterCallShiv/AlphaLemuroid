@@ -305,6 +305,12 @@ class BatchScraperManager(
                     MetaSystemID.ATARI2600 -> "[A2600]"
                     MetaSystemID.ATARI7800 -> "[A7800]"
                     MetaSystemID.PC_ENGINE -> "[PCE]"
+                    MetaSystemID.SEGA32X -> "[32X]"
+                    MetaSystemID.SG1000 -> "[SG-1000]"
+                    MetaSystemID.SUPERGRAFX -> "[SGX]"
+                    MetaSystemID.VB -> "[VB]"
+                    MetaSystemID.POKEMINI -> "[PM]"
+                    MetaSystemID.VECTREX -> "[VECTREX]"
                     else -> "[${meta.name}]"
                 }
 

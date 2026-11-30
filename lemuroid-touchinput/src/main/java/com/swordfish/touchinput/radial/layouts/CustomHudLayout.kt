@@ -78,7 +78,13 @@ fun PadKitScope.CustomHudOverlay(
     showHiddenInEditor: Boolean = true,
 ) {
     val specs =
-        remember(controllerId, settings.rotation) {
+        remember(
+            controllerId,
+            settings.rotation,
+            settings.ungroupDpad,
+            settings.ungroupFaceButtons,
+            settings.ungroupSecondaryDpad,
+        ) {
             getHudControlSpecs(controllerId, settings)
         }
     val density = LocalDensity.current
