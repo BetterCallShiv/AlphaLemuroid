@@ -24,6 +24,7 @@ import com.swordfish.lemuroid.common.kotlin.zipOnKeys
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.libretrodroid.Controller
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LEFT
@@ -60,9 +61,17 @@ class GameViewModelInput(
 ) : DefaultLifecycleObserver {
     private data class SingleAxisEvent(val axis: Int, val action: Int, val keyCode: Int, val port: Int)
 
+    private data class MotionEventSnapshot(
+        val device: InputDevice?,
+        val source: Int,
+        val axisValues: Map<Int, Float>,
+    ) {
+        fun getAxisValue(axis: Int): Float = axisValues[axis] ?: 0f
+    }
+
     private val controllerConfigsState = MutableStateFlow<Map<Int, ControllerConfig>>(mapOf())
-    private val keyEventsFlow: MutableSharedFlow<KeyEvent?> = MutableSharedFlow()
-    private val motionEventsFlow: MutableSharedFlow<MotionEvent> = MutableSharedFlow()
+    private val keyEventsFlow: MutableSharedFlow<KeyEvent> = MutableSharedFlow(extraBufferCapacity = 64)
+    private val motionEventsFlow: MutableSharedFlow<MotionEventSnapshot> = MutableSharedFlow(extraBufferCapacity = 64)
 
     fun getAllTiltConfigurations(): List<TiltConfiguration> {
         return controllerConfigsState.value[0]
@@ -75,23 +84,21 @@ class GameViewModelInput(
     }
 
     private fun sendStickMotions(
-        event: MotionEvent,
+        event: MotionEventSnapshot,
         port: Int,
     ) {
         if (port < 0) return
-        when (event.source) {
-            InputDevice.SOURCE_JOYSTICK -> {
-                if (controllerConfigsState.value[port]?.mergeDPADAndLeftStickEvents == true) {
-                    sendMergedMotionEvents(event, port)
-                } else {
-                    sendSeparateMotionEvents(event, port)
-                }
+        if ((event.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
+            if (controllerConfigsState.value[port]?.mergeDPADAndLeftStickEvents == true) {
+                sendMergedMotionEvents(event, port)
+            } else {
+                sendSeparateMotionEvents(event, port)
             }
         }
     }
 
     private fun sendMergedMotionEvents(
-        event: MotionEvent,
+        event: MotionEventSnapshot,
         port: Int,
     ) {
         val events =
@@ -116,7 +123,7 @@ class GameViewModelInput(
     }
 
     private fun sendStickMotion(
-        event: MotionEvent,
+        event: MotionEventSnapshot,
         source: Int,
         xAxis: Int,
         yAxis: Int,
@@ -127,7 +134,7 @@ class GameViewModelInput(
     }
 
     private fun sendDPADMotion(
-        event: MotionEvent,
+        event: MotionEventSnapshot,
         source: Int,
         xAxis: Int,
         yAxis: Int,
@@ -142,7 +149,7 @@ class GameViewModelInput(
     }
 
     private fun sendSeparateMotionEvents(
-        event: MotionEvent,
+        event: MotionEventSnapshot,
         port: Int,
     ) {
         sendDPADMotion(
@@ -169,7 +176,7 @@ class GameViewModelInput(
     }
 
     private fun retrieveCoordinates(
-        event: MotionEvent,
+        event: MotionEventSnapshot,
         xAxis: Int,
         yAxis: Int,
     ): PointF {
@@ -181,33 +188,61 @@ class GameViewModelInput(
         event: KeyEvent,
     ): Boolean {
         if (InputKey(keyCode) in event.device.getInputClass().getInputKeys()) {
-            scope.launch {
-                keyEventsFlow.emit(event)
-            }
+            keyEventsFlow.tryEmit(KeyEvent(event))
             return true
         }
         return false
     }
 
     fun sendMotionEvent(event: MotionEvent): Boolean {
-        scope.launch {
-            motionEventsFlow.emit(event)
-        }
+        val snapshot = captureMotionSnapshot(event)
+        motionEventsFlow.tryEmit(snapshot)
         return true
+    }
+
+    private fun captureMotionSnapshot(event: MotionEvent): MotionEventSnapshot {
+        val trackedAxes =
+            buildSet {
+                add(MotionEvent.AXIS_HAT_X)
+                add(MotionEvent.AXIS_HAT_Y)
+                add(MotionEvent.AXIS_X)
+                add(MotionEvent.AXIS_Y)
+                add(MotionEvent.AXIS_Z)
+                add(MotionEvent.AXIS_RZ)
+                addAll(event.device.getInputClass().getAxesMap().keys)
+            }
+        val axisValues = trackedAxes.associateWith { axis -> event.getAxisValue(axis) }
+        return MotionEventSnapshot(
+            device = event.device,
+            source = event.source,
+            axisValues = axisValues,
+        )
     }
 
     fun getEnabledInputDevices(): Flow<List<InputDevice>> {
         return inputDeviceManager.getEnabledInputsObservable()
     }
 
-    private fun updateControllers(controllers: Map<Int, ControllerConfig>) {
+    private fun updateControllers(
+        controllers: Map<Int, ControllerConfig>,
+        connectedDeviceCount: Int,
+    ) {
         retroGameView.retroGameView
             ?.getControllers()?.toIndexedMap()
             ?.zipOnKeys(controllers, this::findControllerId)
             ?.filterNotNullValues()
             ?.forEach { (port, controllerId) ->
-                Timber.i("Controls setting $port to $controllerId")
-                retroGameView.retroGameView?.setControllerType(port, controllerId)
+                val resolvedControllerId =
+                    if ((system.id == SystemID.SATURN || system.id == SystemID.DREAMCAST) &&
+                        port > 0 &&
+                        connectedDeviceCount <= port
+                    ) {
+                        0
+                    } else {
+                        controllerId
+                    }
+                Timber.i("Controls setting $port to $resolvedControllerId")
+                retroGameView.retroGameView?.setControllerType(port, resolvedControllerId)
             }
     }
 
@@ -254,8 +289,12 @@ class GameViewModelInput(
 
     private suspend fun initializeControllerConfigsFlow() {
         retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
-        controllerConfigsState.safeCollect {
-            updateControllers(it)
+        combine(
+            controllerConfigsState,
+            getEnabledInputDevices().map { it.size }.distinctUntilChanged(),
+            ::Pair,
+        ).safeCollect { (controllers, connectedDeviceCount) ->
+            updateControllers(controllers, connectedDeviceCount)
         }
     }
 
@@ -317,7 +356,11 @@ class GameViewModelInput(
                         pressedKeys.remove(keyCode)
                     }
 
-                    shortcuts[device]?.forEach { shortcut ->
+                    val deviceShortcuts =
+                        shortcuts.entries
+                            .firstOrNull { it.key.id == device?.id }
+                            ?.value
+                    deviceShortcuts?.forEach { shortcut ->
                         if (shortcut.keys.isNotEmpty() && pressedKeys.containsAll(shortcut.keys)) {
                             when (shortcut.type) {
                                 GameShortcutType.MENU -> sideEffects.showMenu(tilt, this)
@@ -351,21 +394,23 @@ class GameViewModelInput(
             .map { (port, event) ->
                 val axes = event.device.getInputClass().getAxesMap().entries
 
-                axes.map { (axis, button) ->
-                    val action =
-                        if (event.getAxisValue(axis) > 0.5) {
-                            KeyEvent.ACTION_DOWN
-                        } else {
-                            KeyEvent.ACTION_UP
-                        }
-                    SingleAxisEvent(axis, action, button, port)
-                }.toSet()
+                port to
+                    axes.map { (axis, button) ->
+                        val action =
+                            if (event.getAxisValue(axis) > 0.5) {
+                                KeyEvent.ACTION_DOWN
+                            } else {
+                                KeyEvent.ACTION_UP
+                            }
+                        SingleAxisEvent(axis, action, button, port)
+                    }.toSet()
             }
-            .scan(emptySet<SingleAxisEvent>()) { prev, next ->
-                next.minus(prev).forEach {
+            .scan(emptyMap<Int, Set<SingleAxisEvent>>()) { prevByPort, (port, nextForPort) ->
+                val prevForPort = prevByPort[port].orEmpty()
+                nextForPort.minus(prevForPort).forEach {
                     retroGameView.retroGameView?.sendKeyEvent(it.action, it.keyCode, it.port)
                 }
-                next
+                prevByPort + (port to nextForPort)
             }
             .safeCollect { }
     }

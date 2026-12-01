@@ -58,6 +58,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
+import com.swordfish.lemuroid.lib.library.SaveStateSupportMode
 import com.swordfish.lemuroid.lib.patch.PatchManager
 import com.swordfish.lemuroid.lib.patch.PatchSource
 import com.swordfish.lemuroid.lib.patch.RomPatch
@@ -99,32 +100,56 @@ fun GameMenuHomeScreen(
         prefs.enabled && prefs.hardcore
     }
 
-    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-        if (gameMenuRequest.coreConfig.statesSupported) {
-            LemuroidSettingsMenuLink(
-                title = { Text(text = stringResource(id = R.string.game_menu_save)) },
-                icon = {
-                    Icon(
-                        painterResource(R.drawable.ic_menu_save),
-                        contentDescription = stringResource(id = R.string.game_menu_save),
-                    )
-                },
-                onClick = { navController.navigateToRoute(GameMenuRoute.SAVE) },
-            )
-
-            LemuroidSettingsMenuLink(
-                title = { Text(text = stringResource(id = R.string.game_menu_load)) },
-                subtitle = if (isHardcore) { { Text(text = stringResource(id = R.string.game_menu_disabled_in_hardcore)) } } else null,
-                enabled = !isHardcore,
-                icon = {
-                    Icon(
-                        painterResource(R.drawable.ic_menu_load),
-                        contentDescription = stringResource(id = R.string.game_menu_load),
-                    )
-                },
-                onClick = { if (!isHardcore) navController.navigateToRoute(GameMenuRoute.LOAD) },
-            )
+    val statesSupported = gameMenuRequest.statesSupported
+    val experimentalStates =
+        statesSupported &&
+            gameMenuRequest.coreConfig.saveStateSupportMode == SaveStateSupportMode.RUNTIME_PROBED
+    val unsupportedReasonId =
+        if (gameMenuRequest.coreConfig.saveStateSupportMode == SaveStateSupportMode.RUNTIME_PROBED) {
+            R.string.game_menu_states_unsupported_mame
+        } else {
+            R.string.game_menu_states_unsupported_core
         }
+    val saveSubtitleId =
+        when {
+            !statesSupported -> unsupportedReasonId
+            experimentalStates -> R.string.game_menu_states_experimental_mame
+            else -> null
+        }
+    val loadSubtitleId =
+        when {
+            !statesSupported -> unsupportedReasonId
+            isHardcore -> R.string.game_menu_disabled_in_hardcore
+            experimentalStates -> R.string.game_menu_states_experimental_mame
+            else -> null
+        }
+
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.game_menu_save)) },
+            subtitle = saveSubtitleId?.let { { Text(text = stringResource(id = it)) } },
+            enabled = statesSupported,
+            icon = {
+                Icon(
+                    painterResource(R.drawable.ic_menu_save),
+                    contentDescription = stringResource(id = R.string.game_menu_save),
+                )
+            },
+            onClick = { if (statesSupported) navController.navigateToRoute(GameMenuRoute.SAVE) },
+        )
+
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.game_menu_load)) },
+            subtitle = loadSubtitleId?.let { { Text(text = stringResource(id = it)) } },
+            enabled = statesSupported && !isHardcore,
+            icon = {
+                Icon(
+                    painterResource(R.drawable.ic_menu_load),
+                    contentDescription = stringResource(id = R.string.game_menu_load),
+                )
+            },
+            onClick = { if (statesSupported && !isHardcore) navController.navigateToRoute(GameMenuRoute.LOAD) },
+        )
 
         LemuroidSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.game_menu_restart)) },

@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
@@ -68,13 +69,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
 import coil.imageLoader
+import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
+import com.swordfish.lemuroid.app.utils.android.rememberAllFilesAccessLauncher
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsListMultiSelect
@@ -116,6 +121,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel,
     navController: NavController,
+    isCheckingUpdates: Boolean = false,
+    onCheckForUpdatesClick: () -> Unit = {},
 ) {
     val state =
         viewModel.uiState
@@ -132,11 +139,23 @@ fun SettingsScreen(
             .collectAsState(false)
             .value
 
+    ComposableLifecycle { _, event ->
+        if (event == Lifecycle.Event.ON_RESUME) {
+            viewModel.updatePermissions()
+        }
+    }
+
+    val requestAllFilesAccess =
+        rememberAllFilesAccessLauncher {
+            viewModel.updatePermissions()
+        }
+
     LemuroidSettingsPage(modifier = modifier) {
         RomsSettings(
             state = state,
             onAddFolder = { viewModel.changeLocalStorageFolder() },
             onRemoveFolder = { viewModel.removeFolder(it) },
+            onAllFilesAccessClick = requestAllFilesAccess,
             indexingInProgress = indexingInProgress,
             scanInProgress = scanInProgress,
         )
@@ -150,15 +169,53 @@ fun SettingsScreen(
             isSaveSyncSupported = state.isSaveSyncSupported,
             navController = navController,
         )
-        AboutSettings(navController = navController)
+        AboutSettings(
+            navController = navController,
+            isCheckingUpdates = isCheckingUpdates,
+            onCheckForUpdatesClick = onCheckForUpdatesClick,
+        )
     }
 }
 
 @Composable
-private fun AboutSettings(navController: NavController) {
+private fun AboutSettings(
+    navController: NavController,
+    isCheckingUpdates: Boolean,
+    onCheckForUpdatesClick: () -> Unit,
+) {
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_category_about)) },
     ) {
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.settings_title_check_updates)) },
+            subtitle = {
+                Text(
+                    text =
+                        stringResource(
+                            id = R.string.settings_description_check_updates,
+                            BuildConfig.VERSION_NAME,
+                        ),
+                )
+            },
+            enabled = !isCheckingUpdates,
+            action =
+                if (isCheckingUpdates) {
+                    {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                } else {
+                    null
+                },
+            onClick = onCheckForUpdatesClick,
+        )
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_auto_check_updates, true),
+            title = { Text(text = stringResource(id = R.string.settings_title_auto_check_updates)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_auto_check_updates)) },
+        )
         LemuroidSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.settings_title_about)) },
             subtitle = {
@@ -1124,6 +1181,7 @@ private fun RomsSettings(
     state: SettingsViewModel.State,
     onAddFolder: () -> Unit,
     onRemoveFolder: (String) -> Unit,
+    onAllFilesAccessClick: () -> Unit,
     indexingInProgress: Boolean,
     scanInProgress: Boolean,
 ) {
@@ -1228,6 +1286,39 @@ private fun RomsSettings(
                 }
             }
         }
+
+        LemuroidSettingsMenuLink(
+            icon = {
+                if (state.hasAllFilesAccess) {
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.FolderOpen,
+                        contentDescription = null,
+                    )
+                }
+            },
+            title = { Text(text = stringResource(id = R.string.settings_title_all_files_access)) },
+            subtitle = {
+                Text(
+                    text =
+                        stringResource(
+                            id =
+                                if (state.hasAllFilesAccess) {
+                                    R.string.settings_description_all_files_access_granted
+                                } else {
+                                    R.string.home_all_files_message
+                                },
+                        ),
+                )
+            },
+            onClick = onAllFilesAccessClick,
+            enabled = !indexingInProgress,
+        )
 
         if (scanInProgress) {
             LemuroidSettingsMenuLink(

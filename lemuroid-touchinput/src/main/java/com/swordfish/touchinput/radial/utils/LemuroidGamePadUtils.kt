@@ -9,6 +9,7 @@ import gg.padkit.ids.Id
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tan
@@ -43,4 +44,24 @@ fun buildCentral6ButtonsAnchors(
         )
 
     return result
+}
+
+fun buildSaturn6ButtonsAnchors(
+    rotation: Float,
+    keyCodes: List<Int>,
+): PersistentList<Anchor<Id.Key>> {
+    val buttonSize = computeSizeOfItemsAroundCircumference(12) * 0.85f
+    val rotationAngle = rotation * TouchControllerSettingsManager.MAX_ROTATION.toDouble()
+    val positions =
+        listOf(
+            Offset(-0.62f, 0.08f),
+            Offset(-0.08f, -0.26f),
+            Offset(0.46f, -0.60f),
+            Offset(-0.54f, 0.84f),
+            Offset(0.00f, 0.50f),
+            Offset(0.54f, 0.16f),
+        )
+    return positions.zip(keyCodes) { pos, keyCode ->
+        Anchor(rotatePoint(pos, rotationAngle), persistentSetOf(Id.Key(keyCode)), buttonSize)
+    }.toPersistentList()
 }

@@ -13,6 +13,7 @@
     <string name="controller_standard">Standard</string>
     <string name="controller_landscape">Landscape</string>
     <string name="controller_portrait">Portrait</string>
+    <string name="controller_saturn_3d">3D Control Pad</string>
 
     <string name="controller_dos_auto">Auto</string>
     <string name="controller_dos_mouse_left">Mouse with Left Stick</string>
@@ -66,6 +67,34 @@
     <string name="setting_citra_resolution_factor">Resolution scaling</string>
     <string name="setting_citra_use_acc_mul">Accurate shaders multiplication</string>
     <string name="setting_citra_use_acc_geo_shaders">Accurate geometry shaders</string>
+    <string name="setting_picodrive_input1">Input device 1</string>
+    <string name="setting_picodrive_frameskip">Frameskip</string>
+    <string name="setting_picodrive_sprlim">No sprite limit</string>
+    <string name="setting_picodrive_overclk68k">68K overclock</string>
+    <string name="setting_gearsystem_overscan">Borders</string>
+    <string name="setting_gearsystem_no_sprite_limit">No sprite limit</string>
+    <string name="setting_sgx_nospritelimit">No sprite limit</string>
+    <string name="setting_vb_color_mode">Color palette</string>
+    <string name="setting_vb_3dmode">3D mode (restart)</string>
+    <string name="setting_vb_anaglyph_preset">Anaglyph preset</string>
+    <string name="setting_vb_right_analog_to_digital">Right stick as Right D-Pad</string>
+    <string name="setting_pokemini_palette">Color palette</string>
+    <string name="setting_pokemini_lcdmode">LCD mode</string>
+    <string name="setting_vecx_use_hw">Renderer (restart)</string>
+    <string name="setting_vecx_res_multi">Internal resolution</string>
+    <string name="setting_vecx_res_hw">Hardware resolution</string>
+    <string name="setting_vecx_bloom_width">Bloom width</string>
+    <string name="setting_flycast_internal_resolution">Internal resolution (restart)</string>
+    <string name="setting_flycast_widescreen_hack">Widescreen hack</string>
+    <string name="setting_flycast_alpha_sorting">Alpha sorting</string>
+    <string name="setting_flycast_cable_type">Cable type (restart)</string>
+    <string name="setting_flycast_threaded_rendering">Threaded rendering</string>
+    <string name="setting_flycast_auto_skip_frame">Frameskip</string>
+    <string name="setting_yabasanshiro_resolution_mode">Internal resolution (restart)</string>
+    <string name="setting_yabasanshiro_frameskip">Auto-frameskip</string>
+    <string name="setting_yabasanshiro_polygon_mode">Polygon mode (restart)</string>
+    <string name="setting_yabasanshiro_addon_cart">RAM cartridge (restart)</string>
+    <string name="setting_yabasanshiro_force_hle_bios">Force HLE BIOS (restart)</string>
 
     <!-- Core settings values. Duplicated here to ease the translation process. -->
     <string name="value_gambatte_mix_frames_disabled">Disabled</string>
@@ -140,6 +169,64 @@
     <string name="value_handy_rot_none">0</string>
     <string name="value_handy_rot_90">90</string>
     <string name="value_handy_rot_270">270</string>
+
+    <string name="value_picodrive_input1_3btn">3 Button Pad</string>
+    <string name="value_picodrive_input1_6btn">6 Button Pad</string>
+    <string name="value_picodrive_frameskip_disabled">Disabled</string>
+    <string name="value_picodrive_frameskip_auto">Auto</string>
+    <string name="value_picodrive_frameskip_manual">Manual</string>
+    <string name="value_picodrive_overclk_disabled">Disabled</string>
+    <string name="value_picodrive_overclk_25">+25%</string>
+    <string name="value_picodrive_overclk_50">+50%</string>
+    <string name="value_picodrive_overclk_100">+100%</string>
+
+    <string name="value_gearsystem_overscan_disabled">Disabled</string>
+    <string name="value_gearsystem_overscan_topbottom">Top/Bottom</string>
+    <string name="value_gearsystem_overscan_full284">Full (284 width)</string>
+    <string name="value_gearsystem_overscan_full320">Full (320 width)</string>
+    <string name="value_gearsystem_disabled">Disabled</string>
+    <string name="value_gearsystem_enabled">Enabled</string>
+
+    <string name="value_vb_color_black_red">Black &amp; Red</string>
+    <string name="value_vb_color_black_white">Black &amp; White</string>
+    <string name="value_vb_color_black_blue">Black &amp; Blue</string>
+    <string name="value_vb_color_black_cyan">Black &amp; Cyan</string>
+    <string name="value_vb_color_black_green">Black &amp; Green</string>
+    <string name="value_vb_color_black_yellow">Black &amp; Yellow</string>
+    <string name="value_vb_3dmode_anaglyph">Anaglyph</string>
+    <string name="value_vb_3dmode_sidebyside">Side-by-Side</string>
+    <string name="value_vb_3dmode_cyberscope">Cyberscope</string>
+    <string name="value_vb_3dmode_vli">Vertical Interlace</string>
+    <string name="value_vb_3dmode_hli">Horizontal Interlace</string>
+    <string name="value_vb_anaglyph_disabled">Disabled</string>
+    <string name="value_vb_anaglyph_red_blue">Red &amp; Blue</string>
+    <string name="value_vb_anaglyph_red_cyan">Red &amp; Cyan</string>
+    <string name="value_vb_anaglyph_green_magenta">Green &amp; Magenta</string>
+    <string name="value_vb_anaglyph_yellow_blue">Yellow &amp; Blue</string>
+    <string name="value_vb_right_analog_disabled">Disabled</string>
+    <string name="value_vb_right_analog_enabled">Enabled</string>
+    <string name="value_vb_right_analog_invert_x">Invert X</string>
+    <string name="value_vb_right_analog_invert_y">Invert Y</string>
+    <string name="value_vb_right_analog_invert_both">Invert Both</string>
+
+    <string name="value_pokemini_palette_default">Default</string>
+    <string name="value_pokemini_palette_old">Old</string>
+    <string name="value_pokemini_palette_monochrome">Black &amp; White</string>
+    <string name="value_pokemini_palette_green">Green</string>
+    <string name="value_pokemini_palette_red">Red</string>
+    <string name="value_pokemini_palette_blue_lcd">Blue LCD</string>
+    <string name="value_pokemini_palette_led_backlight">LED Backlight</string>
+    <string name="value_pokemini_palette_sepia">Sepia</string>
+    <string name="value_pokemini_lcdmode_analog">Analog</string>
+    <string name="value_pokemini_lcdmode_3shades">3 Shades</string>
+    <string name="value_pokemini_lcdmode_2shades">2 Shades</string>
+
+    <string name="value_vecx_use_hw_software">Software</string>
+    <string name="value_vecx_use_hw_hardware">Hardware</string>
+    <string name="value_vecx_res_multi_1">1x (330×410)</string>
+    <string name="value_vecx_res_multi_2">2x (660×820)</string>
+    <string name="value_vecx_res_multi_3">3x (990×1230)</string>
+    <string name="value_vecx_res_multi_4">4x (1320×1640)</string>
 
     <string name="game_patch_invalid_header">Invalid IPS format (missing \'PATCH\' header)</string>
     <string name="cheat_auto_discovered_desc">Auto-discovered from %1$s</string>

@@ -201,6 +201,13 @@ fun GameDetailAchievementsSection(
         is AchievementsUiState.NoAchievements -> {
         
         }
+        is AchievementsUiState.UnsupportedVersion -> {
+            UnsupportedVersionAchievementsCard(
+                state = achievementsState,
+                onRefresh = onRefresh,
+                modifier = modifier,
+            )
+        }
         is AchievementsUiState.Error -> {
             Card(
                 modifier = modifier
@@ -246,6 +253,82 @@ fun GameDetailAchievementsSection(
                 isHardcore = isHardcore,
                 modifier = modifier,
             )
+        }
+    }
+}
+
+@Composable
+private fun UnsupportedVersionAchievementsCard(
+    state: AchievementsUiState.UnsupportedVersion,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uriHandler = LocalUriHandler.current
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.EmojiEvents,
+                    contentDescription = null,
+                    tint = GoldAccent.copy(alpha = 0.7f),
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.ra_game_details_unsupported_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onRefresh) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = stringResource(R.string.retry),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.ra_game_details_unsupported_desc, state.gameTitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val gameId = state.gameId
+            if (gameId != null && gameId > 0) {
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            uriHandler.openUri("https://retroachievements.org/game/$gameId/hashes")
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = stringResource(R.string.ra_game_details_supported_hashes))
+                }
+            }
         }
     }
 }

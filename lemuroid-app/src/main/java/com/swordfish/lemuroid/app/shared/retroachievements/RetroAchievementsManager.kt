@@ -3,6 +3,8 @@ package com.swordfish.lemuroid.app.shared.retroachievements
 import android.content.Context
 import android.net.Uri
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.common.kotlin.hasSevenZipMagicHeader
+import com.swordfish.lemuroid.common.kotlin.openUriInputStream
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.RetroAchievementsListener
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +48,9 @@ data class AchievementProgressNotification(
 )
 
 object RetroAchievementsManager : RetroAchievementsListener {
+    internal const val WARNING_ACHIEVEMENT_ID = 101_000_001
+    internal const val UNSUPPORTED_GAME_ID_OFFSET = 1_100_000_000
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private const val USER_AGENT = "RetroArch/1.19.0 (Android) rcheevos/11.7.0"
 
@@ -162,16 +167,38 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 ?: prefs.getCachedGameHash(gameUri)
                 ?: ""
 
-            if (resolvedHash.isEmpty() &&
-                gameUri.isNotEmpty() &&
-                !gameFileName.endsWith(".zip", ignoreCase = true)
-            ) {
-                resolvedHash = generateHashFromUri(
-                    context = context,
-                    consoleId = consoleId,
-                    uri = Uri.parse(gameUri),
-                    fileName = gameFileName,
-                )
+            val isArcade = systemId.equals("fbneo", ignoreCase = true) ||
+                systemId.equals("mame2003plus", ignoreCase = true) ||
+                systemId.equals("arcade", ignoreCase = true)
+
+            if (resolvedHash.isEmpty() && gamePath.isNotEmpty()) {
+                val localFile = java.io.File(gamePath)
+                if (localFile.exists() && localFile.isFile && (isArcade || (!gamePath.endsWith(".zip", ignoreCase = true) && !gamePath.endsWith(".7z", ignoreCase = true)))) {
+                    resolvedHash = runCatching {
+                        LibretroDroid.generateRetroAchievementsHash(consoleId, gamePath, null)
+                    }.onFailure {
+                        Timber.w(it, "RetroAchievements: Failed to hash gamePath: $gamePath")
+                    }.getOrNull().orEmpty()
+                }
+            }
+
+            if (resolvedHash.isEmpty() && gameUri.isNotEmpty()) {
+                val parsedUri = Uri.parse(gameUri)
+                val isArchiveSource =
+                    gameFileName.endsWith(".zip", ignoreCase = true) ||
+                        gameUri.endsWith(".zip", ignoreCase = true) ||
+                        gameFileName.endsWith(".7z", ignoreCase = true) ||
+                        gameUri.endsWith(".7z", ignoreCase = true) ||
+                        hasZipMagicHeader(context, parsedUri) ||
+                        context.hasSevenZipMagicHeader(parsedUri)
+                if (!isArchiveSource) {
+                    resolvedHash = generateHashFromUri(
+                        context = context,
+                        consoleId = consoleId,
+                        uri = parsedUri,
+                        fileName = gameFileName,
+                    )
+                }
             }
             currentGameHash = resolvedHash
 
@@ -189,6 +216,30 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 gamePath,
             )
         }
+    }
+
+    internal fun isZipMagicBytes(
+        header: ByteArray,
+        length: Int,
+    ): Boolean {
+        return length == 4 &&
+            header[0] == 0x50.toByte() &&
+            header[1] == 0x4B.toByte() &&
+            header[2] == 0x03.toByte() &&
+            header[3] == 0x04.toByte()
+    }
+
+    internal fun hasZipMagicHeader(
+        context: Context,
+        uri: Uri,
+    ): Boolean {
+        return runCatching {
+            context.openUriInputStream(uri)?.use { stream ->
+                val header = ByteArray(4)
+                val read = stream.read(header)
+                isZipMagicBytes(header, read)
+            } ?: false
+        }.getOrDefault(false)
     }
 
     fun generateHashFromUri(
@@ -244,6 +295,14 @@ object RetroAchievementsManager : RetroAchievementsListener {
         "ws", "wsc" -> 53
         "dos" -> 26
         "3ds" -> 62
+        "32x" -> 10
+        "sg1000" -> 33
+        "sgx" -> 8
+        "vb" -> 28
+        "pokemini" -> 24
+        "vectrex" -> 46
+        "dreamcast" -> 40
+        "saturn" -> 39
         else -> 0
     }
 
@@ -278,7 +337,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         Timber.i("RetroAchievements game loaded: ID=$gameId, Title=$title, Achievements=$unlockedAchievements/$totalAchievements ($unlockedPoints/$totalPoints pts)")
         _statusMessages.tryEmit("$title ($totalAchievements achievements)")
 
-        if (currentGameKeys.isNotEmpty()) {
+        if (currentGameKeys.isNotEmpty() && gameId > 0 && gameId < UNSUPPORTED_GAME_ID_OFFSET) {
             activePreferences?.setCachedGameId(
                 keys = currentGameKeys,
                 gameId = gameId,
@@ -293,7 +352,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 badgeUrl = badgeUrl,
             )
         }
-        if (gameId > 0 && currentGameHash.isNotEmpty()) {
+        if (gameId > 0 && gameId < UNSUPPORTED_GAME_ID_OFFSET && currentGameHash.isNotEmpty()) {
             currentGameHashKeys.forEach { key ->
                 activePreferences?.setCachedGameHash(key, currentGameHash)
             }
@@ -362,6 +421,20 @@ object RetroAchievementsManager : RetroAchievementsListener {
     ) {
         Timber.i("RetroAchievements Achievement Unlocked! ID=$id, Title='$title', Points=$points, Badge=$badgeName")
         val finalBadgeUrl = if (badgeUrl.isNotEmpty()) badgeUrl else "https://media.retroachievements.org/Badge/$badgeName.png"
+        if (id >= WARNING_ACHIEVEMENT_ID || (points == 0 && title.equals("Unsupported Game Version", ignoreCase = true))) {
+            showBanner(
+                AchievementBannerNotification(
+                    category = "",
+                    categoryResId = R.string.ra_banner_category,
+                    title = title,
+                    subtitle = description,
+                    badgeUrl = finalBadgeUrl,
+                    badgeLabel = "",
+                ),
+            )
+            return
+        }
+
         cachedSummary?.let { old ->
             val updated = old.copy(
                 unlockedAchievements = old.unlockedAchievements + 1,

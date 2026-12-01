@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.settings.StorageFrameworkPickerLauncher
 import com.swordfish.lemuroid.lib.core.CoresSelection
@@ -24,6 +25,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollection
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -56,6 +58,7 @@ class HomeViewModel(
         const val TOP_RATED_POOL_SIZE = 50
         const val DEBOUNCE_TIME = 100L
         private const val PREF_MICROPHONE_BANNER_DISMISSED = "home_microphone_banner_dismissed"
+        private const val PREF_ALL_FILES_ACCESS_BANNER_DISMISSED = "home_all_files_access_banner_dismissed"
     }
 
     class Factory(
@@ -95,6 +98,7 @@ class HomeViewModel(
         val indexInProgress: Boolean = true,
         val showNoNotificationPermissionCard: Boolean = false,
         val showNoMicrophonePermissionCard: Boolean = false,
+        val showAllFilesAccessCard: Boolean = false,
         val showNoGamesCard: Boolean = false,
         val showDesmumeDeprecatedCard: Boolean = false,
     )
@@ -103,6 +107,7 @@ class HomeViewModel(
         val indexInProgress: Boolean,
         val notificationsPermissionEnabled: Boolean,
         val showMicrophoneCard: Boolean,
+        val showAllFilesAccessCard: Boolean,
         val showDesmumeWarning: Boolean,
     )
 
@@ -128,12 +133,21 @@ class HomeViewModel(
     private val microphonePermissionEnabledState = MutableStateFlow(true)
     private val microphoneBannerDismissedState =
         MutableStateFlow(sharedPreferences.getBoolean(PREF_MICROPHONE_BANNER_DISMISSED, false))
+    private val allFilesAccessEnabledState =
+        MutableStateFlow(ExternalStorageHelper.hasAllFilesAccess(appContext))
+    private val allFilesAccessBannerDismissedState =
+        MutableStateFlow(sharedPreferences.getBoolean(PREF_ALL_FILES_ACCESS_BANNER_DISMISSED, false))
     private val notificationsPermissionEnabledState = MutableStateFlow(true)
     private val uiStates = MutableStateFlow(UIState())
 
     fun dismissMicrophoneBanner() {
         microphoneBannerDismissedState.value = true
         sharedPreferences.edit().putBoolean(PREF_MICROPHONE_BANNER_DISMISSED, true).apply()
+    }
+
+    fun dismissAllFilesAccessBanner() {
+        allFilesAccessBannerDismissedState.value = true
+        sharedPreferences.edit().putBoolean(PREF_ALL_FILES_ACCESS_BANNER_DISMISSED, true).apply()
     }
 
     fun getViewStates(): Flow<UIState> {
@@ -147,6 +161,10 @@ class HomeViewModel(
     fun updatePermissions(context: Context) {
         notificationsPermissionEnabledState.value = isNotificationsPermissionGranted(context)
         microphonePermissionEnabledState.value = isMicrophonePermissionGranted(context)
+        allFilesAccessEnabledState.value = ExternalStorageHelper.hasAllFilesAccess(context)
+        if (ExternalStorageHelper.consumePermissionTransitionRequiringRescan(context)) {
+            LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
+        }
         refreshMediaStats()
         refreshSystemRomSizes()
     }
@@ -322,6 +340,7 @@ class HomeViewModel(
             indexInProgress = flags.indexInProgress,
             showNoNotificationPermissionCard = !flags.notificationsPermissionEnabled,
             showNoMicrophonePermissionCard = flags.showMicrophoneCard,
+            showAllFilesAccessCard = flags.showAllFilesAccessCard,
             showNoGamesCard = noGames,
             showDesmumeDeprecatedCard = flags.showDesmumeWarning,
         )
@@ -335,12 +354,14 @@ class HomeViewModel(
                 indexingInProgress(appContext),
                 notificationsPermissionEnabledState,
                 microphoneNotification(retrogradeDb),
+                allFilesAccessNotification(),
                 desmumeWarningNotification(),
-            ) { indexInProgress, notificationsEnabled, showMic, showDesmume ->
+            ) { indexInProgress, notificationsEnabled, showMic, showAllFilesAccess, showDesmume ->
                 NotificationFlags(
                     indexInProgress = indexInProgress,
                     notificationsPermissionEnabled = notificationsEnabled,
                     showMicrophoneCard = showMic,
+                    showAllFilesAccessCard = showAllFilesAccess,
                     showDesmumeWarning = showDesmume,
                 )
             }
@@ -450,6 +471,14 @@ class HomeViewModel(
                 }
                     .distinctUntilChanged()
             }
+    }
+
+    private fun allFilesAccessNotification(): Flow<Boolean> {
+        return combine(
+            allFilesAccessEnabledState,
+            allFilesAccessBannerDismissedState,
+        ) { isEnabled, isDismissed -> !isEnabled && !isDismissed }
+            .distinctUntilChanged()
     }
 
     private fun desmumeWarningNotification(): Flow<Boolean> {

@@ -32,6 +32,14 @@ object ScreenScraperSystemMapper {
             SystemID.MAME2003PLUS -> 75
             SystemID.NGC -> 82
             SystemID.DOS -> 135
+            SystemID.SEGA_32X -> 19
+            SystemID.SG1000 -> 109
+            SystemID.SUPERGRAFX -> 105
+            SystemID.VB -> 11
+            SystemID.POKEMINI -> 211
+            SystemID.VECTREX -> 102
+            SystemID.DREAMCAST -> 23
+            SystemID.SATURN -> 22
         }
     }
 

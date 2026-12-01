@@ -49,6 +49,7 @@ dependencies {
     implementation(deps.libs.material)
     implementation(deps.libs.kotlinxCoroutinesAndroid)
     implementation(deps.libs.flowPreferences)
+    implementation(deps.libs.libretrodroid)
 
     kapt(deps.libs.androidx.room.compiler)
 }

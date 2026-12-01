@@ -7,6 +7,9 @@ import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.RetroKey
 import com.swordfish.lemuroid.app.shared.input.bindingsOf
+import com.swordfish.lemuroid.app.shared.input.hasAnyGamepadKeys
+import com.swordfish.lemuroid.app.shared.input.hasGamePadSignal
+import com.swordfish.lemuroid.app.shared.input.hasJoystickAxes
 import com.swordfish.lemuroid.app.shared.input.inputKeysOf
 import com.swordfish.lemuroid.app.shared.input.inputclass.getInputClass
 import com.swordfish.lemuroid.app.shared.input.retroKeysOf
@@ -27,6 +30,10 @@ class LemuroidInputDeviceGamePad(private val device: InputDevice) : LemuroidInpu
                 KeyEvent.KEYCODE_BUTTON_B to KeyEvent.KEYCODE_BUTTON_A,
                 KeyEvent.KEYCODE_BUTTON_X to KeyEvent.KEYCODE_BUTTON_Y,
                 KeyEvent.KEYCODE_BUTTON_Y to KeyEvent.KEYCODE_BUTTON_X,
+                KeyEvent.KEYCODE_DPAD_UP to KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN to KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT to KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT to KeyEvent.KEYCODE_DPAD_RIGHT,
             )
 
         return allAvailableInputs + defaultOverride
@@ -52,12 +59,14 @@ class LemuroidInputDeviceGamePad(private val device: InputDevice) : LemuroidInpu
     override fun getSupportedShortcuts(): List<GameShortcutType> = GameShortcutType.values().toList()
 
     override fun isSupported(): Boolean {
-        return sequenceOf(
-            device.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD,
-            device.supportsAllKeys(MINIMAL_SUPPORTED_KEYS),
-            device.isVirtual.not(),
-            device.controllerNumber > 0,
-        ).all { it }
+        if (!device.hasGamePadSignal()) return false
+        val hasControllerIdentity =
+            device.controllerNumber > 0 ||
+                device.hasAnyGamepadKeys()
+        val hasGamePadControls =
+            device.hasAnyGamepadKeys() ||
+                device.hasJoystickAxes()
+        return hasControllerIdentity && hasGamePadControls
     }
 
     override fun getCustomizableKeys(): List<RetroKey> {
@@ -107,6 +116,10 @@ class LemuroidInputDeviceGamePad(private val device: InputDevice) : LemuroidInpu
                 KeyEvent.KEYCODE_BUTTON_THUMBL,
                 KeyEvent.KEYCODE_BUTTON_THUMBR,
                 KeyEvent.KEYCODE_BUTTON_MODE,
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT,
             )
     }
 }

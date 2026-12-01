@@ -9,9 +9,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import coil.imageLoader
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
-import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfo
-import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfoForUri
 import com.swordfish.lemuroid.lib.cheats.cht.ChtDiscoveryManager
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
+import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
@@ -209,20 +210,18 @@ class GameDetailViewModel(
                     fileSizeBytes = diskSizeBytes,
                 )
 
+                LibretroDroidSevenZipBackend.ensureRegistered()
                 val isArcadeZip = game.systemId.equals("fbneo", ignoreCase = true) ||
                     game.systemId.equals("mame2003plus", ignoreCase = true)
-                val isZip = game.fileUri.endsWith(".zip", ignoreCase = true) ||
-                    game.fileName.endsWith(".zip", ignoreCase = true) ||
-                    diskName?.endsWith(".zip", ignoreCase = true) == true
+                val isZip = ExternalStorageHelper.isZippedGameSource(appContext, uri, diskName ?: game.fileName)
                 val hashInfo = runCatching {
-                    appContext.openUriInputStream(uri)?.use { stream ->
-                        stream.calculateRomHashInfo(
-                            fileName = diskName ?: game.fileName,
-                            isArcadeZip = isArcadeZip,
-                            isZipArchive = isZip,
-                            targetEntryName = game.fileName,
-                        )
-                    }
+                    appContext.calculateRomHashInfoForUri(
+                        uri = uri,
+                        fileName = diskName ?: game.fileName,
+                        isArcadeZip = isArcadeZip,
+                        isZipArchive = isZip,
+                        targetEntryName = game.fileName,
+                    )
                 }.getOrNull()
                 val computedCrc = hashInfo?.crc32?.uppercase()?.takeIf { it.isNotBlank() && it != "0" }
                 val effectiveRomSize = hashInfo?.uncompressedBytes ?: diskSizeBytes

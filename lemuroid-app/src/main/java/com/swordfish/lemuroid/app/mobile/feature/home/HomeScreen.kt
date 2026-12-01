@@ -67,6 +67,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -78,12 +79,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -95,6 +99,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameCard
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
+import com.swordfish.lemuroid.app.utils.android.rememberAllFilesAccessLauncher
 import com.swordfish.lemuroid.app.utils.games.PlayTimeFormatter
 import com.swordfish.lemuroid.common.displayDetailsSettingsScreen
 import com.swordfish.lemuroid.lib.library.GameSystem
@@ -140,6 +145,11 @@ fun HomeScreen(
             }
         }
 
+    val requestAllFilesAccess =
+        rememberAllFilesAccessLauncher {
+            viewModel.updatePermissions(applicationContext)
+        }
+
     val state = viewModel.getViewStates().collectAsState(HomeViewModel.UIState())
     HomeScreenContent(
         modifier = modifier,
@@ -158,6 +168,8 @@ fun HomeScreen(
         },
         onEnableMicrophoneClicked = { permissionsLauncher.launch(Manifest.permission.RECORD_AUDIO) },
         onDismissMicrophoneClicked = { viewModel.dismissMicrophoneBanner() },
+        onEnableAllFilesAccessClicked = requestAllFilesAccess,
+        onDismissAllFilesAccessClicked = { viewModel.dismissAllFilesAccessBanner() },
         onSetDirectoryClicked = { viewModel.changeLocalStorageFolder(context) },
         onCreateCollection = { viewModel.createCollection(it) },
         onRenameCollection = { col, newName -> viewModel.renameCollection(col, newName) },
@@ -184,6 +196,8 @@ private fun HomeScreenContent(
     onEnableNotificationsClicked: () -> Unit,
     onEnableMicrophoneClicked: () -> Unit,
     onDismissMicrophoneClicked: () -> Unit,
+    onEnableAllFilesAccessClicked: () -> Unit,
+    onDismissAllFilesAccessClicked: () -> Unit,
     onSetDirectoryClicked: () -> Unit,
     onCreateCollection: (String) -> Unit,
     onRenameCollection: (GameCollection, String) -> Unit,
@@ -229,6 +243,16 @@ private fun HomeScreenContent(
                 dismissActionId = R.string.home_microphone_dismiss,
                 onAction = onEnableMicrophoneClicked,
                 onDismiss = onDismissMicrophoneClicked,
+            )
+        }
+        AnimatedVisibility(state.showAllFilesAccessCard) {
+            HomeNotification(
+                titleId = R.string.home_all_files_title,
+                messageId = R.string.home_all_files_message,
+                actionId = R.string.home_microphone_action,
+                dismissActionId = R.string.home_microphone_dismiss,
+                onAction = onEnableAllFilesAccessClicked,
+                onDismiss = onDismissAllFilesAccessClicked,
             )
         }
         AnimatedVisibility(state.showDesmumeDeprecatedCard) {
@@ -527,27 +551,72 @@ private fun ContinuePlayingHeroCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
+                    val continueText = stringResource(R.string.home_continue_playing)
+                    val fullPlatformLabel = game.systemId.uppercase(Locale.US)
+                    val shortPlatformLabel =
+                        remember(game.systemId, context) {
+                            runCatching {
+                                context.getString(GameSystem.findById(game.systemId).shortTitleResId)
+                            }.getOrDefault(game.systemId).uppercase(Locale.US)
+                        }
+                    val continueStyle =
+                        MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                    val badgeStyle = MaterialTheme.typography.labelSmall
+                    val textMeasurer = rememberTextMeasurer()
+                    val density = LocalDensity.current
+                    var availableWidthPx by remember { mutableIntStateOf(0) }
+                    val platformLabel =
+                        remember(
+                            availableWidthPx,
+                            continueText,
+                            fullPlatformLabel,
+                            shortPlatformLabel,
+                            continueStyle,
+                            badgeStyle,
+                            density,
+                        ) {
+                            if (availableWidthPx <= 0) {
+                                fullPlatformLabel
+                            } else {
+                                val titlePx = textMeasurer.measure(continueText, style = continueStyle).size.width
+                                val badgeTextPx = textMeasurer.measure(fullPlatformLabel, style = badgeStyle).size.width
+                                val chromePx = with(density) { (6.dp + 12.dp).toPx() }
+                                if (titlePx + badgeTextPx + chromePx <= availableWidthPx) {
+                                    fullPlatformLabel
+                                } else {
+                                    shortPlatformLabel
+                                }
+                            }
+                        }
+
                     Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .onSizeChanged { availableWidthPx = it.width },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.home_continue_playing),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            text = continueText,
+                            style = continueStyle,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
                         ) {
                             Text(
-                                text = game.systemId.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
+                                text = platformLabel,
+                                style = badgeStyle,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }

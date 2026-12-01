@@ -10,12 +10,16 @@ import com.swordfish.touchinput.radial.layouts.Atari2600Left
 import com.swordfish.touchinput.radial.layouts.Atari2600Right
 import com.swordfish.touchinput.radial.layouts.Atari7800Left
 import com.swordfish.touchinput.radial.layouts.Atari7800Right
+import com.swordfish.touchinput.radial.layouts.DOSCenter
 import com.swordfish.touchinput.radial.layouts.DOSLeft
 import com.swordfish.touchinput.radial.layouts.DOSRight
 import com.swordfish.touchinput.radial.layouts.DesmumeLeft
 import com.swordfish.touchinput.radial.layouts.DesmumeRight
+import com.swordfish.touchinput.radial.layouts.DreamcastLeft
+import com.swordfish.touchinput.radial.layouts.DreamcastRight
 import com.swordfish.touchinput.radial.layouts.GBALeft
 import com.swordfish.touchinput.radial.layouts.GBARight
+import com.swordfish.touchinput.radial.layouts.GBCenter
 import com.swordfish.touchinput.radial.layouts.GBLeft
 import com.swordfish.touchinput.radial.layouts.GBRight
 import com.swordfish.touchinput.radial.layouts.GGLeft
@@ -41,14 +45,26 @@ import com.swordfish.touchinput.radial.layouts.PCELeft
 import com.swordfish.touchinput.radial.layouts.PCERight
 import com.swordfish.touchinput.radial.layouts.PSPLeft
 import com.swordfish.touchinput.radial.layouts.PSPRight
+import com.swordfish.touchinput.radial.layouts.PSXDualShockCenter
 import com.swordfish.touchinput.radial.layouts.PSXDualShockLeft
 import com.swordfish.touchinput.radial.layouts.PSXDualShockRight
 import com.swordfish.touchinput.radial.layouts.PSXLeft
 import com.swordfish.touchinput.radial.layouts.PSXRight
+import com.swordfish.touchinput.radial.layouts.PokeminiCenter
+import com.swordfish.touchinput.radial.layouts.PokeminiLeft
+import com.swordfish.touchinput.radial.layouts.PokeminiRight
 import com.swordfish.touchinput.radial.layouts.SMSLeft
 import com.swordfish.touchinput.radial.layouts.SMSRight
 import com.swordfish.touchinput.radial.layouts.SNESLeft
 import com.swordfish.touchinput.radial.layouts.SNESRight
+import com.swordfish.touchinput.radial.layouts.Saturn3DLeft
+import com.swordfish.touchinput.radial.layouts.SaturnLeft
+import com.swordfish.touchinput.radial.layouts.SaturnRight
+import com.swordfish.touchinput.radial.layouts.VBCenter
+import com.swordfish.touchinput.radial.layouts.VBLeft
+import com.swordfish.touchinput.radial.layouts.VBRight
+import com.swordfish.touchinput.radial.layouts.VectrexLeft
+import com.swordfish.touchinput.radial.layouts.VectrexRight
 import com.swordfish.touchinput.radial.layouts.WSLandscapeLeft
 import com.swordfish.touchinput.radial.layouts.WSLandscapeRight
 import com.swordfish.touchinput.radial.layouts.WSPortraitLeft
@@ -81,6 +97,12 @@ enum class TouchControllerID {
     WS_LANDSCAPE,
     WS_PORTRAIT,
     NINTENDO_3DS,
+    VB,
+    POKEMINI,
+    VECTREX,
+    DREAMCAST,
+    SATURN,
+    SATURN_3D,
     ;
 
     class Config(
@@ -105,6 +127,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> GBLeft(modifier, settings) },
                         { modifier, settings -> GBRight(modifier, settings) },
+                        { modifier, settings -> GBCenter(modifier, settings) },
                     )
 
                 NES ->
@@ -135,6 +158,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> PSXDualShockLeft(modifier, settings) },
                         { modifier, settings -> PSXDualShockRight(modifier, settings) },
+                        { modifier, settings -> PSXDualShockCenter(modifier, settings) },
                     )
 
                 N64 ->
@@ -232,6 +256,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> DOSLeft(modifier, settings) },
                         { modifier, settings -> DOSRight(modifier, settings) },
+                        { modifier, settings -> DOSCenter(modifier, settings) },
                     )
 
                 WS_LANDSCAPE ->
@@ -250,6 +275,44 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> Nintendo3DSLeft(modifier, settings) },
                         { modifier, settings -> Nintendo3DSRight(modifier, settings) },
+                    )
+
+                VB ->
+                    Config(
+                        { modifier, settings -> VBLeft(modifier, settings) },
+                        { modifier, settings -> VBRight(modifier, settings) },
+                        { modifier, settings -> VBCenter(modifier, settings) },
+                    )
+
+                POKEMINI ->
+                    Config(
+                        { modifier, settings -> PokeminiLeft(modifier, settings) },
+                        { modifier, settings -> PokeminiRight(modifier, settings) },
+                        { modifier, settings -> PokeminiCenter(modifier, settings) },
+                    )
+
+                VECTREX ->
+                    Config(
+                        { modifier, settings -> VectrexLeft(modifier, settings) },
+                        { modifier, settings -> VectrexRight(modifier, settings) },
+                    )
+
+                DREAMCAST ->
+                    Config(
+                        { modifier, settings -> DreamcastLeft(modifier, settings) },
+                        { modifier, settings -> DreamcastRight(modifier, settings) },
+                    )
+
+                SATURN ->
+                    Config(
+                        { modifier, settings -> SaturnLeft(modifier, settings) },
+                        { modifier, settings -> SaturnRight(modifier, settings) },
+                    )
+
+                SATURN_3D ->
+                    Config(
+                        { modifier, settings -> Saturn3DLeft(modifier, settings) },
+                        { modifier, settings -> SaturnRight(modifier, settings) },
                     )
             }
         }

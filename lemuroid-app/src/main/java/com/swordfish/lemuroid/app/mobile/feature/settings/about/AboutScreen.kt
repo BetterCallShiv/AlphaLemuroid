@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -50,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
-import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.library.GameSystem
 import de.charlex.compose.material3.HtmlText
 
 @Composable
@@ -130,8 +131,11 @@ fun AboutScreen(modifier: Modifier = Modifier) {
         val message =
             remember {
                 val systemFolders =
-                    SystemID.values()
-                        .joinToString(", ") { "<i>${it.dbname}</i>" }
+                    GameSystem.all()
+                        .joinToString(separator = "") { system ->
+                            val title = context.getString(system.titleResId)
+                            "<br/>&#8226; <b>$title</b>: <i>${system.id.dbname}</i>"
+                        }
 
                 context.getString(R.string.lemuroid_help_content)
                     .replace("\$SYSTEMS", systemFolders)
@@ -140,7 +144,17 @@ fun AboutScreen(modifier: Modifier = Modifier) {
         AlertDialog(
             onDismissRequest = { showHelpDialog = false },
             title = { Text(text = stringResource(id = R.string.about_help_title)) },
-            text = { HtmlText(text = message) },
+            text = {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 400.dp)
+                            .verticalScroll(rememberScrollState()),
+                ) {
+                    HtmlText(text = message)
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { showHelpDialog = false }) {
                     Text(text = stringResource(id = R.string.ok))
@@ -266,7 +280,7 @@ private fun AboutAppHeaderCard() {
     }
 }
 
-private fun openExternalUri(
+internal fun openExternalUri(
     context: Context,
     url: String,
 ) {

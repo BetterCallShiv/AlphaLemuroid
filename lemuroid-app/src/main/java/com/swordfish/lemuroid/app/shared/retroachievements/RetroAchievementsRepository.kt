@@ -1,7 +1,21 @@
 package com.swordfish.lemuroid.app.shared.retroachievements
 
 import android.content.Context
+import com.swordfish.lemuroid.common.kotlin.ArchiveDirectoryEntry
+import com.swordfish.lemuroid.common.kotlin.ArchiveFormat
+import com.swordfish.lemuroid.common.kotlin.extractEntryForUri
+import com.swordfish.lemuroid.common.kotlin.hasSevenZipMagicHeader
+import com.swordfish.lemuroid.common.kotlin.listEntriesForUri
+import com.swordfish.lemuroid.common.kotlin.matchesEntryName
+import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
+import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
+import com.swordfish.lemuroid.lib.storage.local.GameCacheUtils
+import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
+import com.swordfish.lemuroid.lib.storage.local.LocalStorageProvider
+import com.swordfish.lemuroid.lib.storage.local.StorageAccessFrameworkProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -19,6 +33,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 data class AchievementDetail(
@@ -64,8 +79,19 @@ sealed interface AchievementsUiState {
     object Disabled : AchievementsUiState
     object Loading : AchievementsUiState
     object NoAchievements : AchievementsUiState
+    data class UnsupportedVersion(
+        val gameId: Int?,
+        val gameTitle: String,
+        val message: String,
+    ) : AchievementsUiState
     data class Success(val data: GameAchievementsData) : AchievementsUiState
     data class Error(val message: String) : AchievementsUiState
+}
+
+private sealed interface HashResolutionOutcome {
+    data class Supported(val data: GameAchievementsData) : HashResolutionOutcome
+    data class Unsupported(val state: AchievementsUiState.UnsupportedVersion) : HashResolutionOutcome
+    object NotFound : HashResolutionOutcome
 }
 
 class RetroAchievementsRepository(private val context: Context) {
@@ -114,9 +140,10 @@ class RetroAchievementsRepository(private val context: Context) {
             return@flow
         }
 
-        val gameId = prefs.getCachedGameId(*keys.toTypedArray())
+        val rawCachedGameId = prefs.getCachedGameId(*keys.toTypedArray())
+        val gameId = rawCachedGameId?.takeIf { it in 1 until RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET }
 
-        if (gameId != null && gameId > 0) {
+        if (gameId != null) {
             val cachedData = loadFromDiskCache(gameId)
             if (cachedData != null && cachedData.totalCount > 0) {
                 emit(AchievementsUiState.Success(cachedData))
@@ -125,11 +152,15 @@ class RetroAchievementsRepository(private val context: Context) {
 
         val cachedHash = prefs.getCachedGameHash(game.fileName)
             ?: prefs.getCachedGameHash(game.fileUri)
+        var unsupportedOutcome: AchievementsUiState.UnsupportedVersion? = null
         if (!cachedHash.isNullOrEmpty()) {
-            val resolved = tryResolveAchievementsWithHash(cachedHash, game, keys, username, token)
-            if (resolved != null) {
-                emit(AchievementsUiState.Success(resolved))
-                return@flow
+            when (val outcome = tryResolveAchievementsWithHash(cachedHash, game, keys, username, token)) {
+                is HashResolutionOutcome.Supported -> {
+                    emit(AchievementsUiState.Success(outcome.data))
+                    return@flow
+                }
+                is HashResolutionOutcome.Unsupported -> unsupportedOutcome = outcome.state
+                HashResolutionOutcome.NotFound -> Unit
             }
         }
 
@@ -140,15 +171,27 @@ class RetroAchievementsRepository(private val context: Context) {
         Timber.d("RetroAchievements: Candidate hashes for '${game.title}': $distinctHashes")
 
         for (hash in distinctHashes) {
-            val resolved = tryResolveAchievementsWithHash(hash, game, keys, username, token)
-            if (resolved != null) {
-                emit(AchievementsUiState.Success(resolved))
-                return@flow
+            when (val outcome = tryResolveAchievementsWithHash(hash, game, keys, username, token)) {
+                is HashResolutionOutcome.Supported -> {
+                    emit(AchievementsUiState.Success(outcome.data))
+                    return@flow
+                }
+                is HashResolutionOutcome.Unsupported -> {
+                    if (unsupportedOutcome == null) {
+                        unsupportedOutcome = outcome.state
+                    }
+                }
+                HashResolutionOutcome.NotFound -> Unit
             }
         }
 
+        unsupportedOutcome?.let {
+            emit(it)
+            return@flow
+        }
+
         Timber.w("RetroAchievements: No achievements resolved for ${game.title}")
-        val fallback = if (gameId != null && gameId > 0) loadFromDiskCache(gameId) else null
+        val fallback = if (gameId != null) loadFromDiskCache(gameId) else null
         if (fallback != null && fallback.totalCount > 0) {
             emit(AchievementsUiState.Success(fallback))
         } else {
@@ -162,7 +205,7 @@ class RetroAchievementsRepository(private val context: Context) {
         keys: List<String>,
         username: String,
         token: String,
-    ): GameAchievementsData? {
+    ): HashResolutionOutcome {
         try {
             val form = FormBody.Builder()
                 .add("r", "achievementsets")
@@ -186,14 +229,19 @@ class RetroAchievementsRepository(private val context: Context) {
                 if (root.optBoolean("Success", false)) {
                     val resolvedId = root.optInt(
                         "GameId",
-                        root.optInt("GameID", root.optJSONObject("Game")?.optInt("ID", 0) ?: 0)
+                        root.optInt("GameID", root.optJSONObject("Game")?.optInt("ID", 0) ?: 0),
                     )
                     if (resolvedId > 0) {
-                        Timber.i("RetroAchievements: Resolved game ID $resolvedId using achievementsets and hash $hash")
-                        prefs.setCachedGameId(keys, resolvedId)
-                        prefs.setCachedGameHash(game.fileName, hash)
-                        prefs.setCachedGameHash(game.fileUri, hash)
+                        val rawTitle = extractGameTitle(root, resolvedId)
+                        val isUnsupportedId = resolvedId >= RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET
+                        val isUnsupportedTitle = rawTitle.startsWith("Unsupported Game Version", ignoreCase = true)
+                        if (isUnsupportedId || isUnsupportedTitle) {
+                            return HashResolutionOutcome.Unsupported(
+                                buildUnsupportedState(resolvedId, rawTitle, game.title, root),
+                            )
+                        }
 
+                        Timber.i("RetroAchievements: Resolved game ID $resolvedId using achievementsets and hash $hash")
                         val unlockedMap = mutableMapOf<Int, Long>()
                         val hardcoreSet = mutableSetOf<Int>()
                         fetchUserUnlocks(resolvedId, username, token, unlockedMap, hardcoreSet)
@@ -201,8 +249,17 @@ class RetroAchievementsRepository(private val context: Context) {
 
                         val parsed = parseAchievementsJson(resolvedId, body, unlockedMap, hardcoreSet, statsSnapshot)
                         if (parsed != null && parsed.totalCount > 0) {
+                            prefs.setCachedGameId(keys, resolvedId)
+                            prefs.setCachedGameHash(game.fileName, hash)
+                            prefs.setCachedGameHash(game.fileUri, hash)
                             saveToDiskCache(resolvedId, body, unlockedMap, hardcoreSet, statsSnapshot)
-                            return parsed
+                            return HashResolutionOutcome.Supported(parsed)
+                        }
+
+                        if (hasWarningAchievement(root)) {
+                            return HashResolutionOutcome.Unsupported(
+                                buildUnsupportedState(resolvedId, rawTitle, game.title, root),
+                            )
                         }
                     }
                 }
@@ -210,7 +267,99 @@ class RetroAchievementsRepository(private val context: Context) {
         } catch (e: Exception) {
             Timber.w(e, "RetroAchievements: achievementsets request failed for hash $hash")
         }
-        return null
+        return HashResolutionOutcome.NotFound
+    }
+
+    private fun extractGameTitle(root: JSONObject, gameId: Int): String {
+        val patchData = root.optJSONObject("PatchData") ?: root
+        val gameObj = root.optJSONObject("Game")
+        return gameObj?.optString("Title")?.takeIf { it.isNotBlank() }
+            ?: patchData.optString("Title").takeIf { it.isNotBlank() }
+            ?: root.optString("Title").takeIf { it.isNotBlank() }
+            ?: "Game #$gameId"
+    }
+
+    private fun collectRawAchievementItems(root: JSONObject): List<JSONObject> {
+        val patchData = root.optJSONObject("PatchData") ?: root
+        val items = mutableListOf<JSONObject>()
+        val setsArr = root.optJSONArray("AchievementSets")
+            ?: root.optJSONArray("Sets")
+            ?: patchData.optJSONArray("AchievementSets")
+            ?: patchData.optJSONArray("Sets")
+
+        if (setsArr != null && setsArr.length() > 0) {
+            val allSets = (0 until setsArr.length()).mapNotNull { setsArr.optJSONObject(it) }
+            val coreSets = allSets.filter {
+                it.optString("Type").equals("core", ignoreCase = true) ||
+                    it.optString("type").equals("core", ignoreCase = true)
+            }
+            val targetSets = coreSets.ifEmpty { allSets }
+            for (setObj in targetSets) {
+                extractAchievementItemsFromContainer(setObj.optJSONObject("Achievements"), setObj.optJSONArray("Achievements"), items)
+            }
+        }
+
+        if (items.isEmpty()) {
+            val achievementsObj = patchData.optJSONObject("Achievements") ?: root.optJSONObject("Achievements")
+            val achievementsArr = patchData.optJSONArray("Achievements") ?: root.optJSONArray("Achievements")
+            extractAchievementItemsFromContainer(achievementsObj, achievementsArr, items)
+        }
+        return items
+    }
+
+    private fun extractAchievementItemsFromContainer(
+        obj: JSONObject?,
+        arr: JSONArray?,
+        out: MutableList<JSONObject>,
+    ) {
+        if (obj != null) {
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                obj.optJSONObject(keys.next())?.let { out.add(it) }
+            }
+        } else if (arr != null) {
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { out.add(it) }
+            }
+        }
+    }
+
+    private fun hasWarningAchievement(root: JSONObject): Boolean {
+        return collectRawAchievementItems(root).any { item ->
+            val id = item.optInt("ID", item.optInt("Id", item.optString("ID", "0").toIntOrNull() ?: 0))
+            id >= RetroAchievementsManager.WARNING_ACHIEVEMENT_ID
+        }
+    }
+
+    private fun buildUnsupportedState(
+        resolvedId: Int,
+        rawTitle: String,
+        fallbackGameTitle: String,
+        root: JSONObject,
+    ): AchievementsUiState.UnsupportedVersion {
+        val canonicalId = if (resolvedId >= RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET) {
+            (resolvedId - RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET).takeIf { it in 1 until 100_000_000 }
+        } else {
+            resolvedId.takeIf { it in 1 until 100_000_000 }
+        }
+        val cleanTitle = rawTitle
+            .replace(Regex("^Unsupported Game Version\\s*", RegexOption.IGNORE_CASE), "")
+            .trim()
+            .removeSurrounding("(", ")")
+            .ifBlank { fallbackGameTitle }
+        val warningDesc = collectRawAchievementItems(root)
+            .firstOrNull { item ->
+                val id = item.optInt("ID", item.optInt("Id", item.optString("ID", "0").toIntOrNull() ?: 0))
+                id >= RetroAchievementsManager.WARNING_ACHIEVEMENT_ID
+            }
+            ?.optString("Description")
+            .orEmpty()
+        Timber.i("RetroAchievements: Unsupported ROM version for '$cleanTitle' (canonicalGameId=$canonicalId, rawId=$resolvedId)")
+        return AchievementsUiState.UnsupportedVersion(
+            gameId = canonicalId,
+            gameTitle = cleanTitle,
+            message = warningDesc,
+        )
     }
 
     private fun fetchUserUnlocks(
@@ -273,9 +422,8 @@ class RetroAchievementsRepository(private val context: Context) {
             val root = JSONObject(jsonString)
             val patchData = root.optJSONObject("PatchData") ?: root
             val gameObj = root.optJSONObject("Game")
-            val title = gameObj?.optString("Title")
-                ?: patchData.optString("Title", root.optString("Title", "Game #$gameId"))
-            val iconPath = gameObj?.optString("ImageIcon")
+            val title = extractGameTitle(root, gameId)
+            val iconPath = gameObj?.optString("ImageIcon")?.takeIf { it.isNotBlank() }
                 ?: patchData.optString("ImageIcon", root.optString("ImageIcon", ""))
             val badgeIconUrl = if (iconPath.startsWith("http")) {
                 iconPath
@@ -285,55 +433,8 @@ class RetroAchievementsRepository(private val context: Context) {
                 ""
             }
 
-            val achievementsList = mutableListOf<AchievementDetail>()
-            val setsArr = root.optJSONArray("AchievementSets")
-                ?: root.optJSONArray("Sets")
-                ?: patchData.optJSONArray("AchievementSets")
-                ?: patchData.optJSONArray("Sets")
-
-            if (setsArr != null && setsArr.length() > 0) {
-                val allSets = (0 until setsArr.length()).mapNotNull { setsArr.optJSONObject(it) }
-                val coreSets = allSets.filter {
-                    it.optString("Type").equals("core", ignoreCase = true) ||
-                        it.optString("type").equals("core", ignoreCase = true)
-                }
-                val targetSets = coreSets.ifEmpty { allSets }
-                for (setObj in targetSets) {
-                    val setAchievementsObj = setObj.optJSONObject("Achievements")
-                    val setAchievementsArr = setObj.optJSONArray("Achievements")
-                    if (setAchievementsObj != null) {
-                        val keys = setAchievementsObj.keys()
-                        while (keys.hasNext()) {
-                            val key = keys.next()
-                            val item = setAchievementsObj.optJSONObject(key) ?: continue
-                            parseAchievementItem(item, unlockedMap, hardcoreSet, statsSnapshot)?.let { achievementsList.add(it) }
-                        }
-                    } else if (setAchievementsArr != null) {
-                        for (i in 0 until setAchievementsArr.length()) {
-                            val item = setAchievementsArr.optJSONObject(i) ?: continue
-                            parseAchievementItem(item, unlockedMap, hardcoreSet, statsSnapshot)?.let { achievementsList.add(it) }
-                        }
-                    }
-                }
-            }
-
-            if (achievementsList.isEmpty()) {
-                val achievementsObj = patchData.optJSONObject("Achievements") ?: root.optJSONObject("Achievements")
-                val achievementsArr = patchData.optJSONArray("Achievements") ?: root.optJSONArray("Achievements")
-
-                if (achievementsObj != null) {
-                    val keys = achievementsObj.keys()
-                    while (keys.hasNext()) {
-                        val key = keys.next()
-                        val item = achievementsObj.optJSONObject(key) ?: continue
-                        parseAchievementItem(item, unlockedMap, hardcoreSet, statsSnapshot)?.let { achievementsList.add(it) }
-                    }
-                } else if (achievementsArr != null) {
-                    for (i in 0 until achievementsArr.length()) {
-                        val item = achievementsArr.optJSONObject(i) ?: continue
-                        parseAchievementItem(item, unlockedMap, hardcoreSet, statsSnapshot)?.let { achievementsList.add(it) }
-                    }
-                }
+            val achievementsList = collectRawAchievementItems(root).mapNotNull { item ->
+                parseAchievementItem(item, unlockedMap, hardcoreSet, statsSnapshot)
             }
 
             if (achievementsList.isEmpty()) {
@@ -376,7 +477,7 @@ class RetroAchievementsRepository(private val context: Context) {
         }
 
         val id = item.optInt("ID", item.optInt("Id", item.optString("ID", "0").toIntOrNull() ?: 0))
-        if (id == 0) return null
+        if (id == 0 || id >= RetroAchievementsManager.WARNING_ACHIEVEMENT_ID) return null
         val title = item.optString("Title", "Achievement #$id")
         val desc = item.optString("Description", "")
         val points = item.optInt("Points", item.optString("Points", "0").toIntOrNull() ?: 0)
@@ -447,11 +548,15 @@ class RetroAchievementsRepository(private val context: Context) {
             game.systemId.equals("mame2003plus", ignoreCase = true) ||
             game.systemId.equals("arcade", ignoreCase = true)
 
-        val possibleCacheFolders = listOf("storage-framework-games", "local-storage-games")
+        val possibleCacheFolders =
+            listOf(
+                StorageAccessFrameworkProvider.SAF_CACHE_SUBFOLDER,
+                LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER,
+            )
         for (folder in possibleCacheFolders) {
-            val cachedFile = com.swordfish.lemuroid.lib.storage.local.GameCacheUtils.getCacheFileForGame(folder, context, game)
-            if (cachedFile.exists() && cachedFile.length() > 0 &&
-                (isArcade || !cachedFile.name.endsWith(".zip", ignoreCase = true))
+            val cachedFile = GameCacheUtils.findCachedGameFile(folder, context, game)
+            if (cachedFile != null &&
+                (isArcade || (!cachedFile.name.endsWith(".zip", ignoreCase = true) && !cachedFile.name.endsWith(".7z", ignoreCase = true)))
             ) {
                 try {
                     val hash = com.swordfish.libretrodroid.LibretroDroid.generateRetroAchievementsHash(
@@ -471,7 +576,7 @@ class RetroAchievementsRepository(private val context: Context) {
 
         val directPath = if (uri.scheme == "file") uri.path ?: "" else if (uri.toString().startsWith("/")) uri.toString() else ""
         if (directPath.isNotEmpty() && File(directPath).exists() &&
-            (isArcade || !directPath.endsWith(".zip", ignoreCase = true))
+            (isArcade || (!directPath.endsWith(".zip", ignoreCase = true) && !directPath.endsWith(".7z", ignoreCase = true)))
         ) {
             try {
                 val hash = com.swordfish.libretrodroid.LibretroDroid.generateRetroAchievementsHash(
@@ -488,12 +593,19 @@ class RetroAchievementsRepository(private val context: Context) {
             }
         }
 
+        LibretroDroidSevenZipBackend.ensureRegistered()
+        val archiveFormat = ExternalStorageHelper.getArchiveFormat(context, uri, game.fileName)
+        val isSevenZipFile = archiveFormat == ArchiveFormat.SEVEN_ZIP || context.hasSevenZipMagicHeader(uri)
+
         if (!isArcade) {
             val isZipFile =
-                game.fileUri.endsWith(".zip", ignoreCase = true) ||
-                    game.fileName.endsWith(".zip", ignoreCase = true) ||
-                    hasZipMagicHeader(uri)
-            if (!isZipFile) {
+                !isSevenZipFile && (
+                    game.fileUri.endsWith(".zip", ignoreCase = true) ||
+                        game.fileName.endsWith(".zip", ignoreCase = true) ||
+                        RetroAchievementsManager.hasZipMagicHeader(context, uri)
+                )
+            val isZippedDisc = isZipFile && GameCacheUtils.isDiscDescriptorFile(game.fileName)
+            if ((!isZipFile && !isSevenZipFile) || isZippedDisc) {
                 val (fdOpened, fdHash) =
                     RetroAchievementsManager.generateHashFromUriWithStatus(
                         context = context,
@@ -505,22 +617,75 @@ class RetroAchievementsRepository(private val context: Context) {
                     Timber.d("RetroAchievements: Native hash generated via FD: $fdHash for console $consoleId")
                     return listOf(fdHash)
                 }
-                if (fdOpened) {
+                if (fdOpened && !isZippedDisc) {
                     return emptyList()
                 }
             }
         }
 
+        val localZipFile = ExternalStorageHelper.resolveUriToFile(uri)?.takeIf { it.isFile }
         val result = mutableListOf<String>()
         try {
-            context.contentResolver.openInputStream(uri)?.use { rawStream ->
+            if (!isArcade && isSevenZipFile) {
+                if (GameCacheUtils.isDiscDescriptorFile(game.fileName)) {
+                    val cacheFolder =
+                        if (uri.scheme.equals("file", ignoreCase = true)) {
+                            LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER
+                        } else {
+                            StorageAccessFrameworkProvider.SAF_CACHE_SUBFOLDER
+                        }
+                    val discFile =
+                        GameCacheUtils.getOrExtractArchivedGameFiles(
+                            folderName = cacheFolder,
+                            context = context,
+                            game = game,
+                            archiveFormat = ArchiveFormat.SEVEN_ZIP,
+                            archiveSourceFile = localZipFile,
+                            archiveUri = uri,
+                        )
+                    if (discFile.exists() && discFile.length() > 0) {
+                        hashTempRomFile(consoleId, discFile, result)
+                    }
+                    return result.distinct()
+                }
+                if (hashSingleRomFromSevenZip(uri, game, consoleId, result)) {
+                    return result.distinct()
+                }
+                return result.distinct()
+            }
+            if (!isArcade && localZipFile != null &&
+                GameCacheUtils.isDiscDescriptorFile(game.fileName) &&
+                localZipFile.name.endsWith(".zip", ignoreCase = true)
+            ) {
+                val discFile =
+                    GameCacheUtils.getOrExtractZippedGameFiles(
+                        LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER,
+                        context,
+                        game,
+                        zipSourceFile = localZipFile,
+                    ) {
+                        localZipFile.inputStream().toBufferedZipInputStream()
+                    }
+                if (discFile.exists() && discFile.length() > 0) {
+                    hashTempRomFile(consoleId, discFile, result)
+                }
+                if (result.isNotEmpty()) return result
+            }
+
+            if (!isArcade && localZipFile != null && localZipFile.name.endsWith(".zip", ignoreCase = true)) {
+                val hashedFromZipFile =
+                    hashSingleRomFromLocalZip(localZipFile, game, consoleId, result)
+                if (hashedFromZipFile) return result
+            }
+
+            context.openUriInputStream(uri)?.use { rawStream ->
                 val pushback = PushbackInputStream(rawStream, 4)
                 val header = ByteArray(4)
                 val headerLen = pushback.read(header)
                 if (headerLen > 0) {
                     pushback.unread(header, 0, headerLen)
                 }
-                val hasZipMagic = isZipMagicBytes(header, headerLen)
+                val hasZipMagic = RetroAchievementsManager.isZipMagicBytes(header, headerLen)
 
                 val isZip = hasZipMagic ||
                     game.fileUri.endsWith(".zip", ignoreCase = true) ||
@@ -554,13 +719,34 @@ class RetroAchievementsRepository(private val context: Context) {
                     } finally {
                         runCatching { tempDir.deleteRecursively() }
                     }
+                } else if (isZip && GameCacheUtils.isDiscDescriptorFile(game.fileName)) {
+                    val isLocal = ExternalStorageHelper.resolveUriToFile(uri) != null
+                    val cacheFolder =
+                        if (isLocal) {
+                            LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER
+                        } else {
+                            StorageAccessFrameworkProvider.SAF_CACHE_SUBFOLDER
+                        }
+                    val discFile =
+                        GameCacheUtils.getOrExtractZippedGameFiles(
+                            cacheFolder,
+                            context,
+                            game,
+                            zipSourceFile = localZipFile,
+                        ) {
+                            pushback.toBufferedZipInputStream()
+                        }
+                    if (discFile.exists() && discFile.length() > 0) {
+                        hashTempRomFile(consoleId, discFile, result)
+                    }
                 } else if (isZip) {
                     var exactTempFile: File? = null
                     var fallbackTempFile: File? = null
                     try {
                         val romExtensions = setOf(
                             "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "smd",
-                            "gen", "bin", "pce", "ngp", "ngc", "ws", "wsc", "z64", "n64", "nds"
+                            "gen", "bin", "pce", "sgx", "ngp", "ngc", "ws", "wsc",
+                            "z64", "n64", "nds", "32x", "sg", "vb", "vboy", "min", "vec"
                         )
                         ZipInputStream(pushback).use { zip ->
                             var entry = zip.nextEntry
@@ -627,27 +813,142 @@ class RetroAchievementsRepository(private val context: Context) {
         return result.distinct()
     }
 
-    private fun isZipMagicBytes(
-        header: ByteArray,
-        length: Int,
+    private fun hashSingleRomFromSevenZip(
+        archiveUri: android.net.Uri,
+        game: Game,
+        consoleId: Int,
+        result: MutableList<String>,
     ): Boolean {
-        return length == 4 &&
-            header[0] == 0x50.toByte() &&
-            header[1] == 0x4B.toByte() &&
-            header[2] == 0x03.toByte() &&
-            header[3] == 0x04.toByte()
+        val romExtensions =
+            setOf(
+                "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "smd",
+                "gen", "bin", "pce", "sgx", "ngp", "ngc", "ws", "wsc",
+                "z64", "n64", "nds", "32x", "sg", "vb", "vboy", "min", "vec",
+                "chd", "cdi", "iso", "cso", "pbp",
+            )
+        var tempFile: File? = null
+        return runCatching {
+            val entries = LibretroDroidSevenZipBackend.listEntriesForUri(context, archiveUri).orEmpty()
+            var selectedEntry: ArchiveDirectoryEntry? = null
+            for (entry in entries) {
+                val entryName = entry.name
+                val isMacOsMeta =
+                    entry.isDirectory ||
+                        entryName.startsWith("__MACOSX/", ignoreCase = true) ||
+                        entryName.contains("/__MACOSX/", ignoreCase = true) ||
+                        entryName.substringAfterLast('/').startsWith("._")
+                if (isMacOsMeta) continue
+
+                if (entry.matchesEntryName(game.fileName)) {
+                    selectedEntry = entry
+                    break
+                }
+                val ext = entryName.substringAfterLast('.', "").lowercase()
+                if (ext in romExtensions && (selectedEntry == null || entry.size > selectedEntry.size)) {
+                    selectedEntry = entry
+                }
+            }
+
+            val target = selectedEntry ?: return@runCatching false
+            val ext = target.name.substringAfterLast('.', "").lowercase()
+            val isLargeOrDiscEntry =
+                target.matchesEntryName(game.fileName) &&
+                    (target.size >= 32L * 1024L * 1024L || ext in setOf("chd", "cdi", "iso", "cso", "pbp"))
+            if (isLargeOrDiscEntry) {
+                val localFile = ExternalStorageHelper.resolveUriToFile(archiveUri)?.takeIf { it.isFile }
+                val cacheFolder =
+                    if (archiveUri.scheme.equals("file", ignoreCase = true)) {
+                        LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER
+                    } else {
+                        StorageAccessFrameworkProvider.SAF_CACHE_SUBFOLDER
+                    }
+                val cachedTarget =
+                    GameCacheUtils.getOrExtractArchivedGameFiles(
+                        folderName = cacheFolder,
+                        context = context,
+                        game = game,
+                        archiveFormat = ArchiveFormat.SEVEN_ZIP,
+                        archiveSourceFile = localFile,
+                        archiveUri = archiveUri,
+                    )
+                if (cachedTarget.exists() && cachedTarget.length() > 0L) {
+                    hashTempRomFile(consoleId, cachedTarget, result)
+                }
+                return@runCatching result.isNotEmpty()
+            }
+
+            val suffix = if (ext.isNotEmpty()) ".$ext" else ".${game.systemId}"
+            tempFile = File.createTempFile("ra_rom_", suffix, context.cacheDir)
+            val extracted =
+                LibretroDroidSevenZipBackend.extractEntryForUri(
+                    context = context,
+                    uri = archiveUri,
+                    entryName = target.name,
+                    destFile = tempFile!!,
+                )
+            if (extracted && tempFile!!.exists() && tempFile!!.length() > 0L) {
+                hashTempRomFile(consoleId, tempFile!!, result)
+            }
+            result.isNotEmpty()
+        }.also {
+            runCatching { tempFile?.delete() }
+        }.getOrDefault(false)
     }
 
-    private fun hasZipMagicHeader(uri: android.net.Uri): Boolean {
-        return try {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                val header = ByteArray(4)
-                val read = stream.read(header)
-                isZipMagicBytes(header, read)
-            } ?: false
-        } catch (t: Throwable) {
-            false
-        }
+    private fun hashSingleRomFromLocalZip(
+        localZipFile: File,
+        game: Game,
+        consoleId: Int,
+        result: MutableList<String>,
+    ): Boolean {
+        val romExtensions =
+            setOf(
+                "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "smd",
+                "gen", "bin", "pce", "sgx", "ngp", "ngc", "ws", "wsc",
+                "z64", "n64", "nds", "32x", "sg", "vb", "vboy", "min", "vec",
+            )
+        var tempFile: File? = null
+        return runCatching {
+            ZipFile(localZipFile).use { zip ->
+                var selectedEntry: java.util.zip.ZipEntry? = null
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    val entryName = entry.name
+                    val isMacOsMeta =
+                        entry.isDirectory ||
+                            entryName.startsWith("__MACOSX/", ignoreCase = true) ||
+                            entryName.contains("/__MACOSX/", ignoreCase = true) ||
+                            entryName.substringAfterLast('/').startsWith("._")
+                    if (isMacOsMeta) continue
+
+                    val isExactMatch =
+                        entryName.equals(game.fileName, ignoreCase = true) ||
+                            entryName.substringAfterLast('/').equals(game.fileName, ignoreCase = true)
+                    if (isExactMatch) {
+                        selectedEntry = entry
+                        break
+                    }
+
+                    val ext = entryName.substringAfterLast('.', "").lowercase()
+                    if (selectedEntry == null && ext in romExtensions) {
+                        selectedEntry = entry
+                    }
+                }
+
+                val target = selectedEntry ?: return@use false
+                val ext = target.name.substringAfterLast('.', "").lowercase()
+                val suffix = if (ext.isNotEmpty()) ".$ext" else ".${game.systemId}"
+                tempFile = File.createTempFile("ra_rom_", suffix, context.cacheDir)
+                zip.getInputStream(target).writeToFile(tempFile!!)
+                if (tempFile!!.length() > 0) {
+                    hashTempRomFile(consoleId, tempFile!!, result)
+                }
+                result.isNotEmpty()
+            }
+        }.also {
+            runCatching { tempFile?.delete() }
+        }.getOrDefault(false)
     }
 
     private fun hashTempRomFile(
@@ -717,6 +1018,9 @@ class RetroAchievementsRepository(private val context: Context) {
     }
 
     private fun fetchGameStats(gameId: Int): AchievementStatsSnapshot? {
+        if (gameId <= 0 || gameId >= RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET) {
+            return null
+        }
         val cached = readCachedStatsFromDisk(gameId)
         val now = System.currentTimeMillis()
         if (cached != null && now - cached.fetchedAt < STATS_CACHE_TTL_MS) {
@@ -735,7 +1039,8 @@ class RetroAchievementsRepository(private val context: Context) {
                         return@use
                     }
                     if (!resp.isSuccessful) return cached
-                    val body = resp.body?.string() ?: return cached
+                    val body = resp.body?.string()?.trim() ?: return cached
+                    if (!body.startsWith("{")) return cached
                     val json = JSONObject(body)
                     val totalPlayers = json.optInt("NumDistinctPlayers", 0)
                         .takeIf { it > 0 }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.utils.android.displayErrorDialog
@@ -17,30 +18,62 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
     @Inject
     lateinit var directoriesManager: DirectoriesManager
 
+    private var isShowingUnsupportedDialog = false
+    private var pickerLaunchedAtElapsedMs = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (savedInstanceState == null) {
-            val intent =
-                Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                    this.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    this.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                    this.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                    this.addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
-                    this.putExtra(Intent.EXTRA_LOCAL_ONLY, true)
-                }
-            try {
-                startActivityForResult(intent, REQUEST_CODE_PICK_FOLDER)
-            } catch (e: Exception) {
+        if (savedInstanceState != null) {
+            if (savedInstanceState.getBoolean(STATE_SHOWING_UNSUPPORTED_DIALOG, false)) {
                 showStorageAccessFrameworkNotSupportedDialog()
             }
+            return
+        }
+
+        val intent =
+            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                this.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                this.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                this.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                this.addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+                this.putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            }
+
+        val resolved = intent.resolveActivityInfo(packageManager, 0)
+        if (resolved != null && (!resolved.exported || isStubDocumentsUiPackage(resolved.packageName))) {
+            showStorageAccessFrameworkNotSupportedDialog()
+            return
+        }
+
+        try {
+            pickerLaunchedAtElapsedMs = SystemClock.elapsedRealtime()
+            startActivityForResult(intent, REQUEST_CODE_PICK_FOLDER)
+        } catch (e: Exception) {
+            showStorageAccessFrameworkNotSupportedDialog()
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_SHOWING_UNSUPPORTED_DIALOG, isShowingUnsupportedDialog)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun isStubDocumentsUiPackage(packageName: String?): Boolean {
+        if (packageName.isNullOrBlank()) return true
+        return packageName.contains("frameworkpackagestubs", ignoreCase = true) ||
+            packageName.endsWith(".stubs", ignoreCase = true)
+    }
+
     private fun showStorageAccessFrameworkNotSupportedDialog() {
+        if (isShowingUnsupportedDialog || isFinishing || isDestroyed) return
+        isShowingUnsupportedDialog = true
         val message = getString(R.string.dialog_saf_not_found, directoriesManager.getInternalRomsDirectory())
         val actionLabel = getString(R.string.ok)
-        displayErrorDialog(message, actionLabel) { finish() }
+        displayErrorDialog(message, actionLabel) {
+            isShowingUnsupportedDialog = false
+            finish()
+        }
     }
 
     override fun onActivityResult(
@@ -60,7 +93,25 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
             }
 
             startLibraryIndexWork()
+            finish()
+            return
         }
+
+        if (isShowingUnsupportedDialog) {
+            return
+        }
+
+        val elapsedSinceLaunchMs = SystemClock.elapsedRealtime() - pickerLaunchedAtElapsedMs
+        if (requestCode == REQUEST_CODE_PICK_FOLDER &&
+            resultCode == Activity.RESULT_CANCELED &&
+            resultData == null &&
+            pickerLaunchedAtElapsedMs > 0L &&
+            elapsedSinceLaunchMs < IMMEDIATE_CANCEL_THRESHOLD_MS
+        ) {
+            showStorageAccessFrameworkNotSupportedDialog()
+            return
+        }
+
         finish()
     }
 
@@ -108,6 +159,8 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
 
     companion object {
         private const val REQUEST_CODE_PICK_FOLDER = 1
+        private const val STATE_SHOWING_UNSUPPORTED_DIALOG = "state_showing_unsupported_dialog"
+        private const val IMMEDIATE_CANCEL_THRESHOLD_MS = 200L
 
         fun pickFolder(context: Context) {
             context.startActivity(Intent(context, StorageFrameworkPickerLauncher::class.java))

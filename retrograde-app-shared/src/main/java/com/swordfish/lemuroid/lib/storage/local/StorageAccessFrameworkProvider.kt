@@ -5,16 +5,15 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import androidx.leanback.preference.LeanbackPreferenceFragment
-import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
-import com.swordfish.lemuroid.common.kotlin.isZipped
+import com.swordfish.lemuroid.common.kotlin.ArchiveFormat
+import com.swordfish.lemuroid.common.kotlin.isArchive
+import com.swordfish.lemuroid.common.kotlin.isSevenZipped
+import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.R
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
-import com.swordfish.lemuroid.lib.patch.IpsPatcher
 import com.swordfish.lemuroid.lib.patch.PatchManager
-import com.swordfish.lemuroid.lib.patch.RomPatch
-import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.RomFiles
 import com.swordfish.lemuroid.lib.storage.StorageFile
@@ -25,7 +24,6 @@ import kotlinx.coroutines.flow.flow
 import timber.log.Timber
 import java.io.File
 import java.io.InputStream
-import java.util.zip.ZipInputStream
 
 private val NON_GAME_EXTENSIONS = setOf(
     "ips", "ups", "bps", "xdelta", "cht", "sav", "srm", "state",
@@ -74,20 +72,8 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
     }
 
     private fun getExternalFolders(): List<String> {
-        val prefString = context.getString(R.string.pref_key_external_folders)
-        val preferenceManager = SharedPreferencesHelper.getLegacySharedPreferences(context)
-        val folders = preferenceManager.getStringSet(prefString, emptySet()) ?: emptySet()
-
-        if (folders.isEmpty()) {
-            val singleKey = context.getString(R.string.pref_key_extenral_folder)
-            val oldFolder = preferenceManager.getString(singleKey, null)
-            if (!oldFolder.isNullOrBlank()) {
-                val migrated = setOf(oldFolder)
-                preferenceManager.edit().putStringSet(prefString, migrated).apply()
-                return migrated.toList()
-            }
-        }
-        return folders.toList()
+        return ExternalStorageHelper.getConfiguredExternalFolders(context)
+            .filter { ExternalStorageHelper.resolveTreeUriToDirectory(context, it) == null }
     }
 
     private fun traverseDirectoryEntries(rootUri: Uri): Flow<List<BaseStorageFile>> =
@@ -180,86 +166,39 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
         val originalDocumentUri = Uri.parse(game.fileUri)
         val originalDocument = DocumentFile.fromSingleUri(context, originalDocumentUri)!!
 
-        val isZipped = originalDocument.isZipped() && originalDocument.name != game.fileName
+        val archiveFormat =
+            ExternalStorageHelper.getArchiveFormat(
+                context = context,
+                fileUri = originalDocumentUri,
+                gameFileName = originalDocument.name ?: "",
+            )
+        val isArchive = archiveFormat != null && originalDocument.name != game.fileName
 
         val enabledPatchIds = PatchManager.getEnabledPatchIds(context, game.id)
         if (enabledPatchIds.isNotEmpty()) {
             val availablePatches = PatchManager.discoverPatches(context, game)
             val activePatches = availablePatches.filter { it.isValid && it.id in enabledPatchIds }
             if (activePatches.isNotEmpty()) {
-                return getGameRomFilesPatched(game, originalDocument, isZipped, dataFiles, activePatches)
+                return GameCacheUtils.getGameRomFilesPatched(
+                    cacheSubfolder = SAF_CACHE_SUBFOLDER,
+                    context = context,
+                    game = game,
+                    fileUri = originalDocumentUri,
+                    isZipped = isArchive,
+                    dataFiles = dataFiles,
+                    activePatches = activePatches,
+                    dataFileResolver = { getDataFileStandard(game, it) },
+                ) {
+                    getGameRomFilesStandard(game, dataFiles, originalDocument)
+                }
             }
         }
 
         return when {
-            isZipped && dataFiles.isEmpty() -> getGameRomFilesZipped(game, originalDocument)
+            isArchive && dataFiles.isEmpty() -> getGameRomFilesZipped(game, originalDocument, archiveFormat!!)
             allowVirtualFiles -> getGameRomFilesVirtual(game, dataFiles)
             else -> getGameRomFilesStandard(game, dataFiles, originalDocument)
         }
-    }
-
-    private fun getGameRomFilesPatched(
-        game: Game,
-        originalDocument: DocumentFile,
-        isZipped: Boolean,
-        dataFiles: List<DataFile>,
-        activePatches: List<RomPatch>,
-    ): RomFiles {
-        val patchesKey = activePatches.map { it.id }.sorted().joinToString(",").hashCode().let {
-            Integer.toHexString(it)
-        }
-        val cacheSubfolder = "$SAF_CACHE_SUBFOLDER-patched-$patchesKey"
-        val cacheFile = GameCacheUtils.getCacheFileForGame(cacheSubfolder, context, game)
-
-        if (!cacheFile.exists()) {
-            var romBytes: ByteArray? = null
-            if (isZipped) {
-                context.contentResolver.openInputStream(originalDocument.uri)?.use { input ->
-                    ZipInputStream(input).use { zip ->
-                        var entry = zip.nextEntry
-                        while (entry != null) {
-                            if (entry.name == game.fileName) {
-                                romBytes = zip.readBytes()
-                                break
-                            }
-                            entry = zip.nextEntry
-                        }
-                    }
-                }
-            } else {
-                romBytes = context.contentResolver.openInputStream(originalDocument.uri)?.use { it.readBytes() }
-            }
-
-            if (romBytes == null) {
-                return getGameRomFilesStandard(game, dataFiles, originalDocument)
-            }
-
-            var currentBytes = romBytes!!
-            for (patch in activePatches) {
-                val patchBytes = PatchManager.loadPatchBytes(context, game, patch)
-                if (patchBytes != null) {
-                    try {
-                        currentBytes = IpsPatcher.applyPatch(currentBytes, patchBytes)
-                    } catch (e: Exception) {
-                        Timber.e(e, "Failed to apply patch: ${patch.name}")
-                        PatchManager.disablePatch(context, game.id, patch.id)
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            android.widget.Toast.makeText(
-                                context,
-                                "Patch '${patch.name}' is invalid or incompatible and was disabled.",
-                                android.widget.Toast.LENGTH_LONG,
-                            ).show()
-                        }
-                    }
-                }
-            }
-
-            cacheFile.parentFile?.mkdirs()
-            cacheFile.writeBytes(currentBytes)
-        }
-
-        val dataEntries = dataFiles.map { getDataFileStandard(game, it) }
-        return RomFiles.Standard(listOf(cacheFile) + dataEntries)
     }
 
     private fun getGameRomFilesStandard(
@@ -275,17 +214,19 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
     private fun getGameRomFilesZipped(
         game: Game,
         originalDocument: DocumentFile,
+        archiveFormat: ArchiveFormat,
     ): RomFiles {
-        val cacheFile = GameCacheUtils.getCacheFileForGame(SAF_CACHE_SUBFOLDER, context, game)
-        if (cacheFile.exists()) {
-            return RomFiles.Standard(listOf(cacheFile))
-        }
-
-        val stream =
-            ZipInputStream(
-                context.contentResolver.openInputStream(originalDocument.uri),
-            )
-        stream.extractEntryToFile(game.fileName, cacheFile)
+        val cacheFile =
+            GameCacheUtils.getOrExtractArchivedGameFiles(
+                folderName = SAF_CACHE_SUBFOLDER,
+                context = context,
+                game = game,
+                archiveFormat = archiveFormat,
+                archiveUri = originalDocument.uri,
+            ) {
+                context.contentResolver.openInputStream(originalDocument.uri)!!
+                    .toBufferedZipInputStream()
+            }
         return RomFiles.Standard(listOf(cacheFile))
     }
 

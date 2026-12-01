@@ -916,7 +916,11 @@ fun GameDetailScreen(
                 isHardcore = isHardcore,
                 onRefresh = { viewModel.refreshAchievements() },
             )
-            if (achievementsState is AchievementsUiState.Success || achievementsState is AchievementsUiState.Loading || achievementsState is AchievementsUiState.Error) {
+            if (achievementsState is AchievementsUiState.Success ||
+                achievementsState is AchievementsUiState.Loading ||
+                achievementsState is AchievementsUiState.Error ||
+                achievementsState is AchievementsUiState.UnsupportedVersion
+            ) {
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
@@ -969,7 +973,11 @@ fun GameDetailScreen(
                             value = crc32,
                         )
                     }
-                    val raGameId = (achievementsState as? AchievementsUiState.Success)?.data?.gameId
+                    val raGameId = when (val currentAchState = achievementsState) {
+                        is AchievementsUiState.Success -> currentAchState.data.gameId
+                        is AchievementsUiState.UnsupportedVersion -> currentAchState.gameId
+                        else -> null
+                    }
                     if (raGameId != null && raGameId > 0) {
                         DetailInfoRow(
                             label = stringResource(R.string.game_details_ra_game_id),

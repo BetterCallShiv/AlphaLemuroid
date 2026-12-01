@@ -84,7 +84,6 @@
 ### 🌐 3. High-Performance Metadata & Offline Media Scraper
 
 * **3 Scraping Modes:**
-
   * **Mixed (Default):** Queries ScreenScraper and IGDB in parallel and merges missing descriptions, genres, ratings and artwork.
   * **ScreenScraper:** Exclusively uses ScreenScraper metadata and media.
   * **IGDB:** Exclusively uses IGDB metadata and media.
@@ -118,10 +117,15 @@
 
 ---
 
-### 📁 5. Multi-Folder ROM Storage
+### 📁 5. Multi-Folder & Compressed ROM Support
 
 * **Multiple Storage Directories:**
   * Add multiple independent ROM directories across internal storage and external SD cards.
+
+* **Native .7z & .zip Archive Support:**
+  * Built-in native C++ extraction via LibretroDroid for fast and low-memory .zip/.7z playback from any storage folder.
+  * Works with cartridge ROMs and multi-track disc archives. (.gdi, .cue + .bin, .chd, .cdi, .iso, .pbp)
+  * Note: Arcade romsets (fbneo, mame2003plus) supports .zip only.
 
 ---
 
@@ -142,8 +146,10 @@
 ### 🎛️ 7. Advanced HUD & Touch Controls Editor
 
 * **Move, Resize & Hide Buttons:** Drag individual buttons and sticks anywhere on screen, resize them (`0.5x`–`2.2x`) or hide ones you don't need.
+* **Custom HUD Opacity:** Adjust overall button transparency (`5%`–`100%`) per console and orientation from edit controls dialog or from the Advanced HUD Editor.
 * **Movable & Resizable Game Screen:** Move the game screen anywhere you want and resize it by dragging the corner or using the Width/Height sliders.
 * **Alignment Grid & Snap / Free Move:** Turn on the grid to line controls up evenly across the center line and toggle between Snap and Free move right from the toolbar.
+* **Export & Import Layouts (JSON):** Export your HUD setup in one tap to share with friends or import a friend's layout with a live edit preview.
 * **Easy Reset & Backups:** Reset a single control or the whole layout anytime with full Backup & Restore support.
 
 ---
@@ -156,6 +162,10 @@
   * Long-Press: Opens the fast-forward speed selector dialog.
   * Configure default speed globally under **Settings → General → Fast-forward speed**.
 
+* **In-Game HUD Screenshot Button:**
+  * Dedicated on-screen HUD button 📸 built directly into the controls to capture instant screenshots.
+  * Saves lossless PNG screenshots directly to your gallery under Pictures/AlphaLemuroid/.
+
 * **Unlimited Save States & State Management:**
   * Replaced the fixed 4-slot limitation with support for unlimited dynamic save state slots.
   * Custom state naming: Rename save states with descriptive titles directly from the menu.
@@ -166,12 +176,12 @@
   * Built-in cheat injection for NES, SNES, Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Sega Genesis / Mega Drive, Sega CD, Sega Master System, Game Gear and PlayStation.
   * Supports Game Genie, Pro Action Replay, Action Replay, GameShark, CodeBreaker and Raw codes.
   * Built-in Online Cheat Search powered by the [Libretro](https://github.com/libretro/libretro-database) cheat database.
-  * Automatically detects `.cht` cheat files in your ROM folder (e.g. `GameName.cht` for `GameName.zip`) as well as any `.cht` files inside `.zip` archives.
+  * Automatically detects `.cht` cheat files in your ROM folder (e.g. `GameName.cht` for `GameName.zip` or `GameName.7z`) as well as any `.cht` files inside `.zip` and `.7z` archives.
   * Import and export standard `.cht` files with live search, selective checkboxes and Merge / Replace modes before applying.
 
 * **In-Game IPS ROM Patching:**
   * Built-in IPS patch engine that applies ROM hacks directly in memory without altering your original ROM file.
-  * Automatically detects `.ips` patch files in your ROM folder (e.g. `GameName.ips` for `GameName.zip`) as well as any `.ips` files inside `.zip` archives.
+  * Automatically detects `.ips` patch files in your ROM folder (e.g. `GameName.ips` for `GameName.zip` or `GameName.7z`) as well as any `.ips` files inside `.zip` and `.7z` archives.
   * Manage active patches via the pause menu with instant reload support.
 
 * **Playtime Tracking:**
@@ -183,30 +193,40 @@
 
 If you organize ROMs by folder, name each folder using the Folder column below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
 
+> **Tip:** For faster loading of big size ROMS like Dreamcast, Saturn, PSX, PSP and Sega CD games, keep ROMs in uncompressed formats (.chd, .iso, .pbp, .cue/.bin, .gdi) rather than .zip or .7z archives to skip extraction and also save cache space.
+
 | System | Folder | Extensions | Core |
 |---|---|---|---|
-| **Nintendo Entertainment System (NES)** | `nes` | `.nes`, `.zip` | [fceumm](https://docs.libretro.com/library/fceumm/) |
-| **Super Nintendo (SNES)** | `snes` | `.sfc`, `.smc`, `.zip` | [snes9x](https://docs.libretro.com/library/snes9x/) |
-| **Game Boy (GB)** | `gb` | `.gb`, `.zip` | [gambatte](https://docs.libretro.com/library/gambatte/) |
-| **Game Boy Color (GBC)** | `gbc` | `.gbc`, `.zip` | [gambatte](https://docs.libretro.com/library/gambatte/) |
-| **Game Boy Advance (GBA)** | `gba` | `.gba`, `.zip` | [mgba](https://docs.libretro.com/library/mgba/) |
-| **Nintendo 64 (N64)** | `n64` | `.n64`, `.z64`, `.zip` | [mupen64plus](https://docs.libretro.com/library/mupen64plus/) |
-| **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip` | [desmume](https://docs.libretro.com/library/desmume/) / [melonDS](https://docs.libretro.com/library/melonds/) |
-| **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.zip` | [citra](https://docs.libretro.com/library/citra/) |
-| **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
-| **Sega Master System (SMS)** | `sms` | `.sms`, `.zip` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
-| **Sega Game Gear (GG)** | `gg` | `.gg`, `.zip` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
-| **Sega CD (SCD)** | `scd` | `.cue`, `.iso`, `.chd` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
-| **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) |
-| **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp` | [ppsspp](https://docs.libretro.com/library/ppsspp/) |
+| **Nintendo Entertainment System (NES)** | `nes` | `.nes`, `.zip`, `.7z` | [fceumm](https://docs.libretro.com/library/fceumm/) |
+| **Super Nintendo (SNES)** | `snes` | `.sfc`, `.smc`, `.zip`, `.7z` | [snes9x](https://docs.libretro.com/library/snes9x/) |
+| **Game Boy (GB)** | `gb` | `.gb`, `.zip`, `.7z` | [gambatte](https://docs.libretro.com/library/gambatte/) |
+| **Game Boy Color (GBC)** | `gbc` | `.gbc`, `.zip`, `.7z` | [gambatte](https://docs.libretro.com/library/gambatte/) |
+| **Game Boy Advance (GBA)** | `gba` | `.gba`, `.zip`, `.7z` | [mgba](https://docs.libretro.com/library/mgba/) |
+| **Nintendo 64 (N64)** | `n64` | `.n64`, `.z64`, `.zip`, `.7z` | [mupen64plus](https://docs.libretro.com/library/mupen64plus/) |
+| **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip`, `.7z` | [desmume](https://docs.libretro.com/library/desmume/) / [melonDS](https://docs.libretro.com/library/melonds/) |
+| **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.zip`, `.7z` | [citra](https://docs.libretro.com/library/citra/) |
+| **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
+| **Sega 32X** | `32x` | `.32x`, `.bin`, `.md`, `.zip`, `.7z` | [picodrive](https://docs.libretro.com/library/picodrive/) |
+| **Sega Master System (SMS)** | `sms` | `.sms`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
+| **Sega SG-1000** | `sg1000` | `.sg`, `.bin`, `.rom`, `.zip`, `.7z` | [gearsystem](https://docs.libretro.com/library/gearsystem/) |
+| **Sega Game Gear (GG)** | `gg` | `.gg`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
+| **Sega CD (SCD)** | `scd` | `.cue`, `.iso`, `.chd`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
+| **Sega Saturn** | `saturn` | `.chd`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [yabasanshiro](https://docs.libretro.com/library/yabasanshiro/) |
+| **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u`, `.zip`, `.7z` | [flycast](https://docs.libretro.com/library/flycast/) |
+| **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) |
+| **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.zip`, `.7z` | [ppsspp](https://docs.libretro.com/library/ppsspp/) |
 | **Arcade (FBNeo)** | `fbneo` | `.zip` | [fbneo](https://github.com/libretro/FBNeo/) |
 | **Arcade (MAME 2003-Plus)** | `mame2003plus` | `.zip` | [mame2003_plus](https://docs.libretro.com/library/mame2003_plus/) |
-| **Atari 2600** | `atari2600` | `.a26`, `.zip` | [stella](https://docs.libretro.com/library/stella/) |
-| **Atari 7800** | `atari7800` | `.a78`, `.bin`, `.zip` | [prosystem](https://docs.libretro.com/library/prosystem/) |
-| **Atari Lynx** | `lynx` | `.lnx`, `.zip` | [handy](https://docs.libretro.com/library/handy/) |
-| **PC Engine / TurboGrafx-16** | `pce` | `.pce`, `.bin`, `.zip` | [beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/) |
-| **Neo Geo Pocket / Color** | `ngp` / `ngc` | `.ngp`, `.ngc`, `.zip` | [mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/) |
-| **WonderSwan / Color** | `ws` / `wsc` | `.ws`, `.wsc`, `.zip` | [beetle_cygne](https://docs.libretro.com/library/beetle_cygne/) |
+| **Atari 2600** | `atari2600` | `.a26`, `.zip`, `.7z` | [stella](https://docs.libretro.com/library/stella/) |
+| **Atari 7800** | `atari7800` | `.a78`, `.bin`, `.zip`, `.7z` | [prosystem](https://docs.libretro.com/library/prosystem/) |
+| **Atari Lynx** | `lynx` | `.lnx`, `.zip`, `.7z` | [handy](https://docs.libretro.com/library/handy/) |
+| **PC Engine / TurboGrafx-16** | `pce` | `.pce`, `.bin`, `.zip`, `.7z` | [beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/) |
+| **PC Engine SuperGrafx** | `sgx` | `.sgx`, `.pce`, `.zip`, `.7z` | [beetle_supergrafx](https://docs.libretro.com/library/beetle_supergrafx/) |
+| **Neo Geo Pocket / Color** | `ngp` / `ngc` | `.ngp`, `.ngc`, `.zip`, `.7z` | [mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/) |
+| **WonderSwan / Color** | `ws` / `wsc` | `.ws`, `.wsc`, `.zip`, `.7z` | [beetle_cygne](https://docs.libretro.com/library/beetle_cygne/) |
+| **Virtual Boy** | `vb` | `.vb`, `.vboy`, `.bin`, `.zip`, `.7z` | [beetle_vb](https://docs.libretro.com/library/beetle_vb/) |
+| **Pokémon mini** | `pokemini` | `.min`, `.zip`, `.7z` | [pokemini](https://docs.libretro.com/library/pokemini/) |
+| **Vectrex** | `vectrex` | `.vec`, `.bin`, `.zip`, `.7z` | [vecx](https://docs.libretro.com/library/vecx/) |
 | **MS-DOS** | `dos` | `.dosz` | [dosbox_pure](https://docs.libretro.com/library/dosbox_pure/) |
 
 ---

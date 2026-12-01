@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidControlBackground
@@ -19,6 +20,7 @@ fun LemuroidControlButton(
     id: Id.Key,
     label: String? = null,
     icon: Int? = null,
+    imageVector: ImageVector? = null,
     active: Boolean = false,
 ) {
     val theme = LocalLemuroidPadTheme.current
@@ -27,7 +29,12 @@ fun LemuroidControlButton(
         id = id,
         foreground = { pressState ->
             val isPressed = remember(active, pressState) { derivedStateOf { pressState.value || active } }
-            LemuroidButtonForeground(pressed = isPressed, icon = icon, label = label)
+            LemuroidButtonForeground(
+                pressed = isPressed,
+                icon = icon,
+                imageVector = imageVector,
+                label = label,
+            )
         },
         background = { LemuroidControlBackground() },
     )

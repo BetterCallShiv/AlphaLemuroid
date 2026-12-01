@@ -113,6 +113,46 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
         R.drawable.game_system_3ds,
         listOf(SystemID.NINTENDO_3DS),
     ),
+    SEGA32X(
+        R.string.game_system_title_32x,
+        R.drawable.game_system_32x,
+        listOf(SystemID.SEGA_32X),
+    ),
+    SG1000(
+        R.string.game_system_title_sg1000,
+        R.drawable.game_system_sg1000,
+        listOf(SystemID.SG1000),
+    ),
+    SUPERGRAFX(
+        R.string.game_system_title_sgx,
+        R.drawable.game_system_sgx,
+        listOf(SystemID.SUPERGRAFX),
+    ),
+    VB(
+        R.string.game_system_title_vb,
+        R.drawable.game_system_vb,
+        listOf(SystemID.VB),
+    ),
+    POKEMINI(
+        R.string.game_system_title_pokemini,
+        R.drawable.game_system_pokemini,
+        listOf(SystemID.POKEMINI),
+    ),
+    VECTREX(
+        R.string.game_system_title_vecx,
+        R.drawable.game_system_vecx,
+        listOf(SystemID.VECTREX),
+    ),
+    DREAMCAST(
+        R.string.game_system_title_dreamcast,
+        R.drawable.game_system_dreamcast,
+        listOf(SystemID.DREAMCAST),
+    ),
+    SATURN(
+        R.string.game_system_title_saturn,
+        R.drawable.game_system_saturn,
+        listOf(SystemID.SATURN),
+    ),
     ;
 
     fun color(): Int {
@@ -147,6 +187,14 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
                 SystemID.WS -> WS
                 SystemID.WSC -> WS
                 SystemID.NINTENDO_3DS -> NINTENDO_3DS
+                SystemID.SEGA_32X -> SEGA32X
+                SystemID.SG1000 -> SG1000
+                SystemID.SUPERGRAFX -> SUPERGRAFX
+                SystemID.VB -> VB
+                SystemID.POKEMINI -> POKEMINI
+                SystemID.VECTREX -> VECTREX
+                SystemID.DREAMCAST -> DREAMCAST
+                SystemID.SATURN -> SATURN
             }
         }
     }

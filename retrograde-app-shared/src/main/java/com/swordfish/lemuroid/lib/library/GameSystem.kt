@@ -903,6 +903,8 @@ data class GameSystem(
                         SystemCoreConfig(
                             CoreID.MAME2003PLUS,
                             statesSupported = false,
+                            saveStateSupportMode = SaveStateSupportMode.RUNTIME_PROBED,
+                            autoSaveSupported = false,
                             controllerConfigs =
                                 hashMapOf(
                                     0 to
@@ -1296,6 +1298,422 @@ data class GameSystem(
                     ),
                     uniqueExtensions = listOf("3ds"),
                     hasTouchScreen = true,
+                ),
+                GameSystem(
+                    SystemID.SEGA_32X,
+                    "Sega - 32X",
+                    R.string.game_system_title_32x,
+                    R.string.game_system_abbr_32x,
+                    listOf(
+                        SystemCoreConfig(
+                            CoreID.PICODRIVE,
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "picodrive_input1",
+                                        R.string.setting_picodrive_input1,
+                                        arrayListOf(
+                                            ExposedSetting.Value("3 button pad", R.string.value_picodrive_input1_3btn),
+                                            ExposedSetting.Value("6 button pad", R.string.value_picodrive_input1_6btn),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "picodrive_frameskip",
+                                        R.string.setting_picodrive_frameskip,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_picodrive_frameskip_disabled),
+                                            ExposedSetting.Value("auto", R.string.value_picodrive_frameskip_auto),
+                                            ExposedSetting.Value("manual", R.string.value_picodrive_frameskip_manual),
+                                        ),
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "picodrive_sprlim",
+                                        R.string.setting_picodrive_sprlim,
+                                    ),
+                                    ExposedSetting(
+                                        "picodrive_overclk68k",
+                                        R.string.setting_picodrive_overclk68k,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_picodrive_overclk_disabled),
+                                            ExposedSetting.Value("+25%", R.string.value_picodrive_overclk_25),
+                                            ExposedSetting.Value("+50%", R.string.value_picodrive_overclk_50),
+                                            ExposedSetting.Value("+100%", R.string.value_picodrive_overclk_100),
+                                        ),
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to
+                                        arrayListOf(
+                                            ControllerConfigs.GENESIS_3,
+                                            ControllerConfigs.GENESIS_6,
+                                        ),
+                                    1 to
+                                        arrayListOf(
+                                            ControllerConfigs.GENESIS_3,
+                                            ControllerConfigs.GENESIS_6,
+                                        ),
+                                ),
+                        ),
+                    ),
+                    uniqueExtensions = listOf("32x"),
+                    supportedExtensions = listOf("32x", "bin", "md"),
+                ),
+                GameSystem(
+                    SystemID.SG1000,
+                    "Sega - SG-1000",
+                    R.string.game_system_title_sg1000,
+                    R.string.game_system_abbr_sg1000,
+                    listOf(
+                        SystemCoreConfig(
+                            CoreID.GEARSYSTEM,
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "gearsystem_overscan",
+                                        R.string.setting_gearsystem_overscan,
+                                        arrayListOf(
+                                            ExposedSetting.Value("Disabled", R.string.value_gearsystem_overscan_disabled),
+                                            ExposedSetting.Value("Top+Bottom", R.string.value_gearsystem_overscan_topbottom),
+                                            ExposedSetting.Value("Full (284 width)", R.string.value_gearsystem_overscan_full284),
+                                            ExposedSetting.Value("Full (320 width)", R.string.value_gearsystem_overscan_full320),
+                                        ),
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "gearsystem_no_sprite_limit",
+                                        R.string.setting_gearsystem_no_sprite_limit,
+                                        arrayListOf(
+                                            ExposedSetting.Value("Disabled", R.string.value_gearsystem_disabled),
+                                            ExposedSetting.Value("Enabled", R.string.value_gearsystem_enabled),
+                                        ),
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.SMS),
+                                    1 to arrayListOf(ControllerConfigs.SMS),
+                                ),
+                        ),
+                    ),
+                    uniqueExtensions = listOf("sg"),
+                    supportedExtensions = listOf("sg", "bin", "rom"),
+                ),
+                GameSystem(
+                    SystemID.SUPERGRAFX,
+                    "NEC - PC Engine SuperGrafx",
+                    R.string.game_system_title_sgx,
+                    R.string.game_system_abbr_sgx,
+                    listOf(
+                        SystemCoreConfig(
+                            CoreID.MEDNAFEN_SUPERGRAFX,
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "sgx_nospritelimit",
+                                        R.string.setting_sgx_nospritelimit,
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.PCE),
+                                    1 to arrayListOf(ControllerConfigs.PCE),
+                                    2 to arrayListOf(ControllerConfigs.PCE),
+                                    3 to arrayListOf(ControllerConfigs.PCE),
+                                ),
+                        ),
+                    ),
+                    uniqueExtensions = listOf("sgx"),
+                    supportedExtensions = listOf("sgx", "pce"),
+                ),
+                GameSystem(
+                    SystemID.VB,
+                    "Nintendo - Virtual Boy",
+                    R.string.game_system_title_vb,
+                    R.string.game_system_abbr_vb,
+                    listOf(
+                        SystemCoreConfig(
+                            CoreID.MEDNAFEN_VB,
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("vb_right_analog_to_digital", "enabled"),
+                                ),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "vb_color_mode",
+                                        R.string.setting_vb_color_mode,
+                                        arrayListOf(
+                                            ExposedSetting.Value("black & red", R.string.value_vb_color_black_red),
+                                            ExposedSetting.Value("black & white", R.string.value_vb_color_black_white),
+                                            ExposedSetting.Value("black & blue", R.string.value_vb_color_black_blue),
+                                            ExposedSetting.Value("black & cyan", R.string.value_vb_color_black_cyan),
+                                            ExposedSetting.Value("black & green", R.string.value_vb_color_black_green),
+                                            ExposedSetting.Value("black & yellow", R.string.value_vb_color_black_yellow),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "vb_3dmode",
+                                        R.string.setting_vb_3dmode,
+                                        arrayListOf(
+                                            ExposedSetting.Value("anaglyph", R.string.value_vb_3dmode_anaglyph),
+                                            ExposedSetting.Value("side-by-side", R.string.value_vb_3dmode_sidebyside),
+                                            ExposedSetting.Value("cyberscope", R.string.value_vb_3dmode_cyberscope),
+                                            ExposedSetting.Value("vli", R.string.value_vb_3dmode_vli),
+                                            ExposedSetting.Value("hli", R.string.value_vb_3dmode_hli),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "vb_anaglyph_preset",
+                                        R.string.setting_vb_anaglyph_preset,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_vb_anaglyph_disabled),
+                                            ExposedSetting.Value("red & blue", R.string.value_vb_anaglyph_red_blue),
+                                            ExposedSetting.Value("red & cyan", R.string.value_vb_anaglyph_red_cyan),
+                                            ExposedSetting.Value("green & magenta", R.string.value_vb_anaglyph_green_magenta),
+                                            ExposedSetting.Value("yellow & blue", R.string.value_vb_anaglyph_yellow_blue),
+                                        ),
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "vb_right_analog_to_digital",
+                                        R.string.setting_vb_right_analog_to_digital,
+                                        arrayListOf(
+                                            ExposedSetting.Value("enabled", R.string.value_vb_right_analog_enabled),
+                                            ExposedSetting.Value("disabled", R.string.value_vb_right_analog_disabled),
+                                            ExposedSetting.Value("invert x", R.string.value_vb_right_analog_invert_x),
+                                            ExposedSetting.Value("invert y", R.string.value_vb_right_analog_invert_y),
+                                            ExposedSetting.Value("invert both", R.string.value_vb_right_analog_invert_both),
+                                        ),
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.VB),
+                                ),
+                        ),
+                    ),
+                    uniqueExtensions = listOf("vb", "vboy"),
+                    supportedExtensions = listOf("vb", "vboy", "bin"),
+                ),
+                GameSystem(
+                    SystemID.POKEMINI,
+                    "Nintendo - Pokemon Mini",
+                    R.string.game_system_title_pokemini,
+                    R.string.game_system_abbr_pokemini,
+                    listOf(
+                        SystemCoreConfig(
+                            CoreID.POKEMINI,
+                            rumbleSupported = true,
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "pokemini_palette",
+                                        R.string.setting_pokemini_palette,
+                                        arrayListOf(
+                                            ExposedSetting.Value("Default", R.string.value_pokemini_palette_default),
+                                            ExposedSetting.Value("Old", R.string.value_pokemini_palette_old),
+                                            ExposedSetting.Value("Monochrome", R.string.value_pokemini_palette_monochrome),
+                                            ExposedSetting.Value("Green", R.string.value_pokemini_palette_green),
+                                            ExposedSetting.Value("Red", R.string.value_pokemini_palette_red),
+                                            ExposedSetting.Value("Blue LCD", R.string.value_pokemini_palette_blue_lcd),
+                                            ExposedSetting.Value("LEDBacklight", R.string.value_pokemini_palette_led_backlight),
+                                            ExposedSetting.Value("Sepia", R.string.value_pokemini_palette_sepia),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "pokemini_lcdmode",
+                                        R.string.setting_pokemini_lcdmode,
+                                        arrayListOf(
+                                            ExposedSetting.Value("analog", R.string.value_pokemini_lcdmode_analog),
+                                            ExposedSetting.Value("3shades", R.string.value_pokemini_lcdmode_3shades),
+                                            ExposedSetting.Value("2shades", R.string.value_pokemini_lcdmode_2shades),
+                                        ),
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.POKEMINI),
+                                ),
+                        ),
+                    ),
+                    uniqueExtensions = listOf("min"),
+                ),
+                GameSystem(
+                    SystemID.VECTREX,
+                    "GCE - Vectrex",
+                    R.string.game_system_title_vecx,
+                    R.string.game_system_abbr_vecx,
+                    listOf(
+                        SystemCoreConfig(
+                            CoreID.VECX,
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("vecx_use_hw", "Hardware"),
+                                    CoreVariable("vecx_res_multi", "2"),
+                                ),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "vecx_use_hw",
+                                        R.string.setting_vecx_use_hw,
+                                        arrayListOf(
+                                            ExposedSetting.Value("Software", R.string.value_vecx_use_hw_software),
+                                            ExposedSetting.Value("Hardware", R.string.value_vecx_use_hw_hardware),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "vecx_res_multi",
+                                        R.string.setting_vecx_res_multi,
+                                        arrayListOf(
+                                            ExposedSetting.Value("1", R.string.value_vecx_res_multi_1),
+                                            ExposedSetting.Value("2", R.string.value_vecx_res_multi_2),
+                                            ExposedSetting.Value("3", R.string.value_vecx_res_multi_3),
+                                            ExposedSetting.Value("4", R.string.value_vecx_res_multi_4),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "vecx_res_hw",
+                                        R.string.setting_vecx_res_hw,
+                                    ),
+                                    ExposedSetting(
+                                        "vecx_bloom_width",
+                                        R.string.setting_vecx_bloom_width,
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.VECTREX),
+                                    1 to arrayListOf(ControllerConfigs.VECTREX),
+                                ),
+                        ),
+                    ),
+                    uniqueExtensions = listOf("vec"),
+                    supportedExtensions = listOf("vec", "bin"),
+                ),
+                GameSystem(
+                    SystemID.DREAMCAST,
+                    "Sega - Dreamcast",
+                    R.string.game_system_title_dreamcast,
+                    R.string.game_system_abbr_dreamcast,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.FLYCAST,
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "reicast_internal_resolution",
+                                        R.string.setting_flycast_internal_resolution,
+                                    ),
+                                    ExposedSetting(
+                                        "reicast_widescreen_hack",
+                                        R.string.setting_flycast_widescreen_hack,
+                                    ),
+                                    ExposedSetting(
+                                        "reicast_alpha_sorting",
+                                        R.string.setting_flycast_alpha_sorting,
+                                    ),
+                                    ExposedSetting(
+                                        "reicast_cable_type",
+                                        R.string.setting_flycast_cable_type,
+                                    ),
+                                    ExposedSetting(
+                                        "reicast_threaded_rendering",
+                                        R.string.setting_flycast_threaded_rendering,
+                                    ),
+                                    ExposedSetting(
+                                        "reicast_auto_skip_frame",
+                                        R.string.setting_flycast_auto_skip_frame,
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.DREAMCAST),
+                                    1 to arrayListOf(ControllerConfigs.DREAMCAST),
+                                    2 to arrayListOf(ControllerConfigs.DREAMCAST),
+                                    3 to arrayListOf(ControllerConfigs.DREAMCAST),
+                                ),
+                            statesSupported = true,
+                            rumbleSupported = true,
+                        ),
+                    ),
+                    uniqueExtensions = listOf("cdi", "gdi"),
+                    supportedExtensions = listOf("chd", "cdi", "gdi", "cue", "m3u"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                ),
+                GameSystem(
+                    SystemID.SATURN,
+                    "Sega - Saturn",
+                    R.string.game_system_title_saturn,
+                    R.string.game_system_abbr_saturn,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.YABASANSHIRO,
+                            alternativeBIOSFiles =
+                                listOf(
+                                    listOf("saturn_bios.bin", "sega_101.bin", "mpr-17933.bin"),
+                                ),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "yabasanshiro_resolution_mode",
+                                        R.string.setting_yabasanshiro_resolution_mode,
+                                    ),
+                                    ExposedSetting(
+                                        "yabasanshiro_frameskip",
+                                        R.string.setting_yabasanshiro_frameskip,
+                                    ),
+                                    ExposedSetting(
+                                        "yabasanshiro_polygon_mode",
+                                        R.string.setting_yabasanshiro_polygon_mode,
+                                    ),
+                                    ExposedSetting(
+                                        "yabasanshiro_addon_cart",
+                                        R.string.setting_yabasanshiro_addon_cart,
+                                    ),
+                                    ExposedSetting(
+                                        "yabasanshiro_force_hle_bios",
+                                        R.string.setting_yabasanshiro_force_hle_bios,
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to
+                                        arrayListOf(
+                                            ControllerConfigs.SATURN_STANDARD,
+                                            ControllerConfigs.SATURN_3D,
+                                        ),
+                                    1 to
+                                        arrayListOf(
+                                            ControllerConfigs.SATURN_STANDARD,
+                                            ControllerConfigs.SATURN_3D,
+                                        ),
+                                ),
+                            statesSupported = true,
+                        ),
+                    ),
+                    uniqueExtensions = listOf(),
+                    supportedExtensions = listOf("chd", "cue", "iso", "m3u"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
                 ),
             )
 

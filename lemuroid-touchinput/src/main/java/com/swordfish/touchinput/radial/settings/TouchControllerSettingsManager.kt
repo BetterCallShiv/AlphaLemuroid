@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
+import kotlin.math.roundToInt
 
 class TouchControllerSettingsManager(private val sharedPreferences: SharedPreferences) {
     enum class Orientation {
@@ -29,6 +30,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val yFraction: Float,
         val scale: Float = 1.0f,
         val visible: Boolean = true,
+        val opacity: Float? = null,
     )
 
     @Serializable
@@ -45,7 +47,11 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val rotation: Float = DEFAULT_ROTATION,
         val marginX: Float = DEFAULT_MARGIN_X,
         val marginY: Float = DEFAULT_MARGIN_Y,
+        val opacity: Float = DEFAULT_OPACITY,
         val customHudEnabled: Boolean = false,
+        val ungroupDpad: Boolean = false,
+        val ungroupFaceButtons: Boolean = false,
+        val ungroupSecondaryDpad: Boolean = false,
         val customViewport: HudViewportRect? = null,
         val controlOverrides: Map<String, HudControlOverride> = emptyMap(),
     )
@@ -151,6 +157,14 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         const val DEFAULT_ROTATION = 0.0f
         const val DEFAULT_MARGIN_X = 0.0f
         const val DEFAULT_MARGIN_Y = 0.0f
+        const val DEFAULT_OPACITY = 1.0f
+        const val MIN_OPACITY = 0.05f
+        const val MAX_OPACITY = 1.0f
+
+        fun quantizeOpacity(value: Float): Float {
+            if (!value.isFinite()) return DEFAULT_OPACITY
+            return ((value * 100f).roundToInt() / 100f).coerceIn(MIN_OPACITY, MAX_OPACITY)
+        }
 
         const val MAX_ROTATION = 45f
         const val MIN_SCALE = 0.75f
@@ -159,8 +173,8 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         const val MIN_CUSTOM_CONTROL_SCALE = 0.5f
         const val MAX_CUSTOM_CONTROL_SCALE = 2.2f
 
-        const val MIN_VIEWPORT_WIDTH = 0.25f
-        const val MIN_VIEWPORT_HEIGHT = 0.20f
+        const val MIN_VIEWPORT_WIDTH = 0.20f
+        const val MIN_VIEWPORT_HEIGHT = 0.12f
 
         const val MAX_MARGINS = 96f
     }

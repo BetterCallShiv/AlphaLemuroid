@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +44,7 @@ fun LemuroidButtonForeground(
     pressed: State<Boolean>,
     label: String? = null,
     icon: Int? = null,
+    imageVector: ImageVector? = null,
     iconScale: Float = 0.5f,
     labelScale: Float = 1.0f,
 ) {
@@ -50,24 +52,37 @@ fun LemuroidButtonForeground(
         modifier = modifier,
         pressed = pressed,
         label = { LemuroidButtonForegroundLabel(label, labelScale, pressed) },
-        icon = { LemuroidButtonForegroundIcon(icon, iconScale, pressed) },
+        icon = { LemuroidButtonForegroundIcon(icon, imageVector, iconScale, pressed) },
     )
 }
 
 @Composable
 private fun BoxWithConstraintsScope.LemuroidButtonForegroundIcon(
     icon: Int?,
+    imageVector: ImageVector?,
     scale: Float,
     pressedState: State<Boolean>,
 ) {
-    if (icon == null) return
-
-    Icon(
-        modifier = Modifier.size(maxWidth * scale, maxHeight * scale),
-        painter = painterResource(icon),
-        contentDescription = "",
-        tint = LocalLemuroidPadTheme.current.icons(pressedState.value),
-    )
+    val tint = LocalLemuroidPadTheme.current.icons(pressedState.value)
+    val iconModifier = Modifier.size(maxWidth * scale, maxHeight * scale)
+    when {
+        icon != null -> {
+            Icon(
+                modifier = iconModifier,
+                painter = painterResource(icon),
+                contentDescription = "",
+                tint = tint,
+            )
+        }
+        imageVector != null -> {
+            Icon(
+                modifier = iconModifier,
+                imageVector = imageVector,
+                contentDescription = "",
+                tint = tint,
+            )
+        }
+    }
 }
 
 @Composable

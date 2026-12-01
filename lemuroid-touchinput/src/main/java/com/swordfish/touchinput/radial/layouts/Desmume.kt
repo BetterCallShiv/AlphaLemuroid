@@ -15,6 +15,7 @@ import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonL
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonFastForwardRight
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenu
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonR
+import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonScreenshot
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonSelect
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonStart
 import com.swordfish.touchinput.radial.settings.HudControlIds
@@ -80,6 +81,7 @@ fun PadKitScope.DesmumeRight(
         },
         secondaryDials = {
             SecondaryButtonR()
+            SecondaryButtonScreenshot(angleDegrees = 90f)
             SecondaryButtonStart(position = 2)
             SecondaryButtonMenu(settings)
             SecondaryButtonFastForwardRight(settings)

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -15,6 +16,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.swordfish.touchinput.radial.LemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.settings.HudControlSpec
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
@@ -31,6 +34,7 @@ data class HudControlPixelBounds(
     val centerYFraction: Float,
     val scale: Float,
     val visible: Boolean,
+    val opacityOverride: Float? = null,
 )
 
 fun resolveHudControlBounds(
@@ -56,6 +60,10 @@ fun resolveHudControlBounds(
     val rawCenterY = (override?.yFraction ?: spec.defaultYFraction) * safeH
     val centerX = rawCenterX.coerceIn(halfW, (safeW - halfW).coerceAtLeast(halfW))
     val centerY = rawCenterY.coerceIn(halfH, (safeH - halfH).coerceAtLeast(halfH))
+    val controlOpacityOverride =
+        override?.opacity
+            ?.takeIf { it.isFinite() }
+            ?.let(TouchControllerSettingsManager::quantizeOpacity)
 
     return HudControlPixelBounds(
         leftPx = centerX - sizePx / 2f,
@@ -66,6 +74,7 @@ fun resolveHudControlBounds(
         centerYFraction = centerY / safeH,
         scale = scale,
         visible = if (spec.canHide) (override?.visible ?: true) else true,
+        opacityOverride = controlOpacityOverride,
     )
 }
 
@@ -78,10 +87,17 @@ fun PadKitScope.CustomHudOverlay(
     showHiddenInEditor: Boolean = true,
 ) {
     val specs =
-        remember(controllerId, settings.rotation) {
+        remember(
+            controllerId,
+            settings.rotation,
+            settings.ungroupDpad,
+            settings.ungroupFaceButtons,
+            settings.ungroupSecondaryDpad,
+        ) {
             getHudControlSpecs(controllerId, settings)
         }
     val density = LocalDensity.current
+    val baseTheme = LocalLemuroidPadTheme.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -99,20 +115,28 @@ fun PadKitScope.CustomHudOverlay(
                     )
 
                 if (resolved.visible || (isEditorMode && showHiddenInEditor)) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .offset {
-                                    IntOffset(
-                                        resolved.leftPx.roundToInt(),
-                                        resolved.topPx.roundToInt(),
-                                    )
-                                }
-                                .size(resolved.sizeDp)
-                                .alpha(if (resolved.visible) 1f else 0.28f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        spec.content(this@CustomHudOverlay)
+                    val effectiveControlOpacity =
+                        (resolved.opacityOverride ?: baseTheme.opacity).coerceIn(
+                            TouchControllerSettingsManager.MIN_OPACITY,
+                            TouchControllerSettingsManager.MAX_OPACITY,
+                        )
+                    val controlTheme = remember(effectiveControlOpacity) { LemuroidPadTheme(effectiveControlOpacity) }
+                    CompositionLocalProvider(LocalLemuroidPadTheme provides controlTheme) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .offset {
+                                        IntOffset(
+                                            resolved.leftPx.roundToInt(),
+                                            resolved.topPx.roundToInt(),
+                                        )
+                                    }
+                                    .size(resolved.sizeDp)
+                                    .alpha(if (resolved.visible) 1f else 0.28f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            spec.content(this@CustomHudOverlay)
+                        }
                     }
                 }
             }

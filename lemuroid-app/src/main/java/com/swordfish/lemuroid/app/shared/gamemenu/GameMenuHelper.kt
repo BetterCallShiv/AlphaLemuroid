@@ -13,6 +13,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.common.graphics.GraphicsUtils
 import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.SaveStateSupportMode
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.saves.SaveInfo
@@ -42,6 +43,7 @@ object GameMenuHelper {
     fun setupSaveOption(
         screen: PreferenceScreen,
         systemCoreConfig: SystemCoreConfig,
+        statesSupported: Boolean = systemCoreConfig.statesSupported,
     ) {
         val raPrefs = com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences(screen.context)
         val isHardcore = raPrefs.enabled && raPrefs.hardcore
@@ -49,13 +51,35 @@ object GameMenuHelper {
         val savesOption = screen.findPreference<Preference>(SECTION_SAVE_GAME)
         val loadOption = screen.findPreference<Preference>(SECTION_LOAD_GAME)
 
-        savesOption?.isVisible = systemCoreConfig.statesSupported
-        loadOption?.isVisible = systemCoreConfig.statesSupported
+        val experimentalStates =
+            statesSupported &&
+                systemCoreConfig.saveStateSupportMode == SaveStateSupportMode.RUNTIME_PROBED
+        val unsupportedReasonId =
+            if (systemCoreConfig.saveStateSupportMode == SaveStateSupportMode.RUNTIME_PROBED) {
+                R.string.game_menu_states_unsupported_mame
+            } else {
+                R.string.game_menu_states_unsupported_core
+            }
 
-        if (isHardcore) {
-            loadOption?.isEnabled = false
-            loadOption?.summary = screen.context.getString(R.string.game_menu_disabled_in_hardcore)
-        }
+        savesOption?.isVisible = true
+        loadOption?.isVisible = true
+
+        savesOption?.isEnabled = statesSupported
+        savesOption?.summary =
+            when {
+                !statesSupported -> screen.context.getString(unsupportedReasonId)
+                experimentalStates -> screen.context.getString(R.string.game_menu_states_experimental_mame)
+                else -> null
+            }
+
+        loadOption?.isEnabled = statesSupported && !isHardcore
+        loadOption?.summary =
+            when {
+                !statesSupported -> screen.context.getString(unsupportedReasonId)
+                isHardcore -> screen.context.getString(R.string.game_menu_disabled_in_hardcore)
+                experimentalStates -> screen.context.getString(R.string.game_menu_states_experimental_mame)
+                else -> null
+            }
     }
 
     fun setupSettingsOption(

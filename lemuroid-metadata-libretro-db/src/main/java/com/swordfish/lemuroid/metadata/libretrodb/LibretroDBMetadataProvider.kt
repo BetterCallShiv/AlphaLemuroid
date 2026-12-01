@@ -16,6 +16,22 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
     GameMetadataProvider {
     companion object {
         private val THUMB_REPLACE = Regex("[&*/:`<>?\\\\|]")
+
+        private val SYSTEM_FOLDER_ALIASES =
+            mapOf(
+                "pce" to listOf("pce", "pcengine", "pc-engine", "pc engine", "turbografx", "tg16"),
+                "32x" to listOf("32x", "sega32x", "sega 32x", "sega-32x"),
+                "sg1000" to listOf("sg1000", "sg-1000", "sg 1000"),
+                "sgx" to listOf("sgx", "supergrafx", "super grafx"),
+                "vb" to listOf("vb", "virtualboy", "virtual boy", "virtual-boy", "vboy"),
+                "pokemini" to listOf("pokemini", "pokemon mini", "pokemonmini", "pokemon-mini", "poke mini"),
+                "vectrex" to listOf("vectrex", "vecx"),
+                "dreamcast" to listOf("dreamcast", "dc", "sega dreamcast", "sega-dreamcast"),
+                "saturn" to listOf("saturn", "sega saturn", "sega-saturn", "ss"),
+            )
+
+        private val UNSUPPORTED_PLAYSTATION_FOLDERS =
+            setOf("ps2", "playstation 2", "playstation2", "ps-2", "ps3", "playstation 3", "playstation3", "ps-3")
     }
 
     private val sortedSystemIds: List<String> by lazy {
@@ -35,17 +51,35 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                     ?: findBySerial(storageFile, db)
                     ?: findByFilename(db, storageFile)
                     ?: findByPathAndFilename(db, storageFile)
-                    ?: findByUniqueExtension(storageFile)
                     ?: findByKnownSystem(storageFile)
                     ?: findByPathAndSupportedExtension(storageFile)
+                    ?: findByUniqueExtension(storageFile)
             }.getOrElse {
                 Timber.e("Error in retrieving $storageFile metadata: $it... Skipping.")
                 null
             }
 
-        metadata?.let { Timber.d("Metadata retrieved for item: $it") }
+        val resolved =
+            if (metadata?.system == SystemID.PSX.dbname && isInUnsupportedPlaystationFolder(storageFile.path)) {
+                Timber.d("Ignoring ${storageFile.name} detected as PSX inside unsupported PlayStation folder")
+                null
+            } else {
+                metadata
+            }
 
-        return metadata
+        resolved?.let { Timber.d("Metadata retrieved for item: $it") }
+
+        return resolved
+    }
+
+    private fun isInUnsupportedPlaystationFolder(path: String?): Boolean {
+        val segments =
+            path?.lowercase(Locale.getDefault())
+                ?.split('/', '\\', ':')
+                ?.filter { it.isNotBlank() }
+                ?: return false
+        val parentSegments = if (segments.size > 1) segments.dropLast(1) else emptyList()
+        return parentSegments.any { it in UNSUPPORTED_PLAYSTATION_FOLDERS }
     }
 
     private fun convertToGameMetadata(rom: LibretroRom): GameMetadata {
@@ -88,7 +122,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
 
         return system?.let {
             GameMetadata(
-                name = file.extensionlessName,
+                name = displayNameFor(file),
                 romName = file.name,
                 thumbnail = null,
                 system = it.id.dbname,
@@ -97,11 +131,36 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         }
     }
 
+    private fun displayNameFor(file: StorageFile): String {
+        val bareName = file.extensionlessName.substringAfterLast('/').substringAfterLast('\\')
+        val path = file.path
+        if (
+            file.extension in setOf("cue", "gdi") &&
+            bareName.equals("disc", ignoreCase = true) &&
+            path != null &&
+            (path.endsWith(".zip", ignoreCase = true) || path.endsWith(".7z", ignoreCase = true))
+        ) {
+            return path.substringAfterLast('/').substringAfterLast('\\').substringAfterLast(':').substringBeforeLast('.')
+        }
+        return bareName
+    }
+
     private fun parentContainsSystem(
         parent: String?,
         dbname: String,
     ): Boolean {
-        return parent?.toLowerCase(Locale.getDefault())?.contains(dbname) == true
+        val normalized = parent?.toLowerCase(Locale.getDefault()) ?: return false
+        val aliases = SYSTEM_FOLDER_ALIASES[dbname]
+        if (aliases != null) {
+            val segments = normalized.split('/', '\\', ':').filter { it.isNotBlank() }
+            val parentSegments = if (segments.size > 1) segments.dropLast(1) else segments
+            return parentSegments.any { segment ->
+                aliases.any { alias ->
+                    if (alias.length <= 3) segment == alias else segment.contains(alias)
+                }
+            }
+        }
+        return normalized.contains(dbname)
     }
 
     private suspend fun findByCRC(
@@ -126,7 +185,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         if (file.systemID == null) return null
 
         return GameMetadata(
-            name = file.extensionlessName,
+            name = displayNameFor(file),
             romName = file.name,
             thumbnail = null,
             system = file.systemID!!.dbname,
@@ -144,7 +203,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         val result =
             system?.let {
                 GameMetadata(
-                    name = file.extensionlessName,
+                    name = displayNameFor(file),
                     romName = file.name,
                     thumbnail = null,
                     system = it.id.dbname,

@@ -29,6 +29,8 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         data object ToggleFastForward : UiEffect
 
         data object ShowFastForwardSpeedDialog : UiEffect
+
+        data object CaptureScreenshot : UiEffect
     }
 
     private val uiEffects = MutableSharedFlow<UiEffect>()
@@ -103,6 +105,14 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         scope.launch {
             withContext(Dispatchers.Main) {
                 uiEffects.emit(UiEffect.ShowFastForwardSpeedDialog)
+            }
+        }
+    }
+
+    fun captureScreenshot() {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.emit(UiEffect.CaptureScreenshot)
             }
         }
     }

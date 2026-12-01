@@ -36,6 +36,8 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterIsInstance
@@ -74,6 +76,8 @@ class GameViewModelRetroGameView(
 
     private val retroGameViewFlow = MutableStateFlow<GLRetroView?>(null)
     var retroGameView: GLRetroView? by MutableStateProperty(retroGameViewFlow)
+
+    fun getRetroGameViewStateFlow(): StateFlow<GLRetroView?> = retroGameViewFlow.asStateFlow()
 
     fun getGameState(): Flow<GameState> {
         return gameState.debounce(200)
@@ -234,6 +238,7 @@ class GameViewModelRetroGameView(
             savesDirectory = gameData.savesDirectory.absolutePath
             variables = gameData.coreVariables.map { Variable(it.key, it.value) }.toTypedArray()
             saveRAMState = gameData.saveRAMData
+            rtcState = gameData.rtcData
             shader =
                 ShaderChooser.getShaderForSystem(
                     appContext,
@@ -374,7 +379,10 @@ class GameViewModelRetroGameView(
                     appContext.getString(R.string.game_loader_error_unsupported_architecture)
                 }
                 is GameLoaderError.MissingBiosFiles -> {
-                    appContext.getString(R.string.game_loader_error_missing_bios, gameError.missingFiles)
+                    appContext.getString(
+                        R.string.game_loader_error_missing_bios,
+                        gameError.missingFiles.joinToString(", "),
+                    )
                 }
             }
 

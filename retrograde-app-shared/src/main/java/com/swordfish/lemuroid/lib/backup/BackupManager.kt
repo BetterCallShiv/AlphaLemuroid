@@ -2,7 +2,9 @@ package com.swordfish.lemuroid.lib.backup
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.StatFs
 import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
@@ -87,6 +89,11 @@ class BackupManager(
                     uncompressedBytes += file.length()
                     estimatedCompressedBytes += (file.length() * 0.4).toLong()
                 }
+            }
+            collectSystemSaveFiles(directoriesManager.getSystemDirectory()).forEach { file ->
+                saveCount++
+                uncompressedBytes += file.length()
+                estimatedCompressedBytes += (file.length() * 0.4).toLong()
             }
         }
 
@@ -178,7 +185,7 @@ class BackupManager(
     suspend fun createBackup(
         outputUri: Uri,
         options: BackupOptions,
-        appVersion: String = "alpha-1.0.0",
+        appVersion: String = resolveAppVersion(),
         onProgress: (step: String, progress: Float, bytesProcessed: Long, totalBytes: Long) -> Unit = { _, _, _, _ -> },
     ): Result<BackupManifest> = withContext(Dispatchers.IO) {
         runCatching {
@@ -218,11 +225,18 @@ class BackupManager(
                     val savesDir = directoriesManager.getSavesDirectory()
                     if (savesDir.exists()) {
                         savesDir.walkTopDown().filter { it.isFile }.forEach { file ->
-                            val relPath = "saves/${file.name}"
-                            val bytesWritten = addFileToZip(file, relPath, zipOut)
+                            val rel = file.relativeTo(savesDir).path.replace('\\', '/')
+                            val bytesWritten = addFileToZip(file, "saves/$rel", zipOut)
                             saveCount++
                             reportProgress(stepSavesAndData, bytesWritten)
                         }
+                    }
+                    val systemDir = directoriesManager.getSystemDirectory()
+                    collectSystemSaveFiles(systemDir).forEach { file ->
+                        val rel = file.relativeTo(systemDir).path.replace('\\', '/')
+                        val bytesWritten = addFileToZip(file, "system-saves/$rel", zipOut)
+                        saveCount++
+                        reportProgress(stepSavesAndData, bytesWritten)
                     }
                 }
 
@@ -484,6 +498,7 @@ class BackupManager(
             }.getOrNull() ?: 0L
 
             val savesDir = directoriesManager.getSavesDirectory()
+            val systemDir = directoriesManager.getSystemDirectory()
             val statesDir = directoriesManager.getStatesDirectory()
             val previewsDir = directoriesManager.getStatesPreviewDirectory()
             val mediaDir = mediaStorageManager.rootMediaDir
@@ -540,6 +555,14 @@ class BackupManager(
                         name.startsWith("saves/") -> {
                             val rel = name.removePrefix("saves/")
                             val dest = resolveSafeZipTarget(savesDir, rel)
+                            if (dest != null && (overwriteSaves || !dest.exists())) {
+                                extractEntryToFile(zipIn, dest)
+                                savesRestored++
+                            }
+                        }
+                        name.startsWith("system-saves/") -> {
+                            val rel = name.removePrefix("system-saves/")
+                            val dest = resolveSafeZipTarget(systemDir, rel)
                             if (dest != null && (overwriteSaves || !dest.exists())) {
                                 extractEntryToFile(zipIn, dest)
                                 savesRestored++
@@ -612,6 +635,7 @@ class BackupManager(
                             systemId = item.systemId,
                             baseName = item.baseName,
                             title = item.title,
+                            allowNormalized = true,
                         )
 
                         if (match != null) {
@@ -659,7 +683,11 @@ class BackupManager(
                 if (exportedDetails.isNotEmpty()) {
                     val detailsToInsert = mutableListOf<GameDetails>()
                     for (item in exportedDetails) {
-                        val match = gameLookup.find(item.fileName, item.systemId)
+                        val match = gameLookup.find(
+                            fileName = item.fileName,
+                            systemId = item.systemId,
+                            allowNormalized = true,
+                        )
                         if (match != null) {
                             val details = GameDetails(
                                 gameId = match.id,
@@ -751,7 +779,11 @@ class BackupManager(
                     val pendingMasterLinks = mutableListOf<Pair<Cheat, Long>>()
 
                     for (item in exportedCheats) {
-                        val match = gameLookup.find(item.fileName, item.systemId)
+                        val match = gameLookup.find(
+                            fileName = item.fileName,
+                            systemId = item.systemId,
+                            allowNormalized = true,
+                        )
                         if (match != null) {
                             val cheat = Cheat(
                                 gameId = match.id,
@@ -819,8 +851,8 @@ class BackupManager(
         }
     }
 
-    private class GameLookupIndex(games: List<Game>) {
-        private val byFileName = games.associateBy { it.fileName }
+    internal class GameLookupIndex(games: List<Game>) {
+        private val bySystemAndFileName = games.associateBy { "${it.systemId}::${it.fileName}" }
         private val bySystemAndBase = games.associateBy { "${it.systemId}::${it.fileName.substringBeforeLast('.')}" }
         private val bySystemAndTitle = games.associateBy { "${it.systemId}::${it.title.lowercase().trim()}" }
         private val bySystemAndNormalized = games
@@ -837,7 +869,7 @@ class BackupManager(
             title: String? = null,
             allowNormalized: Boolean = false,
         ): Game? {
-            return byFileName[fileName]
+            return bySystemAndFileName["$systemId::$fileName"]
                 ?: bySystemAndBase["$systemId::$baseName"]
                 ?: title?.let { bySystemAndTitle["$systemId::${it.lowercase().trim()}"] }
                 ?: if (allowNormalized) {
@@ -848,6 +880,59 @@ class BackupManager(
                 }
         }
     }
+
+    internal fun collectSystemSaveFiles(systemDir: File): List<File> {
+        if (!systemDir.exists()) return emptyList()
+        val result = mutableListOf<File>()
+
+        val dcDir = File(systemDir, "dc")
+        if (dcDir.isDirectory) {
+            dcDir.listFiles()?.forEach { file ->
+                if (file.isFile && (file.name.startsWith("vmu_save_") || file.name == "dc_nvmem.bin")) {
+                    result.add(file)
+                }
+            }
+        }
+
+        listOf(
+            "mame2003-plus/hi",
+            "mame2003-plus/nvram",
+            "mame2003-plus/cfg",
+            "fbneo/hi",
+            "fbneo/nvram",
+        ).forEach { relativePath ->
+            val dir = File(systemDir, relativePath)
+            if (dir.isDirectory) {
+                dir.walkTopDown().filter { it.isFile }.forEach { result.add(it) }
+            }
+        }
+
+        val fbneoDir = File(systemDir, "fbneo")
+        if (fbneoDir.isDirectory) {
+            fbneoDir.listFiles()?.forEach { file ->
+                if (file.isFile && file.extension.lowercase() in setOf("fs", "hi", "nv", "eep")) {
+                    result.add(file)
+                }
+            }
+        }
+
+        return result
+    }
+
+    private fun resolveAppVersion(): String =
+        runCatching {
+            val packageInfo =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    appContext.packageManager.getPackageInfo(
+                        appContext.packageName,
+                        PackageManager.PackageInfoFlags.of(0),
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+                }
+            packageInfo.versionName?.takeIf { it.isNotBlank() } ?: "unknown"
+        }.getOrDefault("unknown")
 
     private fun addFileToZip(file: File, zipPath: String, zipOut: ZipOutputStream): Long {
         if (!file.exists() || !file.isFile) return 0L
@@ -993,6 +1078,10 @@ class BackupManager(
         private val NEVER_BACKED_UP_PREF_KEYS = setOf(
             "cfg_x9k4m2_v1",
             "cfg_p7r3q8_ts",
+            com.swordfish.lemuroid.lib.updater.AppUpdateChecker.PREF_KEY_LAST_CHECK_MS,
+            com.swordfish.lemuroid.lib.updater.AppUpdateChecker.PREF_KEY_ETAG,
+            com.swordfish.lemuroid.lib.updater.AppUpdateChecker.PREF_KEY_CACHED_JSON,
+            com.swordfish.lemuroid.lib.updater.AppUpdateChecker.PREF_KEY_SKIPPED_TAG,
         )
     }
 

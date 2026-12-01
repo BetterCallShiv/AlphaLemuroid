@@ -87,6 +87,13 @@ object SerialScanner {
     private val PS_SERIAL_REGEX2 = Regex("^([A-Z]+)_?([0-9]{3})\\.([0-9]{2})")
 
     private const val PS_SERIAL_MAX_SIZE = 12
+    private const val MAX_CDROM_VOLUME_BLOCKS = 450_000L
+    private const val PS2_BOOT_MARKER_TEXT = "BOOT2"
+    private val ISO9660_MAGIC = "CD001".toByteArray(Charsets.US_ASCII)
+    private val PS2_BOOT_MARKER = PS2_BOOT_MARKER_TEXT.toByteArray(Charsets.US_ASCII)
+    private val UDF_DESCRIPTOR_SECTOR_OFFSETS = listOf(0x8800, 0x9000, 0x9800, 0xA000, 0xA800)
+    private val UDF_DESCRIPTOR_IDS =
+        listOf("BEA01", "NSR02", "NSR03", "TEA01").map { it.toByteArray(Charsets.US_ASCII) }
 
     private val PSX_BASE_SERIALS =
         listOf(
@@ -177,8 +184,13 @@ object SerialScanner {
                     .getOrDefault(DiskInfo(null, SystemID.SEGACD))
 
             SystemID.PSX ->
-                runCatching { extractInfoForPSX(openedStream) }
-                    .getOrDefault(DiskInfo(null, SystemID.PSX))
+                if (isPS2DiscImage(header)) {
+                    Timber.d("Ignoring PS2 disc image matched by PLAYSTATION header")
+                    DiskInfo(null, null)
+                } else {
+                    runCatching { extractInfoForPSX(openedStream) }
+                        .getOrDefault(DiskInfo(null, SystemID.PSX))
+                }
 
             SystemID.PSP ->
                 runCatching { extractInfoForPSP(openedStream) }
@@ -186,6 +198,32 @@ object SerialScanner {
 
             else -> DiskInfo(null, null)
         }
+    }
+
+    private fun isPS2DiscImage(header: ByteArray): Boolean {
+        if (header.size >= 0x8054 &&
+            header.copyOfRange(0x8001, 0x8006).contentEquals(ISO9660_MAGIC)
+        ) {
+            val volumeBlocks =
+                (header[0x8050].toLong() and 0xFFL) or
+                    ((header[0x8051].toLong() and 0xFFL) shl 8) or
+                    ((header[0x8052].toLong() and 0xFFL) shl 16) or
+                    ((header[0x8053].toLong() and 0xFFL) shl 24)
+            if (volumeBlocks > MAX_CDROM_VOLUME_BLOCKS) {
+                return true
+            }
+        }
+
+        for (sectorOffset in UDF_DESCRIPTOR_SECTOR_OFFSETS) {
+            if (header.size >= sectorOffset + 6) {
+                val id = header.copyOfRange(sectorOffset + 1, sectorOffset + 6)
+                if (UDF_DESCRIPTOR_IDS.any { id.contentEquals(it) }) {
+                    return true
+                }
+            }
+        }
+
+        return header.indexOf(PS2_BOOT_MARKER) >= 0
     }
 
     private fun extractInfoFor3DS(openedStream: InputStream): DiskInfo {
@@ -245,14 +283,27 @@ object SerialScanner {
 
     private fun extractInfoForPSX(openedStream: InputStream): DiskInfo {
         val headerSize = 64.kiloBytes()
-        if (openedStream.available() < headerSize) {
+
+        var foundPS2Marker = false
+        var detectedSerial: String? = null
+        textSearch(
+            PSX_BASE_SERIALS + listOf(PS2_BOOT_MARKER_TEXT),
+            openedStream,
+            PS_SERIAL_MAX_SIZE,
+            headerSize,
+        ).forEach { match ->
+            if (match.startsWith(PS2_BOOT_MARKER_TEXT)) {
+                foundPS2Marker = true
+            } else if (detectedSerial == null) {
+                detectedSerial = parsePSXSerial(match)
+            }
+        }
+
+        if (foundPS2Marker) {
             return DiskInfo(null, null)
         }
 
-        return textSearch(PSX_BASE_SERIALS, openedStream, PS_SERIAL_MAX_SIZE, headerSize)
-            .mapNotNull { serial -> parsePSXSerial(serial) }
-            .mapNotNull { serial -> DiskInfo(serial, SystemID.PSX) }
-            .firstOrNull() ?: DiskInfo(null, SystemID.PSX)
+        return DiskInfo(detectedSerial, SystemID.PSX)
     }
 
     private fun extractInfoForPSP(openedStream: InputStream): DiskInfo {
@@ -328,7 +379,9 @@ object SerialScanner {
         val buffer = ByteArray(windowSize)
         do {
             inputStream.mark(windowSize)
-            yield(readByteArray(inputStream, buffer))
+            val chunk = readByteArray(inputStream, buffer)
+            if (chunk.isEmpty()) break
+            yield(chunk)
             inputStream.reset()
         } while (inputStream.skip(windowSkip) != 0L)
     }
@@ -337,9 +390,14 @@ object SerialScanner {
         inputStream: InputStream,
         byteArray: ByteArray,
     ): ByteArray {
-        val readBytes = inputStream.read(byteArray)
-        return if (readBytes < byteArray.size) {
-            byteArray.copyOf(readBytes)
+        var totalRead = 0
+        while (totalRead < byteArray.size) {
+            val read = inputStream.read(byteArray, totalRead, byteArray.size - totalRead)
+            if (read <= 0) break
+            totalRead += read
+        }
+        return if (totalRead < byteArray.size) {
+            byteArray.copyOf(totalRead)
         } else {
             byteArray
         }

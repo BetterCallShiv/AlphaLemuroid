@@ -27,6 +27,7 @@ import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPref
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
+import com.swordfish.lemuroid.common.graphics.takeScreenshot
 import com.swordfish.lemuroid.common.longAnimationDuration
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
@@ -45,16 +46,20 @@ import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import gg.padkit.inputevents.InputEvent
 import gg.padkit.inputstate.InputState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 class BaseGameScreenViewModel(
     private val appContext: Context,
     private val game: Game,
-    settingsManager: SettingsManager,
+    private val settingsManager: SettingsManager,
     inputDeviceManager: InputDeviceManager,
     controllerConfigsManager: ControllerConfigsManager,
     system: GameSystem,
@@ -139,6 +144,9 @@ class BaseGameScreenViewModel(
             viewModelScope,
         )
     private var currentCheats: List<Cheat> = emptyList()
+    private var periodicSramFlushJob: Job? = null
+    @Volatile
+    private var isFinishRequested = false
 
     init {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -231,10 +239,14 @@ class BaseGameScreenViewModel(
         val (gameData, result) = retroGameView.createRetroView(context, lifecycle)
         val isHardcore = isHardcoreActive(context)
         viewModelScope.launch {
-            if (!isHardcore) {
-                gameData.quickSaveData?.let {
-                    saves.restoreAutoSaveAsync(it)
+            try {
+                if (!isHardcore && gameData.quickSaveData != null) {
+                    saves.restoreAutoSaveAsync(gameData.quickSaveData!!)
+                } else {
+                    retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
                 }
+            } finally {
+                saves.markGameReadyForSaving()
             }
         }
         viewModelScope.launch {
@@ -324,6 +336,12 @@ class BaseGameScreenViewModel(
         return touchControls.isMenuPressed()
     }
 
+    fun getRetroGameViewFlow(): StateFlow<GLRetroView?> = retroGameView.getRetroGameViewStateFlow()
+
+    fun getViewportAlignmentFlow(): Flow<String> = settingsManager.viewportAlignmentFlow()
+
+    fun areSaveStatesSupported(): Boolean = saves.areSaveStatesSupported()
+
     suspend fun saveSlot(index: Int) {
         if (loadingState.value) return
         withLoading {
@@ -356,6 +374,49 @@ class BaseGameScreenViewModel(
 
     val showFastForwardSpeedDialog = MutableStateFlow(false)
     val isFastForwardEnabled = MutableStateFlow(false)
+    private var captureScreenshotJob: Job? = null
+
+    fun captureScreenshot() {
+        if (captureScreenshotJob?.isActive == true) return
+        val gameView =
+            retroGameView.retroGameView ?: run {
+                sideEffects.showToast(appContext.getString(R.string.game_toast_screenshot_failed))
+                return
+            }
+        captureScreenshotJob =
+            viewModelScope.launch {
+                try {
+                    val cropViewport =
+                        withContext(Dispatchers.Default) {
+                            runCatching { gameView.getRenderedViewport(useEmulationThread = true) }.getOrNull()
+                                ?: gameView.viewport
+                        }
+                    val bitmap =
+                        gameView.takeScreenshot(
+                            maxResolution = null,
+                            retries = 3,
+                            cropViewport = cropViewport,
+                        )
+                    if (bitmap == null) {
+                        sideEffects.showToast(appContext.getString(R.string.game_toast_screenshot_failed))
+                        return@launch
+                    }
+                    val savedFolder =
+                        GameScreenshotSaver.saveScreenshot(
+                            context = appContext,
+                            gameTitle = game.title,
+                            systemId = game.systemId,
+                            bitmap = bitmap,
+                        ).getOrThrow()
+                    sideEffects.showToast(
+                        appContext.getString(R.string.game_toast_screenshot_saved, savedFolder),
+                    )
+                } catch (t: Throwable) {
+                    Timber.e(t, "Failed to capture screenshot")
+                    sideEffects.showToast(appContext.getString(R.string.game_toast_screenshot_failed))
+                }
+            }
+    }
 
     fun toggleFastForward() {
         val speed = getFastForwardSpeed()
@@ -412,20 +473,34 @@ class BaseGameScreenViewModel(
 
     fun requestFinish() {
         if (loadingState.value) return
+        isFinishRequested = true
+        GameService.setOnTaskRemovedFlush(null)
         viewModelScope.launch {
             withLoading {
-                val snapshot = saves.captureSaveSnapshot(true) ?: return@launch
-                saves.writeSaveSnapshot(snapshot)
+                val snapshot = saves.captureSaveSnapshot(true)
+                if (snapshot != null) {
+                    saves.writeSaveSnapshot(snapshot, force = true)
+                }
                 sideEffects.requestSuccessfulFinish()
             }
         }
     }
 
+    fun requestPauseSave() {
+        if (loadingState.value || isFinishRequested) return
+        val capturedSnapshot = saves.captureSaveSnapshotSync(useEmulationThread = false)
+        if (capturedSnapshot != null) {
+            GameService.schedule {
+                saves.writeSaveSnapshot(capturedSnapshot, force = false)
+            }
+        }
+    }
+
     fun requestBackgroundSave() {
-        if (loadingState.value) return
+        if (loadingState.value || isFinishRequested) return
+        val capturedSram = saves.captureSramSnapshot(false)
         GameService.schedule {
-            val snapshot = saves.captureSaveSnapshot(false)
-            saves.writeSaveSnapshot(snapshot)
+            saves.flushBackgroundSave(preCapturedSram = capturedSram, skipIfCleanPause = true)
         }
     }
 
@@ -440,11 +515,50 @@ class BaseGameScreenViewModel(
         owner.lifecycle.addObserver(inputs)
         owner.lifecycle.addObserver(retroGameView)
         owner.lifecycle.addObserver(touchControls)
+
+        GameService.setOnTaskRemovedFlush {
+            if (!isFinishRequested) {
+                saves.flushBackgroundSave(skipIfCleanPause = true)
+            }
+        }
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        super.onResume(owner)
+        saves.markGameplayActive()
+        viewModelScope.launch {
+            saves.refreshAutoSavePreference()
+        }
+        periodicSramFlushJob?.cancel()
+        periodicSramFlushJob =
+            viewModelScope.launch {
+                while (true) {
+                    delay(PERIODIC_SRAM_FLUSH_INTERVAL_MS)
+                    if (!loadingState.value && !isFinishRequested) {
+                        saves.flushSramIfChanged(useEmulationThread = false)
+                    }
+                }
+            }
+    }
+
+    override fun onPause(owner: LifecycleOwner) {
+        periodicSramFlushJob?.cancel()
+        periodicSramFlushJob = null
+        super.onPause(owner)
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
+        periodicSramFlushJob?.cancel()
+        periodicSramFlushJob = null
+        if (isFinishRequested) {
+            GameService.setOnTaskRemovedFlush(null)
+        }
         super.onDestroy(owner)
         CheatManager.clearCheats(retroGameView.retroGameView)
+    }
+
+    companion object {
+        private const val PERIODIC_SRAM_FLUSH_INTERVAL_MS = 30_000L
     }
 
     fun sendKeyEvent(

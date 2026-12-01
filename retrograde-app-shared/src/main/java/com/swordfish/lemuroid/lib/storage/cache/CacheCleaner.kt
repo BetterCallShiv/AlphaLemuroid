@@ -27,7 +27,14 @@ object CacheCleaner {
     }
 
     fun getDefaultCacheLimit(): Long {
-        val defaultCacheSize = (getInternalMemorySize() * 0.01f).roundToLong()
+        val internalMemorySize = getInternalMemorySize()
+        val scaledLimit = (internalMemorySize * 0.02f).roundToLong()
+        val defaultCacheSize =
+            if (internalMemorySize >= 32L.gigaBytes()) {
+                maxOf(scaledLimit, 2L.gigaBytes())
+            } else {
+                scaledLimit
+            }
         return getClosestCacheLimit(defaultCacheSize)
     }
 
@@ -65,7 +72,7 @@ object CacheCleaner {
             val cacheFiles =
                 cacheFoldersSequence.flatten()
                     .filter { it.isFile }
-                    .sortedBy { retrieveLastAccess(it) }
+                    .sortedBy { maxOf(retrieveLastAccess(it), it.lastModified()) }
                     .toMutableList()
 
             val cacheSize =
@@ -84,6 +91,11 @@ object CacheCleaner {
                 val size = deletedFile.length()
 
                 if (deletedFile.delete()) {
+                    deletedFile.parentFile?.let { parentDir ->
+                        File(parentDir, com.swordfish.lemuroid.lib.storage.local.GameCacheUtils.EXTRACTED_MARKER_NAME)
+                            .takeIf { it.exists() }
+                            ?.delete()
+                    }
                     spaceToBeDeleted -= size
                     Timber.i("Cache file deleted ${deletedFile.name}, size: ${printSize(appContext, size)}")
                 }
@@ -97,5 +109,5 @@ object CacheCleaner {
         return Formatter.formatFileSize(appContext, size)
     }
 
-    private fun retrieveLastAccess(file: File) = Os.lstat(file.absolutePath).st_atime
+    private fun retrieveLastAccess(file: File) = Os.lstat(file.absolutePath).st_atime * 1000L
 }

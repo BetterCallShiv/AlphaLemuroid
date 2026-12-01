@@ -22,6 +22,7 @@ context(PadKitScope)
 fun BaseLayoutLeft(
     modifier: Modifier = Modifier,
     settings: TouchControllerSettingsManager.Settings,
+    primaryControlId: String = HudControlIds.LEFT_DPAD,
     primaryDial: @Composable () -> Unit,
     secondaryDials: @Composable LayoutRadialSecondaryDialsScope.() -> Unit,
 ) {
@@ -44,7 +45,7 @@ fun BaseLayoutLeft(
                 .padding(LocalLemuroidPadTheme.current.padding),
         primaryDial = {
             Box(
-                modifier = Modifier.trackHudBounds(HudControlIds.LEFT_DPAD),
+                modifier = Modifier.trackHudBounds(primaryControlId),
                 contentAlignment = Alignment.Center,
             ) {
                 primaryDial()

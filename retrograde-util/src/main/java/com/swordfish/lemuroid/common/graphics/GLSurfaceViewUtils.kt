@@ -5,6 +5,8 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.RectF
 import android.opengl.GLSurfaceView
+import android.os.Handler
+import android.os.Looper
 import android.view.PixelCopy
 import com.swordfish.lemuroid.common.kotlin.runCatchingWithRetry
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +17,7 @@ import kotlin.coroutines.suspendCoroutine
 import kotlin.math.roundToInt
 
 suspend fun GLSurfaceView.takeScreenshot(
-    maxResolution: Int,
+    maxResolution: Int? = null,
     retries: Int = 1,
     cropViewport: RectF? = null,
 ): Bitmap? =
@@ -26,7 +28,7 @@ suspend fun GLSurfaceView.takeScreenshot(
     }
 
 private suspend fun GLSurfaceView.takeScreenshot(
-    maxResolution: Int,
+    maxResolution: Int?,
     cropViewport: RectF?,
 ): Bitmap? =
     suspendCoroutine { cont ->
@@ -53,32 +55,40 @@ private suspend fun GLSurfaceView.takeScreenshot(
                             Rect(left, top, right, bottom)
                         }
 
-                val srcWidth = srcRect?.width() ?: width
-                val srcHeight = srcRect?.height() ?: height
-                val outputScaling = maxResolution / maxOf(srcWidth, srcHeight).toFloat()
-                val inputScaling = outputScaling * 2f
-
+                val srcWidth = (srcRect?.width() ?: width).coerceAtLeast(1)
+                val srcHeight = (srcRect?.height() ?: height).coerceAtLeast(1)
                 val inputBitmap =
-                    Bitmap.createBitmap(
-                        (srcWidth * inputScaling).roundToInt().coerceAtLeast(1),
-                        (srcHeight * inputScaling).roundToInt().coerceAtLeast(1),
-                        Bitmap.Config.ARGB_8888,
-                    )
+                    if (maxResolution == null) {
+                        Bitmap.createBitmap(srcWidth, srcHeight, Bitmap.Config.ARGB_8888)
+                    } else {
+                        val outputScaling = maxResolution / maxOf(srcWidth, srcHeight).toFloat()
+                        val inputScaling = outputScaling * 2f
+                        Bitmap.createBitmap(
+                            (srcWidth * inputScaling).roundToInt().coerceAtLeast(1),
+                            (srcHeight * inputScaling).roundToInt().coerceAtLeast(1),
+                            Bitmap.Config.ARGB_8888,
+                        )
+                    }
 
                 val onCompleted = { result: Int ->
                     if (result == PixelCopy.SUCCESS) {
                         val trimmedBitmap = trimSolidBlackBorders(inputBitmap)
-                        val targetScale = maxResolution / maxOf(trimmedBitmap.width, trimmedBitmap.height).toFloat()
-                        val targetWidth = (trimmedBitmap.width * targetScale).roundToInt().coerceAtLeast(1)
-                        val targetHeight = (trimmedBitmap.height * targetScale).roundToInt().coerceAtLeast(1)
-                        // This rescaling limits the artifacts introduced by shaders.
                         val outputBitmap =
-                            Bitmap.createScaledBitmap(
-                                trimmedBitmap,
-                                targetWidth,
-                                targetHeight,
-                                true,
-                            )
+                            if (maxResolution == null) {
+                                trimmedBitmap
+                            } else {
+                                val targetScale =
+                                    maxResolution / maxOf(trimmedBitmap.width, trimmedBitmap.height).toFloat()
+                                val targetWidth = (trimmedBitmap.width * targetScale).roundToInt().coerceAtLeast(1)
+                                val targetHeight = (trimmedBitmap.height * targetScale).roundToInt().coerceAtLeast(1)
+                                // This rescaling limits the artifacts introduced by shaders.
+                                Bitmap.createScaledBitmap(
+                                    trimmedBitmap,
+                                    targetWidth,
+                                    targetHeight,
+                                    true,
+                                )
+                            }
                         if (trimmedBitmap !== inputBitmap && trimmedBitmap !== outputBitmap) {
                             trimmedBitmap.recycle()
                         }
@@ -91,7 +101,8 @@ private suspend fun GLSurfaceView.takeScreenshot(
                         cont.resumeWithException(RuntimeException("Cannot take screenshot. Error code: $result"))
                     }
                 }
-                PixelCopy.request(this, srcRect, inputBitmap, onCompleted, handler)
+                val targetHandler = handler ?: Handler(Looper.getMainLooper())
+                PixelCopy.request(this, srcRect, inputBitmap, onCompleted, targetHandler)
             } catch (e: Exception) {
                 cont.resumeWithException(e)
             }
@@ -166,7 +177,9 @@ private fun trimSolidBlackBorders(bitmap: Bitmap): Bitmap {
 
     val croppedW = right - left + 1
     val croppedH = bottom - top + 1
-    if (croppedW < (w * 0.4f).roundToInt() || croppedH < (h * 0.4f).roundToInt()) {
+    val minW = (w * 0.15f).roundToInt().coerceAtLeast(8)
+    val minH = (h * 0.15f).roundToInt().coerceAtLeast(8)
+    if (croppedW < minW || croppedH < minH) {
         return bitmap
     }
     if (left < 2 && (w - 1 - right) < 2 && top < 2 && (h - 1 - bottom) < 2) {

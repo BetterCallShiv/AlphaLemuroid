@@ -8,6 +8,7 @@ import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
+import com.swordfish.touchinput.radial.layouts.shared.RadialCenterScreenshotButton
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryAnalogLeft
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryAnalogRight
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonL1
@@ -97,5 +98,16 @@ fun PadKitScope.PSXDualShockRight(
             SecondaryAnalogRight()
             SecondaryButtonMenu(settings)
         },
+    )
+}
+
+@Composable
+fun PadKitScope.PSXDualShockCenter(
+    modifier: Modifier = Modifier,
+    settings: TouchControllerSettingsManager.Settings,
+) {
+    RadialCenterScreenshotButton(
+        modifier = modifier,
+        settings = settings,
     )
 }
