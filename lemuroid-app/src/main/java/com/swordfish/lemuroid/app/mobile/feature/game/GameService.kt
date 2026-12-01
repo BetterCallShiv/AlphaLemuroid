@@ -7,13 +7,16 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
 import dagger.android.DaggerService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.system.exitProcess
 
@@ -24,8 +27,10 @@ class GameService : DaggerService() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         serviceScope.launch {
             awaitTermination()
+            isRunning = false
             withContext(Dispatchers.Main) {
                 ServiceCompat.stopForeground(this@GameService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -35,12 +40,19 @@ class GameService : DaggerService() {
     }
 
     override fun onStartCommand(
-        intent: Intent,
+        intent: Intent?,
         flags: Int,
         startId: Int,
     ): Int {
-        displayNotification(intent)
+        if (intent != null) {
+            displayNotification(intent)
+        }
         return START_NOT_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        flushBeforeTaskRemoval()
+        super.onTaskRemoved(rootIntent)
     }
 
     private fun displayNotification(intent: Intent) {
@@ -61,20 +73,30 @@ class GameService : DaggerService() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         serviceScope.cancel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         hideNotification()
+        super.onDestroy()
     }
 
     companion object {
         private const val EXTRA_GAME_ACTIVITY_INTENT = "EXTRA_GAME_ACTIVITY_INTENT"
+        private const val TASK_REMOVAL_FLUSH_TIMEOUT_MS = 2500L
 
         private data class GameProcessTask(
             val task: suspend () -> Unit = {},
+            val barrier: CompletableDeferred<Unit>? = null,
             val terminate: Boolean = false,
         )
 
         private val tasks = Channel<GameProcessTask>(capacity = Channel.BUFFERED)
+
+        @Volatile
+        private var isRunning = false
+
+        @Volatile
+        private var onTaskRemovedFlush: (suspend () -> Unit)? = null
 
         fun startService(
             context: Context,
@@ -87,6 +109,10 @@ class GameService : DaggerService() {
             )
         }
 
+        fun setOnTaskRemovedFlush(handler: (suspend () -> Unit)?) {
+            onTaskRemovedFlush = handler
+        }
+
         fun schedule(task: suspend () -> Unit) {
             val result = tasks.trySend(GameProcessTask(task = task))
             Timber.i("GameService.schedule sent=%s", result.isSuccess)
@@ -97,13 +123,49 @@ class GameService : DaggerService() {
             Timber.i("GameService.requestTermination sent=%s", result.isSuccess)
         }
 
-        private suspend fun awaitTermination() {
-            for (task in tasks) {
-                runCatching { task.task() }
-                    .onFailure { Timber.e(it, "GameService task failed") }
-
-                if (task.terminate) {
+        private fun flushBeforeTaskRemoval() {
+            val handler = onTaskRemovedFlush
+            if (isRunning) {
+                if (handler != null) {
+                    schedule(handler)
+                }
+                val barrier = CompletableDeferred<Unit>()
+                if (tasks.trySend(GameProcessTask(barrier = barrier)).isSuccess) {
+                    runBlocking {
+                        withTimeoutOrNull(TASK_REMOVAL_FLUSH_TIMEOUT_MS) {
+                            barrier.await()
+                        }
+                    }
                     return
+                }
+            }
+
+            if (handler != null) {
+                runBlocking(Dispatchers.IO) {
+                    withTimeoutOrNull(TASK_REMOVAL_FLUSH_TIMEOUT_MS) {
+                        runCatching { handler() }
+                            .onFailure { Timber.e(it, "Fallback task removal flush failed") }
+                    }
+                }
+            }
+        }
+
+        private suspend fun awaitTermination() {
+            try {
+                for (task in tasks) {
+                    runCatching { task.task() }
+                        .onFailure { Timber.e(it, "GameService task failed") }
+                    task.barrier?.complete(Unit)
+
+                    if (task.terminate) {
+                        return
+                    }
+                }
+            } finally {
+                isRunning = false
+                while (true) {
+                    val remaining = tasks.tryReceive().getOrNull() ?: break
+                    remaining.barrier?.complete(Unit)
                 }
             }
         }

@@ -211,6 +211,10 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 this.putExtra(GameMenuContract.EXTRA_GAME, game)
                 this.putExtra(GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
                 this.putExtra(
+                    GameMenuContract.EXTRA_STATES_SUPPORTED,
+                    baseGameScreenViewModel.areSaveStatesSupported(),
+                )
+                this.putExtra(
                     GameMenuContract.EXTRA_AUDIO_ENABLED,
                     baseGameScreenViewModel.retroGameView.retroGameView?.audioEnabled,
                 )
@@ -370,6 +374,14 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     open fun onFinishTriggered() {
         finishTriggered = true
+        GameService.setOnTaskRemovedFlush(null)
+    }
+
+    override fun onPause() {
+        if (!finishTriggered && !isFinishing && !isChangingConfigurations) {
+            baseGameScreenViewModel.requestPauseSave()
+        }
+        super.onPause()
     }
 
     override fun onStop() {

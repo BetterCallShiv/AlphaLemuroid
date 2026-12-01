@@ -29,6 +29,9 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 "dreamcast" to listOf("dreamcast", "dc", "sega dreamcast", "sega-dreamcast"),
                 "saturn" to listOf("saturn", "sega saturn", "sega-saturn", "ss"),
             )
+
+        private val UNSUPPORTED_PLAYSTATION_FOLDERS =
+            setOf("ps2", "playstation 2", "playstation2", "ps-2", "ps3", "playstation 3", "playstation3", "ps-3")
     }
 
     private val sortedSystemIds: List<String> by lazy {
@@ -56,9 +59,27 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 null
             }
 
-        metadata?.let { Timber.d("Metadata retrieved for item: $it") }
+        val resolved =
+            if (metadata?.system == SystemID.PSX.dbname && isInUnsupportedPlaystationFolder(storageFile.path)) {
+                Timber.d("Ignoring ${storageFile.name} detected as PSX inside unsupported PlayStation folder")
+                null
+            } else {
+                metadata
+            }
 
-        return metadata
+        resolved?.let { Timber.d("Metadata retrieved for item: $it") }
+
+        return resolved
+    }
+
+    private fun isInUnsupportedPlaystationFolder(path: String?): Boolean {
+        val segments =
+            path?.lowercase(Locale.getDefault())
+                ?.split('/', '\\', ':')
+                ?.filter { it.isNotBlank() }
+                ?: return false
+        val parentSegments = if (segments.size > 1) segments.dropLast(1) else emptyList()
+        return parentSegments.any { it in UNSUPPORTED_PLAYSTATION_FOLDERS }
     }
 
     private fun convertToGameMetadata(rom: LibretroRom): GameMetadata {

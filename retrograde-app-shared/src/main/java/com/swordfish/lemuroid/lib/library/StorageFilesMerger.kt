@@ -21,11 +21,48 @@ object StorageFilesMerger {
         removeInvalidTrackPairs(allFiles, "cue") { extractBinFiles(storageProvider, it) }
         mergeTrackDescriptorFiles(allFiles, "gdi") { extractGdiTrackFiles(storageProvider, it) }
         removeInvalidTrackPairs(allFiles, "gdi") { extractGdiTrackFiles(storageProvider, it) }
+        mergeCompanionSbiFiles(allFiles)
         mergeM3UPlaylists(allFiles, storageProvider)
         removeInvalidM3UPlaylists(allFiles, storageProvider)
 
         return allFiles.map { GroupedStorageFiles(it.key, it.value) }
     }
+
+    private fun mergeCompanionSbiFiles(
+        allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
+    ) {
+        val sbiFiles =
+            allFiles.keys
+                .filter { it.extension.equals("sbi", ignoreCase = true) }
+                .toList()
+
+        if (sbiFiles.isEmpty()) return
+
+        sbiFiles.forEach { sbiFile ->
+            val targetStem = sbiFile.extensionlessName
+            val parentEntry =
+                allFiles.keys
+                    .filter { !it.extension.equals("sbi", ignoreCase = true) }
+                    .filter { it.extensionlessName.equals(targetStem, ignoreCase = true) }
+                    .minByOrNull { primaryPriority(it.extension) }
+
+            if (parentEntry != null) {
+                allFiles[parentEntry] = allFiles[parentEntry].orEmpty() + sbiFile
+            }
+            allFiles.remove(sbiFile)
+        }
+    }
+
+    private fun primaryPriority(extension: String): Int =
+        when (extension.lowercase()) {
+            "m3u" -> 0
+            "cue" -> 1
+            "chd" -> 2
+            "pbp" -> 3
+            "iso" -> 4
+            "bin", "img" -> 5
+            else -> 6
+        }
 
     private fun removeInvalidM3UPlaylists(
         allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,

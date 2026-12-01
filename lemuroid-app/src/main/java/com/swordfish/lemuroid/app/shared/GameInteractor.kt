@@ -131,8 +131,12 @@ class GameInteractor(
             }
 
             val directoriesManager = DirectoriesManager(appContext)
+            val savesDir = directoriesManager.getSavesDirectory()
             runCatching {
-                File(directoriesManager.getSavesDirectory(), "$romBasename.srm").delete()
+                File(savesDir, "$romBasename.srm").delete()
+            }
+            runCatching {
+                File(savesDir, "$romBasename.rtc").delete()
             }
             val stateDirs = listOf(
                 directoriesManager.getStatesDirectory(),

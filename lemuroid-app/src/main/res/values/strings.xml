@@ -235,6 +235,7 @@
     <string name="game_loading_preparing_game">Preparing game…</string>
 
     <string name="game_toast_settings_button_using_gamepad">Gamepad detected. Access settings menu with %1$s.</string>
+    <string name="game_toast_save_state_failed">Cannot save state for this game</string>
     <string name="game_toast_load_state_failed">Cannot load this state</string>
     <string name="game_toast_quick_save_loaded">Quick loaded</string>
     <string name="game_toast_quick_save_saved">Quick saved</string>
@@ -311,10 +312,12 @@
     <string name="mobile_settings_help">Help</string>
     <string name="mobile_settings_support">Support</string>
     <string name="lemuroid_help_content"><![CDATA[
-        <b>&#8226;How do I use AlphaLemuroid?</b><br/>
-        Copy all your ROMs files into a directory on your device and select it within Lemuroid. This directory is allowed to have subdirectories. After the scan completes you should see your games.<br/><br/>
-        <b>&#8226;Why aren\'t my games detected?</b><br/>
-        If your games are compressed, try uncompressing them. If this doesn\'t work try putting ROMs into separate directories, one for each system with the following names: $SYSTEMS.
+        <b>&#8226; How do I use AlphaLemuroid?</b><br/>
+        Copy your ROM files into a folder on your device and select it in AlphaLemuroid (subfolders are supported). Once the scan finishes, your games will appear automatically.<br/><br/>
+        <b>&#8226; Why aren\'t my games detected?</b><br/>
+        AlphaLemuroid supports uncompressed ROMs plus <b>.zip</b> and <b>.7z</b> archives (Arcade <i>fbneo</i>/<i>mame2003plus</i> support <b>.zip</b> only, and DOS uses <b>.dosz</b>). If an archive isn\'t detected or uses another format (like .rar), extract it first.<br/><br/>
+        For disc-based games (Dreamcast, Saturn, PSX, PSP, Sega CD), keeping files uncompressed (.chd, .iso, .pbp, .cue/.bin, .gdi) also avoids extraction delays and loads much faster.<br/><br/>
+        If a ROM still isn\'t recognized, put it inside a subfolder matching its system name:$SYSTEMS
     ]]></string>
 
     <string name="lemuroid_crash_disclamer">It looks like the Libretro core has experienced an unexpected issue. If it\'s persistent please try the following:\n
@@ -639,6 +642,9 @@
     <string name="ra_sort_type_asc">Type (asc)</string>
     <string name="ra_sort_type_desc">Type (desc)</string>
     <string name="game_menu_disabled_in_hardcore">Disabled in Hardcore Mode</string>
+    <string name="game_menu_states_unsupported_core">Save states not supported by this core (use in-game saves)</string>
+    <string name="game_menu_states_unsupported_mame">Not supported for this MAME driver (NVRAM/hi-scores still save on exit; try FBNeo for states)</string>
+    <string name="game_menu_states_experimental_mame">Experimental for MAME 2003-Plus (auto-save stays off)</string>
 
     <!-- Backup and Restore -->
     <string name="settings_title_backup_restore">Backup and restore</string>

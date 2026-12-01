@@ -173,8 +173,8 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         const val MIN_CUSTOM_CONTROL_SCALE = 0.5f
         const val MAX_CUSTOM_CONTROL_SCALE = 2.2f
 
-        const val MIN_VIEWPORT_WIDTH = 0.25f
-        const val MIN_VIEWPORT_HEIGHT = 0.20f
+        const val MIN_VIEWPORT_WIDTH = 0.20f
+        const val MIN_VIEWPORT_HEIGHT = 0.12f
 
         const val MAX_MARGINS = 96f
     }

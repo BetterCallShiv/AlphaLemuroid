@@ -103,6 +103,7 @@ class GameLoader(
                         desmumeMigrationHandler.resolveSaveData(game, systemCoreConfig.coreID, data)
                     }.getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
                 val saveRAMData = saveRAM.data
+                val rtcData = runCatching { savesManager.getRTC(game) }.getOrNull()
 
                 val quickSaveData =
                     runCatching {
@@ -113,7 +114,7 @@ class GameLoader(
                                 saveRAM.timestampOverride,
                             )
 
-                        if (systemCoreConfig.statesSupported && loadSave && shouldDiscardSave) {
+                        if (systemCoreConfig.autoSaveSupported && loadSave && shouldDiscardSave) {
                             statesManager.getAutoSave(game, systemCoreConfig.coreID)
                         } else {
                             null
@@ -138,6 +139,7 @@ class GameLoader(
                             coreVariables,
                             systemDirectory,
                             savesDirectory,
+                            rtcData,
                         ),
                     ),
                 )
@@ -180,5 +182,6 @@ class GameLoader(
         val coreVariables: Array<CoreVariable>,
         val systemDirectory: File,
         val savesDirectory: File,
+        val rtcData: ByteArray? = null,
     )
 }

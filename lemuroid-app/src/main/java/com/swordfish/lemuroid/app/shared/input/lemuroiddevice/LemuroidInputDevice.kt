@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.InputDevice
 import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.RetroKey
+import com.swordfish.lemuroid.app.shared.input.hasGamePadSignal
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 
 interface LemuroidInputDevice {
@@ -21,7 +22,7 @@ interface LemuroidInputDevice {
 fun InputDevice?.getLemuroidInputDevice(): LemuroidInputDevice {
     return when {
         this == null -> LemuroidInputDeviceUnknown
-        (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD -> LemuroidInputDeviceGamePad(this)
+        hasGamePadSignal() -> LemuroidInputDeviceGamePad(this)
         (sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD -> LemuroidInputDeviceKeyboard(this)
         else -> LemuroidInputDeviceUnknown
     }

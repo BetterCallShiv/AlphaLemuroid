@@ -134,7 +134,23 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val density = LocalDensity.current
         val screenWidthDp = with(density) { constraints.maxWidth.toDp().value }
         val screenHeightDp = with(density) { constraints.maxHeight.toDp().value }
-        val topCutoutInsetDp = with(density) { WindowInsets.displayCutout.getTop(density).toDp().value }
+        val topCutoutPx = WindowInsets.displayCutout.getTop(density).toFloat()
+        val topCutoutInsetDp = with(density) { topCutoutPx.toDp().value }
+        val canvasAspectRatio =
+            if (constraints.maxHeight > 0) {
+                constraints.maxWidth.toFloat() / constraints.maxHeight.toFloat()
+            } else {
+                1f
+            }
+        val topCutoutFraction =
+            if (constraints.maxHeight > 0) {
+                topCutoutPx / constraints.maxHeight.toFloat()
+            } else {
+                0f
+            }
+        val retroViewState by viewModel.getRetroGameViewFlow().collectAsState()
+        val gameAspectRatio = retroViewState?.getGameAspectRatio()?.collectAsState()?.value
+        val viewportAlignment by viewModel.getViewportAlignmentFlow().collectAsState("center")
         val measuredControlBounds =
             remember(currentControllerConfig?.touchControllerID, isLandscape) {
                 mutableStateMapOf<String, Rect>()
@@ -229,17 +245,33 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             val fullPos = fullScreenPosition.value
             val viewPos = viewportPosition.value
 
-            LaunchedEffect(fullPos, viewPos) {
+            LaunchedEffect(
+                fullPos,
+                viewPos,
+                gameAspectRatio,
+                viewportAlignment,
+                activeCustomViewport,
+                touchControlsVisible,
+            ) {
                 val gameView = viewModel.retroGameView.retroGameViewFlow()
                 if (fullPos == null || viewPos == null || fullPos.width <= 1f || fullPos.height <= 1f) {
                     return@LaunchedEffect
                 }
+                val effectiveViewPos =
+                    if (activeCustomViewport == null) {
+                        GameScreenLayout.fitRectToAspectRatio(viewPos, gameAspectRatio, viewportAlignment)
+                    } else {
+                        viewPos
+                    }
+                if (touchControlsVisible && activeCustomViewport == null) {
+                    defaultViewportPosition.value = effectiveViewPos
+                }
                 val viewport =
                     RectF(
-                        (viewPos.left - fullPos.left) / fullPos.width,
-                        (viewPos.top - fullPos.top) / fullPos.height,
-                        (viewPos.right - fullPos.left) / fullPos.width,
-                        (viewPos.bottom - fullPos.top) / fullPos.height,
+                        (effectiveViewPos.left - fullPos.left) / fullPos.width,
+                        (effectiveViewPos.top - fullPos.top) / fullPos.height,
+                        (effectiveViewPos.right - fullPos.left) / fullPos.width,
+                        (effectiveViewPos.bottom - fullPos.top) / fullPos.height,
                     )
                 gameView.viewport = viewport
             }
@@ -252,6 +284,10 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         allowTouchOverlay = currentControllerConfig?.allowTouchOverlay ?: true,
                         customViewport = activeCustomViewport,
                         includeDefaultPads = !isCustomHudActive,
+                        gameAspectRatio = gameAspectRatio,
+                        screenAspectRatio = canvasAspectRatio,
+                        viewportAlignment = viewportAlignment,
+                        topInsetFraction = topCutoutFraction,
                     ),
             ) {
                 Box(
@@ -266,11 +302,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                 }
                             }
                             .onGloballyPositioned {
-                                val bounds = it.boundsInRoot()
-                                viewportPosition.value = bounds
-                                if (touchControlsVisible && activeCustomViewport == null) {
-                                    defaultViewportPosition.value = bounds
-                                }
+                                viewportPosition.value = it.boundsInRoot()
                             },
                 )
 
@@ -343,11 +375,14 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                             ) {
                                                 defaultViewportPosition.value
                                             } else {
-                                                viewportPosition.value
+                                                defaultViewportPosition.value ?: viewportPosition.value
                                             },
                                         density = density,
                                         isLandscape = isLandscape,
                                         allowTouchOverlay = currentControllerConfig.allowTouchOverlay,
+                                        gameAspectRatio = gameAspectRatio,
+                                        viewportAlignment = viewportAlignment,
+                                        topInsetFraction = topCutoutFraction,
                                     )
                                 editorInitialSettings = effectiveSettings
                                 editorBaseline = baseline
@@ -370,6 +405,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 isLandscape = isLandscape,
                 screenWidthDp = screenWidthDp.roundToInt(),
                 screenHeightDp = screenHeightDp.roundToInt(),
+                gameAspectRatio = gameAspectRatio,
                 draft = activeDraft,
                 baseline = activeBaseline,
                 showHiddenInEditor = showHiddenInEditor,

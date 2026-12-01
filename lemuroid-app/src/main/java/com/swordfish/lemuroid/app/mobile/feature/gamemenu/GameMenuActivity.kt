@@ -83,6 +83,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         val advancedCoreOptions: List<LemuroidCoreOption>,
         val game: Game,
         val coreConfig: SystemCoreConfig,
+        val statesSupported: Boolean,
         val audioEnabled: Boolean,
         val fastForwardSupported: Boolean,
         val fastForwardEnabled: Boolean,
@@ -103,6 +104,9 @@ class GameMenuActivity : RetrogradeComponentActivity() {
 
         val extras = intent.extras
 
+        val coreConfig =
+            intent.serializable<SystemCoreConfig>(GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG)
+                ?: throw InvalidParameterException("Missing EXTRA_SYSTEM_CORE_CONFIG")
         val gameMenuRequest =
             GameMenuRequest(
                 coreOptions =
@@ -116,9 +120,12 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                 game =
                     intent.serializable<Game>(GameMenuContract.EXTRA_GAME)
                         ?: throw InvalidParameterException("Missing EXTRA_GAME"),
-                coreConfig =
-                    intent.serializable<SystemCoreConfig>(GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG)
-                        ?: throw InvalidParameterException("Missing EXTRA_SYSTEM_CORE_CONFIG"),
+                coreConfig = coreConfig,
+                statesSupported =
+                    extras?.getBoolean(
+                        GameMenuContract.EXTRA_STATES_SUPPORTED,
+                        coreConfig.statesSupported,
+                    ) ?: coreConfig.statesSupported,
                 audioEnabled =
                     extras?.getBoolean(GameMenuContract.EXTRA_AUDIO_ENABLED, false) ?: false,
                 fastForwardSupported =

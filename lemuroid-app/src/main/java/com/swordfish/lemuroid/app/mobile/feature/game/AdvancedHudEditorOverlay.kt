@@ -45,6 +45,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.filled.Grid4x4
 import androidx.compose.material.icons.filled.GridOff
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.RotateLeft
@@ -156,11 +158,30 @@ fun buildBaselineCustomSettings(
     density: Density,
     isLandscape: Boolean = false,
     allowTouchOverlay: Boolean = true,
+    gameAspectRatio: Float? = null,
+    viewportAlignment: String = "center",
+    topInsetFraction: Float = 0f,
 ): TouchControllerSettingsManager.Settings {
     val specs = getHudControlSpecs(controllerId, baseSettings)
     val safeFull = fullScreenRect?.takeIf { it.width > 1f && it.height > 1f }
+    val screenAspect =
+        if (safeFull != null) {
+            safeFull.width / safeFull.height
+        } else if (isLandscape) {
+            16f / 9f
+        } else {
+            9f / 16f
+        }
 
-    val fallbackViewport = GameScreenLayout.defaultViewportFor(isLandscape, allowTouchOverlay)
+    val fallbackViewport =
+        GameScreenLayout.defaultViewportFor(
+            isLandscape = isLandscape,
+            allowTouchOverlay = allowTouchOverlay,
+            gameAspectRatio = gameAspectRatio,
+            screenAspectRatio = screenAspect,
+            viewportAlignment = viewportAlignment,
+            topInsetFraction = topInsetFraction,
+        )
 
     val initialViewport =
         if (safeFull != null && viewportRect != null && viewportRect.width > 1f && viewportRect.height > 1f) {
@@ -299,6 +320,7 @@ fun AdvancedHudEditorOverlay(
     isLandscape: Boolean,
     screenWidthDp: Int,
     screenHeightDp: Int,
+    gameAspectRatio: Float? = null,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
     showHiddenInEditor: Boolean,
@@ -334,6 +356,7 @@ fun AdvancedHudEditorOverlay(
 
     var showGrid by remember { mutableStateOf(sharedPrefs.getBoolean(showGridKey, false)) }
     var snapToGrid by remember { mutableStateOf(sharedPrefs.getBoolean(snapToGridKey, false)) }
+    var lockGameScreenAspect by remember { mutableStateOf(true) }
 
     var selection by remember { mutableStateOf<HudSelection?>(null) }
     var dockOverride by remember(selection) { mutableStateOf<Boolean?>(null) }
@@ -348,6 +371,8 @@ fun AdvancedHudEditorOverlay(
     val latestSpecs by rememberUpdatedState(specs)
     val latestShowHidden by rememberUpdatedState(showHiddenInEditor)
     val latestSnapToGrid by rememberUpdatedState(snapToGrid)
+    val latestGameAspectRatio by rememberUpdatedState(gameAspectRatio)
+    val latestLockGameScreenAspect by rememberUpdatedState(lockGameScreenAspect)
     val latestOnDraftChange by rememberUpdatedState(onDraftChange)
     val density = LocalDensity.current
     val gridAccentColor = MaterialTheme.colorScheme.primary
@@ -441,6 +466,8 @@ fun AdvancedHudEditorOverlay(
                                                 target = target,
                                                 rawAnchor = rawAnchor,
                                                 snapToGrid = latestSnapToGrid,
+                                                gameAspectRatio = latestGameAspectRatio,
+                                                lockGameScreenAspect = latestLockGameScreenAspect,
                                                 draft = latestDraft,
                                                 baseline = latestBaseline,
                                                 canvasWidthPx = widthPx,
@@ -471,6 +498,8 @@ fun AdvancedHudEditorOverlay(
                                                     target = target,
                                                     rawAnchor = rawAnchor,
                                                     snapToGrid = latestSnapToGrid,
+                                                    gameAspectRatio = latestGameAspectRatio,
+                                                    lockGameScreenAspect = latestLockGameScreenAspect,
                                                     draft = latestDraft,
                                                     baseline = latestBaseline,
                                                     canvasWidthPx = widthPx,
@@ -734,10 +763,14 @@ fun AdvancedHudEditorOverlay(
                 selection = activeSelection,
                 draft = draft,
                 baseline = baseline,
+                canvasAspectRatio = widthPx / heightPx,
+                gameAspectRatio = gameAspectRatio,
+                lockGameScreenAspect = lockGameScreenAspect,
                 showHiddenInEditor = showHiddenInEditor,
                 showGrid = showGrid,
                 snapToGrid = snapToGrid,
                 onToggleDock = { dockOverride = !dockInspectorAtTop },
+                onToggleAspectLock = { lockGameScreenAspect = !lockGameScreenAspect },
                 onToggleGrid = {
                     val next = !showGrid
                     showGrid = next
@@ -920,10 +953,14 @@ private fun HudInspectorBar(
     selection: HudSelection?,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
+    canvasAspectRatio: Float,
+    gameAspectRatio: Float?,
+    lockGameScreenAspect: Boolean,
     showHiddenInEditor: Boolean,
     showGrid: Boolean,
     snapToGrid: Boolean,
     onToggleDock: () -> Unit,
+    onToggleAspectLock: () -> Unit,
     onToggleGrid: () -> Unit,
     onToggleSnapToGrid: () -> Unit,
     onToggleShowHidden: () -> Unit,
@@ -1257,6 +1294,102 @@ private fun HudInspectorBar(
                     draft.customViewport ?: baseline.customViewport
                         ?: TouchControllerSettingsManager.HudViewportRect(0f, 0f, 1f, 0.55f)
 
+                if (gameAspectRatio != null && gameAspectRatio > 0f) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color =
+                                if (lockGameScreenAspect) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                },
+                            contentColor =
+                                if (lockGameScreenAspect) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            border =
+                                BorderStroke(
+                                    width = 1.dp,
+                                    color =
+                                        if (lockGameScreenAspect) {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                        },
+                                ),
+                            modifier =
+                                Modifier
+                                    .height(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onToggleAspectLock),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (lockGameScreenAspect) Icons.Default.Lock else Icons.Default.LockOpen,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.touch_hud_editor_aspect_lock),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                            modifier =
+                                Modifier
+                                    .height(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        onDraftChange(
+                                            draft.copy(
+                                                customViewport =
+                                                    fitViewportInsideCurrent(
+                                                        viewport = viewport,
+                                                        gameAspectRatio = gameAspectRatio,
+                                                        canvasAspectRatio = canvasAspectRatio,
+                                                    ),
+                                            ),
+                                        )
+                                    },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AspectRatio,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.touch_hud_editor_fit_screen),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1271,10 +1404,17 @@ private fun HudInspectorBar(
                     Slider(
                         value = viewport.widthFraction,
                         onValueChange = { newW ->
-                            val clampedW = newW.coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_WIDTH, 1f)
-                            val clampedX = viewport.xFraction.coerceIn(0f, (1f - clampedW).coerceAtLeast(0f))
                             onDraftChange(
-                                draft.copy(customViewport = viewport.copy(xFraction = clampedX, widthFraction = clampedW)),
+                                draft.copy(
+                                    customViewport =
+                                        resizeViewportWidth(
+                                            viewport = viewport,
+                                            targetWidthFraction = newW,
+                                            gameAspectRatio = gameAspectRatio,
+                                            canvasAspectRatio = canvasAspectRatio,
+                                            lockAspect = lockGameScreenAspect,
+                                        ),
+                                ),
                             )
                         },
                         valueRange = TouchControllerSettingsManager.MIN_VIEWPORT_WIDTH..1f,
@@ -1316,10 +1456,17 @@ private fun HudInspectorBar(
                     Slider(
                         value = viewport.heightFraction,
                         onValueChange = { newH ->
-                            val clampedH = newH.coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_HEIGHT, 1f)
-                            val clampedY = viewport.yFraction.coerceIn(0f, (1f - clampedH).coerceAtLeast(0f))
                             onDraftChange(
-                                draft.copy(customViewport = viewport.copy(yFraction = clampedY, heightFraction = clampedH)),
+                                draft.copy(
+                                    customViewport =
+                                        resizeViewportHeight(
+                                            viewport = viewport,
+                                            targetHeightFraction = newH,
+                                            gameAspectRatio = gameAspectRatio,
+                                            canvasAspectRatio = canvasAspectRatio,
+                                            lockAspect = lockGameScreenAspect,
+                                        ),
+                                ),
                             )
                         },
                         valueRange = TouchControllerSettingsManager.MIN_VIEWPORT_HEIGHT..1f,
@@ -1871,6 +2018,8 @@ private fun applyHudDragAtRawPosition(
     target: HudDragTarget,
     rawAnchor: Offset,
     snapToGrid: Boolean,
+    gameAspectRatio: Float?,
+    lockGameScreenAspect: Boolean,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
     canvasWidthPx: Float,
@@ -1966,7 +2115,7 @@ private fun applyHudDragAtRawPosition(
             val maxW = ((1f - cur.xFraction) * safeW).coerceAtLeast(minW)
             val maxH = ((1f - cur.yFraction) * safeH).coerceAtLeast(minH)
 
-            val finalW =
+            val candidateW =
                 if (snapToGrid && stepPx > 1f) {
                     if (maxW - rawAnchor.x <= stepPx * 0.45f) {
                         maxW
@@ -1977,7 +2126,7 @@ private fun applyHudDragAtRawPosition(
                     rawAnchor.x.coerceIn(minW, maxW)
                 }
 
-            val finalH =
+            val candidateH =
                 if (snapToGrid && stepPx > 1f) {
                     if (maxH - rawAnchor.y <= stepPx * 0.45f) {
                         maxH
@@ -1988,8 +2137,97 @@ private fun applyHudDragAtRawPosition(
                     rawAnchor.y.coerceIn(minH, maxH)
                 }
 
+            val (finalW, finalH) =
+                if (lockGameScreenAspect && gameAspectRatio != null && gameAspectRatio > 0f && gameAspectRatio.isFinite()) {
+                    var lockedW = candidateW
+                    var lockedH = lockedW / gameAspectRatio
+                    if (lockedH > maxH) {
+                        lockedH = maxH
+                        lockedW = (lockedH * gameAspectRatio).coerceIn(minW, maxW)
+                    }
+                    if (lockedH < minH) {
+                        lockedH = minH
+                        lockedW = (lockedH * gameAspectRatio).coerceIn(minW, maxW)
+                    }
+                    lockedW to lockedH.coerceIn(minH, maxH)
+                } else {
+                    candidateW to candidateH
+                }
+
             onDraftChange(draft.copy(customViewport = cur.copy(widthFraction = finalW / safeW, heightFraction = finalH / safeH)))
             return null
         }
     }
+}
+
+private fun resizeViewportWidth(
+    viewport: TouchControllerSettingsManager.HudViewportRect,
+    targetWidthFraction: Float,
+    gameAspectRatio: Float?,
+    canvasAspectRatio: Float,
+    lockAspect: Boolean,
+): TouchControllerSettingsManager.HudViewportRect {
+    var w = targetWidthFraction.coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_WIDTH, 1f)
+    val h: Float
+    if (lockAspect && gameAspectRatio != null && gameAspectRatio > 0f && canvasAspectRatio > 0f) {
+        val normAspect = (gameAspectRatio / canvasAspectRatio).coerceAtLeast(0.05f)
+        val clampedH = (w / normAspect).coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_HEIGHT, 1f)
+        w = (clampedH * normAspect).coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_WIDTH, 1f)
+        h = (w / normAspect).coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_HEIGHT, 1f)
+    } else {
+        h = viewport.heightFraction.coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_HEIGHT, 1f)
+    }
+    val x = viewport.xFraction.coerceIn(0f, (1f - w).coerceAtLeast(0f))
+    val y = viewport.yFraction.coerceIn(0f, (1f - h).coerceAtLeast(0f))
+    return viewport.copy(xFraction = x, yFraction = y, widthFraction = w, heightFraction = h)
+}
+
+private fun resizeViewportHeight(
+    viewport: TouchControllerSettingsManager.HudViewportRect,
+    targetHeightFraction: Float,
+    gameAspectRatio: Float?,
+    canvasAspectRatio: Float,
+    lockAspect: Boolean,
+): TouchControllerSettingsManager.HudViewportRect {
+    var h = targetHeightFraction.coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_HEIGHT, 1f)
+    val w: Float
+    if (lockAspect && gameAspectRatio != null && gameAspectRatio > 0f && canvasAspectRatio > 0f) {
+        val normAspect = (gameAspectRatio / canvasAspectRatio).coerceAtLeast(0.05f)
+        val clampedW = (h * normAspect).coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_WIDTH, 1f)
+        h = (clampedW / normAspect).coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_HEIGHT, 1f)
+        w = (h * normAspect).coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_WIDTH, 1f)
+    } else {
+        w = viewport.widthFraction.coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_WIDTH, 1f)
+    }
+    val x = viewport.xFraction.coerceIn(0f, (1f - w).coerceAtLeast(0f))
+    val y = viewport.yFraction.coerceIn(0f, (1f - h).coerceAtLeast(0f))
+    return viewport.copy(xFraction = x, yFraction = y, widthFraction = w, heightFraction = h)
+}
+
+private fun fitViewportInsideCurrent(
+    viewport: TouchControllerSettingsManager.HudViewportRect,
+    gameAspectRatio: Float?,
+    canvasAspectRatio: Float,
+): TouchControllerSettingsManager.HudViewportRect {
+    if (gameAspectRatio == null || !gameAspectRatio.isFinite() || gameAspectRatio <= 0f || canvasAspectRatio <= 0f) {
+        return viewport
+    }
+    val normAspect = (gameAspectRatio / canvasAspectRatio).coerceAtLeast(0.05f)
+    val curW = viewport.widthFraction.coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_WIDTH, 1f)
+    val curH = viewport.heightFraction.coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_HEIGHT, 1f)
+    val curAspect = curW / curH
+    val fittedW: Float
+    val fittedH: Float
+    if (normAspect > curAspect) {
+        fittedW = curW
+        fittedH = (curW / normAspect).coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_HEIGHT, curH)
+    } else {
+        fittedH = curH
+        fittedW = (curH * normAspect).coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_WIDTH, curW)
+    }
+    val centerX = viewport.xFraction + curW / 2f
+    val centerY = viewport.yFraction + curH / 2f
+    val x = (centerX - fittedW / 2f).coerceIn(0f, (1f - fittedW).coerceAtLeast(0f))
+    val y = (centerY - fittedH / 2f).coerceIn(0f, (1f - fittedH).coerceAtLeast(0f))
+    return viewport.copy(xFraction = x, yFraction = y, widthFraction = fittedW, heightFraction = fittedH)
 }

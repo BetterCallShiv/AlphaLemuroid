@@ -68,6 +68,12 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                 intent.extras?.getBoolean(GameMenuContract.EXTRA_FAST_FORWARD_SUPPORTED)
                     ?: throw InvalidParameterException("Missing EXTRA_FAST_FORWARD_SUPPORTED")
 
+            val statesSupported =
+                intent.extras?.getBoolean(
+                    GameMenuContract.EXTRA_STATES_SUPPORTED,
+                    core.statesSupported,
+                ) ?: core.statesSupported
+
             val fragment =
                 TVGameMenuFragmentWrapper(
                     statesManager,
@@ -75,6 +81,7 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                     inputDeviceManager,
                     game,
                     core,
+                    statesSupported,
                     options,
                     advancedOptions,
                     numDisks,
@@ -99,6 +106,7 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
         private val inputDeviceManager: InputDeviceManager,
         private val game: Game,
         private val systemCoreConfig: SystemCoreConfig,
+        private val statesSupported: Boolean,
         private val coreOptions: Array<LemuroidCoreOption>,
         private val advancedCoreOptions: Array<LemuroidCoreOption>,
         private val numDisks: Int,
@@ -114,6 +122,7 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                 inputDeviceManager,
                 game,
                 systemCoreConfig,
+                statesSupported,
                 coreOptions,
                 advancedCoreOptions,
                 numDisks,

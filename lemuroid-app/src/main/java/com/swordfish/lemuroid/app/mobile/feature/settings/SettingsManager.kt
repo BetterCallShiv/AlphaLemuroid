@@ -39,6 +39,9 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     suspend fun viewportAlignment() = stringPreference(R.string.pref_key_viewport_alignment, "center")
 
+    fun viewportAlignmentFlow(): Flow<String> =
+        sharedPreferences.getString(getString(R.string.pref_key_viewport_alignment), "center").asFlow()
+
     suspend fun appTheme() = stringPreference(R.string.pref_key_app_theme, "auto")
 
     fun appThemeFlow(): Flow<String> =

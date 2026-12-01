@@ -894,9 +894,26 @@ class BackupManager(
             }
         }
 
-        val mameHiDir = File(systemDir, "mame2003-plus/hi")
-        if (mameHiDir.isDirectory) {
-            mameHiDir.walkTopDown().filter { it.isFile }.forEach { result.add(it) }
+        listOf(
+            "mame2003-plus/hi",
+            "mame2003-plus/nvram",
+            "mame2003-plus/cfg",
+            "fbneo/hi",
+            "fbneo/nvram",
+        ).forEach { relativePath ->
+            val dir = File(systemDir, relativePath)
+            if (dir.isDirectory) {
+                dir.walkTopDown().filter { it.isFile }.forEach { result.add(it) }
+            }
+        }
+
+        val fbneoDir = File(systemDir, "fbneo")
+        if (fbneoDir.isDirectory) {
+            fbneoDir.listFiles()?.forEach { file ->
+                if (file.isFile && file.extension.lowercase() in setOf("fs", "hi", "nv", "eep")) {
+                    result.add(file)
+                }
+            }
         }
 
         return result

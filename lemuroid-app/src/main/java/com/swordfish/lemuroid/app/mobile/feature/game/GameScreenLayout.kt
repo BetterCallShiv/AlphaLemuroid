@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
+import androidx.compose.ui.geometry.Rect
 import androidx.constraintlayout.compose.ChainStyle
 import androidx.constraintlayout.compose.ConstraintSet
 import androidx.constraintlayout.compose.Dimension
@@ -13,15 +14,110 @@ object GameScreenLayout {
     const val CONSTRAINTS_GAME_VIEW = "gameView"
     const val CONSTRAINTS_GAME_CONTAINER = "gameContainer"
 
+    fun fitRectToAspectRatio(
+        availableRect: Rect,
+        gameAspectRatio: Float?,
+        viewportAlignment: String = "center",
+    ): Rect {
+        if (gameAspectRatio == null || !gameAspectRatio.isFinite() || gameAspectRatio <= 0f) {
+            return availableRect
+        }
+        if (availableRect.width <= 1f || availableRect.height <= 1f) {
+            return availableRect
+        }
+        val availableAspect = availableRect.width / availableRect.height
+        val fittedW: Float
+        val fittedH: Float
+        val left: Float
+        val top: Float
+        if (gameAspectRatio > availableAspect) {
+            fittedW = availableRect.width
+            fittedH = (availableRect.width / gameAspectRatio).coerceIn(1f, availableRect.height)
+            left = availableRect.left
+            top =
+                when (viewportAlignment) {
+                    "top" -> availableRect.top
+                    "bottom" -> availableRect.bottom - fittedH
+                    else -> availableRect.top + (availableRect.height - fittedH) / 2f
+                }
+        } else {
+            fittedH = availableRect.height
+            fittedW = (availableRect.height * gameAspectRatio).coerceIn(1f, availableRect.width)
+            left = availableRect.left + (availableRect.width - fittedW) / 2f
+            top = availableRect.top
+        }
+        return Rect(left, top, left + fittedW, top + fittedH)
+    }
+
+    private fun fitNormalizedRectToAspectRatio(
+        availableRect: Rect,
+        gameAspectRatio: Float?,
+        screenAspectRatio: Float,
+        viewportAlignment: String,
+    ): Rect {
+        if (gameAspectRatio == null ||
+            !gameAspectRatio.isFinite() ||
+            gameAspectRatio <= 0f ||
+            !screenAspectRatio.isFinite() ||
+            screenAspectRatio <= 0f
+        ) {
+            return availableRect
+        }
+        val normalizedAspect = (gameAspectRatio / screenAspectRatio).coerceAtLeast(0.05f)
+        val availW = availableRect.width.coerceAtLeast(0.01f)
+        val availH = availableRect.height.coerceAtLeast(0.01f)
+        val availNormAspect = availW / availH
+        val fittedW: Float
+        val fittedH: Float
+        val left: Float
+        val top: Float
+        if (normalizedAspect > availNormAspect) {
+            fittedW = availW
+            fittedH = (availW / normalizedAspect).coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_HEIGHT, availH)
+            left = availableRect.left
+            top =
+                when (viewportAlignment) {
+                    "top" -> availableRect.top
+                    "bottom" -> availableRect.bottom - fittedH
+                    else -> availableRect.top + (availH - fittedH) / 2f
+                }
+        } else {
+            fittedH = availH
+            fittedW = (availH * normalizedAspect).coerceIn(TouchControllerSettingsManager.MIN_VIEWPORT_WIDTH, availW)
+            left = availableRect.left + (availW - fittedW) / 2f
+            top = availableRect.top
+        }
+        return Rect(left, top, left + fittedW, top + fittedH)
+    }
+
     fun defaultViewportFor(
         isLandscape: Boolean,
         allowTouchOverlay: Boolean,
+        gameAspectRatio: Float? = null,
+        screenAspectRatio: Float = if (isLandscape) 16f / 9f else 9f / 16f,
+        viewportAlignment: String = "center",
+        topInsetFraction: Float = 0f,
     ): TouchControllerSettingsManager.HudViewportRect {
-        return when {
-            !isLandscape -> TouchControllerSettingsManager.HudViewportRect(0f, 0f, 1f, 0.55f)
-            allowTouchOverlay -> TouchControllerSettingsManager.HudViewportRect(0f, 0f, 1f, 1f)
-            else -> TouchControllerSettingsManager.HudViewportRect(0.22f, 0f, 0.56f, 1f)
-        }
+        val safeTop = if (!isLandscape) topInsetFraction.coerceIn(0f, 0.25f) else 0f
+        val availableNorm =
+            when {
+                !isLandscape -> Rect(0f, safeTop, 1f, 0.62f.coerceAtLeast(safeTop + 0.20f))
+                allowTouchOverlay -> Rect(0f, 0f, 1f, 1f)
+                else -> Rect(0.22f, 0f, 0.78f, 1f)
+            }
+        val fitted =
+            fitNormalizedRectToAspectRatio(
+                availableRect = availableNorm,
+                gameAspectRatio = gameAspectRatio,
+                screenAspectRatio = screenAspectRatio,
+                viewportAlignment = viewportAlignment,
+            )
+        return TouchControllerSettingsManager.HudViewportRect(
+            xFraction = fitted.left,
+            yFraction = fitted.top,
+            widthFraction = fitted.width,
+            heightFraction = fitted.height,
+        )
     }
 
     private fun hasExtendedSecondaryStick(controllerId: TouchControllerID?): Boolean {
@@ -79,10 +175,21 @@ object GameScreenLayout {
         allowTouchOverlay: Boolean,
         customViewport: TouchControllerSettingsManager.HudViewportRect? = null,
         includeDefaultPads: Boolean = true,
+        gameAspectRatio: Float? = null,
+        screenAspectRatio: Float = if (isLandscape) 16f / 9f else 9f / 16f,
+        viewportAlignment: String = "center",
+        topInsetFraction: Float = 0f,
     ): ConstraintSet {
         val effectiveCustomViewport =
             customViewport ?: if (!includeDefaultPads) {
-                defaultViewportFor(isLandscape, allowTouchOverlay)
+                defaultViewportFor(
+                    isLandscape = isLandscape,
+                    allowTouchOverlay = allowTouchOverlay,
+                    gameAspectRatio = gameAspectRatio,
+                    screenAspectRatio = screenAspectRatio,
+                    viewportAlignment = viewportAlignment,
+                    topInsetFraction = topInsetFraction,
+                )
             } else {
                 null
             }

@@ -31,7 +31,8 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 object GameCacheUtils {
-    private val DISC_DESCRIPTOR_EXTENSIONS = setOf("cue", "gdi")
+    private val DISC_DESCRIPTOR_EXTENSIONS = setOf("cue", "gdi", "m3u")
+    private val DISC_COMPANION_SBI_EXTENSIONS = setOf("chd", "pbp", "iso", "bin", "img")
     internal const val EXTRACTED_MARKER_NAME = ".extracted_complete"
     private const val CACHE_FREE_SPACE_MARGIN_BYTES = 64L * 1024L * 1024L
 
@@ -177,11 +178,13 @@ object GameCacheUtils {
         if (!isDiscDescriptorFile(game.fileName)) {
             val cacheFile = getScopedArchiveCacheFileForGame(folderName, context, game)
             if (cacheFile.exists() && cacheFile.length() > 0L) {
+                extractCompanionSbiFromSevenZip(context, archiveUri, game.fileName, entries, cacheFile.parentFile)
                 touchFiles(cacheFile)
                 return cacheFile
             }
             val legacyFile = getCacheFileForGame(folderName, context, game)
             if (legacyFile.exists() && legacyFile.length() > 0L) {
+                extractCompanionSbiFromSevenZip(context, archiveUri, game.fileName, entries, legacyFile.parentFile)
                 touchFiles(legacyFile)
                 return legacyFile
             }
@@ -219,6 +222,7 @@ object GameCacheUtils {
                 cacheFile.delete()
                 throw FileNotFoundException("Entry '${game.fileName}' not found or failed to extract from 7z archive")
             }
+            extractCompanionSbiFromSevenZip(context, archiveUri, game.fileName, entries, cacheFile.parentFile)
             touchFiles(cacheFile)
             return cacheFile
         }
@@ -277,13 +281,25 @@ object GameCacheUtils {
                 val extractedWithZipFile =
                     zipSourceFile?.takeIf { it.exists() && it.isFile }?.let { file ->
                         runCatching {
-                            ZipFile(file).use { zip -> zip.extractEntryToFile(game.fileName, cacheFile) }
+                            ZipFile(file).use { zip ->
+                                val ok = zip.extractEntryToFile(game.fileName, cacheFile)
+                                if (ok && FileUtils.extractExtension(game.fileName) in DISC_COMPANION_SBI_EXTENSIONS) {
+                                    findCompanionSbiEntryName(zip.entries().toList().map { it.name }, game.fileName)
+                                        ?.let { sbiEntry ->
+                                            val sbiDest = resolveCompanionSbiFile(cacheFile, game.fileName)
+                                            zip.extractEntryToFile(sbiEntry, sbiDest)
+                                        }
+                                }
+                                ok
+                            }
                         }.getOrDefault(false)
                     } ?: false
                 if (!extractedWithZipFile) {
                     openZipStream().extractEntryToFile(game.fileName, cacheFile)
+                    extractCompanionSbiFromZipStream(game.fileName, cacheFile, openZipStream)
                 }
             } else {
+                extractCompanionSbiFromZipFile(zipSourceFile, game.fileName, cacheFile)
                 touchFiles(cacheFile)
             }
             return cacheFile
@@ -499,5 +515,115 @@ object GameCacheUtils {
 
     private fun buildPath(vararg chunks: String): String {
         return chunks.joinToString(separator = File.separator)
+    }
+
+    private fun resolveCompanionSbiFile(
+        primaryCacheFile: File,
+        primaryEntryName: String,
+    ): File {
+        val stem = File(primaryEntryName.replace('\\', '/')).name.substringBeforeLast('.')
+        return File(primaryCacheFile.parentFile, "$stem.sbi")
+    }
+
+    private fun findCompanionSbiEntryName(
+        entryNames: Iterable<String>,
+        primaryEntryName: String,
+    ): String? {
+        val normalizedPrimary = primaryEntryName.replace('\\', '/')
+        val primaryStemPath = normalizedPrimary.substringBeforeLast('.')
+        val primaryLeafStem = normalizedPrimary.substringAfterLast('/').substringBeforeLast('.')
+        return entryNames.firstOrNull { entryName ->
+            val normalizedEntry = entryName.replace('\\', '/')
+            normalizedEntry.substringBeforeLast('.').equals(primaryStemPath, ignoreCase = true) &&
+                normalizedEntry.endsWith(".sbi", ignoreCase = true)
+        } ?: entryNames.firstOrNull { entryName ->
+            val leaf = entryName.replace('\\', '/').substringAfterLast('/')
+            leaf.substringBeforeLast('.').equals(primaryLeafStem, ignoreCase = true) &&
+                leaf.endsWith(".sbi", ignoreCase = true)
+        }
+    }
+
+    private fun extractCompanionSbiFromSevenZip(
+        context: Context,
+        archiveUri: Uri,
+        primaryEntryName: String,
+        entries: List<com.swordfish.lemuroid.common.kotlin.ArchiveDirectoryEntry>,
+        destDir: File?,
+    ) {
+        if (destDir == null || FileUtils.extractExtension(primaryEntryName) !in DISC_COMPANION_SBI_EXTENSIONS) return
+        val sbiEntry =
+            findCompanionSbiEntryName(
+                entries.asSequence().filter { !it.isDirectory }.map { it.name }.asIterable(),
+                primaryEntryName,
+            ) ?: return
+        val leafStem = primaryEntryName.replace('\\', '/').substringAfterLast('/').substringBeforeLast('.')
+        val sbiFile = File(destDir, "$leafStem.sbi")
+        if (sbiFile.exists() && sbiFile.length() > 0L) {
+            touchFiles(sbiFile)
+            return
+        }
+        runCatching {
+            LibretroDroidSevenZipBackend.extractEntryForUri(
+                context = context,
+                uri = archiveUri,
+                entryName = sbiEntry,
+                destFile = sbiFile,
+            )
+        }.onFailure {
+            Timber.w(it, "Failed to extract companion .sbi from 7z archive: $sbiEntry")
+        }
+    }
+
+    private fun extractCompanionSbiFromZipFile(
+        zipSourceFile: File?,
+        primaryEntryName: String,
+        primaryCacheFile: File,
+    ) {
+        if (FileUtils.extractExtension(primaryEntryName) !in DISC_COMPANION_SBI_EXTENSIONS) return
+        val file = zipSourceFile?.takeIf { it.exists() && it.isFile } ?: return
+        val sbiDest = resolveCompanionSbiFile(primaryCacheFile, primaryEntryName)
+        if (sbiDest.exists() && sbiDest.length() > 0L) {
+            touchFiles(sbiDest)
+            return
+        }
+        runCatching {
+            ZipFile(file).use { zip ->
+                val sbiEntry =
+                    findCompanionSbiEntryName(zip.entries().toList().map { it.name }, primaryEntryName)
+                        ?: return@use
+                zip.extractEntryToFile(sbiEntry, sbiDest)
+            }
+        }
+    }
+
+    private fun extractCompanionSbiFromZipStream(
+        primaryEntryName: String,
+        primaryCacheFile: File,
+        openZipStream: () -> ZipInputStream,
+    ) {
+        if (FileUtils.extractExtension(primaryEntryName) !in DISC_COMPANION_SBI_EXTENSIONS) return
+        val sbiDest = resolveCompanionSbiFile(primaryCacheFile, primaryEntryName)
+        if (sbiDest.exists() && sbiDest.length() > 0L) return
+        runCatching {
+            val expectedStem = primaryEntryName.replace('\\', '/').substringAfterLast('/').substringBeforeLast('.')
+            openZipStream().use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory) {
+                        val leaf = entry.name.replace('\\', '/').substringAfterLast('/')
+                        if (leaf.endsWith(".sbi", ignoreCase = true) &&
+                            leaf.substringBeforeLast('.').equals(expectedStem, ignoreCase = true)
+                        ) {
+                            sbiDest.parentFile?.mkdirs()
+                            sbiDest.outputStream().use { out -> zip.copyTo(out) }
+                            break
+                        }
+                    }
+                    entry = zip.nextEntry
+                }
+            }
+        }.onFailure {
+            Timber.w(it, "Failed to extract companion .sbi from zip stream for $primaryEntryName")
+        }
     }
 }

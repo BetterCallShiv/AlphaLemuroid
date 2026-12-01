@@ -903,6 +903,8 @@ data class GameSystem(
                         SystemCoreConfig(
                             CoreID.MAME2003PLUS,
                             statesSupported = false,
+                            saveStateSupportMode = SaveStateSupportMode.RUNTIME_PROBED,
+                            autoSaveSupported = false,
                             controllerConfigs =
                                 hashMapOf(
                                     0 to

@@ -25,6 +25,7 @@ class TVGameMenuFragment(
     private val inputDeviceManager: InputDeviceManager,
     private val game: Game,
     private val systemCoreConfig: SystemCoreConfig,
+    private val statesSupported: Boolean,
     private val coreOptions: Array<LemuroidCoreOption>,
     private val advancedCoreOptions: Array<LemuroidCoreOption>,
     private val numDisks: Int,
@@ -50,7 +51,7 @@ class TVGameMenuFragment(
 
         GameMenuHelper.setupAudioOption(preferenceScreen, audioEnabled)
         GameMenuHelper.setupFastForwardOption(preferenceScreen, fastForwardEnabled, fastForwardSupported)
-        GameMenuHelper.setupSaveOption(preferenceScreen, systemCoreConfig)
+        GameMenuHelper.setupSaveOption(preferenceScreen, systemCoreConfig, statesSupported)
 
         if (numDisks > 1) {
             GameMenuHelper.setupChangeDiskOption(activity, preferenceScreen, currentDisk, numDisks)
@@ -94,11 +95,19 @@ class TVGameMenuFragment(
     }
 
     private suspend fun initializeLoadAndSave() {
+        val raPrefs =
+            com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences(requireContext())
+        val isHardcore = raPrefs.enabled && raPrefs.hardcore
+
         val saveScreen = findPreference<PreferenceScreen>(GameMenuHelper.SECTION_SAVE_GAME)
         val loadScreen = findPreference<PreferenceScreen>(GameMenuHelper.SECTION_LOAD_GAME)
 
-        saveScreen?.isEnabled = systemCoreConfig.statesSupported
-        loadScreen?.isEnabled = systemCoreConfig.statesSupported
+        saveScreen?.isEnabled = statesSupported
+        loadScreen?.isEnabled = statesSupported && !isHardcore
+
+        if (!statesSupported) {
+            return
+        }
 
         val slotsInfo = statesManager.getSavedSlotsInfo(game, systemCoreConfig.coreID)
 

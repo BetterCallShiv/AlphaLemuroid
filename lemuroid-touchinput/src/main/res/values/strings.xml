@@ -9,6 +9,8 @@
     <string name="touch_hud_editor_size">Size</string>
     <string name="touch_hud_editor_width">Width</string>
     <string name="touch_hud_editor_height">Height</string>
+    <string name="touch_hud_editor_aspect_lock">Lock Aspect</string>
+    <string name="touch_hud_editor_fit_screen">Fit to Game</string>
     <string name="touch_hud_editor_show_hidden">Show hidden items in editor</string>
     <string name="touch_hud_editor_grid_toggle">Toggle grid</string>
     <string name="touch_hud_editor_snap_mode">Snap</string>

@@ -41,15 +41,21 @@ class InputDeviceManager(
     fun getInputBindingsObservable(): Flow<(InputDevice?) -> Map<InputKey, RetroKey>> {
         return getEnabledInputsObservable()
             .flatMapLatest { devices ->
-                val allDeviceBindingsFlows = devices.map { device -> getBindingsFlow(device).map { device to it } }
+                if (devices.isEmpty()) {
+                    return@flatMapLatest flowOf(emptyMap())
+                }
+                val allDeviceBindingsFlows = devices.map { device -> getBindingsFlow(device).map { device.id to it } }
                 combine(allDeviceBindingsFlows) { it.toMap() }
             }
-            .map { bindings -> { bindings[it] ?: mapOf() } }
+            .map { bindingsById -> { bindingsById[it?.id] ?: mapOf() } }
     }
 
     fun getGameShortcutsObservable(): Flow<Map<InputDevice, List<GameShortcut>>> {
         return getEnabledInputsObservable()
             .flatMapLatest { devices ->
+                if (devices.isEmpty()) {
+                    return@flatMapLatest flowOf(emptyMap())
+                }
                 val allShortcutFlows = devices.map { device -> getShortcutBindingsFlow(device).map { device to it } }
                 combine(allShortcutFlows) { it.toMap() }
             }
