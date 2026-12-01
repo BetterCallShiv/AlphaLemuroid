@@ -22,6 +22,7 @@ import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperSystemMapper
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
+import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import com.swordfish.lemuroid.metadata.libretrodb.db.LibretroDBManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -471,6 +472,7 @@ class BatchScraperManager(
                 game.systemId.equals("mame2003plus", ignoreCase = true)
 
             if (uri != null) {
+                LibretroDroidSevenZipBackend.ensureRegistered()
                 val isZip = ExternalStorageHelper.isZippedGameSource(appContext, uri, game.fileName)
                 runCatching {
                     appContext.calculateRomHashInfoForUri(

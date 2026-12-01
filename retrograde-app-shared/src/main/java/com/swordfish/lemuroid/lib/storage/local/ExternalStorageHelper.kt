@@ -11,6 +11,9 @@ import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
+import com.swordfish.lemuroid.common.kotlin.ArchiveFormat
+import com.swordfish.lemuroid.common.kotlin.detectArchiveFormat
+import com.swordfish.lemuroid.common.kotlin.openUriInputStream
 import com.swordfish.lemuroid.lib.R
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import java.io.File
@@ -115,22 +118,43 @@ object ExternalStorageHelper {
         }
     }
 
+    fun getArchiveFormat(
+        context: Context,
+        fileUri: Uri,
+        gameFileName: String,
+    ): ArchiveFormat? {
+        detectArchiveFormat(fileName = gameFileName)?.let { return it }
+        detectArchiveFormat(fileName = fileUri.toString())?.let { return it }
+        if (fileUri.scheme == "content") {
+            runCatching {
+                DocumentFile.fromSingleUri(context, fileUri)?.let { doc ->
+                    detectArchiveFormat(fileName = doc.name, mimeType = doc.type)
+                }
+            }.getOrNull()?.let { return it }
+        } else {
+            resolveUriToFile(fileUri)?.let { file ->
+                detectArchiveFormat(fileName = file.name)?.let { return it }
+            }
+        }
+        val header =
+            runCatching {
+                context.openUriInputStream(fileUri)?.use { stream ->
+                    val buf = ByteArray(6)
+                    val len = stream.read(buf)
+                    if (len > 0) buf to len else null
+                }
+            }.getOrNull()
+        return header?.let { (bytes, len) ->
+            detectArchiveFormat(fileName = null, headerBytes = bytes, headerLength = len)
+        }
+    }
+
     fun isZippedGameSource(
         context: Context,
         fileUri: Uri,
         gameFileName: String,
     ): Boolean {
-        if (gameFileName.endsWith(".zip", ignoreCase = true) ||
-            fileUri.toString().endsWith(".zip", ignoreCase = true)
-        ) {
-            return true
-        }
-        if (fileUri.scheme == "content") {
-            return runCatching {
-                DocumentFile.fromSingleUri(context, fileUri)?.name?.endsWith(".zip", ignoreCase = true) == true
-            }.getOrDefault(false)
-        }
-        return resolveUriToFile(fileUri)?.name?.endsWith(".zip", ignoreCase = true) == true
+        return getArchiveFormat(context, fileUri, gameFileName) != null
     }
 
     fun consumePermissionTransitionRequiringRescan(context: Context): Boolean {

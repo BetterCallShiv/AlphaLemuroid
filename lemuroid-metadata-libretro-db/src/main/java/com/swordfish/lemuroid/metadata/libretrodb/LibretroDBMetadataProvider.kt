@@ -117,7 +117,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
             file.extension in setOf("cue", "gdi") &&
             bareName.equals("disc", ignoreCase = true) &&
             path != null &&
-            path.endsWith(".zip", ignoreCase = true)
+            (path.endsWith(".zip", ignoreCase = true) || path.endsWith(".7z", ignoreCase = true))
         ) {
             return path.substringAfterLast('/').substringAfterLast('\\').substringAfterLast(':').substringBeforeLast('.')
         }

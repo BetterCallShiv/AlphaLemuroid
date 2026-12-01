@@ -144,6 +144,7 @@ fun toggleHudControlGroup(
                             yFraction = (rawY.coerceIn(minY, maxY) / safeH),
                             scale = childScale,
                             visible = groupBounds.visible,
+                            opacity = groupBounds.opacityOverride,
                         )
                 }
             }
@@ -166,12 +167,22 @@ fun toggleHudControlGroup(
                         TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE,
                         TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
                     )
+                val overriddenOpacities = visibleChildren.mapNotNull { it.opacity }
+                val avgOpacity =
+                    if (overriddenOpacities.isNotEmpty()) {
+                        TouchControllerSettingsManager.quantizeOpacity(
+                            overriddenOpacities.average().toFloat(),
+                        )
+                    } else {
+                        null
+                    }
                 updatedOverrides[groupId] =
                     TouchControllerSettingsManager.HudControlOverride(
                         xFraction = avgX.coerceIn(0.04f, 0.96f),
                         yFraction = avgY.coerceIn(0.04f, 0.96f),
                         scale = avgScale,
                         visible = childOverrides.any { it.visible },
+                        opacity = avgOpacity,
                     )
             }
         }

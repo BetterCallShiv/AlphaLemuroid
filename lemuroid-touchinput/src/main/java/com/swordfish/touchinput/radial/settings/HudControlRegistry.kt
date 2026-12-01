@@ -132,6 +132,8 @@ fun getHudControlSpecs(
 ): List<HudControlSpec> {
     val screenshotSpec =
         when (controllerId) {
+            TouchControllerID.GB -> screenshotButtonSpec(defaultX = 0.70f, defaultY = 0.66f)
+
             TouchControllerID.DESMUME,
             TouchControllerID.MELONDS,
             TouchControllerID.N64,
@@ -168,10 +170,19 @@ private fun getBaseHudControlSpecs(
 
     return when (controllerId) {
         TouchControllerID.GB ->
-            primaryDpad +
+            dpadSpecs(
+                motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+                defaultX = 0.245f,
+                defaultY = 0.825f,
+                baseSizeDp = 170f,
+                ungrouped = settings.ungroupDpad,
+            ) +
                 faceSpecs(
                     ungrouped = settings.ungroupFaceButtons,
                     rotation = -30f,
+                    defaultX = 0.755f,
+                    defaultY = 0.825f,
+                    baseSizeDp = 170f,
                     items =
                         listOf(
                             FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "A", buttonText = "A"),
@@ -179,10 +190,17 @@ private fun getBaseHudControlSpecs(
                         ),
                 ) +
                 listOf(
-                    selectButtonSpec(),
-                    startButtonSpec(),
-                    fastForwardButtonSpec(),
-                    menuButtonSpec(),
+                    iconButtonSpec(
+                        id = HudControlIds.BTN_SELECT,
+                        label = "Select",
+                        keyCode = KeyEvent.KEYCODE_BUTTON_SELECT,
+                        iconRes = R.drawable.button_select,
+                        defaultX = 0.10f,
+                        defaultY = 0.66f,
+                    ),
+                    fastForwardButtonSpec(defaultX = 0.30f, defaultY = 0.66f),
+                    startButtonSpec(defaultX = 0.50f, defaultY = 0.66f),
+                    menuButtonSpec(defaultX = 0.90f, defaultY = 0.66f),
                 )
 
         TouchControllerID.NES ->
@@ -918,6 +936,7 @@ private fun faceSpecs(
     rotation: Float = 0f,
     defaultX: Float = 0.82f,
     defaultY: Float = 0.72f,
+    baseSizeDp: Float = 160f,
     includeComposite: Boolean = true,
     items: List<FaceButtonItem>,
 ): List<HudControlSpec> {
@@ -939,7 +958,7 @@ private fun faceSpecs(
             HudControlSpec(
                 id = HudControlIds.RIGHT_FACE,
                 label = label,
-                baseSizeDp = 160f,
+                baseSizeDp = baseSizeDp,
                 defaultXFraction = defaultX,
                 defaultYFraction = defaultY,
             ) {
@@ -1247,12 +1266,27 @@ private fun coinButtonSpec() = iconButtonSpec(HudControlIds.BTN_SELECT, "Coin", 
 private fun startButtonSpec(
     defaultX: Float = 0.66f,
     defaultY: Float = 0.86f,
-) = iconButtonSpec(HudControlIds.BTN_START, "Start", KeyEvent.KEYCODE_BUTTON_START, R.drawable.button_start, defaultX, defaultY)
+) = iconButtonSpec(
+    id = HudControlIds.BTN_START,
+    label = "Start",
+    keyCode = KeyEvent.KEYCODE_BUTTON_START,
+    iconRes = R.drawable.button_start,
+    defaultX = defaultX,
+    defaultY = defaultY,
+)
 
 private fun menuButtonSpec(
     defaultX: Float = 0.88f,
     defaultY: Float = 0.86f,
-) = iconButtonSpec(HudControlIds.BTN_MENU, "Menu", KeyEvent.KEYCODE_BUTTON_MODE, R.drawable.button_menu, defaultX, defaultY, canHide = false)
+) = iconButtonSpec(
+    id = HudControlIds.BTN_MENU,
+    label = "Menu",
+    keyCode = KeyEvent.KEYCODE_BUTTON_MODE,
+    iconRes = R.drawable.button_menu,
+    defaultX = defaultX,
+    defaultY = defaultY,
+    canHide = false,
+)
 
 private fun fastForwardButtonSpec(
     defaultX: Float = 0.12f,

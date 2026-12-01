@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Height
+import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.Tune
@@ -81,6 +82,7 @@ import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
 import gg.padkit.PadKit
 import gg.padkit.config.HapticFeedbackType
 import gg.padkit.inputstate.InputState
+import kotlin.math.roundToInt
 
 @Composable
 fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
@@ -279,8 +281,14 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
                 if (isVisible) {
                     val isFfEnabled = viewModel.isFastForwardEnabled.collectAsState().value
+                    val padOpacity =
+                        effectiveSettings.opacity.coerceIn(
+                            TouchControllerSettingsManager.MIN_OPACITY,
+                            TouchControllerSettingsManager.MAX_OPACITY,
+                        )
+                    val padTheme = remember(padOpacity) { LemuroidPadTheme(padOpacity) }
                     CompositionLocalProvider(
-                        LocalLemuroidPadTheme provides LemuroidPadTheme(),
+                        LocalLemuroidPadTheme provides padTheme,
                         LocalFastForwardEnabled provides isFfEnabled,
                     ) {
                         if (isCustomHudActive) {
@@ -359,6 +367,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         if (showAdvancedHudEditor && activeControllerConfig != null && activeDraft != null && activeBaseline != null) {
             AdvancedHudEditorOverlay(
                 controllerId = activeControllerConfig.touchControllerID,
+                isLandscape = isLandscape,
+                screenWidthDp = screenWidthDp.roundToInt(),
+                screenHeightDp = screenHeightDp.roundToInt(),
                 draft = activeDraft,
                 baseline = activeBaseline,
                 showHiddenInEditor = showHiddenInEditor,
@@ -560,6 +571,26 @@ private fun MenuEditTouchControls(
                             },
                         )
                     }
+                }
+                val currentOpacity =
+                    touchControllerSettings.opacity.coerceIn(
+                        TouchControllerSettingsManager.MIN_OPACITY,
+                        TouchControllerSettingsManager.MAX_OPACITY,
+                    )
+                MenuEditTouchControlRow(Icons.Default.Opacity, stringResource(R.string.touch_hud_editor_opacity), 0f) {
+                    Slider(
+                        value = currentOpacity,
+                        onValueChange = { newOpacity ->
+                            viewModel.updateTouchControllerSettings(
+                                touchControllerSettings.copy(
+                                    opacity = TouchControllerSettingsManager.quantizeOpacity(newOpacity),
+                                ),
+                            )
+                        },
+                        valueRange =
+                            TouchControllerSettingsManager.MIN_OPACITY..
+                                TouchControllerSettingsManager.MAX_OPACITY,
+                    )
                 }
                 if (isCustomActive) {
                     Text(

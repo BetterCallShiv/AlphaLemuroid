@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
@@ -35,12 +37,18 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Grid4x4
 import androidx.compose.material.icons.filled.GridOff
 import androidx.compose.material.icons.filled.GridOn
@@ -49,6 +57,7 @@ import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -57,6 +66,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -74,27 +84,38 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.layouts.resolveHudControlBounds
 import com.swordfish.touchinput.radial.settings.HudControlGroupKind
 import com.swordfish.touchinput.radial.settings.HudControlSpec
+import com.swordfish.touchinput.radial.settings.HudLayoutImportError
+import com.swordfish.touchinput.radial.settings.HudLayoutParseResult
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
+import com.swordfish.touchinput.radial.settings.applyHudLayoutImport
+import com.swordfish.touchinput.radial.settings.buildHudLayoutExportPayload
 import com.swordfish.touchinput.radial.settings.controlGroupForId
+import com.swordfish.touchinput.radial.settings.encodeHudLayoutExportJson
 import com.swordfish.touchinput.radial.settings.getHudControlSpecs
 import com.swordfish.touchinput.radial.settings.groupedControlIdFor
 import com.swordfish.touchinput.radial.settings.isGroupUngrouped
+import com.swordfish.touchinput.radial.settings.parseHudLayoutImport
 import com.swordfish.touchinput.radial.settings.supportsControlGroup
 import com.swordfish.touchinput.radial.settings.toggleHudControlGroup
 import java.util.Locale
@@ -208,6 +229,13 @@ private const val HUD_VALUE_EPSILON = 1e-4f
 
 private fun Float.approxEquals(other: Float): Boolean = abs(this - other) <= HUD_VALUE_EPSILON
 
+private fun Float?.approxEqualsNullable(other: Float?): Boolean =
+    when {
+        this == null && other == null -> true
+        this != null && other != null -> this.approxEquals(other)
+        else -> false
+    }
+
 internal fun areHudControlOverridesEqual(
     first: Map<String, TouchControllerSettingsManager.HudControlOverride>,
     second: Map<String, TouchControllerSettingsManager.HudControlOverride>,
@@ -218,7 +246,8 @@ internal fun areHudControlOverridesEqual(
         firstOverride.xFraction.approxEquals(secondOverride.xFraction) &&
             firstOverride.yFraction.approxEquals(secondOverride.yFraction) &&
             firstOverride.scale.approxEquals(secondOverride.scale) &&
-            firstOverride.visible == secondOverride.visible
+            firstOverride.visible == secondOverride.visible &&
+            firstOverride.opacity.approxEqualsNullable(secondOverride.opacity)
     }
 }
 
@@ -267,6 +296,9 @@ fun finalizeHudEditorSettings(
 @Composable
 fun AdvancedHudEditorOverlay(
     controllerId: TouchControllerID,
+    isLandscape: Boolean,
+    screenWidthDp: Int,
+    screenHeightDp: Int,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
     showHiddenInEditor: Boolean,
@@ -277,6 +309,13 @@ fun AdvancedHudEditorOverlay(
     onSave: () -> Unit,
 ) {
     BackHandler { onCancel() }
+
+    val activeOrientation =
+        if (isLandscape) {
+            TouchControllerSettingsManager.Orientation.LANDSCAPE
+        } else {
+            TouchControllerSettingsManager.Orientation.PORTRAIT
+        }
 
     val specs =
         remember(
@@ -299,6 +338,9 @@ fun AdvancedHudEditorOverlay(
     var selection by remember { mutableStateOf<HudSelection?>(null) }
     var dockOverride by remember(selection) { mutableStateOf<Boolean?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
+    var pendingMismatchImport by remember { mutableStateOf<HudLayoutParseResult.Success?>(null) }
     var activeDragControlCenterPx by remember { mutableStateOf<Offset?>(null) }
 
     val latestDraft by rememberUpdatedState(draft)
@@ -709,6 +751,8 @@ fun AdvancedHudEditorOverlay(
                 onToggleShowHidden = onToggleShowHidden,
                 onToggleGroup = toggleGroup,
                 onDraftChange = onDraftChange,
+                onOpenImport = { showImportDialog = true },
+                onOpenExport = { showExportDialog = true },
                 onRequestResetAll = { showResetConfirm = true },
                 onCancel = onCancel,
                 onSave = onSave,
@@ -742,6 +786,131 @@ fun AdvancedHudEditorOverlay(
             },
         )
     }
+
+    if (showExportDialog) {
+        val exportJson =
+            remember(
+                controllerId,
+                activeOrientation,
+                screenWidthDp,
+                screenHeightDp,
+                draft,
+                baseline,
+                specs,
+            ) {
+                val payload =
+                    buildHudLayoutExportPayload(
+                        controllerId = controllerId,
+                        orientation = activeOrientation,
+                        draft = draft,
+                        baseline = baseline,
+                        specs = specs,
+                        screenWidthDp = screenWidthDp,
+                        screenHeightDp = screenHeightDp,
+                    )
+                encodeHudLayoutExportJson(payload)
+            }
+        HudExportDialog(
+            controllerId = controllerId,
+            orientation = activeOrientation,
+            screenWidthDp = screenWidthDp,
+            screenHeightDp = screenHeightDp,
+            exportedJson = exportJson,
+            onDismiss = { showExportDialog = false },
+        )
+    }
+
+    if (showImportDialog) {
+        val applyImportedSuccess: (HudLayoutParseResult.Success) -> Unit = { parsed ->
+            val imported =
+                applyHudLayoutImport(
+                    payload = parsed.payload,
+                    targetControllerId = controllerId,
+                    baseline = baseline,
+                )
+            selection = null
+            onDraftChange(imported)
+            showImportDialog = false
+            pendingMismatchImport = null
+            Toast.makeText(
+                context,
+                context.getString(R.string.touch_hud_editor_import_success),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+
+        HudImportDialog(
+            controllerId = controllerId,
+            orientation = activeOrientation,
+            screenHeightDp = screenHeightDp,
+            onDismiss = {
+                showImportDialog = false
+                pendingMismatchImport = null
+            },
+            onParsed = { parsed ->
+                if (parsed.requiresConfirmation) {
+                    pendingMismatchImport = parsed
+                } else {
+                    applyImportedSuccess(parsed)
+                }
+            },
+        )
+
+        val mismatch = pendingMismatchImport
+        if (mismatch != null) {
+            AlertDialog(
+                onDismissRequest = { pendingMismatchImport = null },
+                title = { Text(stringResource(R.string.touch_hud_editor_import_mismatch_title)) },
+                text = {
+                    val parts = mutableListOf<String>()
+                    if (mismatch.controllerMismatch || mismatch.orientationMismatch) {
+                        val sourceConsole = mismatch.sourceControllerId?.name ?: mismatch.payload.controllerId
+                        val sourceOrient = mismatch.sourceOrientation?.name ?: mismatch.payload.orientation
+                        parts +=
+                            stringResource(
+                                R.string.touch_hud_editor_import_mismatch_message,
+                                sourceConsole,
+                                sourceOrient,
+                                controllerId.name,
+                                activeOrientation.name,
+                                mismatch.matchedControlCount,
+                                mismatch.totalTargetCount,
+                            )
+                    } else {
+                        if (mismatch.missingControlLabels.isNotEmpty()) {
+                            parts +=
+                                stringResource(
+                                    R.string.touch_hud_editor_import_missing_controls,
+                                    mismatch.matchedControlCount,
+                                    mismatch.totalTargetCount,
+                                    controllerId.name,
+                                    mismatch.missingControlLabels.joinToString(", "),
+                                )
+                        }
+                        if (mismatch.extraControlIds.isNotEmpty()) {
+                            parts +=
+                                stringResource(
+                                    R.string.touch_hud_editor_import_extra_controls,
+                                    mismatch.extraControlIds.size,
+                                    controllerId.name,
+                                )
+                        }
+                    }
+                    Text(parts.joinToString("\n\n"))
+                },
+                confirmButton = {
+                    Button(onClick = { applyImportedSuccess(mismatch) }) {
+                        Text(stringResource(R.string.touch_hud_editor_import_anyway))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingMismatchImport = null }) {
+                        Text(stringResource(R.string.touch_hud_editor_cancel))
+                    }
+                },
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -760,6 +929,8 @@ private fun HudInspectorBar(
     onToggleShowHidden: () -> Unit,
     onToggleGroup: (HudControlGroupKind) -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
+    onOpenImport: () -> Unit,
+    onOpenExport: () -> Unit,
     onRequestResetAll: () -> Unit,
     onCancel: () -> Unit,
     onSave: () -> Unit,
@@ -988,6 +1159,7 @@ private fun HudInspectorBar(
                                         yFraction = spec.defaultYFraction,
                                         scale = 1.0f,
                                         visible = true,
+                                        opacity = null,
                                     )
                             val updated = draft.controlOverrides.toMutableMap()
                             updated[spec.id] = baseOverride
@@ -999,6 +1171,66 @@ private fun HudInspectorBar(
                             imageVector = Icons.Default.RotateLeft,
                             contentDescription = stringResource(R.string.touch_hud_editor_reset_item),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                val effectiveOpacity =
+                    (currentOverride.opacity ?: draft.opacity).coerceIn(
+                        TouchControllerSettingsManager.MIN_OPACITY,
+                        TouchControllerSettingsManager.MAX_OPACITY,
+                    )
+                val hasCustomControlOpacity = currentOverride.opacity != null
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val opacityLabel = stringResource(R.string.touch_hud_editor_opacity)
+                    Text(
+                        text = "$opacityLabel ${(effectiveOpacity * 100f).roundToInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color =
+                            if (hasCustomControlOpacity) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                    )
+                    Slider(
+                        value = effectiveOpacity,
+                        onValueChange = { newOpacity ->
+                            val updated = draft.controlOverrides.toMutableMap()
+                            updated[spec.id] =
+                                currentOverride.copy(
+                                    opacity = TouchControllerSettingsManager.quantizeOpacity(newOpacity),
+                                )
+                            onDraftChange(draft.copy(controlOverrides = updated))
+                        },
+                        valueRange =
+                            TouchControllerSettingsManager.MIN_OPACITY..
+                                TouchControllerSettingsManager.MAX_OPACITY,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        enabled = hasCustomControlOpacity,
+                        onClick = {
+                            val updated = draft.controlOverrides.toMutableMap()
+                            updated[spec.id] = currentOverride.copy(opacity = null)
+                            onDraftChange(draft.copy(controlOverrides = updated))
+                        },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.RotateLeft,
+                            contentDescription = stringResource(R.string.touch_hud_editor_reset_item),
+                            tint =
+                                if (hasCustomControlOpacity) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                },
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -1118,11 +1350,11 @@ private fun HudInspectorBar(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 TextButton(
                     onClick = onRequestResetAll,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                     modifier = Modifier.height(34.dp),
                 ) {
                     Text(
@@ -1132,11 +1364,23 @@ private fun HudInspectorBar(
                     )
                 }
 
+                HudCompactToolbarAction(
+                    icon = Icons.Default.Download,
+                    contentDescription = stringResource(R.string.touch_hud_editor_import),
+                    onClick = onOpenImport,
+                )
+
+                HudCompactToolbarAction(
+                    icon = Icons.Default.Upload,
+                    contentDescription = stringResource(R.string.touch_hud_editor_export),
+                    onClick = onOpenExport,
+                )
+
                 Spacer(modifier = Modifier.weight(1f))
 
                 OutlinedButton(
                     onClick = onCancel,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                     modifier = Modifier.height(34.dp),
                 ) {
                     Text(
@@ -1148,7 +1392,7 @@ private fun HudInspectorBar(
 
                 Button(
                     onClick = onSave,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
                     modifier = Modifier.height(34.dp),
                 ) {
                     Text(
@@ -1159,6 +1403,241 @@ private fun HudInspectorBar(
             }
         }
     }
+}
+
+@Composable
+private fun HudCompactToolbarAction(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        modifier =
+            Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HudExportDialog(
+    controllerId: TouchControllerID,
+    orientation: TouchControllerSettingsManager.Orientation,
+    screenWidthDp: Int,
+    screenHeightDp: Int,
+    exportedJson: String,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+    val maxPreviewHeight = (screenHeightDp * 0.36f).coerceIn(110f, 240f).dp
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = stringResource(R.string.touch_hud_editor_export_title))
+                Text(
+                    text = "${controllerId.name} • ${orientation.name} ($screenWidthDp×$screenHeightDp dp)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        text = {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth().heightIn(max = maxPreviewHeight),
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp),
+                ) {
+                    SelectionContainer {
+                        Text(
+                            text = exportedJson,
+                            style =
+                                MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    clipboardManager.setText(AnnotatedString(exportedJson))
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.touch_hud_editor_copied_json),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.touch_hud_editor_copy_json))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.touch_hud_editor_close))
+            }
+        },
+    )
+}
+
+@Composable
+private fun HudImportDialog(
+    controllerId: TouchControllerID,
+    orientation: TouchControllerSettingsManager.Orientation,
+    screenHeightDp: Int,
+    onDismiss: () -> Unit,
+    onParsed: (HudLayoutParseResult.Success) -> Unit,
+) {
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+    val isCompactHeight = screenHeightDp < 520
+    var rawJson by remember { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = stringResource(R.string.touch_hud_editor_import_title))
+                Text(
+                    text = "${controllerId.name} • ${orientation.name}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val clipText = clipboardManager.getText()?.text.orEmpty()
+                            if (clipText.isBlank()) {
+                                errorMessage = context.getString(R.string.touch_hud_editor_import_error_empty)
+                            } else {
+                                rawJson = clipText
+                                errorMessage = null
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentPaste,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.touch_hud_editor_paste),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = rawJson,
+                    onValueChange = {
+                        rawJson = it
+                        errorMessage = null
+                    },
+                    placeholder = { Text(stringResource(R.string.touch_hud_editor_import_placeholder)) },
+                    textStyle =
+                        MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                        ),
+                    isError = errorMessage != null,
+                    minLines = if (isCompactHeight) 3 else 5,
+                    maxLines = if (isCompactHeight) 4 else 8,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                val currentError = errorMessage
+                if (currentError != null) {
+                    Text(
+                        text = currentError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    when (val result = parseHudLayoutImport(rawJson, controllerId, orientation)) {
+                        is HudLayoutParseResult.Success -> onParsed(result)
+                        is HudLayoutParseResult.Error -> {
+                            errorMessage =
+                                when (val importError = result.error) {
+                                    HudLayoutImportError.EmptyInput ->
+                                        context.getString(R.string.touch_hud_editor_import_error_empty)
+                                    HudLayoutImportError.InvalidJson ->
+                                        context.getString(R.string.touch_hud_editor_import_error_json)
+                                    HudLayoutImportError.UnsupportedFormat ->
+                                        context.getString(R.string.touch_hud_editor_import_error_format)
+                                    is HudLayoutImportError.UnsupportedVersion ->
+                                        context.getString(
+                                            R.string.touch_hud_editor_import_error_version,
+                                            importError.version,
+                                        )
+                                    HudLayoutImportError.EmptyPayload ->
+                                        context.getString(R.string.touch_hud_editor_import_error_payload)
+                                }
+                        }
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.touch_hud_editor_import_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.touch_hud_editor_cancel))
+            }
+        },
+    )
 }
 
 @Composable

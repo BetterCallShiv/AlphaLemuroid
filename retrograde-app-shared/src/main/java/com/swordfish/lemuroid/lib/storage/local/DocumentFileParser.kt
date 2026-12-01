@@ -1,9 +1,11 @@
 package com.swordfish.lemuroid.lib.storage.local
 
 import android.content.Context
-import com.swordfish.lemuroid.common.kotlin.ZipDirectoryEntry
+import com.swordfish.lemuroid.common.kotlin.ArchiveDirectoryEntry
 import com.swordfish.lemuroid.common.kotlin.calculateCrc32
+import com.swordfish.lemuroid.common.kotlin.listEntriesForUri
 import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.readEntryHeadForUri
 import com.swordfish.lemuroid.common.kotlin.readZipDirectory
 import com.swordfish.lemuroid.common.kotlin.toStringCRC32
 import com.swordfish.lemuroid.lib.library.SystemID
@@ -11,6 +13,7 @@ import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.StorageFile
 import com.swordfish.lemuroid.lib.storage.scanner.SerialScanner
 import timber.log.Timber
+import java.io.ByteArrayInputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -20,6 +23,12 @@ object DocumentFileParser {
     private const val MAX_DISC_CHECKED_ENTRIES = 128
     private const val MAX_SIZE_CRC32 = 1_000_000_000
     private const val SINGLE_ROM_SIZE_RATIO = 0.9f
+    private const val SERIAL_SCAN_MAX_BYTES_ISO = 64 * 1024
+    private const val SERIAL_SCAN_MAX_BYTES_PBP = 2 * 1024 * 1024
+
+    init {
+        LibretroDroidSevenZipBackend.ensureRegistered()
+    }
 
     private val ARCADE_SYSTEM_FOLDERS = setOf(
         SystemID.FBNEO.dbname.lowercase(),
@@ -52,11 +61,20 @@ object DocumentFileParser {
         baseStorageFile: BaseStorageFile,
     ): StorageFile {
         val isZip = baseStorageFile.extension.equals("zip", ignoreCase = true)
+        val isSevenZip = baseStorageFile.extension.equals("7z", ignoreCase = true)
         return when {
             isZip && isArcadeArchive(baseStorageFile) -> parseArcadeFile(baseStorageFile)
+            isSevenZip && isArcadeArchive(baseStorageFile) -> {
+                Timber.d("Skipping unsupported .7z in arcade folder: ${baseStorageFile.name}")
+                parseArcadeFile(baseStorageFile)
+            }
             isZip -> {
                 Timber.d("Detected zip file. ${baseStorageFile.name}")
                 parseZipFile(context, baseStorageFile)
+            }
+            isSevenZip -> {
+                Timber.d("Detected 7z file. ${baseStorageFile.name}")
+                parseSevenZipFile(context, baseStorageFile)
             }
             else -> {
                 Timber.d("Detected standard file. ${baseStorageFile.name}")
@@ -91,6 +109,66 @@ object DocumentFileParser {
         return segments.dropLast(1).any { it in ARCADE_SYSTEM_FOLDERS }
     }
 
+    private fun parseSevenZipFile(
+        context: Context,
+        baseStorageFile: BaseStorageFile,
+    ): StorageFile {
+        val directoryEntries =
+            runCatching {
+                LibretroDroidSevenZipBackend.listEntriesForUri(context, baseStorageFile.uri)
+            }.getOrNull()
+
+        val selected =
+            directoryEntries?.let { entries ->
+                selectBestArchiveEntry(entries, baseStorageFile.size, useCompressedSizeRatio = false)
+            }
+
+        if (selected != null) {
+            Timber.d("Handling 7z file as compressed game: ${baseStorageFile.name} -> ${selected.name}")
+            val ext = entryExt(selected.name)
+            val diskInfo =
+                if (ext in SERIAL_SCAN_EXTENSIONS) {
+                    val maxBytes =
+                        if (ext == "pbp") SERIAL_SCAN_MAX_BYTES_PBP else SERIAL_SCAN_MAX_BYTES_ISO
+                    runCatching {
+                        LibretroDroidSevenZipBackend.readEntryHeadForUri(
+                            context = context,
+                            uri = baseStorageFile.uri,
+                            entryName = selected.name,
+                            maxBytes = maxBytes,
+                        )?.let { headBytes ->
+                            ByteArrayInputStream(headBytes).use { stream ->
+                                SerialScanner.extractInfo(selected.name, stream)
+                            }
+                        }
+                    }.getOrNull()
+                } else {
+                    null
+                }
+
+            return StorageFile(
+                name = selected.name,
+                size = selected.size,
+                crc = selected.crc?.takeIf { it >= 0L }?.toStringCRC32(),
+                serial = diskInfo?.serial,
+                uri = baseStorageFile.uri,
+                path = baseStorageFile.uri.path,
+                systemID = diskInfo?.systemID,
+            )
+        }
+
+        Timber.d("Handling 7z file without valid ROM entry as non-ROM: ${baseStorageFile.name}")
+        return StorageFile(
+            name = baseStorageFile.name,
+            size = baseStorageFile.size,
+            crc = null,
+            serial = null,
+            uri = baseStorageFile.uri,
+            path = baseStorageFile.uri.path,
+            systemID = null,
+        )
+    }
+
     private fun parseZipFile(
         context: Context,
         baseStorageFile: BaseStorageFile,
@@ -99,10 +177,19 @@ object DocumentFileParser {
             runCatching {
                 context.contentResolver.openFileDescriptor(baseStorageFile.uri, "r")
                     ?.let { readZipDirectory(it) }
+                    ?.map {
+                        ArchiveDirectoryEntry(
+                            name = it.name,
+                            size = it.size,
+                            compressedSize = it.compressedSize,
+                            crc = it.crc,
+                            isDirectory = it.name.endsWith("/"),
+                        )
+                    }
             }.getOrNull()
 
         if (directoryEntries != null) {
-            val selected = selectBestDirectoryEntry(directoryEntries, baseStorageFile.size)
+            val selected = selectBestArchiveEntry(directoryEntries, baseStorageFile.size, useCompressedSizeRatio = true)
             return if (selected != null) {
                 Timber.d("Handing zip file as compressed game: ${baseStorageFile.name}")
                 parseCompressedDirectoryEntry(context, baseStorageFile, selected)
@@ -128,7 +215,7 @@ object DocumentFileParser {
     private fun parseCompressedDirectoryEntry(
         context: Context,
         baseStorageFile: BaseStorageFile,
-        entry: ZipDirectoryEntry,
+        entry: ArchiveDirectoryEntry,
     ): StorageFile {
         val ext = entry.name.substringAfterLast('.', "").lowercase()
         val diskInfo =
@@ -167,7 +254,7 @@ object DocumentFileParser {
         return StorageFile(
             entry.name,
             entry.size,
-            entry.crc.toStringCRC32(),
+            entry.crc?.takeIf { it >= 0L }?.toStringCRC32(),
             diskInfo?.serial,
             baseStorageFile.uri,
             baseStorageFile.uri.path,
@@ -175,22 +262,29 @@ object DocumentFileParser {
         )
     }
 
-    private fun selectBestDirectoryEntry(
-        entries: List<ZipDirectoryEntry>,
+    private fun selectBestArchiveEntry(
+        entries: List<ArchiveDirectoryEntry>,
         fileSize: Long,
-    ): ZipDirectoryEntry? {
+        useCompressedSizeRatio: Boolean,
+    ): ArchiveDirectoryEntry? {
         val valid =
             entries.filterNot { entry ->
-                entry.name.endsWith("/") || isIgnoredEntryName(entry.name)
+                entry.isDirectory || entry.name.endsWith("/") || isIgnoredEntryName(entry.name)
             }
+        val totalUncompressedSize = valid.sumOf { maxOf(it.size, 0L) }
         return valid.firstOrNull { entryExt(it.name) in DISC_DESCRIPTOR_EXTENSIONS }
             ?: valid.firstOrNull { entryExt(it.name) !in NON_ROM_EXTENSIONS && entryExt(it.name) in KNOWN_ROM_EXTENSIONS }
-            ?: valid.firstOrNull {
-                val ext = entryExt(it.name)
-                ext !in NON_ROM_EXTENSIONS &&
-                    fileSize > 0 &&
-                    it.compressedSize > 0 &&
-                    (it.compressedSize.toFloat() / fileSize.toFloat()) > SINGLE_ROM_SIZE_RATIO
+            ?: valid.firstOrNull { entry ->
+                val ext = entryExt(entry.name)
+                if (ext in NON_ROM_EXTENSIONS) {
+                    false
+                } else if (useCompressedSizeRatio && fileSize > 0 && (entry.compressedSize ?: 0L) > 0L) {
+                    ((entry.compressedSize ?: 0L).toFloat() / fileSize.toFloat()) > SINGLE_ROM_SIZE_RATIO
+                } else if (totalUncompressedSize > 0L && entry.size > 0L) {
+                    (entry.size.toFloat() / totalUncompressedSize.toFloat()) > SINGLE_ROM_SIZE_RATIO
+                } else {
+                    false
+                }
             }
     }
 

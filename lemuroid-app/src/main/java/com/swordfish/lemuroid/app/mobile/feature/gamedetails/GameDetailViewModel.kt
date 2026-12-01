@@ -11,6 +11,8 @@ import coil.imageLoader
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfoForUri
 import com.swordfish.lemuroid.lib.cheats.cht.ChtDiscoveryManager
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
+import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
@@ -208,11 +210,10 @@ class GameDetailViewModel(
                     fileSizeBytes = diskSizeBytes,
                 )
 
+                LibretroDroidSevenZipBackend.ensureRegistered()
                 val isArcadeZip = game.systemId.equals("fbneo", ignoreCase = true) ||
                     game.systemId.equals("mame2003plus", ignoreCase = true)
-                val isZip = game.fileUri.endsWith(".zip", ignoreCase = true) ||
-                    game.fileName.endsWith(".zip", ignoreCase = true) ||
-                    diskName?.endsWith(".zip", ignoreCase = true) == true
+                val isZip = ExternalStorageHelper.isZippedGameSource(appContext, uri, diskName ?: game.fileName)
                 val hashInfo = runCatching {
                     appContext.calculateRomHashInfoForUri(
                         uri = uri,

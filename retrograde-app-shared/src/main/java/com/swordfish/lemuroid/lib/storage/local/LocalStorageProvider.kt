@@ -23,7 +23,9 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import androidx.leanback.preference.LeanbackPreferenceFragment
-import com.swordfish.lemuroid.common.kotlin.isZipped
+import com.swordfish.lemuroid.common.kotlin.ArchiveFormat
+import com.swordfish.lemuroid.common.kotlin.isArchive
+import com.swordfish.lemuroid.common.kotlin.isSevenZipped
 import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.lib.R
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
@@ -162,15 +164,19 @@ class LocalStorageProvider(
     private fun getGameRom(game: Game): File {
         val gamePath = Uri.parse(game.fileUri).path!!
         val originalFile = File(gamePath)
-        if (!originalFile.isZipped() || originalFile.name == game.fileName) {
+        if (!originalFile.isArchive() || originalFile.name == game.fileName) {
             return originalFile
         }
 
-        return GameCacheUtils.getOrExtractZippedGameFiles(
-            LOCAL_STORAGE_CACHE_SUBFOLDER,
-            context,
-            game,
-            zipSourceFile = originalFile,
+        val archiveFormat =
+            if (originalFile.isSevenZipped()) ArchiveFormat.SEVEN_ZIP else ArchiveFormat.ZIP
+
+        return GameCacheUtils.getOrExtractArchivedGameFiles(
+            folderName = LOCAL_STORAGE_CACHE_SUBFOLDER,
+            context = context,
+            game = game,
+            archiveFormat = archiveFormat,
+            archiveSourceFile = originalFile,
         ) {
             originalFile.inputStream().toBufferedZipInputStream()
         }
@@ -183,7 +189,7 @@ class LocalStorageProvider(
     ): RomFiles {
         val originalUri = Uri.parse(game.fileUri)
         val originalFile = ExternalStorageHelper.resolveUriToFile(originalUri)
-        val isZipped = originalFile != null && originalFile.isZipped() && originalFile.name != game.fileName
+        val isZipped = originalFile != null && originalFile.isArchive() && originalFile.name != game.fileName
 
         val enabledPatchIds = PatchManager.getEnabledPatchIds(context, game.id)
         if (enabledPatchIds.isNotEmpty()) {

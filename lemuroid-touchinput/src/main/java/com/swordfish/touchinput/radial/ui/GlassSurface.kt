@@ -1,6 +1,7 @@
 package com.swordfish.touchinput.radial.ui
 
 import android.graphics.BlurMaskFilter
+import android.util.LruCache
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
@@ -20,7 +21,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 
 private object ShadowCache {
-    private val bitmapCache = mutableMapOf<String, ImageBitmap>()
+    private const val MAX_CACHED_SHADOWS = 64
+    private val bitmapCache = LruCache<String, ImageBitmap>(MAX_CACHED_SHADOWS)
 
     fun getOrCreate(
         width: Int,
@@ -31,31 +33,35 @@ private object ShadowCache {
         padding: Int,
     ): ImageBitmap {
         val key = "$width-$height-$cornerRadius-${shadowColor.toArgb()}-$blurRadius-$padding"
-        return bitmapCache.getOrPut(key) {
-            val bitmapWidth = width + padding * 2
-            val bitmapHeight = height + padding * 2
-            val bitmap = ImageBitmap(bitmapWidth, bitmapHeight)
-            val canvas = Canvas(bitmap)
-
-            val frameworkPaint =
-                android.graphics.Paint().apply {
-                    isAntiAlias = true
-                    color = shadowColor.toArgb()
-                    maskFilter = BlurMaskFilter(blurRadius, BlurMaskFilter.Blur.NORMAL)
-                }
-
-            canvas.nativeCanvas.drawRoundRect(
-                padding.toFloat(),
-                padding.toFloat(),
-                padding.toFloat() + width.toFloat(),
-                padding.toFloat() + height.toFloat(),
-                cornerRadius,
-                cornerRadius,
-                frameworkPaint,
-            )
-
-            bitmap
+        synchronized(bitmapCache) {
+            bitmapCache.get(key)?.let { return it }
         }
+        val bitmapWidth = width + padding * 2
+        val bitmapHeight = height + padding * 2
+        val bitmap = ImageBitmap(bitmapWidth, bitmapHeight)
+        val canvas = Canvas(bitmap)
+
+        val frameworkPaint =
+            android.graphics.Paint().apply {
+                isAntiAlias = true
+                color = shadowColor.toArgb()
+                maskFilter = BlurMaskFilter(blurRadius, BlurMaskFilter.Blur.NORMAL)
+            }
+
+        canvas.nativeCanvas.drawRoundRect(
+            padding.toFloat(),
+            padding.toFloat(),
+            padding.toFloat() + width.toFloat(),
+            padding.toFloat() + height.toFloat(),
+            cornerRadius,
+            cornerRadius,
+            frameworkPaint,
+        )
+
+        synchronized(bitmapCache) {
+            bitmapCache.put(key, bitmap)
+        }
+        return bitmap
     }
 }
 
@@ -87,7 +93,7 @@ fun GlassSurface(
 
                 val cornerRadiusPx = minOf(cornerRadius.toPx(), expandedSize.minDimension / 2f)
 
-                val shouldDrawShadow = shadowColor.alpha > 0f && blurRadiusPx > 0f
+                val shouldDrawShadow = shadowColor.alpha > 0.005f && blurRadiusPx > 0f
                 val shadowPaddingPx = if (shouldDrawShadow) blurRadiusPx else 0f
                 val shadowPadding = ceil(shadowPaddingPx).toInt().coerceAtLeast(0)
 

@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.shared.retroachievements
 import android.content.Context
 import android.net.Uri
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.common.kotlin.hasSevenZipMagicHeader
 import com.swordfish.lemuroid.common.kotlin.openUriInputStream
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.RetroAchievementsListener
@@ -172,7 +173,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
 
             if (resolvedHash.isEmpty() && gamePath.isNotEmpty()) {
                 val localFile = java.io.File(gamePath)
-                if (localFile.exists() && localFile.isFile && (isArcade || !gamePath.endsWith(".zip", ignoreCase = true))) {
+                if (localFile.exists() && localFile.isFile && (isArcade || (!gamePath.endsWith(".zip", ignoreCase = true) && !gamePath.endsWith(".7z", ignoreCase = true)))) {
                     resolvedHash = runCatching {
                         LibretroDroid.generateRetroAchievementsHash(consoleId, gamePath, null)
                     }.onFailure {
@@ -183,11 +184,14 @@ object RetroAchievementsManager : RetroAchievementsListener {
 
             if (resolvedHash.isEmpty() && gameUri.isNotEmpty()) {
                 val parsedUri = Uri.parse(gameUri)
-                val isZipSource =
+                val isArchiveSource =
                     gameFileName.endsWith(".zip", ignoreCase = true) ||
                         gameUri.endsWith(".zip", ignoreCase = true) ||
-                        hasZipMagicHeader(context, parsedUri)
-                if (!isZipSource) {
+                        gameFileName.endsWith(".7z", ignoreCase = true) ||
+                        gameUri.endsWith(".7z", ignoreCase = true) ||
+                        hasZipMagicHeader(context, parsedUri) ||
+                        context.hasSevenZipMagicHeader(parsedUri)
+                if (!isArchiveSource) {
                     resolvedHash = generateHashFromUri(
                         context = context,
                         consoleId = consoleId,

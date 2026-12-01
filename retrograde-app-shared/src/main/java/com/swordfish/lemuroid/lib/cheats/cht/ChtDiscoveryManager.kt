@@ -4,7 +4,10 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.swordfish.lemuroid.common.kotlin.ArchiveFormat
+import com.swordfish.lemuroid.common.kotlin.listEntriesForUri
 import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.readEntryHeadForUri
 import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.lib.cheats.CheatFormatter
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
@@ -15,6 +18,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
+import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import timber.log.Timber
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -46,16 +50,47 @@ enum class ChtSource {
 
 object ChtDiscoveryManager {
     private const val PREFS_AUTO_CHT_HASH_PREFIX = "pref_key_game_auto_cht_hash_"
+    private const val MAX_IN_ARCHIVE_CHT_BYTES = 2 * 1024 * 1024
     private val MASTER_CODE_REGEX =
         Regex("""\b(Master\s*Code|\(M\)|\[M\]|Enable\s*Code)\b""", RegexOption.IGNORE_CASE)
+
+    init {
+        LibretroDroidSevenZipBackend.ensureRegistered()
+    }
 
     fun discoverChtFiles(context: Context, game: Game): List<DiscoveredCht> {
         val results = mutableListOf<DiscoveredCht>()
         val fileUri = Uri.parse(game.fileUri)
-        val isZipped = ExternalStorageHelper.isZippedGameSource(context, fileUri, game.fileName)
+        val archiveFormat = ExternalStorageHelper.getArchiveFormat(context, fileUri, game.fileName)
         val localFile = ExternalStorageHelper.resolveUriToFile(fileUri)
 
-        if (isZipped) {
+        if (archiveFormat == ArchiveFormat.SEVEN_ZIP) {
+            runCatching {
+                val entries = LibretroDroidSevenZipBackend.listEntriesForUri(context, fileUri).orEmpty()
+                for (entry in entries) {
+                    if (!entry.isDirectory && entry.name.endsWith(".cht", ignoreCase = true)) {
+                        val bytes =
+                            LibretroDroidSevenZipBackend.readEntryHeadForUri(
+                                context = context,
+                                uri = fileUri,
+                                entryName = entry.name,
+                                maxBytes = MAX_IN_ARCHIVE_CHT_BYTES,
+                            ) ?: continue
+                        val simpleName = File(entry.name).name
+                        results.add(
+                            DiscoveredCht(
+                                id = "7z:${entry.name}",
+                                name = simpleName,
+                                source = ChtSource.IN_ZIP,
+                                content = bytes,
+                            ),
+                        )
+                    }
+                }
+            }.onFailure {
+                Timber.e(it, "Failed to scan in-7z .cht files for game ${game.id}")
+            }
+        } else if (archiveFormat == ArchiveFormat.ZIP) {
             runCatching {
                 if (localFile != null && localFile.isFile) {
                     ZipFile(localFile).use { zip ->

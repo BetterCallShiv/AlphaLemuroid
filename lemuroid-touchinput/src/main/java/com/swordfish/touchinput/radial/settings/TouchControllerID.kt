@@ -19,6 +19,7 @@ import com.swordfish.touchinput.radial.layouts.DreamcastLeft
 import com.swordfish.touchinput.radial.layouts.DreamcastRight
 import com.swordfish.touchinput.radial.layouts.GBALeft
 import com.swordfish.touchinput.radial.layouts.GBARight
+import com.swordfish.touchinput.radial.layouts.GBCenter
 import com.swordfish.touchinput.radial.layouts.GBLeft
 import com.swordfish.touchinput.radial.layouts.GBRight
 import com.swordfish.touchinput.radial.layouts.GGLeft
@@ -126,6 +127,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> GBLeft(modifier, settings) },
                         { modifier, settings -> GBRight(modifier, settings) },
+                        { modifier, settings -> GBCenter(modifier, settings) },
                     )
 
                 NES ->

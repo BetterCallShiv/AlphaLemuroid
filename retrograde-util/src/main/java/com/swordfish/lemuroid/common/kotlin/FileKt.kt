@@ -210,6 +210,15 @@ fun Context.calculateRomHashInfoForUri(
     isZipArchive: Boolean = false,
     targetEntryName: String? = null,
 ): RomHashInfo? {
+    val looksSevenZip =
+        fileName.endsWith(".7z", ignoreCase = true) ||
+            uri.toString().endsWith(".7z", ignoreCase = true) ||
+            hasSevenZipMagicHeader(uri)
+
+    if (!isArcadeZip && looksSevenZip) {
+        calculateSevenZipRomHashInfo(uri, targetEntryName)?.let { return it }
+    }
+
     if (uri.scheme == null || uri.scheme.equals("file", ignoreCase = true)) {
         val directPath = uri.path ?: uri.toString().takeIf { it.startsWith("/") }
         val localFile = directPath?.let { File(it) }
@@ -230,6 +239,54 @@ fun Context.calculateRomHashInfoForUri(
             isZipArchive = isZipArchive,
             targetEntryName = targetEntryName,
         )
+    }
+}
+
+private fun Context.calculateSevenZipRomHashInfo(
+    uri: Uri,
+    targetEntryName: String?,
+): RomHashInfo? {
+    val backend = SevenZipEngine.backend ?: return null
+    val entries = runCatching { backend.listEntriesForUri(this, uri) }.getOrNull() ?: return null
+    var bestEntry: ArchiveDirectoryEntry? = null
+    for (entry in entries) {
+        if (entry.isDirectory || isIgnoredZipEntryName(entry.name)) {
+            continue
+        }
+        val matchesTarget = isMatchingTargetZipEntry(entry.name, targetEntryName)
+        if (!matchesTarget && isNonRomZipEntry(entry.name)) {
+            continue
+        }
+        if (matchesTarget) {
+            bestEntry = entry
+            break
+        }
+        if (bestEntry == null || entry.size > bestEntry.size) {
+            bestEntry = entry
+        }
+    }
+    val selected = bestEntry ?: return null
+    val entryCrc = selected.crc
+    if (entryCrc != null && entryCrc >= 0L && selected.size > 0L) {
+        return RomHashInfo(
+            crc32 = entryCrc.toStringCRC32().uppercase(),
+            uncompressedBytes = selected.size,
+        )
+    }
+    val tempFile = File.createTempFile("sz_hash_", ".rom", cacheDir)
+    return try {
+        val extracted = backend.extractEntryForUri(this, uri, selected.name, tempFile)
+        if (!extracted || !tempFile.exists() || tempFile.length() == 0L) {
+            null
+        } else {
+            val (crc, totalBytes) = tempFile.inputStream().use { it.computeCrc32AndSize() }
+            RomHashInfo(
+                crc32 = crc,
+                uncompressedBytes = totalBytes.takeIf { it > 0L },
+            )
+        }
+    } finally {
+        runCatching { tempFile.delete() }
     }
 }
 

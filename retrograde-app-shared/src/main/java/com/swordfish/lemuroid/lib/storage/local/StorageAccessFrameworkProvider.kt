@@ -5,7 +5,9 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import androidx.leanback.preference.LeanbackPreferenceFragment
-import com.swordfish.lemuroid.common.kotlin.isZipped
+import com.swordfish.lemuroid.common.kotlin.ArchiveFormat
+import com.swordfish.lemuroid.common.kotlin.isArchive
+import com.swordfish.lemuroid.common.kotlin.isSevenZipped
 import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.R
@@ -164,7 +166,13 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
         val originalDocumentUri = Uri.parse(game.fileUri)
         val originalDocument = DocumentFile.fromSingleUri(context, originalDocumentUri)!!
 
-        val isZipped = originalDocument.isZipped() && originalDocument.name != game.fileName
+        val archiveFormat =
+            ExternalStorageHelper.getArchiveFormat(
+                context = context,
+                fileUri = originalDocumentUri,
+                gameFileName = originalDocument.name ?: "",
+            )
+        val isArchive = archiveFormat != null && originalDocument.name != game.fileName
 
         val enabledPatchIds = PatchManager.getEnabledPatchIds(context, game.id)
         if (enabledPatchIds.isNotEmpty()) {
@@ -176,7 +184,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                     context = context,
                     game = game,
                     fileUri = originalDocumentUri,
-                    isZipped = isZipped,
+                    isZipped = isArchive,
                     dataFiles = dataFiles,
                     activePatches = activePatches,
                     dataFileResolver = { getDataFileStandard(game, it) },
@@ -187,7 +195,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
         }
 
         return when {
-            isZipped && dataFiles.isEmpty() -> getGameRomFilesZipped(game, originalDocument)
+            isArchive && dataFiles.isEmpty() -> getGameRomFilesZipped(game, originalDocument, archiveFormat!!)
             allowVirtualFiles -> getGameRomFilesVirtual(game, dataFiles)
             else -> getGameRomFilesStandard(game, dataFiles, originalDocument)
         }
@@ -206,9 +214,16 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
     private fun getGameRomFilesZipped(
         game: Game,
         originalDocument: DocumentFile,
+        archiveFormat: ArchiveFormat,
     ): RomFiles {
         val cacheFile =
-            GameCacheUtils.getOrExtractZippedGameFiles(SAF_CACHE_SUBFOLDER, context, game) {
+            GameCacheUtils.getOrExtractArchivedGameFiles(
+                folderName = SAF_CACHE_SUBFOLDER,
+                context = context,
+                game = game,
+                archiveFormat = archiveFormat,
+                archiveUri = originalDocument.uri,
+            ) {
                 context.contentResolver.openInputStream(originalDocument.uri)!!
                     .toBufferedZipInputStream()
             }

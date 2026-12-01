@@ -4,18 +4,27 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.swordfish.lemuroid.common.kotlin.ArchiveFormat
+import com.swordfish.lemuroid.common.kotlin.listEntriesForUri
 import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.readEntryHeadForUri
 import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
+import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import timber.log.Timber
 import java.io.File
 import java.util.zip.ZipFile
 
 object PatchManager {
     private const val PREFS_PATCHES_PREFIX = "pref_key_game_patches_"
+    private const val MAX_IN_ARCHIVE_PATCH_BYTES = 32 * 1024 * 1024
+
+    init {
+        LibretroDroidSevenZipBackend.ensureRegistered()
+    }
 
     private val NON_PATCHABLE_SYSTEMS = setOf(
         SystemID.FBNEO.dbname,
@@ -62,10 +71,28 @@ object PatchManager {
 
         val patches = mutableListOf<RomPatch>()
         val fileUri = Uri.parse(game.fileUri)
-        val isZipped = ExternalStorageHelper.isZippedGameSource(context, fileUri, game.fileName)
+        val archiveFormat = ExternalStorageHelper.getArchiveFormat(context, fileUri, game.fileName)
         val localFile = ExternalStorageHelper.resolveUriToFile(fileUri)
 
-        if (isZipped) {
+        if (archiveFormat == ArchiveFormat.SEVEN_ZIP) {
+            runCatching {
+                val entries = LibretroDroidSevenZipBackend.listEntriesForUri(context, fileUri).orEmpty()
+                for (entry in entries) {
+                    if (!entry.isDirectory && entry.name.endsWith(".ips", ignoreCase = true)) {
+                        val patchBytes =
+                            LibretroDroidSevenZipBackend.readEntryHeadForUri(
+                                context = context,
+                                uri = fileUri,
+                                entryName = entry.name,
+                                maxBytes = MAX_IN_ARCHIVE_PATCH_BYTES,
+                            ) ?: continue
+                        addZipPatch(context, patches, entry.name, entry.size, patchBytes)
+                    }
+                }
+            }.onFailure {
+                Timber.e(it, "Failed to scan in-7z patches for game ${game.id}")
+            }
+        } else if (archiveFormat == ArchiveFormat.ZIP) {
             runCatching {
                 if (localFile != null && localFile.isFile) {
                     ZipFile(localFile).use { zip ->
@@ -251,6 +278,14 @@ object PatchManager {
             when (patch.source) {
                 PatchSource.IN_ZIP -> {
                     val gameUri = Uri.parse(game.fileUri)
+                    if (ExternalStorageHelper.getArchiveFormat(context, gameUri, game.fileName) == ArchiveFormat.SEVEN_ZIP) {
+                        return@runCatching LibretroDroidSevenZipBackend.readEntryHeadForUri(
+                            context = context,
+                            uri = gameUri,
+                            entryName = patch.location,
+                            maxBytes = MAX_IN_ARCHIVE_PATCH_BYTES,
+                        )
+                    }
                     val localFile = ExternalStorageHelper.resolveUriToFile(gameUri)
                     if (localFile != null && localFile.isFile) {
                         ZipFile(localFile).use { zip ->
