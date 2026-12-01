@@ -1596,6 +1596,123 @@ data class GameSystem(
                     uniqueExtensions = listOf("vec"),
                     supportedExtensions = listOf("vec", "bin"),
                 ),
+                GameSystem(
+                    SystemID.DREAMCAST,
+                    "Sega - Dreamcast",
+                    R.string.game_system_title_dreamcast,
+                    R.string.game_system_abbr_dreamcast,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.FLYCAST,
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "reicast_internal_resolution",
+                                        R.string.setting_flycast_internal_resolution,
+                                    ),
+                                    ExposedSetting(
+                                        "reicast_widescreen_hack",
+                                        R.string.setting_flycast_widescreen_hack,
+                                    ),
+                                    ExposedSetting(
+                                        "reicast_alpha_sorting",
+                                        R.string.setting_flycast_alpha_sorting,
+                                    ),
+                                    ExposedSetting(
+                                        "reicast_cable_type",
+                                        R.string.setting_flycast_cable_type,
+                                    ),
+                                    ExposedSetting(
+                                        "reicast_threaded_rendering",
+                                        R.string.setting_flycast_threaded_rendering,
+                                    ),
+                                    ExposedSetting(
+                                        "reicast_auto_skip_frame",
+                                        R.string.setting_flycast_auto_skip_frame,
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.DREAMCAST),
+                                    1 to arrayListOf(ControllerConfigs.DREAMCAST),
+                                    2 to arrayListOf(ControllerConfigs.DREAMCAST),
+                                    3 to arrayListOf(ControllerConfigs.DREAMCAST),
+                                ),
+                            statesSupported = true,
+                            rumbleSupported = true,
+                        ),
+                    ),
+                    uniqueExtensions = listOf("cdi", "gdi"),
+                    supportedExtensions = listOf("chd", "cdi", "gdi", "cue", "m3u"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                ),
+                GameSystem(
+                    SystemID.SATURN,
+                    "Sega - Saturn",
+                    R.string.game_system_title_saturn,
+                    R.string.game_system_abbr_saturn,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.YABASANSHIRO,
+                            alternativeBIOSFiles =
+                                listOf(
+                                    listOf("saturn_bios.bin", "sega_101.bin", "mpr-17933.bin"),
+                                ),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "yabasanshiro_resolution_mode",
+                                        R.string.setting_yabasanshiro_resolution_mode,
+                                    ),
+                                    ExposedSetting(
+                                        "yabasanshiro_frameskip",
+                                        R.string.setting_yabasanshiro_frameskip,
+                                    ),
+                                    ExposedSetting(
+                                        "yabasanshiro_polygon_mode",
+                                        R.string.setting_yabasanshiro_polygon_mode,
+                                    ),
+                                    ExposedSetting(
+                                        "yabasanshiro_addon_cart",
+                                        R.string.setting_yabasanshiro_addon_cart,
+                                    ),
+                                    ExposedSetting(
+                                        "yabasanshiro_force_hle_bios",
+                                        R.string.setting_yabasanshiro_force_hle_bios,
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to
+                                        arrayListOf(
+                                            ControllerConfigs.SATURN_STANDARD,
+                                            ControllerConfigs.SATURN_3D,
+                                        ),
+                                    1 to
+                                        arrayListOf(
+                                            ControllerConfigs.SATURN_STANDARD,
+                                            ControllerConfigs.SATURN_3D,
+                                        ),
+                                ),
+                            statesSupported = true,
+                        ),
+                    ),
+                    uniqueExtensions = listOf(),
+                    supportedExtensions = listOf("chd", "cue", "iso", "m3u"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                ),
             )
 
         private val byIdCache by lazy { mapOf(*SYSTEMS.map { it.id.dbname to it }.toTypedArray()) }

@@ -114,6 +114,11 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     suspend fun enableGameManuals(): Boolean = booleanPreference(R.string.pref_key_enable_game_manuals, true)
 
+    fun autoCheckUpdatesFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_auto_check_updates), true).asFlow()
+
+    suspend fun autoCheckUpdates(): Boolean = booleanPreference(R.string.pref_key_auto_check_updates, true)
+
     fun manualLanguageFlow(): Flow<String> =
         sharedPreferences.getString(getString(R.string.pref_key_manual_language), "auto_en").asFlow()
 

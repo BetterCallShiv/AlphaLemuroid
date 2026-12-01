@@ -14,6 +14,7 @@ data class SystemCoreConfig(
     val rumbleSupported: Boolean = false,
     val requiredBIOSFiles: List<String> = listOf(),
     val regionalBIOSFiles: Map<String, String> = mapOf(),
+    val alternativeBIOSFiles: List<List<String>> = listOf(),
     val statesVersion: Int = 0,
     val supportsLibretroVFS: Boolean = false,
     val skipDuplicateFrames: Boolean = true,

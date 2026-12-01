@@ -5,18 +5,21 @@ import android.content.SharedPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
 import com.swordfish.lemuroid.app.shared.settings.StorageFrameworkPickerLauncher
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 class SettingsViewModel(
@@ -41,11 +44,15 @@ class SettingsViewModel(
     data class State(
         val currentDirectories: Set<String> = emptySet(),
         val isSaveSyncSupported: Boolean = false,
+        val hasAllFilesAccess: Boolean = false,
     )
 
     val indexingInProgress = PendingOperationsMonitor(context).anyLibraryOperationInProgress()
 
     val directoryScanInProgress = PendingOperationsMonitor(context).isDirectoryScanInProgress()
+
+    private val hasAllFilesAccessState =
+        MutableStateFlow(ExternalStorageHelper.hasAllFilesAccess(context))
 
     private fun observeFolders(): Flow<Set<String>> = callbackFlow {
         val prefs = SharedPreferencesHelper.getLegacySharedPreferences(context)
@@ -73,10 +80,25 @@ class SettingsViewModel(
     }
 
     val uiState =
-        observeFolders()
-            .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.Lazily, emptySet())
-            .map { State(it, saveSyncManager.isSupported()) }
+        combine(
+            observeFolders()
+                .flowOn(Dispatchers.IO)
+                .stateIn(viewModelScope, SharingStarted.Lazily, emptySet()),
+            hasAllFilesAccessState,
+        ) { directories, hasAllFilesAccess ->
+            State(
+                currentDirectories = directories,
+                isSaveSyncSupported = saveSyncManager.isSupported(),
+                hasAllFilesAccess = hasAllFilesAccess,
+            )
+        }
+
+    fun updatePermissions() {
+        hasAllFilesAccessState.value = ExternalStorageHelper.hasAllFilesAccess(context)
+        if (ExternalStorageHelper.consumePermissionTransitionRequiringRescan(context)) {
+            LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
+        }
+    }
 
     fun changeLocalStorageFolder() {
         settingsInteractor.changeLocalStorageFolder()

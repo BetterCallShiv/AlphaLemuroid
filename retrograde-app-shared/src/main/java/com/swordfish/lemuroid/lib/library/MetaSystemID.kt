@@ -143,6 +143,16 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
         R.drawable.game_system_vecx,
         listOf(SystemID.VECTREX),
     ),
+    DREAMCAST(
+        R.string.game_system_title_dreamcast,
+        R.drawable.game_system_dreamcast,
+        listOf(SystemID.DREAMCAST),
+    ),
+    SATURN(
+        R.string.game_system_title_saturn,
+        R.drawable.game_system_saturn,
+        listOf(SystemID.SATURN),
+    ),
     ;
 
     fun color(): Int {
@@ -183,6 +193,8 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
                 SystemID.VB -> VB
                 SystemID.POKEMINI -> POKEMINI
                 SystemID.VECTREX -> VECTREX
+                SystemID.DREAMCAST -> DREAMCAST
+                SystemID.SATURN -> SATURN
             }
         }
     }

@@ -27,6 +27,7 @@ import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPref
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
+import com.swordfish.lemuroid.common.graphics.takeScreenshot
 import com.swordfish.lemuroid.common.longAnimationDuration
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
@@ -45,6 +46,7 @@ import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import gg.padkit.inputevents.InputEvent
 import gg.padkit.inputstate.InputState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -356,6 +358,44 @@ class BaseGameScreenViewModel(
 
     val showFastForwardSpeedDialog = MutableStateFlow(false)
     val isFastForwardEnabled = MutableStateFlow(false)
+    private var captureScreenshotJob: Job? = null
+
+    fun captureScreenshot() {
+        if (captureScreenshotJob?.isActive == true) return
+        val gameView =
+            retroGameView.retroGameView ?: run {
+                sideEffects.showToast(appContext.getString(R.string.game_toast_screenshot_failed))
+                return
+            }
+        captureScreenshotJob =
+            viewModelScope.launch {
+                try {
+                    val bitmap =
+                        gameView.takeScreenshot(
+                            maxResolution = null,
+                            retries = 3,
+                            cropViewport = gameView.viewport,
+                        )
+                    if (bitmap == null) {
+                        sideEffects.showToast(appContext.getString(R.string.game_toast_screenshot_failed))
+                        return@launch
+                    }
+                    val savedFolder =
+                        GameScreenshotSaver.saveScreenshot(
+                            context = appContext,
+                            gameTitle = game.title,
+                            systemId = game.systemId,
+                            bitmap = bitmap,
+                        ).getOrThrow()
+                    sideEffects.showToast(
+                        appContext.getString(R.string.game_toast_screenshot_saved, savedFolder),
+                    )
+                } catch (t: Throwable) {
+                    Timber.e(t, "Failed to capture screenshot")
+                    sideEffects.showToast(appContext.getString(R.string.game_toast_screenshot_failed))
+                }
+            }
+    }
 
     fun toggleFastForward() {
         val speed = getFastForwardSpeed()

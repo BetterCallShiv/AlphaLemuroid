@@ -2,10 +2,19 @@ package com.swordfish.touchinput.radial.layouts.shared
 
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.settings.HudControlIds
@@ -14,6 +23,8 @@ import com.swordfish.touchinput.radial.settings.trackHudBounds
 import gg.padkit.PadKitScope
 import gg.padkit.ids.Id
 import gg.padkit.layouts.radial.secondarydials.LayoutRadialSecondaryDialsScope
+import kotlin.math.cos
+import kotlin.math.sin
 
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
@@ -173,6 +184,122 @@ fun SecondaryButtonCoin() {
     )
 }
 
+context(PadKitScope, LayoutRadialSecondaryDialsScope)
+@Composable
+fun SecondaryButtonScreenshot(
+    angleDegrees: Float = -120f,
+    rotationMultiplier: Float = 0f,
+    settings: TouchControllerSettingsManager.Settings? = null,
+) {
+    val rotationOffset =
+        if (settings != null && rotationMultiplier != 0f) {
+            rotationMultiplier * settings.rotation * TouchControllerSettingsManager.MAX_ROTATION
+        } else {
+            0f
+        }
+    LemuroidControlButton(
+        modifier =
+            Modifier
+                .radialPosition(angleDegrees + rotationOffset)
+                .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+        id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+        icon = R.drawable.button_screenshot,
+    )
+}
+
+@Composable
+fun PadKitScope.RadialCenterScreenshotButton(
+    modifier: Modifier = Modifier,
+    settings: TouchControllerSettingsManager.Settings,
+    portraitBottomFractionOfPrimary: Float = 0.85f,
+) {
+    val theme = LocalLemuroidPadTheme.current
+    val interpolatedDialSize =
+        remember(settings.scale) {
+            lerp(
+                TouchControllerSettingsManager.MIN_SCALE,
+                TouchControllerSettingsManager.MAX_SCALE,
+                settings.scale,
+            )
+        }
+
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        val isPortrait = maxWidth <= maxHeight
+        val sidePadMaxWidth = if (isPortrait) maxWidth / 2f else maxWidth
+        val radialAvailableWidth =
+            (sidePadMaxWidth - TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX - theme.padding * 2)
+                .coerceAtLeast(0.dp)
+        val radialAvailableHeight =
+            (maxHeight - TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginY - theme.padding * 2)
+                .coerceAtLeast(0.dp)
+
+        val secondaryScale =
+            remember {
+                val sinVal = sin(Math.PI / 12.0).toFloat()
+                sinVal / (1f - sinVal)
+            }
+        val (relativeWidth, relativeHeight) =
+            remember(settings.rotation, secondaryScale) {
+                val baseRotation = -settings.rotation * TouchControllerSettingsManager.MAX_ROTATION
+                val angles =
+                    listOf(
+                        60f + baseRotation,
+                        -60f + 2f * settings.rotation * TouchControllerSettingsManager.MAX_ROTATION + baseRotation,
+                    )
+                val distance = 0.5f * (1f + secondaryScale)
+                val halfSecondary = secondaryScale / 2f
+                var left = -0.5f
+                var top = -0.5f
+                var right = 0.5f
+                var bottom = 0.5f
+                angles.forEach { deg ->
+                    val rad = Math.toRadians(-deg.toDouble())
+                    val cx = cos(rad).toFloat() * distance
+                    val cy = sin(rad).toFloat() * distance
+                    left = minOf(left, cx - halfSecondary)
+                    top = minOf(top, cy - halfSecondary)
+                    right = maxOf(right, cx + halfSecondary)
+                    bottom = maxOf(bottom, cy + halfSecondary)
+                }
+                (right - left) to (bottom - top)
+            }
+
+        val maxPrimaryDialSize = 160.dp * interpolatedDialSize
+        val clampedPrimarySize =
+            minOf(
+                maxPrimaryDialSize,
+                radialAvailableWidth / relativeWidth,
+                radialAvailableHeight / relativeHeight,
+            )
+        val buttonSize = clampedPrimarySize * secondaryScale
+        val extraBottom =
+            if (isPortrait) {
+                clampedPrimarySize * portraitBottomFractionOfPrimary
+            } else {
+                12.dp
+            }
+
+        Box(
+            modifier =
+                Modifier
+                    .absolutePadding(
+                        bottom = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginY + extraBottom,
+                    )
+                    .size(buttonSize),
+            contentAlignment = Alignment.Center,
+        ) {
+            LemuroidControlButton(
+                modifier = Modifier.fillMaxSize().trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                icon = R.drawable.button_screenshot,
+            )
+        }
+    }
+}
+
 object ComposeTouchLayouts {
     const val MOTION_SOURCE_DPAD = 0
     const val MOTION_SOURCE_LEFT_STICK = 1
@@ -189,4 +316,6 @@ object ComposeTouchLayouts {
     const val VIRTUAL_KEY_RIGHT_DPAD_DOWN = -1012
     const val VIRTUAL_KEY_RIGHT_DPAD_LEFT = -1013
     const val VIRTUAL_KEY_RIGHT_DPAD_RIGHT = -1014
+
+    const val VIRTUAL_KEY_SCREENSHOT = -1020
 }

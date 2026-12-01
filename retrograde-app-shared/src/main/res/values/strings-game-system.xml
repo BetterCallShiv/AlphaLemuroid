@@ -50,7 +50,8 @@
     <string name="game_system_abbr_vb">VB</string>
     <string name="game_system_abbr_pokemini">PM</string>
     <string name="game_system_abbr_vecx">VECTREX</string>
-
+    <string name="game_system_abbr_dreamcast">DC</string>
+    <string name="game_system_abbr_saturn">SATURN</string>
     <string name="game_system_title_nes">Nintendo</string>
     <string name="game_system_title_atari2600">Atari 2600</string>
     <string name="game_system_title_snes">Super Nintendo</string>
@@ -82,6 +83,7 @@
     <string name="game_system_title_vb">Virtual Boy</string>
     <string name="game_system_title_pokemini">Pokémon mini</string>
     <string name="game_system_title_vecx">Vectrex</string>
-
+    <string name="game_system_title_dreamcast">Sega Dreamcast</string>
+    <string name="game_system_title_saturn">Sega Saturn</string>
     <string name="game_system_title_arcade">Arcade</string>
 </resources>

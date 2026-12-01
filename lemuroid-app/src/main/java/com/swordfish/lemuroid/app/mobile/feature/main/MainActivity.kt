@@ -71,6 +71,7 @@ import com.swordfish.lemuroid.app.mobile.feature.search.SearchScreen
 import com.swordfish.lemuroid.app.mobile.feature.search.SearchViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.feature.settings.about.AboutScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.about.AppUpdateDialog
 import com.swordfish.lemuroid.app.mobile.feature.settings.advanced.AdvancedSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.advanced.AdvancedSettingsViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.backup.BackupRestoreSettingsScreen
@@ -108,6 +109,7 @@ import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.updater.AppUpdateChecker
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollection
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollectionCrossRef
 import kotlinx.coroutines.Dispatchers
@@ -152,12 +154,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     lateinit var settingsManager: SettingsManager
 
     @Inject
+    lateinit var appUpdateChecker: AppUpdateChecker
+
+    @Inject
     lateinit var backupManager: com.swordfish.lemuroid.lib.backup.BackupManager
 
     private val reviewManager = ReviewManager()
 
     private val mainViewModel: MainViewModel by viewModels {
-        MainViewModel.Factory(applicationContext, saveSyncManager)
+        MainViewModel.Factory(applicationContext, saveSyncManager, appUpdateChecker, settingsManager)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -193,6 +198,13 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             LaunchedEffect(navBackStackEntry.value?.id) {
                 lastDestinationChangeMs = SystemClock.uptimeMillis()
             }
+
+            LaunchedEffect(Unit) {
+                mainViewModel.checkForUpdatesOnStartup()
+            }
+
+            val availableUpdate by mainViewModel.availableUpdate.collectAsState()
+            val isCheckingUpdates by mainViewModel.isCheckingUpdates.collectAsState()
 
             LaunchedEffect(currentRoute) {
                 mainViewModel.changeRoute(currentRoute)
@@ -520,6 +532,21 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         ),
                                 ),
                             navController = navController,
+                            isCheckingUpdates = isCheckingUpdates,
+                            onCheckForUpdatesClick = {
+                                mainViewModel.checkForUpdatesManual { feedback ->
+                                    val message =
+                                        when (feedback) {
+                                            UpdateCheckFeedback.UpToDate ->
+                                                getString(R.string.updater_toast_up_to_date)
+                                            UpdateCheckFeedback.NoReleasesFound ->
+                                                getString(R.string.updater_toast_no_releases)
+                                            is UpdateCheckFeedback.Error ->
+                                                getString(R.string.updater_toast_error, feedback.detail)
+                                        }
+                                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+                                }
+                            },
                         )
                     }
                     composable(MainRoute.SETTINGS_ADVANCED) {
@@ -1027,6 +1054,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             }
                         }
                     },
+                )
+            }
+
+            availableUpdate?.let { update ->
+                AppUpdateDialog(
+                    update = update,
+                    onDismiss = { mainViewModel.dismissAvailableUpdate() },
+                    onUpdateClick = { mainViewModel.dismissAvailableUpdate() },
+                    onSkipClick = { mainViewModel.skipAvailableUpdate() },
                 )
             }
         }

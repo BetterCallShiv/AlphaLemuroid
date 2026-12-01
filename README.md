@@ -156,6 +156,10 @@
   * Long-Press: Opens the fast-forward speed selector dialog.
   * Configure default speed globally under **Settings → General → Fast-forward speed**.
 
+* **In-Game HUD Screenshot Button:**
+  * Dedicated on-screen HUD button 📸 built directly into the controls to capture instant screenshots.
+  * Saves lossless PNG screenshots directly to your gallery under Pictures/AlphaLemuroid/.
+
 * **Unlimited Save States & State Management:**
   * Replaced the fixed 4-slot limitation with support for unlimited dynamic save state slots.
   * Custom state naming: Rename save states with descriptive titles directly from the menu.
@@ -199,6 +203,8 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Sega SG-1000** | `sg1000` | `.sg`, `.bin`, `.rom`, `.zip` | [gearsystem](https://docs.libretro.com/library/gearsystem/) |
 | **Sega Game Gear (GG)** | `gg` | `.gg`, `.zip` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
 | **Sega CD (SCD)** | `scd` | `.cue`, `.iso`, `.chd` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
+| **Sega Saturn** | `saturn` | `.chd`, `.cue`, `.iso`, `.m3u` | [yabasanshiro](https://docs.libretro.com/library/yabasanshiro/) |
+| **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u` | [flycast](https://docs.libretro.com/library/flycast/) |
 | **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) |
 | **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp` | [ppsspp](https://docs.libretro.com/library/ppsspp/) |
 | **Arcade (FBNeo)** | `fbneo` | `.zip` | [fbneo](https://github.com/libretro/FBNeo/) |

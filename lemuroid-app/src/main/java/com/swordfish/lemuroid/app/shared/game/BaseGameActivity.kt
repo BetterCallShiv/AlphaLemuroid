@@ -262,6 +262,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     is GameViewModelSideEffects.UiEffect.ShowFastForwardSpeedDialog -> {
                         baseGameScreenViewModel.showFastForwardSpeedDialog.value = true
                     }
+                    is GameViewModelSideEffects.UiEffect.CaptureScreenshot -> {
+                        baseGameScreenViewModel.captureScreenshot()
+                    }
                 }
             }
     }

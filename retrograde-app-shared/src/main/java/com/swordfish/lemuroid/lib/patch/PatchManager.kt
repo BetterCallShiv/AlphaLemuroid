@@ -4,12 +4,15 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import timber.log.Timber
 import java.io.File
-import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
 
 object PatchManager {
     private const val PREFS_PATCHES_PREFIX = "pref_key_game_patches_"
@@ -23,6 +26,8 @@ object PatchManager {
         SystemID.NDS.dbname,
         SystemID.NINTENDO_3DS.dbname,
         SystemID.DOS.dbname,
+        SystemID.DREAMCAST.dbname,
+        SystemID.SATURN.dbname,
     )
 
     fun getEnabledPatchIds(
@@ -57,34 +62,33 @@ object PatchManager {
 
         val patches = mutableListOf<RomPatch>()
         val fileUri = Uri.parse(game.fileUri)
-        val isZipped = runCatching {
-            DocumentFile.fromSingleUri(context, fileUri)?.name?.endsWith(".zip", ignoreCase = true) == true ||
-                    game.fileName.endsWith(".zip", ignoreCase = true)
-        }.getOrDefault(false)
+        val isZipped = ExternalStorageHelper.isZippedGameSource(context, fileUri, game.fileName)
+        val localFile = ExternalStorageHelper.resolveUriToFile(fileUri)
 
         if (isZipped) {
             runCatching {
-                context.contentResolver.openInputStream(fileUri)?.use { input ->
-                    ZipInputStream(input).use { zip ->
-                        var entry = zip.nextEntry
-                        while (entry != null) {
+                if (localFile != null && localFile.isFile) {
+                    ZipFile(localFile).use { zip ->
+                        val entries = zip.entries()
+                        while (entries.hasMoreElements()) {
+                            val entry = entries.nextElement()
                             if (!entry.isDirectory && entry.name.endsWith(".ips", ignoreCase = true)) {
-                                val patchBytes = zip.readBytes()
-                                val isValid = IpsPatcher.isValidIps(patchBytes)
-                                val simpleName = File(entry.name).name
-                                patches.add(
-                                    RomPatch(
-                                        id = "zip:${entry.name}",
-                                        name = simpleName,
-                                        source = PatchSource.IN_ZIP,
-                                        location = entry.name,
-                                        sizeBytes = if (entry.size > 0) entry.size else patchBytes.size.toLong(),
-                                        isValid = isValid,
-                                        validationError = if (!isValid) context.getString(com.swordfish.lemuroid.lib.R.string.game_patch_invalid_header) else null,
-                                    ),
-                                )
+                                val patchBytes = zip.getInputStream(entry).use { it.readBytes() }
+                                addZipPatch(context, patches, entry.name, entry.size, patchBytes)
                             }
-                            entry = zip.nextEntry
+                        }
+                    }
+                } else {
+                    context.openUriInputStream(fileUri)?.use { input ->
+                        input.toBufferedZipInputStream().use { zip ->
+                            var entry = zip.nextEntry
+                            while (entry != null) {
+                                if (!entry.isDirectory && entry.name.endsWith(".ips", ignoreCase = true)) {
+                                    val patchBytes = zip.readBytes()
+                                    addZipPatch(context, patches, entry.name, entry.size, patchBytes)
+                                }
+                                entry = zip.nextEntry
+                            }
                         }
                     }
                 }
@@ -93,107 +97,187 @@ object PatchManager {
             }
         }
 
-        runCatching {
-            val romDoc = DocumentFile.fromSingleUri(context, fileUri)
-            val romBaseName = (romDoc?.name ?: game.fileName).substringBeforeLast('.')
-
-            val docId = runCatching { DocumentsContract.getDocumentId(fileUri) }.getOrNull()
-            if (docId != null && (docId.contains('/') || docId.contains(':'))) {
-                val parentDocId = if (docId.contains('/')) {
-                    docId.substringBeforeLast('/')
-                } else {
-                    docId.substringBeforeLast(':') + ":"
+        if (localFile != null) {
+            runCatching {
+                val romBaseName = localFile.nameWithoutExtension
+                val parent = localFile.parentFile
+                if (parent != null && parent.isDirectory) {
+                    parent.listFiles()
+                        ?.filter { it.isFile && it.name.endsWith(".ips", ignoreCase = true) }
+                        ?.forEach { child ->
+                            val childBase = child.nameWithoutExtension
+                            if (matchesRomBaseName(childBase, romBaseName)) {
+                                val isValid = hasValidIpsHeader(child.inputStream())
+                                patches.add(
+                                    RomPatch(
+                                        id = "local:${child.absolutePath}",
+                                        name = child.name,
+                                        source = PatchSource.EXTERNAL_FILE,
+                                        location = Uri.fromFile(child).toString(),
+                                        sizeBytes = child.length(),
+                                        isValid = isValid,
+                                        validationError =
+                                            if (!isValid) {
+                                                context.getString(com.swordfish.lemuroid.lib.R.string.game_patch_invalid_header)
+                                            } else {
+                                                null
+                                            },
+                                    ),
+                                )
+                            }
+                        }
                 }
+            }.onFailure {
+                Timber.e(it, "Failed to scan local external patches for game ${game.id}")
+            }
+        } else {
+            runCatching {
+                val romDoc = DocumentFile.fromSingleUri(context, fileUri)
+                val romBaseName = (romDoc?.name ?: game.fileName).substringBeforeLast('.')
 
-                val externalFolders = getExternalFolders(context)
-                for (folder in externalFolders) {
-                    val rootUri = Uri.parse(folder)
-                    runCatching {
-                        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, parentDocId)
-                        val projection = arrayOf(
-                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                            DocumentsContract.Document.COLUMN_SIZE,
-                        )
-                        context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-                            while (cursor.moveToNext()) {
-                                val childDocId = cursor.getString(0)
-                                val childName = cursor.getString(1)
-                                val childSize = cursor.getLong(2)
-                                if (childName != null && childName.endsWith(".ips", ignoreCase = true)) {
-                                    val childBase = childName.substringBeforeLast('.')
-                                    val matches = childBase.equals(romBaseName, ignoreCase = true) ||
-                                        (childBase.startsWith(romBaseName, ignoreCase = true) &&
-                                            !childBase[romBaseName.length].isLetterOrDigit())
-                                    if (matches) {
-                                        val childUri = DocumentsContract.buildDocumentUriUsingTree(rootUri, childDocId)
-                                        val isValid = runCatching {
-                                            context.contentResolver.openInputStream(childUri)?.use { s ->
-                                                val header = ByteArray(5)
-                                                s.read(header) == 5 && header.contentEquals(byteArrayOf(0x50, 0x41, 0x54, 0x43, 0x48))
-                                            } ?: false
-                                        }.getOrDefault(false)
+                val docId = runCatching { DocumentsContract.getDocumentId(fileUri) }.getOrNull()
+                if (docId != null && (docId.contains('/') || docId.contains(':'))) {
+                    val parentDocId =
+                        if (docId.contains('/')) {
+                            docId.substringBeforeLast('/')
+                        } else {
+                            docId.substringBeforeLast(':') + ":"
+                        }
 
-                                        patches.add(
-                                            RomPatch(
-                                                id = "file:$childDocId",
-                                                name = childName,
-                                                source = PatchSource.EXTERNAL_FILE,
-                                                location = childUri.toString(),
-                                                sizeBytes = childSize,
-                                                isValid = isValid,
-                                                validationError = if (!isValid) context.getString(com.swordfish.lemuroid.lib.R.string.game_patch_invalid_header) else null,
-                                            ),
-                                        )
+                    val externalFolders = ExternalStorageHelper.getConfiguredExternalFolders(context)
+                    for (folder in externalFolders) {
+                        val rootUri = Uri.parse(folder)
+                        runCatching {
+                            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, parentDocId)
+                            val projection =
+                                arrayOf(
+                                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                    DocumentsContract.Document.COLUMN_SIZE,
+                                )
+                            context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                                while (cursor.moveToNext()) {
+                                    val childDocId = cursor.getString(0)
+                                    val childName = cursor.getString(1)
+                                    val childSize = cursor.getLong(2)
+                                    if (childName != null && childName.endsWith(".ips", ignoreCase = true)) {
+                                        val childBase = childName.substringBeforeLast('.')
+                                        if (matchesRomBaseName(childBase, romBaseName)) {
+                                            val childUri = DocumentsContract.buildDocumentUriUsingTree(rootUri, childDocId)
+                                            val isValid =
+                                                runCatching {
+                                                    context.contentResolver.openInputStream(childUri)?.let {
+                                                        hasValidIpsHeader(it)
+                                                    } ?: false
+                                                }.getOrDefault(false)
+
+                                            patches.add(
+                                                RomPatch(
+                                                    id = "file:$childDocId",
+                                                    name = childName,
+                                                    source = PatchSource.EXTERNAL_FILE,
+                                                    location = childUri.toString(),
+                                                    sizeBytes = childSize,
+                                                    isValid = isValid,
+                                                    validationError =
+                                                        if (!isValid) {
+                                                            context.getString(com.swordfish.lemuroid.lib.R.string.game_patch_invalid_header)
+                                                        } else {
+                                                            null
+                                                        },
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }.onFailure {
+                Timber.e(it, "Failed to scan external patches for game ${game.id}")
             }
-        }.onFailure {
-            Timber.e(it, "Failed to scan external patches for game ${game.id}")
         }
 
         return patches.distinctBy { it.id }
+    }
+
+    private fun addZipPatch(
+        context: Context,
+        patches: MutableList<RomPatch>,
+        entryName: String,
+        entrySize: Long,
+        patchBytes: ByteArray,
+    ) {
+        val isValid = IpsPatcher.isValidIps(patchBytes)
+        val simpleName = File(entryName).name
+        patches.add(
+            RomPatch(
+                id = "zip:$entryName",
+                name = simpleName,
+                source = PatchSource.IN_ZIP,
+                location = entryName,
+                sizeBytes = if (entrySize > 0) entrySize else patchBytes.size.toLong(),
+                isValid = isValid,
+                validationError =
+                    if (!isValid) {
+                        context.getString(com.swordfish.lemuroid.lib.R.string.game_patch_invalid_header)
+                    } else {
+                        null
+                    },
+            ),
+        )
+    }
+
+    private fun matchesRomBaseName(
+        childBase: String,
+        romBaseName: String,
+    ): Boolean {
+        return childBase.equals(romBaseName, ignoreCase = true) ||
+            (childBase.startsWith(romBaseName, ignoreCase = true) &&
+                childBase.length > romBaseName.length &&
+                !childBase[romBaseName.length].isLetterOrDigit())
+    }
+
+    private fun hasValidIpsHeader(stream: java.io.InputStream): Boolean {
+        return stream.use { s ->
+            val header = ByteArray(5)
+            s.read(header) == 5 && header.contentEquals(byteArrayOf(0x50, 0x41, 0x54, 0x43, 0x48))
+        }
     }
 
     fun loadPatchBytes(context: Context, game: Game, patch: RomPatch): ByteArray? {
         return runCatching {
             when (patch.source) {
                 PatchSource.IN_ZIP -> {
-                    context.contentResolver.openInputStream(Uri.parse(game.fileUri))?.use { input ->
-                        ZipInputStream(input).use { zip ->
-                            var entry = zip.nextEntry
-                            while (entry != null) {
-                                if (entry.name == patch.location) {
-                                    return zip.readBytes()
+                    val gameUri = Uri.parse(game.fileUri)
+                    val localFile = ExternalStorageHelper.resolveUriToFile(gameUri)
+                    if (localFile != null && localFile.isFile) {
+                        ZipFile(localFile).use { zip ->
+                            val entry = zip.getEntry(patch.location) ?: return@use null
+                            return@use zip.getInputStream(entry).use { it.readBytes() }
+                        }
+                    } else {
+                        context.openUriInputStream(gameUri)?.use { input ->
+                            input.toBufferedZipInputStream().use { zip ->
+                                var entry = zip.nextEntry
+                                while (entry != null) {
+                                    if (entry.name == patch.location) {
+                                        return zip.readBytes()
+                                    }
+                                    entry = zip.nextEntry
                                 }
-                                entry = zip.nextEntry
                             }
                         }
+                        null
                     }
-                    null
                 }
                 PatchSource.EXTERNAL_FILE -> {
-                    context.contentResolver.openInputStream(Uri.parse(patch.location))?.use {
+                    context.openUriInputStream(Uri.parse(patch.location))?.use {
                         it.readBytes()
                     }
                 }
             }
         }.getOrNull()
-    }
-
-    private fun getExternalFolders(context: Context): List<String> {
-        val prefString = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_external_folders)
-        val preferenceManager = SharedPreferencesHelper.getLegacySharedPreferences(context)
-        val folders = preferenceManager.getStringSet(prefString, null)?.toList().orEmpty()
-        if (folders.isNotEmpty()) {
-            return folders
-        }
-        val singleKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder)
-        val legacyFolder = preferenceManager.getString(singleKey, null)
-        return if (!legacyFolder.isNullOrBlank()) listOf(legacyFolder) else emptyList()
     }
 }

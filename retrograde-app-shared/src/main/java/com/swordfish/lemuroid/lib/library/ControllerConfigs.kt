@@ -430,4 +430,52 @@ object ControllerConfigs {
                     TILT_CONFIGURATION_ANALOG_LEFT,
                 ),
         )
+
+    val DREAMCAST =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.DREAMCAST,
+            allowTouchRotation = true,
+            libretroId = 1,
+            libretroDescriptor = "Controller",
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                    TILT_CONFIGURATION_ANALOG_LEFT,
+                    TILT_CONFIGURATION_L2_R2,
+                ),
+        )
+
+    val SATURN_STANDARD =
+        ControllerConfig(
+            "standard",
+            R.string.controller_standard,
+            TouchControllerID.SATURN,
+            mergeDPADAndLeftStickEvents = true,
+            libretroDescriptor = "Saturn Pad",
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                    TILT_CONFIGURATION_L2_R2,
+                ),
+        )
+
+    val SATURN_3D =
+        ControllerConfig(
+            "3d",
+            R.string.controller_saturn_3d,
+            TouchControllerID.SATURN_3D,
+            allowTouchRotation = true,
+            libretroDescriptor = "Saturn 3D Pad",
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                    TILT_CONFIGURATION_ANALOG_LEFT,
+                    TILT_CONFIGURATION_L2_R2,
+                ),
+        )
 }

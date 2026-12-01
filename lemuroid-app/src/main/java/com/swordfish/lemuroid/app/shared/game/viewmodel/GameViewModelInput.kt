@@ -24,6 +24,7 @@ import com.swordfish.lemuroid.common.kotlin.zipOnKeys
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.libretrodroid.Controller
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LEFT
@@ -200,14 +201,26 @@ class GameViewModelInput(
         return inputDeviceManager.getEnabledInputsObservable()
     }
 
-    private fun updateControllers(controllers: Map<Int, ControllerConfig>) {
+    private fun updateControllers(
+        controllers: Map<Int, ControllerConfig>,
+        connectedDeviceCount: Int,
+    ) {
         retroGameView.retroGameView
             ?.getControllers()?.toIndexedMap()
             ?.zipOnKeys(controllers, this::findControllerId)
             ?.filterNotNullValues()
             ?.forEach { (port, controllerId) ->
-                Timber.i("Controls setting $port to $controllerId")
-                retroGameView.retroGameView?.setControllerType(port, controllerId)
+                val resolvedControllerId =
+                    if ((system.id == SystemID.SATURN || system.id == SystemID.DREAMCAST) &&
+                        port > 0 &&
+                        connectedDeviceCount <= port
+                    ) {
+                        0
+                    } else {
+                        controllerId
+                    }
+                Timber.i("Controls setting $port to $resolvedControllerId")
+                retroGameView.retroGameView?.setControllerType(port, resolvedControllerId)
             }
     }
 
@@ -254,8 +267,12 @@ class GameViewModelInput(
 
     private suspend fun initializeControllerConfigsFlow() {
         retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
-        controllerConfigsState.safeCollect {
-            updateControllers(it)
+        combine(
+            controllerConfigsState,
+            getEnabledInputDevices().map { it.size }.distinctUntilChanged(),
+            ::Pair,
+        ).safeCollect { (controllers, connectedDeviceCount) ->
+            updateControllers(controllers, connectedDeviceCount)
         }
     }
 

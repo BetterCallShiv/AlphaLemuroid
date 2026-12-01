@@ -374,7 +374,10 @@ class GameViewModelRetroGameView(
                     appContext.getString(R.string.game_loader_error_unsupported_architecture)
                 }
                 is GameLoaderError.MissingBiosFiles -> {
-                    appContext.getString(R.string.game_loader_error_missing_bios, gameError.missingFiles)
+                    appContext.getString(
+                        R.string.game_loader_error_missing_bios,
+                        gameError.missingFiles.joinToString(", "),
+                    )
                 }
             }
 

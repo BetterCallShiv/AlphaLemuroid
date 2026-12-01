@@ -21,23 +21,32 @@ package com.swordfish.lemuroid.common.kotlin
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.util.AtomicFile
 import androidx.documentfile.provider.DocumentFile
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.InputStream
 import java.io.PushbackInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.channels.FileChannel
 import java.security.MessageDigest
 import java.util.zip.CRC32
 import java.util.zip.CheckedInputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 private const val CRC32_BYTE_ARRAY_SIZE = 16 * 1024
 private const val GZIP_INPUT_STREAM_BUFFER_SIZE = 8 * 1024
+private const val FILE_IO_BUFFER_SIZE = 256 * 1024
+private const val ZIP_INPUT_BUFFER_SIZE = 128 * 1024
 
 fun InputStream.calculateCrc32(): String =
     this.use { fileStream ->
@@ -90,6 +99,140 @@ fun InputStream.calculateRomCrc32(
     targetEntryName = targetEntryName,
 ).crc32
 
+private fun isIgnoredZipEntryName(name: String): Boolean {
+    val fileName = name.substringAfterLast('/')
+    return name.startsWith("__MACOSX/", ignoreCase = true) ||
+        name.contains("/__MACOSX/", ignoreCase = true) ||
+        fileName.startsWith("._")
+}
+
+private fun isMatchingTargetZipEntry(
+    entryName: String,
+    targetEntryName: String?,
+): Boolean {
+    if (targetEntryName == null) return false
+    val entryFileName = entryName.substringAfterLast('/')
+    return entryName == targetEntryName || entryFileName == targetEntryName
+}
+
+private fun isNonRomZipEntry(entryName: String): Boolean {
+    val entryFileName = entryName.substringAfterLast('/')
+    val ext = entryFileName.substringAfterLast('.', "").lowercase()
+    return ext in NON_ROM_ZIP_EXTENSIONS || entryFileName.lowercase() in NON_ROM_DOC_FILENAMES
+}
+
+private fun File.hasZipMagicHeader(): Boolean {
+    if (!exists() || !isFile || length() < 4L) return false
+    return runCatching {
+        inputStream().use { stream ->
+            val header = ByteArray(4)
+            stream.read(header) == 4 &&
+                header[0] == 0x50.toByte() &&
+                header[1] == 0x4B.toByte() &&
+                header[2] == 0x03.toByte() &&
+                header[3] == 0x04.toByte()
+        }
+    }.getOrDefault(false)
+}
+
+private fun InputStream.computeCrc32AndSize(): Pair<String, Long> {
+    val buffer = ByteArray(FILE_IO_BUFFER_SIZE)
+    val crc = CRC32()
+    var totalBytes = 0L
+    var read = this.read(buffer)
+    while (read != -1) {
+        crc.update(buffer, 0, read)
+        totalBytes += read
+        read = this.read(buffer)
+    }
+    return crc.value.toStringCRC32().uppercase() to totalBytes
+}
+
+fun File.calculateZipRomHashInfo(
+    @Suppress("UNUSED_PARAMETER") fileName: String,
+    isArcadeZip: Boolean = false,
+    targetEntryName: String? = null,
+): RomHashInfo? {
+    if (!exists() || !isFile) return null
+    if (isArcadeZip || !hasZipMagicHeader()) {
+        return inputStream().use { stream ->
+            val (crc, totalBytes) = stream.computeCrc32AndSize()
+            RomHashInfo(
+                crc32 = crc,
+                uncompressedBytes = totalBytes.takeIf { it > 0L },
+            )
+        }
+    }
+
+    return runCatching {
+        ZipFile(this).use { zip ->
+            var bestCrc: String? = null
+            var bestSize = -1L
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                if (entry.isDirectory || isIgnoredZipEntryName(entry.name)) {
+                    continue
+                }
+                val matchesTarget = isMatchingTargetZipEntry(entry.name, targetEntryName)
+                if (!matchesTarget && isNonRomZipEntry(entry.name)) {
+                    continue
+                }
+                val (entryCrc, entryBytes) =
+                    if (entry.crc >= 0L && entry.size >= 0L) {
+                        entry.crc.toStringCRC32().uppercase() to entry.size
+                    } else {
+                        zip.getInputStream(entry).use { it.computeCrc32AndSize() }
+                    }
+
+                if (matchesTarget) {
+                    bestCrc = entryCrc
+                    bestSize = entryBytes
+                    break
+                }
+                if (entryBytes > bestSize) {
+                    bestSize = entryBytes
+                    bestCrc = entryCrc
+                }
+            }
+            RomHashInfo(
+                crc32 = bestCrc ?: "",
+                uncompressedBytes = bestSize.takeIf { it > 0L },
+            )
+        }
+    }.getOrNull()
+}
+
+fun Context.calculateRomHashInfoForUri(
+    uri: Uri,
+    fileName: String,
+    isArcadeZip: Boolean = false,
+    isZipArchive: Boolean = false,
+    targetEntryName: String? = null,
+): RomHashInfo? {
+    if (uri.scheme == null || uri.scheme.equals("file", ignoreCase = true)) {
+        val directPath = uri.path ?: uri.toString().takeIf { it.startsWith("/") }
+        val localFile = directPath?.let { File(it) }
+        if (localFile != null && localFile.exists() && localFile.isFile) {
+            if (!isArcadeZip && isZipArchive) {
+                localFile.calculateZipRomHashInfo(
+                    fileName = fileName,
+                    isArcadeZip = false,
+                    targetEntryName = targetEntryName,
+                )?.let { return it }
+            }
+        }
+    }
+    return openUriInputStream(uri)?.use { stream ->
+        stream.calculateRomHashInfo(
+            fileName = fileName,
+            isArcadeZip = isArcadeZip,
+            isZipArchive = isZipArchive,
+            targetEntryName = targetEntryName,
+        )
+    }
+}
+
 fun InputStream.calculateRomHashInfo(
     @Suppress("UNUSED_PARAMETER") fileName: String,
     isArcadeZip: Boolean = false,
@@ -110,22 +253,13 @@ fun InputStream.calculateRomHashInfo(
             header[3] == 0x04.toByte()
 
         if (isArcadeZip || !hasZipMagic) {
-            val buffer = ByteArray(CRC32_BYTE_ARRAY_SIZE)
-            var totalBytes = 0L
-            val crc = CRC32()
-            var read = pushback.read(buffer)
-            while (read != -1) {
-                crc.update(buffer, 0, read)
-                totalBytes += read
-                read = pushback.read(buffer)
-            }
+            val (crc, totalBytes) = pushback.computeCrc32AndSize()
             return RomHashInfo(
-                crc32 = crc.value.toStringCRC32().uppercase(),
+                crc32 = crc,
                 uncompressedBytes = totalBytes.takeIf { it > 0L },
             )
         }
 
-        val buffer = ByteArray(CRC32_BYTE_ARRAY_SIZE)
         var bestCrc: String? = null
         var bestSize = -1L
 
@@ -133,39 +267,24 @@ fun InputStream.calculateRomHashInfo(
             var entry = zipStream.nextEntry
             while (entry != null) {
                 val entryName = entry.name
-                val entryFileName = entryName.substringAfterLast('/')
-                val isMacOsMeta =
-                    entry.isDirectory ||
-                        entryName.startsWith("__MACOSX/", ignoreCase = true) ||
-                        entryName.contains("/__MACOSX/", ignoreCase = true) ||
-                        entryFileName.startsWith("._")
+                val isMeta = entry.isDirectory || isIgnoredZipEntryName(entryName)
 
-                if (!isMacOsMeta) {
-                    val matchesTarget = targetEntryName != null &&
-                        (entryName == targetEntryName || entryFileName == targetEntryName)
-                    val ext = entryFileName.substringAfterLast('.', "").lowercase()
-                    val isNonRom = !matchesTarget &&
-                        (ext in NON_ROM_ZIP_EXTENSIONS || entryFileName.lowercase() in NON_ROM_DOC_FILENAMES)
+                if (!isMeta) {
+                    val matchesTarget = isMatchingTargetZipEntry(entryName, targetEntryName)
+                    val isNonRom = !matchesTarget && isNonRomZipEntry(entryName)
 
                     if (!isNonRom) {
-                        val crc = CRC32()
-                        var entryBytes = 0L
-                        var read = zipStream.read(buffer)
-                        while (read != -1) {
-                            crc.update(buffer, 0, read)
-                            entryBytes += read
-                            read = zipStream.read(buffer)
-                        }
+                        val (entryCrc, entryBytes) = zipStream.computeCrc32AndSize()
 
                         if (matchesTarget) {
-                            bestCrc = crc.value.toStringCRC32().uppercase()
+                            bestCrc = entryCrc
                             bestSize = entryBytes
                             break
                         }
 
                         if (entryBytes > bestSize) {
                             bestSize = entryBytes
-                            bestCrc = crc.value.toStringCRC32().uppercase()
+                            bestCrc = entryCrc
                         }
                     }
                 }
@@ -188,11 +307,18 @@ fun File.calculateMd5(): String {
     return bytes.toHexString()
 }
 
+fun InputStream.toBufferedZipInputStream(): ZipInputStream =
+    ZipInputStream(this.buffered(ZIP_INPUT_BUFFER_SIZE))
+
+private fun InputStream.copyBufferedTo(destFile: File) {
+    destFile.outputStream().buffered(FILE_IO_BUFFER_SIZE).use { output ->
+        this.copyTo(output, FILE_IO_BUFFER_SIZE)
+    }
+}
+
 fun InputStream.writeToFile(file: File) {
     this.use { inputStream ->
-        file.outputStream().use { outputStream ->
-            inputStream.copyTo(outputStream)
-        }
+        inputStream.copyBufferedTo(file)
     }
 }
 
@@ -219,6 +345,163 @@ fun ZipInputStream.extractEntryToFile(
         } catch (t: Throwable) {
             gameFile.delete()
             throw t
+        }
+    }
+}
+
+fun ZipFile.extractEntryToFile(
+    entryName: String,
+    gameFile: File,
+): Boolean {
+    val entry =
+        getEntry(entryName) ?: run {
+            val all = entries()
+            var match: ZipEntry? = null
+            while (all.hasMoreElements()) {
+                val candidate = all.nextElement()
+                if (!candidate.isDirectory && candidate.name.substringAfterLast('/') == entryName) {
+                    match = candidate
+                    break
+                }
+            }
+            match
+        } ?: return false
+
+    gameFile.parentFile?.mkdirs()
+    try {
+        getInputStream(entry).writeToFile(gameFile)
+    } catch (t: Throwable) {
+        gameFile.delete()
+        throw t
+    }
+    return true
+}
+
+private fun writeZipEntryToDirectory(
+    entryName: String,
+    destDir: File,
+    canonicalDestPrefix: String,
+    stream: InputStream,
+) {
+    val outFile = File(destDir, entryName)
+    if (!outFile.canonicalPath.startsWith(canonicalDestPrefix)) {
+        throw SecurityException("Blocked unsafe zip entry path: $entryName")
+    }
+    outFile.parentFile?.mkdirs()
+    stream.copyBufferedTo(outFile)
+}
+
+fun ZipFile.extractAllEntries(
+    destDir: File,
+    shouldSkip: (String) -> Boolean = { false },
+) {
+    destDir.mkdirs()
+    val canonicalDestPrefix = destDir.canonicalPath + File.separator
+    val entries = entries()
+    while (entries.hasMoreElements()) {
+        val entry = entries.nextElement()
+        if (!entry.isDirectory && !shouldSkip(entry.name)) {
+            getInputStream(entry).use { entryStream ->
+                writeZipEntryToDirectory(entry.name, destDir, canonicalDestPrefix, entryStream)
+            }
+        }
+    }
+}
+
+data class ZipDirectoryEntry(
+    val name: String,
+    val size: Long,
+    val compressedSize: Long,
+    val crc: Long,
+)
+
+fun readZipDirectory(pfd: ParcelFileDescriptor): List<ZipDirectoryEntry>? {
+    return runCatching {
+        pfd.use { descriptor ->
+            FileInputStream(descriptor.fileDescriptor).use { fis ->
+                readZipDirectory(fis.channel)
+            }
+        }
+    }.getOrNull()
+}
+
+private fun readZipDirectory(channel: FileChannel): List<ZipDirectoryEntry>? {
+    val fileSize = channel.size()
+    if (fileSize < 22L) return null
+
+    val tailSize = minOf(fileSize, 65_557L).toInt()
+    val tail = ByteBuffer.allocate(tailSize).order(ByteOrder.LITTLE_ENDIAN)
+    var pos = fileSize - tailSize
+    while (tail.hasRemaining()) {
+        val read = channel.read(tail, pos)
+        if (read <= 0) return null
+        pos += read
+    }
+
+    var eocdIndex = tailSize - 22
+    while (eocdIndex >= 0) {
+        if (tail.getInt(eocdIndex) == 0x06054b50) break
+        eocdIndex--
+    }
+    if (eocdIndex < 0) return null
+
+    val totalEntries = tail.getShort(eocdIndex + 10).toInt() and 0xFFFF
+    val cdSize = tail.getInt(eocdIndex + 12).toLong() and 0xFFFFFFFFL
+    val cdOffset = tail.getInt(eocdIndex + 16).toLong() and 0xFFFFFFFFL
+
+    if (totalEntries == 0xFFFF || cdSize == 0xFFFFFFFFL || cdOffset == 0xFFFFFFFFL) return null
+    if (cdSize > 16L * 1024L * 1024L || cdOffset + cdSize > fileSize) return null
+
+    val cd = ByteBuffer.allocate(cdSize.toInt()).order(ByteOrder.LITTLE_ENDIAN)
+    var cdPos = cdOffset
+    while (cd.hasRemaining()) {
+        val read = channel.read(cd, cdPos)
+        if (read <= 0) return null
+        cdPos += read
+    }
+    cd.flip()
+
+    val entries = ArrayList<ZipDirectoryEntry>(totalEntries)
+    while (cd.remaining() >= 46 && entries.size < totalEntries) {
+        val headerStart = cd.position()
+        if (cd.getInt() != 0x02014b50) break
+
+        val flags = cd.getShort(headerStart + 8).toInt() and 0xFFFF
+        val crc = cd.getInt(headerStart + 16).toLong() and 0xFFFFFFFFL
+        val compressedSize = cd.getInt(headerStart + 20).toLong() and 0xFFFFFFFFL
+        val size = cd.getInt(headerStart + 24).toLong() and 0xFFFFFFFFL
+        val nameLen = cd.getShort(headerStart + 28).toInt() and 0xFFFF
+        val extraLen = cd.getShort(headerStart + 30).toInt() and 0xFFFF
+        val commentLen = cd.getShort(headerStart + 32).toInt() and 0xFFFF
+
+        val nextPos = headerStart + 46 + nameLen + extraLen + commentLen
+        if (nextPos > cd.limit()) break
+
+        val nameBytes = ByteArray(nameLen)
+        cd.position(headerStart + 46)
+        cd.get(nameBytes)
+        val charset = if ((flags and 0x0800) != 0) Charsets.UTF_8 else Charsets.ISO_8859_1
+        entries.add(ZipDirectoryEntry(String(nameBytes, charset), size, compressedSize, crc))
+        cd.position(nextPos)
+    }
+
+    return entries
+}
+
+fun ZipInputStream.extractAllEntries(
+    destDir: File,
+    shouldSkip: (String) -> Boolean = { false },
+) {
+    destDir.mkdirs()
+    val canonicalDestPrefix = destDir.canonicalPath + File.separator
+    this.use { inputStream ->
+        var entry = inputStream.nextEntry
+        while (entry != null) {
+            if (!entry.isDirectory && !shouldSkip(entry.name)) {
+                writeZipEntryToDirectory(entry.name, destDir, canonicalDestPrefix, inputStream)
+            }
+            inputStream.closeEntry()
+            entry = inputStream.nextEntry
         }
     }
 }

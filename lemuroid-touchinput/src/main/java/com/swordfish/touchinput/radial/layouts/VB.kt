@@ -145,3 +145,24 @@ fun PadKitScope.VBRight(
         }
     }
 }
+
+@Composable
+fun PadKitScope.VBCenter(
+    modifier: Modifier = Modifier,
+    settings: TouchControllerSettingsManager.Settings,
+) {
+    ResponsivePadContainer(
+        modifier = modifier,
+        settings = settings,
+        horizontalSide = 0,
+        desiredRowWidthDp = 172.dp,
+        maxButtonsInRow = 3,
+        isCenterFullWidthPortrait = true,
+    ) { dims ->
+        LemuroidControlButton(
+            modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+            id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+            icon = R.drawable.button_screenshot,
+        )
+    }
+}

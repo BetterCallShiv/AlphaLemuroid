@@ -148,6 +148,18 @@ enum class CoreID(
         "libvecx_libretro_android.so",
         "vecx_libretro_android.so.zip",
     ),
+    FLYCAST(
+        "flycast",
+        "Flycast",
+        "libflycast_libretro_android.so",
+        "flycast_libretro_android.so.zip",
+    ),
+    YABASANSHIRO(
+        "yabasanshiro",
+        "YabaSanshiro",
+        "libyabasanshiro_libretro_android.so",
+        "yabasanshiro_libretro_android.so.zip",
+    ),
     ;
 
     companion object {

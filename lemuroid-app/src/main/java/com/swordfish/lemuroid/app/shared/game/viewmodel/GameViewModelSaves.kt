@@ -117,6 +117,8 @@ class GameViewModelSaves(
 
     private fun getCurrentSaveState(useEmulationThread: Boolean = true): SaveState? {
         val retroGameView = retroGameView.retroGameView ?: return null
+        val state = retroGameView.serializeState(useEmulationThread)
+        if (state.isEmpty()) return null
         val currentDisk =
             if (system.hasMultiDiskSupport) {
                 retroGameView.getCurrentDisk(useEmulationThread)
@@ -124,7 +126,7 @@ class GameViewModelSaves(
                 0
             }
         return SaveState(
-            retroGameView.serializeState(useEmulationThread),
+            state,
             SaveState.Metadata(currentDisk, systemCoreConfig.statesVersion),
         )
     }
@@ -158,6 +160,7 @@ class GameViewModelSaves(
 
     private fun loadSaveState(saveState: SaveState): Boolean {
         val retroGameView = retroGameView.retroGameView ?: return false
+        if (saveState.state.isEmpty()) return false
 
         if (systemCoreConfig.statesVersion != saveState.metadata.version) {
             throw IncompatibleStateException()

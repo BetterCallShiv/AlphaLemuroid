@@ -9,8 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import coil.imageLoader
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
-import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfo
-import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfoForUri
 import com.swordfish.lemuroid.lib.cheats.cht.ChtDiscoveryManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -215,14 +214,13 @@ class GameDetailViewModel(
                     game.fileName.endsWith(".zip", ignoreCase = true) ||
                     diskName?.endsWith(".zip", ignoreCase = true) == true
                 val hashInfo = runCatching {
-                    appContext.openUriInputStream(uri)?.use { stream ->
-                        stream.calculateRomHashInfo(
-                            fileName = diskName ?: game.fileName,
-                            isArcadeZip = isArcadeZip,
-                            isZipArchive = isZip,
-                            targetEntryName = game.fileName,
-                        )
-                    }
+                    appContext.calculateRomHashInfoForUri(
+                        uri = uri,
+                        fileName = diskName ?: game.fileName,
+                        isArcadeZip = isArcadeZip,
+                        isZipArchive = isZip,
+                        targetEntryName = game.fileName,
+                    )
                 }.getOrNull()
                 val computedCrc = hashInfo?.crc32?.uppercase()?.takeIf { it.isNotBlank() && it != "0" }
                 val effectiveRomSize = hashInfo?.uncompressedBytes ?: diskSizeBytes

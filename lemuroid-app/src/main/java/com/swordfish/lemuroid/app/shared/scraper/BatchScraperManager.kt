@@ -9,13 +9,10 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.documentfile.provider.DocumentFile
 import coil.imageLoader
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
-import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfo
-import com.swordfish.lemuroid.common.kotlin.isZipped
-import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfoForUri
 import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -24,6 +21,7 @@ import com.swordfish.lemuroid.lib.scraper.AlphaLemuroidClient
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperSystemMapper
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.metadata.libretrodb.db.LibretroDBManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -311,6 +309,8 @@ class BatchScraperManager(
                     MetaSystemID.VB -> "[VB]"
                     MetaSystemID.POKEMINI -> "[PM]"
                     MetaSystemID.VECTREX -> "[VECTREX]"
+                    MetaSystemID.DREAMCAST -> "[DC]"
+                    MetaSystemID.SATURN -> "[SATURN]"
                     else -> "[${meta.name}]"
                 }
 
@@ -470,30 +470,25 @@ class BatchScraperManager(
             val isArcadeZip = game.systemId.equals("fbneo", ignoreCase = true) ||
                 game.systemId.equals("mame2003plus", ignoreCase = true)
 
-            val isZip = game.fileUri.endsWith(".zip", ignoreCase = true) ||
-                game.fileName.endsWith(".zip", ignoreCase = true) ||
-                (uri != null && uri.scheme == "content" && runCatching {
-                    DocumentFile.fromSingleUri(appContext, uri)?.isZipped() == true
-                }.getOrDefault(false))
-
             if (uri != null) {
+                val isZip = ExternalStorageHelper.isZippedGameSource(appContext, uri, game.fileName)
                 runCatching {
-                    appContext.openUriInputStream(uri)?.use { stream ->
-                        val hashInfo = stream.calculateRomHashInfo(
-                            fileName = game.fileName,
-                            isArcadeZip = isArcadeZip,
-                            isZipArchive = isZip,
-                            targetEntryName = game.fileName,
-                        )
+                    appContext.calculateRomHashInfoForUri(
+                        uri = uri,
+                        fileName = game.fileName,
+                        isArcadeZip = isArcadeZip,
+                        isZipArchive = isZip,
+                        targetEntryName = game.fileName,
+                    )?.let { hashInfo ->
                         crc = hashInfo.crc32
                         fileSize = hashInfo.uncompressedBytes
                     }
                 }
                 if (fileSize == null) {
                     runCatching {
-                        if (uri.scheme == null || uri.scheme.equals("file", ignoreCase = true)) {
-                            val path = uri.path ?: uri.toString().takeIf { it.startsWith("/") }
-                            fileSize = path?.let { java.io.File(it).takeIf(java.io.File::exists)?.length()?.takeIf { len -> len > 0L } }
+                        val localFile = ExternalStorageHelper.resolveUriToFile(uri)
+                        if (localFile != null && localFile.isFile) {
+                            fileSize = localFile.length().takeIf { len -> len > 0L }
                         }
                         if (fileSize == null) {
                             appContext.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->

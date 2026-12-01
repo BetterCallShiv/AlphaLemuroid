@@ -17,8 +17,10 @@ object StorageFilesMerger {
                 .associateWith { listOf<BaseStorageFile>() }
                 .toMutableMap()
 
-        mergeBinCueFiles(allFiles, storageProvider)
-        removeInvalidBinCuePairs(allFiles, storageProvider)
+        mergeTrackDescriptorFiles(allFiles, "cue") { extractBinFiles(storageProvider, it) }
+        removeInvalidTrackPairs(allFiles, "cue") { extractBinFiles(storageProvider, it) }
+        mergeTrackDescriptorFiles(allFiles, "gdi") { extractGdiTrackFiles(storageProvider, it) }
+        removeInvalidTrackPairs(allFiles, "gdi") { extractGdiTrackFiles(storageProvider, it) }
         mergeM3UPlaylists(allFiles, storageProvider)
         removeInvalidM3UPlaylists(allFiles, storageProvider)
 
@@ -77,46 +79,50 @@ object StorageFilesMerger {
         toBeRemoved.forEach { allFiles.remove(it) }
     }
 
-    private fun removeInvalidBinCuePairs(
+    private fun removeInvalidTrackPairs(
         allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
-        storageProvider: StorageProvider,
+        descriptorExtension: String,
+        extractTracks: (Uri) -> List<String>,
     ) {
         val toBeRemoved = mutableListOf<BaseStorageFile>()
 
         allFiles.keys
             .asSequence()
-            .filter { it.extension == "cue" }
+            .filter { it.extension.equals(descriptorExtension, ignoreCase = true) }
             .forEach {
-                val requestedFileNames = extractBinFiles(storageProvider, it.uri).toSet()
-                val givenFileNames = allFiles[it]?.map { it.name }?.toSet() ?: setOf()
+                val requestedFileNames = extractTracks(it.uri).toSet()
+                val givenFileNames = allFiles[it]?.map { file -> file.name }?.toSet() ?: setOf()
 
-                if (requestedFileNames != givenFileNames) toBeRemoved.add(it)
+                if (requestedFileNames.isEmpty() || requestedFileNames != givenFileNames) {
+                    toBeRemoved.add(it)
+                }
             }
 
         toBeRemoved.forEach { allFiles.remove(it) }
     }
 
-    private fun mergeBinCueFiles(
+    private fun mergeTrackDescriptorFiles(
         allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
-        storageProvider: StorageProvider,
+        descriptorExtension: String,
+        extractTracks: (Uri) -> List<String>,
     ) {
         val toBeRemoved = mutableListOf<BaseStorageFile>()
 
         allFiles.keys
             .asSequence()
-            .filter { it.extension == "cue" }
-            .forEach { cueFile ->
-                val requestedBinFiles = extractBinFiles(storageProvider, cueFile.uri)
+            .filter { it.extension.equals(descriptorExtension, ignoreCase = true) }
+            .forEach { descriptorFile ->
+                val requestedTrackFiles = extractTracks(descriptorFile.uri)
 
-                val binFiles =
+                val trackFiles =
                     allFiles
-                        .filter { it.key.name in requestedBinFiles }
+                        .filter { it.key.name in requestedTrackFiles }
 
-                allFiles[cueFile] = (allFiles[cueFile] ?: listOf()) +
-                    binFiles.flatMap {
+                allFiles[descriptorFile] = (allFiles[descriptorFile] ?: listOf()) +
+                    trackFiles.flatMap {
                         listOf(it.key) + it.value
                     }
-                toBeRemoved.addAll(binFiles.keys)
+                toBeRemoved.addAll(trackFiles.keys)
             }
 
         toBeRemoved.forEach { allFiles.remove(it) }
@@ -129,6 +135,23 @@ object StorageFilesMerger {
         return runCatching {
             storageProvider.getInputStream(uri)?.readLines()
                 ?.mapNotNull { Regex("FILE \"(.*)\"").find(it)?.groupValues?.get(1) }
+                ?: listOf()
+        }.getOrDefault(listOf())
+    }
+
+    private fun extractGdiTrackFiles(
+        storageProvider: StorageProvider,
+        uri: Uri,
+    ): List<String> {
+        return runCatching {
+            val regex = Regex("""^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S+))""")
+            storageProvider.getInputStream(uri)?.readLines()
+                ?.drop(1)
+                ?.mapNotNull { line ->
+                    val match = regex.find(line) ?: return@mapNotNull null
+                    val raw = match.groupValues[1].ifEmpty { match.groupValues[2] }
+                    raw.substringAfterLast('/').substringAfterLast('\\')
+                }
                 ?: listOf()
         }.getOrDefault(listOf())
     }

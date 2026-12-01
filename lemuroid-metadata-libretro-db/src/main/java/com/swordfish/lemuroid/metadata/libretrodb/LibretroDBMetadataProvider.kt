@@ -26,6 +26,8 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 "vb" to listOf("vb", "virtualboy", "virtual boy", "virtual-boy", "vboy"),
                 "pokemini" to listOf("pokemini", "pokemon mini", "pokemonmini", "pokemon-mini", "poke mini"),
                 "vectrex" to listOf("vectrex", "vecx"),
+                "dreamcast" to listOf("dreamcast", "dc", "sega dreamcast", "sega-dreamcast"),
+                "saturn" to listOf("saturn", "sega saturn", "sega-saturn", "ss"),
             )
     }
 
@@ -99,13 +101,27 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
 
         return system?.let {
             GameMetadata(
-                name = file.extensionlessName,
+                name = displayNameFor(file),
                 romName = file.name,
                 thumbnail = null,
                 system = it.id.dbname,
                 developer = null,
             )
         }
+    }
+
+    private fun displayNameFor(file: StorageFile): String {
+        val bareName = file.extensionlessName.substringAfterLast('/').substringAfterLast('\\')
+        val path = file.path
+        if (
+            file.extension in setOf("cue", "gdi") &&
+            bareName.equals("disc", ignoreCase = true) &&
+            path != null &&
+            path.endsWith(".zip", ignoreCase = true)
+        ) {
+            return path.substringAfterLast('/').substringAfterLast('\\').substringAfterLast(':').substringBeforeLast('.')
+        }
+        return bareName
     }
 
     private fun parentContainsSystem(
@@ -148,7 +164,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         if (file.systemID == null) return null
 
         return GameMetadata(
-            name = file.extensionlessName,
+            name = displayNameFor(file),
             romName = file.name,
             thumbnail = null,
             system = file.systemID!!.dbname,
@@ -166,7 +182,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         val result =
             system?.let {
                 GameMetadata(
-                    name = file.extensionlessName,
+                    name = displayNameFor(file),
                     romName = file.name,
                     thumbnail = null,
                     system = it.id.dbname,

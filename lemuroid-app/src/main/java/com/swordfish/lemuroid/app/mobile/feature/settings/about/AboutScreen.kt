@@ -266,7 +266,7 @@ private fun AboutAppHeaderCard() {
     }
 }
 
-private fun openExternalUri(
+internal fun openExternalUri(
     context: Context,
     url: String,
 ) {

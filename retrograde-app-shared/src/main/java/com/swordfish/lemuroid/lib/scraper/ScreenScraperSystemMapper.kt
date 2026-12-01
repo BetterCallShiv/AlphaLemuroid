@@ -38,6 +38,8 @@ object ScreenScraperSystemMapper {
             SystemID.VB -> 11
             SystemID.POKEMINI -> 211
             SystemID.VECTREX -> 102
+            SystemID.DREAMCAST -> 23
+            SystemID.SATURN -> 22
         }
     }
 

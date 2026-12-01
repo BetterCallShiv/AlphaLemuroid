@@ -36,6 +36,8 @@ object IgdbPlatformMapper {
             SystemID.VB -> 87
             SystemID.POKEMINI -> 166
             SystemID.VECTREX -> 70
+            SystemID.DREAMCAST -> 23
+            SystemID.SATURN -> 32
         }
     }
 

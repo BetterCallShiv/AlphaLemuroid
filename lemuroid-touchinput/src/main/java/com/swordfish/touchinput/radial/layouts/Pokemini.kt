@@ -101,15 +101,22 @@ fun PadKitScope.PokeminiCenter(
         maxButtonsInRow = 3,
         isCenterFullWidthPortrait = true,
     ) { dims ->
-        Box(
-            modifier = Modifier.padding(bottom = dims.primarySize + POKEMINI_TOP_GAP * dims.normScale),
-            contentAlignment = Alignment.Center,
-        ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             LemuroidControlButton(
                 modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_MENU),
                 id = Id.Key(KeyEvent.KEYCODE_BUTTON_MODE),
                 icon = R.drawable.button_menu,
             )
+            Box(
+                modifier = Modifier.height(dims.primarySize + POKEMINI_TOP_GAP * dims.normScale),
+                contentAlignment = Alignment.Center,
+            ) {
+                LemuroidControlButton(
+                    modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                    id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                    icon = R.drawable.button_screenshot,
+                )
+            }
         }
     }
 }

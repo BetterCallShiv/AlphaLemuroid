@@ -137,6 +137,14 @@ class GameViewModelTouchControls(
             onFastForwardPressed((ffEvent as InputEvent.Button).pressed)
         }
 
+        val screenshotEvent =
+            events.firstOrNull {
+                it is InputEvent.Button && it.id == ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT
+            }
+        if (screenshotEvent != null) {
+            onScreenshotPressed((screenshotEvent as InputEvent.Button).pressed)
+        }
+
         events.forEach { event ->
             when (event) {
                 is InputEvent.Button -> {
@@ -192,6 +200,12 @@ class GameViewModelTouchControls(
         }
     }
 
+    private fun onScreenshotPressed(pressed: Boolean) {
+        if (pressed) {
+            sideEffects.captureScreenshot()
+        }
+    }
+
     fun isMenuPressed(): Flow<Boolean> {
         return menuPressed
     }
@@ -227,6 +241,9 @@ class GameViewModelTouchControls(
     }
 
     private fun handleVirtualInputButton(event: InputEvent.Button) {
+        if (event.id == ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT) {
+            return
+        }
         val directionUpdate = virtualDirectionTracker.onKeyEvent(event.id, event.pressed)
         if (directionUpdate != null) {
             handleVirtualInputDirection(

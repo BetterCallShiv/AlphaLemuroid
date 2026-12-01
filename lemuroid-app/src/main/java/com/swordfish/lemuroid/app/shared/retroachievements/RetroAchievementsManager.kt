@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.shared.retroachievements
 import android.content.Context
 import android.net.Uri
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.common.kotlin.openUriInputStream
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.RetroAchievementsListener
 import kotlinx.coroutines.CoroutineScope
@@ -229,7 +230,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         uri: Uri,
     ): Boolean {
         return runCatching {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
+            context.openUriInputStream(uri)?.use { stream ->
                 val header = ByteArray(4)
                 val read = stream.read(header)
                 isZipMagicBytes(header, read)
@@ -296,6 +297,8 @@ object RetroAchievementsManager : RetroAchievementsListener {
         "vb" -> 28
         "pokemini" -> 24
         "vectrex" -> 46
+        "dreamcast" -> 40
+        "saturn" -> 39
         else -> 0
     }
 

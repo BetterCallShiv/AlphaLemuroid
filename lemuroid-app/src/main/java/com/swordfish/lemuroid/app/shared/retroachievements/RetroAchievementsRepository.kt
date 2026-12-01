@@ -1,7 +1,14 @@
 package com.swordfish.lemuroid.app.shared.retroachievements
 
 import android.content.Context
+import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
+import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
+import com.swordfish.lemuroid.lib.storage.local.GameCacheUtils
+import com.swordfish.lemuroid.lib.storage.local.LocalStorageProvider
+import com.swordfish.lemuroid.lib.storage.local.StorageAccessFrameworkProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -19,6 +26,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 data class AchievementDetail(
@@ -533,10 +541,14 @@ class RetroAchievementsRepository(private val context: Context) {
             game.systemId.equals("mame2003plus", ignoreCase = true) ||
             game.systemId.equals("arcade", ignoreCase = true)
 
-        val possibleCacheFolders = listOf("storage-framework-games", "local-storage-games")
+        val possibleCacheFolders =
+            listOf(
+                StorageAccessFrameworkProvider.SAF_CACHE_SUBFOLDER,
+                LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER,
+            )
         for (folder in possibleCacheFolders) {
-            val cachedFile = com.swordfish.lemuroid.lib.storage.local.GameCacheUtils.getCacheFileForGame(folder, context, game)
-            if (cachedFile.exists() && cachedFile.length() > 0 &&
+            val cachedFile = GameCacheUtils.findCachedGameFile(folder, context, game)
+            if (cachedFile != null &&
                 (isArcade || !cachedFile.name.endsWith(".zip", ignoreCase = true))
             ) {
                 try {
@@ -579,7 +591,8 @@ class RetroAchievementsRepository(private val context: Context) {
                 game.fileUri.endsWith(".zip", ignoreCase = true) ||
                     game.fileName.endsWith(".zip", ignoreCase = true) ||
                     RetroAchievementsManager.hasZipMagicHeader(context, uri)
-            if (!isZipFile) {
+            val isZippedDisc = isZipFile && GameCacheUtils.isDiscDescriptorFile(game.fileName)
+            if (!isZipFile || isZippedDisc) {
                 val (fdOpened, fdHash) =
                     RetroAchievementsManager.generateHashFromUriWithStatus(
                         context = context,
@@ -591,15 +604,41 @@ class RetroAchievementsRepository(private val context: Context) {
                     Timber.d("RetroAchievements: Native hash generated via FD: $fdHash for console $consoleId")
                     return listOf(fdHash)
                 }
-                if (fdOpened) {
+                if (fdOpened && !isZippedDisc) {
                     return emptyList()
                 }
             }
         }
 
+        val localZipFile = ExternalStorageHelper.resolveUriToFile(uri)?.takeIf { it.isFile }
         val result = mutableListOf<String>()
         try {
-            context.contentResolver.openInputStream(uri)?.use { rawStream ->
+            if (!isArcade && localZipFile != null &&
+                GameCacheUtils.isDiscDescriptorFile(game.fileName) &&
+                localZipFile.name.endsWith(".zip", ignoreCase = true)
+            ) {
+                val discFile =
+                    GameCacheUtils.getOrExtractZippedGameFiles(
+                        LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER,
+                        context,
+                        game,
+                        zipSourceFile = localZipFile,
+                    ) {
+                        localZipFile.inputStream().toBufferedZipInputStream()
+                    }
+                if (discFile.exists() && discFile.length() > 0) {
+                    hashTempRomFile(consoleId, discFile, result)
+                }
+                if (result.isNotEmpty()) return result
+            }
+
+            if (!isArcade && localZipFile != null && localZipFile.name.endsWith(".zip", ignoreCase = true)) {
+                val hashedFromZipFile =
+                    hashSingleRomFromLocalZip(localZipFile, game, consoleId, result)
+                if (hashedFromZipFile) return result
+            }
+
+            context.openUriInputStream(uri)?.use { rawStream ->
                 val pushback = PushbackInputStream(rawStream, 4)
                 val header = ByteArray(4)
                 val headerLen = pushback.read(header)
@@ -639,6 +678,26 @@ class RetroAchievementsRepository(private val context: Context) {
                         Timber.w(t, "RetroAchievements: Failed to hash arcade zip")
                     } finally {
                         runCatching { tempDir.deleteRecursively() }
+                    }
+                } else if (isZip && GameCacheUtils.isDiscDescriptorFile(game.fileName)) {
+                    val isLocal = ExternalStorageHelper.resolveUriToFile(uri) != null
+                    val cacheFolder =
+                        if (isLocal) {
+                            LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER
+                        } else {
+                            StorageAccessFrameworkProvider.SAF_CACHE_SUBFOLDER
+                        }
+                    val discFile =
+                        GameCacheUtils.getOrExtractZippedGameFiles(
+                            cacheFolder,
+                            context,
+                            game,
+                            zipSourceFile = localZipFile,
+                        ) {
+                            pushback.toBufferedZipInputStream()
+                        }
+                    if (discFile.exists() && discFile.length() > 0) {
+                        hashTempRomFile(consoleId, discFile, result)
                     }
                 } else if (isZip) {
                     var exactTempFile: File? = null
@@ -712,6 +771,62 @@ class RetroAchievementsRepository(private val context: Context) {
         }
 
         return result.distinct()
+    }
+
+    private fun hashSingleRomFromLocalZip(
+        localZipFile: File,
+        game: Game,
+        consoleId: Int,
+        result: MutableList<String>,
+    ): Boolean {
+        val romExtensions =
+            setOf(
+                "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "smd",
+                "gen", "bin", "pce", "sgx", "ngp", "ngc", "ws", "wsc",
+                "z64", "n64", "nds", "32x", "sg", "vb", "vboy", "min", "vec",
+            )
+        var tempFile: File? = null
+        return runCatching {
+            ZipFile(localZipFile).use { zip ->
+                var selectedEntry: java.util.zip.ZipEntry? = null
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    val entryName = entry.name
+                    val isMacOsMeta =
+                        entry.isDirectory ||
+                            entryName.startsWith("__MACOSX/", ignoreCase = true) ||
+                            entryName.contains("/__MACOSX/", ignoreCase = true) ||
+                            entryName.substringAfterLast('/').startsWith("._")
+                    if (isMacOsMeta) continue
+
+                    val isExactMatch =
+                        entryName.equals(game.fileName, ignoreCase = true) ||
+                            entryName.substringAfterLast('/').equals(game.fileName, ignoreCase = true)
+                    if (isExactMatch) {
+                        selectedEntry = entry
+                        break
+                    }
+
+                    val ext = entryName.substringAfterLast('.', "").lowercase()
+                    if (selectedEntry == null && ext in romExtensions) {
+                        selectedEntry = entry
+                    }
+                }
+
+                val target = selectedEntry ?: return@use false
+                val ext = target.name.substringAfterLast('.', "").lowercase()
+                val suffix = if (ext.isNotEmpty()) ".$ext" else ".${game.systemId}"
+                tempFile = File.createTempFile("ra_rom_", suffix, context.cacheDir)
+                zip.getInputStream(target).writeToFile(tempFile!!)
+                if (tempFile!!.length() > 0) {
+                    hashTempRomFile(consoleId, tempFile!!, result)
+                }
+                result.isNotEmpty()
+            }
+        }.also {
+            runCatching { tempFile?.delete() }
+        }.getOrDefault(false)
     }
 
     private fun hashTempRomFile(

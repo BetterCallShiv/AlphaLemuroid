@@ -29,7 +29,9 @@ object GameScreenLayout {
             controllerId == TouchControllerID.N64 ||
             controllerId == TouchControllerID.PSP ||
             controllerId == TouchControllerID.DOS ||
-            controllerId == TouchControllerID.NINTENDO_3DS
+            controllerId == TouchControllerID.NINTENDO_3DS ||
+            controllerId == TouchControllerID.DREAMCAST ||
+            controllerId == TouchControllerID.SATURN_3D
     }
 
     fun estimatePadHeightDp(

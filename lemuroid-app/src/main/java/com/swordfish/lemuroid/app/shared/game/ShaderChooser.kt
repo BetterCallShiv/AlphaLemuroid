@@ -71,6 +71,8 @@ object ShaderChooser {
             SystemID.VB -> ShaderConfig.LCD
             SystemID.POKEMINI -> ShaderConfig.LCD
             SystemID.VECTREX -> ShaderConfig.CRT
+            SystemID.DREAMCAST -> ShaderConfig.CRT
+            SystemID.SATURN -> ShaderConfig.CRT
         }
     }
 
@@ -300,6 +302,8 @@ object ShaderChooser {
             SystemID.VB -> upscale16BitsMobile
             SystemID.POKEMINI -> upscale8BitsMobile
             SystemID.VECTREX -> upscale16Bits
+            SystemID.DREAMCAST -> modern
+            SystemID.SATURN -> upscale32Bits
         }
     }
 }

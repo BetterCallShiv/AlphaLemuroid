@@ -13,6 +13,7 @@ import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonL
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenu
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenuPlaceholder
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonR
+import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonScreenshot
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonStart
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
@@ -73,6 +74,7 @@ fun PadKitScope.N64Right(
         },
         secondaryDials = {
             SecondaryButtonR()
+            SecondaryButtonScreenshot(angleDegrees = 90f)
             SecondaryButtonStart(position = 2)
             LemuroidControlCross(
                 modifier =

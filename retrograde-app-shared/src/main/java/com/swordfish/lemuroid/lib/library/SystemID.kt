@@ -32,4 +32,6 @@ enum class SystemID(val dbname: String) {
     VB("vb"),
     POKEMINI("pokemini"),
     VECTREX("vectrex"),
+    DREAMCAST("dreamcast"),
+    SATURN("saturn"),
 }

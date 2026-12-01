@@ -15,8 +15,8 @@ import java.io.File
 import java.io.InputStream
 
 class BiosManager(private val directoriesManager: DirectoriesManager) {
-    private val crcLookup = SUPPORTED_BIOS.associateByNotNull { it.externalCRC32 }
-    private val nameLookup = SUPPORTED_BIOS.associateByNotNull { it.externalName }
+    private val crcLookup = SUPPORTED_BIOS.associateByNotNull { it.externalCRC32?.uppercase() }
+    private val nameLookup = SUPPORTED_BIOS.associateByNotNull { it.externalName?.lowercase() }
 
     fun getMissingBiosFiles(
         coreConfig: SystemCoreConfig,
@@ -40,8 +40,17 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
         Timber.d("Required regional files for game: $requiredRegionalFiles")
 
-        return (coreConfig.requiredBIOSFiles + requiredRegionalFiles)
-            .filter { !File(directoriesManager.getSystemDirectory(), it).exists() }
+        val systemDir = directoriesManager.getSystemDirectory()
+        val missingDirectFiles =
+            (coreConfig.requiredBIOSFiles + requiredRegionalFiles)
+                .filter { !File(systemDir, it).exists() }
+
+        val missingAlternativeGroups =
+            coreConfig.alternativeBIOSFiles
+                .filter { group -> group.none { File(systemDir, it).exists() } }
+                .map { it.joinToString(" / ") }
+
+        return missingDirectFiles + missingAlternativeGroups
     }
 
     fun deleteBiosBefore(timestampMs: Long) {
@@ -84,17 +93,18 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             Timber.d("Bios file already present. Updated last modification date.")
         } else {
             Timber.d("Bios file not available. Copying new file.")
+            biosFile.parentFile?.mkdirs()
             inputStream.writeToFile(biosFile)
         }
         return true
     }
 
     private fun findByCRC(storageFile: StorageFile): Bios? {
-        return crcLookup[storageFile.crc]
+        return crcLookup[storageFile.crc?.uppercase()]
     }
 
     private fun findByName(storageFile: StorageFile): Bios? {
-        return nameLookup[storageFile.name]
+        return nameLookup[storageFile.name.lowercase()]
     }
 
     private fun normalizeTimestamp(timestamp: Long) = (timestamp / 1000) * 1000
@@ -181,6 +191,46 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     SystemID.NDS,
                     "945F9DC9",
                     "nds_firmware.bin",
+                ),
+                Bios(
+                    "sega_101.bin",
+                    "85EC9CA47D8F6807718151CBCCA8B964",
+                    "Sega Saturn BIOS (Japan)",
+                    SystemID.SATURN,
+                    "224B752C",
+                    "sega_101.bin",
+                ),
+                Bios(
+                    "mpr-17933.bin",
+                    "3240872C70984B6CBFDA1586CAB68DBE",
+                    "Sega Saturn BIOS (USA/Europe)",
+                    SystemID.SATURN,
+                    "4AFCF0FA",
+                    "mpr-17933.bin",
+                ),
+                Bios(
+                    "saturn_bios.bin",
+                    "",
+                    "Sega Saturn BIOS",
+                    SystemID.SATURN,
+                    null,
+                    "saturn_bios.bin",
+                ),
+                Bios(
+                    "dc/dc_boot.bin",
+                    "E10C53C2F8B90BAB96EAD2D368858623",
+                    "Dreamcast BIOS",
+                    SystemID.DREAMCAST,
+                    "89F2B1A1",
+                    "dc_boot.bin",
+                ),
+                Bios(
+                    "dc/dc_flash.bin",
+                    "0A93F7940C455905BEA6E392DFDE92A4",
+                    "Dreamcast Flash",
+                    SystemID.DREAMCAST,
+                    "C611B498",
+                    "dc_flash.bin",
                 ),
             )
     }

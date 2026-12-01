@@ -9,6 +9,7 @@ import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
+import com.swordfish.touchinput.radial.layouts.shared.RadialCenterScreenshotButton
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryAnalogLeft
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryAnalogRight
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonFastForwardRight
@@ -90,5 +91,16 @@ fun PadKitScope.DOSRight(
             SecondaryButtonMenu(settings)
             SecondaryButtonFastForwardRight(settings)
         },
+    )
+}
+
+@Composable
+fun PadKitScope.DOSCenter(
+    modifier: Modifier = Modifier,
+    settings: TouchControllerSettingsManager.Settings,
+) {
+    RadialCenterScreenshotButton(
+        modifier = modifier,
+        settings = settings,
     )
 }

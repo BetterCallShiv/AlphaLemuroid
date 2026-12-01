@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.lib.cheats.CheatFormatter
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.cheats.CheatValidator
@@ -12,11 +14,12 @@ import com.swordfish.lemuroid.lib.library.db.dao.CheatDao
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import timber.log.Timber
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.MessageDigest
-import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
 
 data class DiscoveredCht(
     val id: String,
@@ -49,19 +52,18 @@ object ChtDiscoveryManager {
     fun discoverChtFiles(context: Context, game: Game): List<DiscoveredCht> {
         val results = mutableListOf<DiscoveredCht>()
         val fileUri = Uri.parse(game.fileUri)
-        val isZipped = runCatching {
-            DocumentFile.fromSingleUri(context, fileUri)?.name?.endsWith(".zip", ignoreCase = true) == true ||
-                game.fileName.endsWith(".zip", ignoreCase = true)
-        }.getOrDefault(false)
+        val isZipped = ExternalStorageHelper.isZippedGameSource(context, fileUri, game.fileName)
+        val localFile = ExternalStorageHelper.resolveUriToFile(fileUri)
 
         if (isZipped) {
             runCatching {
-                context.contentResolver.openInputStream(fileUri)?.use { input ->
-                    ZipInputStream(input).use { zip ->
-                        var entry = zip.nextEntry
-                        while (entry != null) {
+                if (localFile != null && localFile.isFile) {
+                    ZipFile(localFile).use { zip ->
+                        val entries = zip.entries()
+                        while (entries.hasMoreElements()) {
+                            val entry = entries.nextElement()
                             if (!entry.isDirectory && entry.name.endsWith(".cht", ignoreCase = true)) {
-                                val bytes = zip.readBytes()
+                                val bytes = zip.getInputStream(entry).use { it.readBytes() }
                                 val simpleName = File(entry.name).name
                                 results.add(
                                     DiscoveredCht(
@@ -72,7 +74,27 @@ object ChtDiscoveryManager {
                                     ),
                                 )
                             }
-                            entry = zip.nextEntry
+                        }
+                    }
+                } else {
+                    context.openUriInputStream(fileUri)?.use { input ->
+                        input.toBufferedZipInputStream().use { zip ->
+                            var entry = zip.nextEntry
+                            while (entry != null) {
+                                if (!entry.isDirectory && entry.name.endsWith(".cht", ignoreCase = true)) {
+                                    val bytes = zip.readBytes()
+                                    val simpleName = File(entry.name).name
+                                    results.add(
+                                        DiscoveredCht(
+                                            id = "zip:${entry.name}",
+                                            name = simpleName,
+                                            source = ChtSource.IN_ZIP,
+                                            content = bytes,
+                                        ),
+                                    )
+                                }
+                                entry = zip.nextEntry
+                            }
                         }
                     }
                 }
@@ -81,46 +103,50 @@ object ChtDiscoveryManager {
             }
         }
 
-        runCatching {
-            val romDoc = DocumentFile.fromSingleUri(context, fileUri)
-            val romBaseName = (romDoc?.name ?: game.fileName).substringBeforeLast('.')
+        if (localFile == null) {
+            runCatching {
+                val romDoc = DocumentFile.fromSingleUri(context, fileUri)
+                val romBaseName = (romDoc?.name ?: game.fileName).substringBeforeLast('.')
 
-            val docId = runCatching { DocumentsContract.getDocumentId(fileUri) }.getOrNull()
-            if (docId != null && (docId.contains('/') || docId.contains(':'))) {
-                val parentDocId = if (docId.contains('/')) {
-                    docId.substringBeforeLast('/')
-                } else {
-                    docId.substringBeforeLast(':') + ":"
-                }
+                val docId = runCatching { DocumentsContract.getDocumentId(fileUri) }.getOrNull()
+                if (docId != null && (docId.contains('/') || docId.contains(':'))) {
+                    val parentDocId =
+                        if (docId.contains('/')) {
+                            docId.substringBeforeLast('/')
+                        } else {
+                            docId.substringBeforeLast(':') + ":"
+                        }
 
-                val externalFolders = getExternalFolders(context)
-                for (folder in externalFolders) {
-                    val rootUri = Uri.parse(folder)
-                    runCatching {
-                        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, parentDocId)
-                        val projection = arrayOf(
-                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                            DocumentsContract.Document.COLUMN_SIZE,
-                        )
-                        context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-                            while (cursor.moveToNext()) {
-                                val childDocId = cursor.getString(0)
-                                val childName = cursor.getString(1)
-                                if (childName != null && childName.endsWith(".cht", ignoreCase = true)) {
-                                    val childBase = childName.substringBeforeLast('.')
-                                    if (matchesRomBaseName(childBase, romBaseName)) {
-                                        val childUri = DocumentsContract.buildDocumentUriUsingTree(rootUri, childDocId)
-                                        val bytes = context.contentResolver.openInputStream(childUri)?.use { it.readBytes() }
-                                        if (bytes != null && bytes.isNotEmpty()) {
-                                            results.add(
-                                                DiscoveredCht(
-                                                    id = "file:$childDocId",
-                                                    name = childName,
-                                                    source = ChtSource.EXTERNAL_FILE,
-                                                    content = bytes,
-                                                ),
-                                            )
+                    val externalFolders = ExternalStorageHelper.getConfiguredExternalFolders(context)
+                    for (folder in externalFolders) {
+                        val rootUri = Uri.parse(folder)
+                        runCatching {
+                            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, parentDocId)
+                            val projection =
+                                arrayOf(
+                                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                    DocumentsContract.Document.COLUMN_SIZE,
+                                )
+                            context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                                while (cursor.moveToNext()) {
+                                    val childDocId = cursor.getString(0)
+                                    val childName = cursor.getString(1)
+                                    if (childName != null && childName.endsWith(".cht", ignoreCase = true)) {
+                                        val childBase = childName.substringBeforeLast('.')
+                                        if (matchesRomBaseName(childBase, romBaseName)) {
+                                            val childUri = DocumentsContract.buildDocumentUriUsingTree(rootUri, childDocId)
+                                            val bytes = context.contentResolver.openInputStream(childUri)?.use { it.readBytes() }
+                                            if (bytes != null && bytes.isNotEmpty()) {
+                                                results.add(
+                                                    DiscoveredCht(
+                                                        id = "file:$childDocId",
+                                                        name = childName,
+                                                        source = ChtSource.EXTERNAL_FILE,
+                                                        content = bytes,
+                                                    ),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -128,16 +154,15 @@ object ChtDiscoveryManager {
                         }
                     }
                 }
+            }.onFailure {
+                Timber.e(it, "Failed to scan external .cht files for game ${game.id}")
             }
-        }.onFailure {
-            Timber.e(it, "Failed to scan external .cht files for game ${game.id}")
         }
 
-        if (fileUri.scheme == "file" || (fileUri.path?.startsWith("/") == true && fileUri.scheme != "content")) {
+        if (localFile != null) {
             runCatching {
-                val file = File(fileUri.path ?: "")
-                val romBaseName = file.nameWithoutExtension
-                val parent = file.parentFile
+                val romBaseName = localFile.nameWithoutExtension
+                val parent = localFile.parentFile
                 if (parent != null && parent.isDirectory) {
                     parent.listFiles()?.filter { it.isFile && it.name.endsWith(".cht", ignoreCase = true) }?.forEach { child ->
                         val childBase = child.nameWithoutExtension
@@ -255,18 +280,7 @@ object ChtDiscoveryManager {
     private fun matchesRomBaseName(childBase: String, romBaseName: String): Boolean {
         return childBase.equals(romBaseName, ignoreCase = true) ||
             (childBase.startsWith(romBaseName, ignoreCase = true) &&
+                childBase.length > romBaseName.length &&
                 !childBase[romBaseName.length].isLetterOrDigit())
-    }
-
-    private fun getExternalFolders(context: Context): List<String> {
-        val prefString = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_external_folders)
-        val preferenceManager = SharedPreferencesHelper.getLegacySharedPreferences(context)
-        val folders = preferenceManager.getStringSet(prefString, null)?.toList().orEmpty()
-        if (folders.isNotEmpty()) {
-            return folders
-        }
-        val singleKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder)
-        val legacyFolder = preferenceManager.getString(singleKey, null)
-        return if (!legacyFolder.isNullOrBlank()) listOf(legacyFolder) else emptyList()
     }
 }

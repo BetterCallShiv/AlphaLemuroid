@@ -10,10 +10,13 @@ import com.swordfish.touchinput.radial.layouts.Atari2600Left
 import com.swordfish.touchinput.radial.layouts.Atari2600Right
 import com.swordfish.touchinput.radial.layouts.Atari7800Left
 import com.swordfish.touchinput.radial.layouts.Atari7800Right
+import com.swordfish.touchinput.radial.layouts.DOSCenter
 import com.swordfish.touchinput.radial.layouts.DOSLeft
 import com.swordfish.touchinput.radial.layouts.DOSRight
 import com.swordfish.touchinput.radial.layouts.DesmumeLeft
 import com.swordfish.touchinput.radial.layouts.DesmumeRight
+import com.swordfish.touchinput.radial.layouts.DreamcastLeft
+import com.swordfish.touchinput.radial.layouts.DreamcastRight
 import com.swordfish.touchinput.radial.layouts.GBALeft
 import com.swordfish.touchinput.radial.layouts.GBARight
 import com.swordfish.touchinput.radial.layouts.GBLeft
@@ -41,6 +44,7 @@ import com.swordfish.touchinput.radial.layouts.PCELeft
 import com.swordfish.touchinput.radial.layouts.PCERight
 import com.swordfish.touchinput.radial.layouts.PSPLeft
 import com.swordfish.touchinput.radial.layouts.PSPRight
+import com.swordfish.touchinput.radial.layouts.PSXDualShockCenter
 import com.swordfish.touchinput.radial.layouts.PSXDualShockLeft
 import com.swordfish.touchinput.radial.layouts.PSXDualShockRight
 import com.swordfish.touchinput.radial.layouts.PSXLeft
@@ -52,6 +56,10 @@ import com.swordfish.touchinput.radial.layouts.SMSLeft
 import com.swordfish.touchinput.radial.layouts.SMSRight
 import com.swordfish.touchinput.radial.layouts.SNESLeft
 import com.swordfish.touchinput.radial.layouts.SNESRight
+import com.swordfish.touchinput.radial.layouts.Saturn3DLeft
+import com.swordfish.touchinput.radial.layouts.SaturnLeft
+import com.swordfish.touchinput.radial.layouts.SaturnRight
+import com.swordfish.touchinput.radial.layouts.VBCenter
 import com.swordfish.touchinput.radial.layouts.VBLeft
 import com.swordfish.touchinput.radial.layouts.VBRight
 import com.swordfish.touchinput.radial.layouts.VectrexLeft
@@ -91,6 +99,9 @@ enum class TouchControllerID {
     VB,
     POKEMINI,
     VECTREX,
+    DREAMCAST,
+    SATURN,
+    SATURN_3D,
     ;
 
     class Config(
@@ -145,6 +156,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> PSXDualShockLeft(modifier, settings) },
                         { modifier, settings -> PSXDualShockRight(modifier, settings) },
+                        { modifier, settings -> PSXDualShockCenter(modifier, settings) },
                     )
 
                 N64 ->
@@ -242,6 +254,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> DOSLeft(modifier, settings) },
                         { modifier, settings -> DOSRight(modifier, settings) },
+                        { modifier, settings -> DOSCenter(modifier, settings) },
                     )
 
                 WS_LANDSCAPE ->
@@ -266,6 +279,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> VBLeft(modifier, settings) },
                         { modifier, settings -> VBRight(modifier, settings) },
+                        { modifier, settings -> VBCenter(modifier, settings) },
                     )
 
                 POKEMINI ->
@@ -279,6 +293,24 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> VectrexLeft(modifier, settings) },
                         { modifier, settings -> VectrexRight(modifier, settings) },
+                    )
+
+                DREAMCAST ->
+                    Config(
+                        { modifier, settings -> DreamcastLeft(modifier, settings) },
+                        { modifier, settings -> DreamcastRight(modifier, settings) },
+                    )
+
+                SATURN ->
+                    Config(
+                        { modifier, settings -> SaturnLeft(modifier, settings) },
+                        { modifier, settings -> SaturnRight(modifier, settings) },
+                    )
+
+                SATURN_3D ->
+                    Config(
+                        { modifier, settings -> Saturn3DLeft(modifier, settings) },
+                        { modifier, settings -> SaturnRight(modifier, settings) },
                     )
             }
         }

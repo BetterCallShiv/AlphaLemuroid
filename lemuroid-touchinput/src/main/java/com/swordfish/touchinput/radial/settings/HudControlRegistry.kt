@@ -27,7 +27,9 @@ import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidCentralButton
 import com.swordfish.touchinput.radial.ui.LemuroidCrossForegroundAlternate
 import com.swordfish.touchinput.radial.utils.buildCentral6ButtonsAnchors
+import com.swordfish.touchinput.radial.utils.buildSaturn6ButtonsAnchors
 import gg.padkit.PadKitScope
+import gg.padkit.anchors.Anchor
 import gg.padkit.ids.Id
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
@@ -65,6 +67,7 @@ object HudControlIds {
     const val BTN_SELECT = "btn_select"
     const val BTN_MENU = "btn_menu"
     const val BTN_FAST_FORWARD = "btn_fast_forward"
+    const val BTN_SCREENSHOT = "btn_screenshot"
     const val BTN_MIC = "btn_mic"
     const val BTN_CLOSE_SCREEN = "btn_close_screen"
     const val BTN_KEYBOARD = "btn_keyboard"
@@ -124,6 +127,30 @@ fun Modifier.trackHudBounds(controlId: String): Modifier {
 }
 
 fun getHudControlSpecs(
+    controllerId: TouchControllerID,
+    settings: TouchControllerSettingsManager.Settings,
+): List<HudControlSpec> {
+    val screenshotSpec =
+        when (controllerId) {
+            TouchControllerID.DESMUME,
+            TouchControllerID.MELONDS,
+            TouchControllerID.N64,
+            TouchControllerID.PSP,
+            TouchControllerID.NINTENDO_3DS,
+            -> screenshotButtonSpec(defaultX = 0.78f, defaultY = 0.56f)
+
+            TouchControllerID.PSX_DUALSHOCK,
+            TouchControllerID.DOS,
+            TouchControllerID.POKEMINI,
+            TouchControllerID.VB,
+            -> screenshotButtonSpec(defaultX = 0.50f, defaultY = 0.72f)
+
+            else -> screenshotButtonSpec(defaultX = 0.74f, defaultY = 0.86f)
+        }
+    return getBaseHudControlSpecs(controllerId, settings) + screenshotSpec
+}
+
+private fun getBaseHudControlSpecs(
     controllerId: TouchControllerID,
     settings: TouchControllerSettingsManager.Settings,
 ): List<HudControlSpec> {
@@ -653,6 +680,75 @@ fun getHudControlSpecs(
                     fastForwardButtonSpec(),
                     menuButtonSpec(),
                 )
+
+        TouchControllerID.DREAMCAST ->
+            primaryDpad +
+                faceSpecs(
+                    ungrouped = settings.ungroupFaceButtons,
+                    items =
+                        listOf(
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "B", buttonText = "B"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "A", buttonText = "A"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_Y, "X", buttonText = "X"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_X, "Y", buttonText = "Y"),
+                        ),
+                ) +
+                listOf(
+                    leftAnalogSpec(),
+                    textButtonSpec(HudControlIds.BTN_L2, "L", KeyEvent.KEYCODE_BUTTON_L2, "L", 0.11f, 0.54f),
+                    textButtonSpec(HudControlIds.BTN_R2, "R", KeyEvent.KEYCODE_BUTTON_R2, "R", 0.89f, 0.54f),
+                    startButtonSpec(),
+                    fastForwardButtonSpec(),
+                    menuButtonSpec(),
+                )
+
+        TouchControllerID.SATURN,
+        TouchControllerID.SATURN_3D,
+        -> {
+            val analogList =
+                if (controllerId == TouchControllerID.SATURN_3D) {
+                    listOf(leftAnalogSpec(defaultXFraction = 0.25f, defaultYFraction = 0.60f))
+                } else {
+                    emptyList()
+                }
+            val saturnDpad =
+                dpadSpecs(
+                    motionSource =
+                        if (controllerId == TouchControllerID.SATURN) {
+                            ComposeTouchLayouts.MOTION_SOURCE_DPAD_AND_LEFT_STICK
+                        } else {
+                            ComposeTouchLayouts.MOTION_SOURCE_DPAD
+                        },
+                    defaultX = 0.25f,
+                    defaultY = 0.77f,
+                    ungrouped = settings.ungroupDpad,
+                )
+            saturnDpad +
+                central6FaceSpecs(
+                    label = "X / Y / Z / A / B / C",
+                    rotation = settings.rotation,
+                    ungrouped = settings.ungroupFaceButtons,
+                    defaultX = 0.68f,
+                    defaultY = 0.69f,
+                    items =
+                        listOf(
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_Y, "X", buttonText = "X"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_X, "Y", buttonText = "Y"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_R1, "Z", buttonText = "Z"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "A", buttonText = "A"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "B", buttonText = "B"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_L1, "C", buttonText = "C"),
+                        ),
+                ) +
+                analogList +
+                listOf(
+                    textButtonSpec(HudControlIds.BTN_L2, "L", KeyEvent.KEYCODE_BUTTON_L2, "L", 0.09f, 0.475f),
+                    fastForwardButtonSpec(defaultX = 0.295f, defaultY = 0.475f),
+                    startButtonSpec(defaultX = 0.50f, defaultY = 0.475f),
+                    menuButtonSpec(defaultX = 0.705f, defaultY = 0.475f),
+                    textButtonSpec(HudControlIds.BTN_R2, "R", KeyEvent.KEYCODE_BUTTON_R2, "R", 0.91f, 0.475f),
+                )
+        }
     }
 }
 
@@ -893,10 +989,23 @@ private fun psxFaceSpecs(ungrouped: Boolean) =
             ),
     )
 
+private fun resolveCentral6Anchors(
+    rotation: Float,
+    keyCodes: List<Int>,
+): List<Anchor<Id.Key>> {
+    return if (keyCodes.size == 6) {
+        buildSaturn6ButtonsAnchors(rotation, keyCodes)
+    } else {
+        buildCentral6ButtonsAnchors(rotation, keyCodes[0], keyCodes[1], keyCodes[2], keyCodes[3])
+    }
+}
+
 private fun central6FaceSpecs(
     label: String,
     rotation: Float,
     ungrouped: Boolean,
+    defaultX: Float = 0.82f,
+    defaultY: Float = 0.72f,
     items: List<FaceButtonItem>,
 ): List<HudControlSpec> {
     if (!ungrouped) {
@@ -913,18 +1022,12 @@ private fun central6FaceSpecs(
                 id = HudControlIds.RIGHT_FACE,
                 label = label,
                 baseSizeDp = 160f,
-                defaultXFraction = 0.82f,
-                defaultYFraction = 0.72f,
+                defaultXFraction = defaultX,
+                defaultYFraction = defaultY,
             ) {
                 val anchors =
-                    remember(rotation) {
-                        buildCentral6ButtonsAnchors(
-                            rotation,
-                            items[0].keyCode,
-                            items[1].keyCode,
-                            items[2].keyCode,
-                            items[3].keyCode,
-                        )
+                    remember(rotation, items) {
+                        resolveCentral6Anchors(rotation, items.map { it.keyCode }).toPersistentList()
                     }
                 LemuroidControlFaceButtons(
                     modifier = Modifier.fillMaxSize(),
@@ -938,22 +1041,17 @@ private fun central6FaceSpecs(
         )
     }
 
-    val anchors =
-        buildCentral6ButtonsAnchors(
-            rotation,
-            items[0].keyCode,
-            items[1].keyCode,
-            items[2].keyCode,
-            items[3].keyCode,
-        )
+    val anchors = resolveCentral6Anchors(rotation, items.map { it.keyCode })
+    val scaleX = if (items.size == 6) 0.145f else 0.085f
+    val scaleY = if (items.size == 6) 0.110f else 0.115f
     return items.mapIndexed { index, item ->
         val pos = anchors[index].position
         HudControlSpec(
             id = HudControlIds.faceButtonId(index),
             label = item.editorLabel,
             baseSizeDp = SPLIT_CENTRAL6_BUTTON_DP,
-            defaultXFraction = (0.82f + pos.x * 0.085f).coerceIn(0.04f, 0.96f),
-            defaultYFraction = (0.72f + pos.y * 0.115f).coerceIn(0.04f, 0.96f),
+            defaultXFraction = (defaultX + pos.x * scaleX).coerceIn(0.04f, 0.96f),
+            defaultYFraction = (defaultY + pos.y * scaleY).coerceIn(0.04f, 0.96f),
         ) {
             LemuroidControlButton(
                 modifier = Modifier.fillMaxSize(),
@@ -1003,7 +1101,18 @@ internal fun getGroupChildUnitOffsets(
             )
 
         HudControlGroupKind.FACE_BUTTONS -> {
-            if (controllerId == TouchControllerID.GENESIS_6 || controllerId == TouchControllerID.ARCADE_6) {
+            if (
+                controllerId == TouchControllerID.SATURN ||
+                controllerId == TouchControllerID.SATURN_3D
+            ) {
+                val anchors = buildSaturn6ButtonsAnchors(rotation, listOf(0, 1, 2, 3, 4, 5))
+                anchors.mapIndexed { index, anchor ->
+                    HudControlIds.faceButtonId(index) to (anchor.position.x to anchor.position.y)
+                }
+            } else if (
+                controllerId == TouchControllerID.GENESIS_6 ||
+                controllerId == TouchControllerID.ARCADE_6
+            ) {
                 val anchors = buildCentral6ButtonsAnchors(rotation, 0, 1, 2, 3)
                 anchors.mapIndexed { index, anchor ->
                     HudControlIds.faceButtonId(index) to (anchor.position.x to anchor.position.y)
@@ -1135,9 +1244,15 @@ private fun selectButtonSpec() = iconButtonSpec(HudControlIds.BTN_SELECT, "Selec
 
 private fun coinButtonSpec() = iconButtonSpec(HudControlIds.BTN_SELECT, "Coin", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_coin, 0.14f, 0.54f)
 
-private fun startButtonSpec() = iconButtonSpec(HudControlIds.BTN_START, "Start", KeyEvent.KEYCODE_BUTTON_START, R.drawable.button_start, 0.66f, 0.86f)
+private fun startButtonSpec(
+    defaultX: Float = 0.66f,
+    defaultY: Float = 0.86f,
+) = iconButtonSpec(HudControlIds.BTN_START, "Start", KeyEvent.KEYCODE_BUTTON_START, R.drawable.button_start, defaultX, defaultY)
 
-private fun menuButtonSpec() = iconButtonSpec(HudControlIds.BTN_MENU, "Menu", KeyEvent.KEYCODE_BUTTON_MODE, R.drawable.button_menu, 0.88f, 0.86f, canHide = false)
+private fun menuButtonSpec(
+    defaultX: Float = 0.88f,
+    defaultY: Float = 0.86f,
+) = iconButtonSpec(HudControlIds.BTN_MENU, "Menu", KeyEvent.KEYCODE_BUTTON_MODE, R.drawable.button_menu, defaultX, defaultY, canHide = false)
 
 private fun fastForwardButtonSpec(
     defaultX: Float = 0.12f,
@@ -1154,5 +1269,22 @@ private fun fastForwardButtonSpec(
         id = Id.Key(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD),
         icon = R.drawable.button_fast_forward,
         active = LocalFastForwardEnabled.current,
+    )
+}
+
+private fun screenshotButtonSpec(
+    defaultX: Float = 0.74f,
+    defaultY: Float = 0.86f,
+) = HudControlSpec(
+    id = HudControlIds.BTN_SCREENSHOT,
+    label = "Screenshot",
+    baseSizeDp = 56f,
+    defaultXFraction = defaultX,
+    defaultYFraction = defaultY,
+) {
+    LemuroidControlButton(
+        modifier = Modifier.fillMaxSize(),
+        id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+        icon = R.drawable.button_screenshot,
     )
 }

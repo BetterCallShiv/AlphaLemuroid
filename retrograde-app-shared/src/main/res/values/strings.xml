@@ -13,6 +13,7 @@
     <string name="controller_standard">Standard</string>
     <string name="controller_landscape">Landscape</string>
     <string name="controller_portrait">Portrait</string>
+    <string name="controller_saturn_3d">3D Control Pad</string>
 
     <string name="controller_dos_auto">Auto</string>
     <string name="controller_dos_mouse_left">Mouse with Left Stick</string>
@@ -83,6 +84,17 @@
     <string name="setting_vecx_res_multi">Internal resolution</string>
     <string name="setting_vecx_res_hw">Hardware resolution</string>
     <string name="setting_vecx_bloom_width">Bloom width</string>
+    <string name="setting_flycast_internal_resolution">Internal resolution (restart)</string>
+    <string name="setting_flycast_widescreen_hack">Widescreen hack</string>
+    <string name="setting_flycast_alpha_sorting">Alpha sorting</string>
+    <string name="setting_flycast_cable_type">Cable type (restart)</string>
+    <string name="setting_flycast_threaded_rendering">Threaded rendering</string>
+    <string name="setting_flycast_auto_skip_frame">Frameskip</string>
+    <string name="setting_yabasanshiro_resolution_mode">Internal resolution (restart)</string>
+    <string name="setting_yabasanshiro_frameskip">Auto-frameskip</string>
+    <string name="setting_yabasanshiro_polygon_mode">Polygon mode (restart)</string>
+    <string name="setting_yabasanshiro_addon_cart">RAM cartridge (restart)</string>
+    <string name="setting_yabasanshiro_force_hle_bios">Force HLE BIOS (restart)</string>
 
     <!-- Core settings values. Duplicated here to ease the translation process. -->
     <string name="value_gambatte_mix_frames_disabled">Disabled</string>
