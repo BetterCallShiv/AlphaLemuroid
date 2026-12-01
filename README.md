@@ -193,6 +193,8 @@
 
 If you organize ROMs by folder, name each folder using the Folder column below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
 
+> **Tip:** For faster loading of big size ROMS like Dreamcast, Saturn, PSX, PSP and Sega CD games, keep ROMs in uncompressed formats (.chd, .iso, .pbp, .cue/.bin, .gdi) rather than .zip or .7z archives to skip extraction and also save cache space.
+
 | System | Folder | Extensions | Core |
 |---|---|---|---|
 | **Nintendo Entertainment System (NES)** | `nes` | `.nes`, `.zip`, `.7z` | [fceumm](https://docs.libretro.com/library/fceumm/) |
