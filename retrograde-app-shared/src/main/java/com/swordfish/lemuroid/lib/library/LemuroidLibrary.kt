@@ -61,6 +61,13 @@ class LemuroidLibrary(
         LibraryGameArchiveManager(appContext, retrogradedb, customCoverManager)
     }
 
+    fun remapArchivedMediaUris(
+        oldMediaDir: java.io.File,
+        newMediaDir: java.io.File,
+    ) {
+        archiveManager.remapArchivedMediaUris(oldMediaDir, newMediaDir)
+    }
+
     suspend fun indexLibrary() {
         val startedAtMs = System.currentTimeMillis()
         val newlyInsertedGameIds = Collections.synchronizedSet(mutableSetOf<Int>())
@@ -145,12 +152,20 @@ class LemuroidLibrary(
     ) = flow<Unit> {
         val entries = batch.map { fetchEntriesFromDatabase(it) }
 
-        val existingEntries =
+        val (existingBiosEntries, existingGameEntries) =
             entries
                 .filterIsInstance<ScanEntry.GameFile>()
                 .filterNot { DocumentFileParser.isArcadeBiosArchive(it.file.primaryFile) }
+                .partition { entry ->
+                    entry.file.dataFiles.isEmpty() &&
+                        (
+                            biosManager.isKnownBiosFileName(entry.file.primaryFile.name) ||
+                                biosManager.isKnownBiosFileName(entry.game.fileName)
+                        )
+                }
+
         handleExistingEntries(
-            existingEntries,
+            existingGameEntries,
             provider,
             gameMetadata,
             startedAtMs,
@@ -170,6 +185,14 @@ class LemuroidLibrary(
             systemSizes,
             knownNoCoverSignatures,
         )
+
+        if (existingBiosEntries.isNotEmpty()) {
+            handleUnknownFiles(
+                provider,
+                existingBiosEntries.flatMap { it.file.allFiles() },
+                startedAtMs,
+            )
+        }
     }
 
     private fun fetchEntriesFromDatabase(storageFile: GroupedStorageFiles): ScanEntry {
@@ -228,6 +251,12 @@ class LemuroidLibrary(
         val updatedGames =
             entries.map { entry ->
                 val existingGame = entry.game
+                val normalizedSystemId =
+                    if (existingGame.systemId == "colecovision") {
+                        SystemID.COLECOVISION.dbname
+                    } else {
+                        existingGame.systemId
+                    }
                 if (existingGame.coverFrontUrl == null && existingGame.customCoverUri == null) {
                     val signature = noCoverSignature(entry.file, existingGame.fileUri)
                     val shouldRefresh =
@@ -244,15 +273,22 @@ class LemuroidLibrary(
                             }
                         }
                         existingGame.copy(
+                            systemId = normalizedSystemId,
                             coverFrontUrl = refreshed?.thumbnail ?: existingGame.coverFrontUrl,
                             developer = existingGame.developer ?: refreshed?.developer,
                             lastIndexedAt = startedAtMs,
                         )
                     } else {
-                        existingGame.copy(lastIndexedAt = startedAtMs)
+                        existingGame.copy(
+                            systemId = normalizedSystemId,
+                            lastIndexedAt = startedAtMs,
+                        )
                     }
                 } else {
-                    existingGame.copy(lastIndexedAt = startedAtMs)
+                    existingGame.copy(
+                        systemId = normalizedSystemId,
+                        lastIndexedAt = startedAtMs,
+                    )
                 }
             }
 
@@ -413,12 +449,14 @@ class LemuroidLibrary(
         startedAtMs: Long,
     ) {
         files.forEach { baseStorageFile ->
-            val storageFile = safeStorageFile(provider, baseStorageFile)
-            val inputStream = storageFile?.uri?.let { provider.getInputStream(it) }
-
-            if (storageFile != null && inputStream != null) {
-                biosManager.tryAddBiosAfter(storageFile, inputStream, startedAtMs)
-            }
+            val storageFile = safeStorageFile(provider, baseStorageFile) ?: return@forEach
+            biosManager.tryAddBiosFromBaseFile(
+                context = appContext,
+                baseStorageFile = baseStorageFile,
+                storageFile = storageFile,
+                openRawStream = { provider.getInputStream(storageFile.uri) },
+                timestampMs = startedAtMs,
+            )
         }
     }
 
@@ -428,16 +466,21 @@ class LemuroidLibrary(
         metadataProvider: GameMetadataProvider,
         startedAtMs: Long,
     ): ScanEntry {
+        var matchedBios = false
         val game =
             sortedFilesForScanning(groupedStorageFile).asFlow()
                 .mapNotNull { safeStorageFile(provider, it) }
                 .mapNotNull { storageFile ->
+                    if (groupedStorageFile.dataFiles.isEmpty() && biosManager.isBiosFile(storageFile)) {
+                        matchedBios = true
+                        return@mapNotNull null
+                    }
                     val metadata = metadataProvider.retrieveMetadata(storageFile)
                     convertGameMetadataToGame(groupedStorageFile, storageFile, metadata, startedAtMs)
                 }
                 .firstOrNull()
 
-        return buildScanEntry(groupedStorageFile, game)
+        return buildScanEntry(groupedStorageFile, if (matchedBios) null else game)
     }
 
     private fun safeStorageFile(

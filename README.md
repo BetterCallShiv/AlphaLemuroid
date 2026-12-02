@@ -5,7 +5,7 @@
 [![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/AlphaLemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/AlphaLemuroid/commits)
 [![Stars](https://img.shields.io/github/stars/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/AlphaLemuroid/stargazers)
 
-**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Advanced Controls Editor, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Advanced Controls Editor, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
 [![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
 
@@ -96,7 +96,7 @@
   * Scrape individual systems or entire libraries in the background via WorkManager.
 
 * **Offline Media Storage Manager:**
-  * Local Recalbox-style directory structure (`<externalFilesDir>/media/<system>/<type>/`).
+  * Local Recalbox-style directory structure (`media/<system>/<type>/` inside your active Data Folder).
   * Interactive Media storage settings screen with collapsible per-system dropdowns to view and delete specific media categories individually.
 
 ---
@@ -194,6 +194,21 @@
 
 ---
 
+### 💾 9. Custom Data Folder
+
+* **User-Selectable Data Folder (`Settings → Data Folder`):**
+  * Choose any accessible folder on shared internal storage or an SD card to store emulator data.
+  * Makes it easy to load HD/custom texture packs, edit emulator config files, manage BIOS files or install 3DS digital titles/updates/DLC directly via file manager or PC.
+
+* **Safe Automatic Migration:**
+  * Verifies destination free space, write access and file sizes via temporary staging before committing database URI updates and cleaning old managed folders.
+  * Detects existing files at the destination and prompts to Keep Destination Files or Overwrite with Current Data.
+
+* **Backup/Restore, Reset & Launch Safeguards:**
+  * Preserves your custom Data Folder across Factory Reset and cross-device Backup Restores.
+
+---
+
 ## 🕹️ Supported Systems & ROM Folders
 
 If you organize ROMs by folder, name each folder using the Folder column below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
@@ -232,7 +247,36 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Virtual Boy** | `vb` | `.vb`, `.vboy`, `.bin`, `.zip`, `.7z` | [beetle_vb](https://docs.libretro.com/library/beetle_vb/) |
 | **Pokémon mini** | `pokemini` | `.min`, `.zip`, `.7z` | [pokemini](https://docs.libretro.com/library/pokemini/) |
 | **Vectrex** | `vectrex` | `.vec`, `.bin`, `.zip`, `.7z` | [vecx](https://docs.libretro.com/library/vecx/) |
+| **ColecoVision** | `coleco` | `.col`, `.cv`, `.bin`, `.rom`, `.zip`, `.7z` | [gearcoleco](https://docs.libretro.com/library/gearcoleco/) |
 | **MS-DOS** | `dos` | `.dosz` | [dosbox_pure](https://docs.libretro.com/library/dosbox_pure/) |
+
+---
+
+## 🔐 Supported BIOS Files
+
+Place BIOS files directly in any configured **ROM folder** (for example inside `coleco/`, `scd/`, `saturn/`, or the root ROM directory) or inside a .zip / .7z archive then tap **Rescan** in Settings, or import individual BIOS files / archives directly using the file picker in **Settings → BIOS** (and from the missing-BIOS recovery screen). AlphaLemuroid automatically matches supported BIOS files by **CRC32** first (fallback to filename/aliases) and copies them into its system directory.
+
+You can check which BIOS files are active anytime under **Settings → BIOS**.
+
+| System | Status | File Names | CRC32 | MD5 | Notes |
+|---|---|---|---|---|---|
+| **Atari Lynx** | Required | `lynxboot.img` | `0D973C9D` | `FCD403DB69F54290B51035D82F835E7B` | Lynx Boot Image |
+| **ColecoVision** | Required | `colecovision.rom` (or `coleco.rom`, `os7.u2`, `colecovision.bin`, `coleco.bin`) | `3AA93EF3` | `2C66F5911E5B42B8EBE113403548EEE7` | ColecoVision OS-7 BIOS |
+| **Sega CD** | Required (by ROM region) | `bios_CD_U.bin` | `C6D10268` | `2EFD74E3232FF260E371B99F84024F7F` | USA |
+| **Sega CD** | Required (by ROM region) | `bios_CD_E.bin` | `529AC15A` | `E66FA1DC5820D254611FDCDBA0662372` | Europe |
+| **Sega CD** | Required (by ROM region) | `bios_CD_J.bin` | `9D2DA8F2` | `278A9397D192149E84E820AC621A8EDD` | Japan |
+| **Sega Saturn** | Any 1 of 3 (or HLE) | `mpr-17933.bin` | `4AFCF0FA` | `3240872C70984B6CBFDA1586CAB68DBE` | USA / Europe |
+| **Sega Saturn** | Any 1 of 3 (or HLE) | `sega_101.bin` | `224B752C` | `85EC9CA47D8F6807718151CBCCA8B964` | Japan |
+| **Sega Saturn** | Any 1 of 3 (or HLE) | `saturn_bios.bin` | `2ABA43C2` | `AF5828FDFF51384F99B3C4926BE27762` | Sega Saturn BIOS |
+| **Sega Dreamcast** | Optional (Recommended) | `dc_boot.bin` | `89F2B1A1` | `E10C53C2F8B90BAB96EAD2D368858623` | Imported to `dc/dc_boot.bin` |
+| **Sega Dreamcast** | Optional (Recommended) | `dc_flash.bin` | `C611B498` | `0A93F7940C455905BEA6E392DFDE92A4` | Imported to `dc/dc_flash.bin` |
+| **Nintendo DS** | Optional | `bios7.bin` | `1280F0D5` | `DF692A80A5B1BC90728BC3DFC76CD948` | Nintendo DS ARM7 |
+| **Nintendo DS** | Optional | `bios9.bin` | `2AB23573` | `A392174EB3E572FED6447E956BDE4B25` | Nintendo DS ARM9 |
+| **Nintendo DS** | Optional | `nds_firmware.bin` (or `firmware.bin`, `firmware.rom`) | `945F9DC9` | `E45033D9B0FA6B0DE071292BBA7C9D13` | Imported as `firmware.bin` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph101.bin` | `171BDCEC` | `6E3735FF4C7DC899EE98981385F6F3D0` | PS One 4.5 NTSC-U/C |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph7001.bin` | `502224B6` | `1E68C231D0896B7EADCAD1D7D8E76129` | PS Original 4.1 NTSC-U/C |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5501.bin` | `8D8CB7E4` | `490F666E1AFB15B7362B406ED1CEA246` | PS Original 3.0 NTSC-U/C |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph1001.bin` | `37157331` | `924E392ED05558FFDB115408C263DCCF` | PS Original 2.2 NTSC-U/C |
 
 ---
 

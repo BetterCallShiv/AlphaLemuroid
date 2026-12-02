@@ -17,7 +17,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.swordfish.touchinput.radial.LemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalColecoKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.HudControlSpec
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
@@ -110,6 +112,10 @@ fun PadKitScope.CustomHudOverlay(
             getHudControlSpecs(controllerId, settings)
         }
     val density = LocalDensity.current
+    val isKeypadVisible = LocalColecoKeypadVisible.current
+    val keypadToggleHidden =
+        settings.controlOverrides[HudControlIds.BTN_KEYPAD_TOGGLE]?.visible == false
+    val shouldRenderKeypad = isEditorMode || keypadToggleHidden || isKeypadVisible
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -126,7 +132,14 @@ fun PadKitScope.CustomHudOverlay(
                         densityScale = density.density,
                     )
 
-                if (resolved.visible || (isEditorMode && showHiddenInEditor)) {
+                val visibleForGameplay =
+                    if (spec.id == HudControlIds.COLECO_KEYPAD) {
+                        resolved.visible && shouldRenderKeypad
+                    } else {
+                        resolved.visible
+                    }
+
+                if (visibleForGameplay || (isEditorMode && showHiddenInEditor)) {
                     val effectiveControlOpacity =
                         (resolved.opacityOverride ?: baseTheme.opacity).coerceIn(
                             TouchControllerSettingsManager.MIN_OPACITY,

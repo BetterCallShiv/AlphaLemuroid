@@ -312,6 +312,7 @@ class BatchScraperManager(
                     MetaSystemID.VECTREX -> "[VECTREX]"
                     MetaSystemID.DREAMCAST -> "[DC]"
                     MetaSystemID.SATURN -> "[SATURN]"
+                    MetaSystemID.COLECOVISION -> "[COLECO]"
                     else -> "[${meta.name}]"
                 }
 

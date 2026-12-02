@@ -72,8 +72,18 @@
 
     <string name="settings_title_display_bios_info">BIOS</string>
     <string name="settings_description_display_bios_info">Display detected and supported BIOS files</string>
+    <string name="settings_bios_category_actions">Import</string>
+    <string name="settings_bios_import_title">Import BIOS file or archive</string>
+    <string name="settings_bios_import_description">Pick .bin, .rom, .img, .zip or .7z files from storage</string>
+    <string name="settings_bios_importing">Importing BIOS files…</string>
+    <string name="settings_bios_import_success_single">Imported BIOS: %1$s</string>
+    <string name="settings_bios_import_success_multiple">Imported %1$d BIOS files</string>
+    <string name="settings_bios_import_none_found">No matching BIOS file found in selected file(s)</string>
+    <string name="settings_bios_picker_unavailable">No file picker available on this device</string>
     <string name="settings_bios_category_detected">Detected</string>
     <string name="settings_bios_category_not_detected">Supported</string>
+    <string name="game_crash_import_bios">Import BIOS</string>
+    <string name="game_crash_import_bios_done">BIOS imported (%1$s). Press Back and launch the game again.</string>
 
     <string name="settings_title_reset_settings">Factory reset</string>
     <string name="settings_description_reset_settings">Reset Lemuroid to its factory settings</string>
@@ -800,5 +810,51 @@
     <string name="theme_option_amethyst">Amethyst Purple</string>
     <string name="theme_option_amber_gold">Amber Gold</string>
     <string name="theme_option_ocean_teal">Ocean Teal</string>
+
+    <string name="settings_category_data_folder">Data Folder</string>
+    <string name="settings_title_data_folder">Active Data Folder</string>
+    <string name="settings_data_folder_default">Default</string>
+    <string name="settings_data_folder_description">Saves, BIOS, textures &amp; media</string>
+    <string name="settings_data_folder_change">Change Data Folder</string>
+    <string name="settings_data_folder_change_subtitle">Pick a custom folder and move existing data automatically</string>
+    <string name="settings_data_folder_reset">Reset Data Folder to Default</string>
+    <string name="settings_data_folder_reset_subtitle">Move all data back to app-private storage</string>
+    <string name="settings_data_folder_status_missing_permission">All Files Access required: %1$s</string>
+    <string name="settings_data_folder_status_unavailable">Unavailable (check storage/SD card): %1$s</string>
+    <string name="data_folder_all_files_required_title">All Files Access Required</string>
+    <string name="data_folder_all_files_required_message">AlphaLemuroid needs All Files Access to read and write saves, custom textures and system files inside a custom folder.</string>
+    <string name="data_folder_grant_permission">Grant Permission</string>
+    <string name="data_folder_confirm_title">Move Data Folder?</string>
+    <string name="data_folder_confirm_reset_title">Reset Data Folder to Default?</string>
+    <string name="data_folder_confirm_message">Target: %1$s\n\n%2$d files (%3$s) across system, saves, states, previews, covers and media will be moved automatically and verified.\n\nAvailable space: %4$s</string>
+    <string name="data_folder_auto_subfolder_note">Note: A dedicated "AlphaLemuroid" subfolder will be used so your other files remain separate.</string>
+    <string name="data_folder_conflict_notice">The destination already contains %1$d existing files (%2$d matching paths).</string>
+    <string name="data_folder_action_move">Move Data</string>
+    <string name="data_folder_action_keep_existing">Keep Destination Files</string>
+    <string name="data_folder_action_overwrite">Overwrite with Current Data</string>
+    <string name="data_folder_moving_title">Moving Data Folder</string>
+    <string name="data_folder_phase_preparing">Preparing migration…</string>
+    <string name="data_folder_phase_copying">Copying (%1$d / %2$d): %3$s</string>
+    <string name="data_folder_phase_verifying">Verifying copied files…</string>
+    <string name="data_folder_phase_updating_db">Updating media links…</string>
+    <string name="data_folder_phase_cleaning">Cleaning old managed folders…</string>
+    <string name="data_folder_success_toast">Data Folder updated (%1$d files moved)</string>
+    <string name="data_folder_success_empty_toast">Data Folder updated</string>
+    <string name="data_folder_error_title">Could Not Change Data Folder</string>
+    <string name="data_folder_error_unsupported">That location cannot be accessed directly by native emulation cores.</string>
+    <string name="data_folder_error_disallowed">System or app-private directories cannot be selected as a custom Data Folder.</string>
+    <string name="data_folder_error_same">That folder is already your active Data Folder.</string>
+    <string name="data_folder_error_overlap_data">Please choose a folder outside your current Data Folder.</string>
+    <string name="data_folder_error_overlap_rom">You cannot choose a ROM folder or a parent folder that contains your ROMs.</string>
+    <string name="data_folder_error_not_writable">AlphaLemuroid cannot write to "%1$s".</string>
+    <string name="data_folder_error_space">Not enough free space in "%1$s". Required: %2$s, Available: %3$s.</string>
+    <string name="data_folder_error_already_default">Already using the default Data Folder.</string>
+    <string name="data_folder_error_busy">Please wait for library scan, scraping or backup/restore to finish first.</string>
+    <string name="data_folder_error_generic">Failed to move Data Folder: %1$s. Your original files were kept untouched.</string>
+    <string name="game_data_folder_missing_permission">Your custom Data Folder (%1$s) requires All Files Access before starting games so saves and BIOS remain accessible.</string>
+    <string name="game_data_folder_unavailable">Your custom Data Folder (%1$s) is currently unavailable. Reconnect your storage or reset the Data Folder in Settings.</string>
+    <string name="data_folder_unreachable_source_title">Previous Folder Unreachable</string>
+    <string name="data_folder_unreachable_source_message">Your previous Data Folder (%1$s) is currently unavailable, so existing files there cannot be moved automatically.\n\nSwitch to %2$s anyway?</string>
+    <string name="data_folder_action_switch_anyway">Switch Anyway</string>
 
 </resources>

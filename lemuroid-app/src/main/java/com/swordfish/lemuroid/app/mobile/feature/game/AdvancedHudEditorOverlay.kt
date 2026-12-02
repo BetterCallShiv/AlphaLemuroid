@@ -167,6 +167,13 @@ fun buildBaselineCustomSettings(
     rightInsetFraction: Float = 0f,
 ): TouchControllerSettingsManager.Settings {
     val specs = getHudControlSpecs(controllerId, baseSettings)
+    val orientation =
+        if (isLandscape) {
+            TouchControllerSettingsManager.Orientation.LANDSCAPE
+        } else {
+            TouchControllerSettingsManager.Orientation.PORTRAIT
+        }
+    val builtInPreset = TouchControllerSettingsManager.defaultPresetFor(controllerId, orientation)
     val safeFull = fullScreenRect?.takeIf { it.width > 1f && it.height > 1f }
     val screenAspect =
         if (safeFull != null) {
@@ -178,16 +185,17 @@ fun buildBaselineCustomSettings(
         }
 
     val fallbackViewport =
-        GameScreenLayout.defaultViewportFor(
-            isLandscape = isLandscape,
-            allowTouchOverlay = allowTouchOverlay,
-            gameAspectRatio = gameAspectRatio,
-            screenAspectRatio = screenAspect,
-            viewportAlignment = viewportAlignment,
-            topInsetFraction = topInsetFraction,
-            leftInsetFraction = leftInsetFraction,
-            rightInsetFraction = rightInsetFraction,
-        )
+        builtInPreset?.customViewport
+            ?: GameScreenLayout.defaultViewportFor(
+                isLandscape = isLandscape,
+                allowTouchOverlay = allowTouchOverlay,
+                gameAspectRatio = gameAspectRatio,
+                screenAspectRatio = screenAspect,
+                viewportAlignment = viewportAlignment,
+                topInsetFraction = topInsetFraction,
+                leftInsetFraction = leftInsetFraction,
+                rightInsetFraction = rightInsetFraction,
+            )
 
     val initialViewport =
         if (safeFull != null && viewportRect != null && viewportRect.width > 1f && viewportRect.height > 1f) {
@@ -208,9 +216,8 @@ fun buildBaselineCustomSettings(
                     val measuredWidthDp = measured.width / density.density
                     val baseWidthDp = (spec.baseSizeDp * spec.widthAspect).coerceAtLeast(1f)
                     val scale =
-                        (measuredWidthDp / baseWidthDp).coerceIn(
-                            TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE,
-                            TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
+                        TouchControllerSettingsManager.quantizeCustomControlScale(
+                            measuredWidthDp / baseWidthDp,
                         )
                     TouchControllerSettingsManager.HudControlOverride(
                         xFraction = ((measured.center.x - safeFull.left) / safeFull.width).coerceIn(0.04f, 0.96f),
@@ -219,12 +226,13 @@ fun buildBaselineCustomSettings(
                         visible = true,
                     )
                 } else {
-                    TouchControllerSettingsManager.HudControlOverride(
-                        xFraction = spec.defaultXFraction,
-                        yFraction = spec.defaultYFraction,
-                        scale = 1.0f,
-                        visible = true,
-                    )
+                    builtInPreset?.controlOverrides?.get(spec.id)
+                        ?: TouchControllerSettingsManager.HudControlOverride(
+                            xFraction = spec.defaultXFraction,
+                            yFraction = spec.defaultYFraction,
+                            scale = 1.0f,
+                            visible = true,
+                        )
                 }
             spec.id to override
         }
@@ -1174,13 +1182,16 @@ private fun HudInspectorBar(
                     Slider(
                         value = currentOverride.scale,
                         onValueChange = { newScale ->
+                            val quantizedScale =
+                                TouchControllerSettingsManager.quantizeCustomControlScale(newScale)
                             val updated = draft.controlOverrides.toMutableMap()
-                            updated[spec.id] = currentOverride.copy(scale = newScale)
+                            updated[spec.id] = currentOverride.copy(scale = quantizedScale)
                             onDraftChange(draft.copy(controlOverrides = updated))
                         },
                         valueRange =
                             TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE..
                                 TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
+                        steps = 16,
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(

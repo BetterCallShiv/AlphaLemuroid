@@ -8,6 +8,8 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollectionCrossRef
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.MediaUriRemapper
+import com.swordfish.lemuroid.lib.storage.NomediaManager
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -193,7 +195,7 @@ class LibraryGameArchiveManager(
             ?.any { coreDir ->
                 coreDir.isDirectory &&
                     coreDir.listFiles()?.any {
-                        it.isFile && it.length() > 0L && it.name.startsWith(statePrefix)
+                        it.isFile && !NomediaManager.isNomediaFile(it) && it.length() > 0L && it.name.startsWith(statePrefix)
                     } == true
             } == true
     }
@@ -523,6 +525,61 @@ class LibraryGameArchiveManager(
             scraperSource = details.scraperSource,
             lastScrapedAt = details.lastScrapedAt,
         )
+
+    fun remapArchivedMediaUris(
+        oldMediaDir: File,
+        newMediaDir: File,
+    ) {
+        synchronized(lock) {
+            val entries = readArchiveLocked()
+            if (entries.isEmpty()) return
+            var changed = false
+            val updated =
+                entries.map { entry ->
+                    val mappedCover = MediaUriRemapper.remapFileUriPrefix(entry.coverFrontUrl, oldMediaDir, newMediaDir)
+                    val mappedDetails =
+                        entry.details?.let { details ->
+                            val banner = MediaUriRemapper.remapFileUriPrefix(details.bannerUrl, oldMediaDir, newMediaDir)
+                            val logo = MediaUriRemapper.remapFileUriPrefix(details.logoUrl, oldMediaDir, newMediaDir)
+                            val boxFront = MediaUriRemapper.remapFileUriPrefix(details.boxArtFrontUrl, oldMediaDir, newMediaDir)
+                            val boxBack = MediaUriRemapper.remapFileUriPrefix(details.boxArtBackUrl, oldMediaDir, newMediaDir)
+                            val shots =
+                                MediaUriRemapper.remapScreenshotsJson(details.screenshotUrlsJson) {
+                                    MediaUriRemapper.remapFileUriPrefix(it, oldMediaDir, newMediaDir)
+                                }
+                            val video = MediaUriRemapper.remapFileUriPrefix(details.videoUrl, oldMediaDir, newMediaDir)
+                            if (
+                                banner == details.bannerUrl &&
+                                logo == details.logoUrl &&
+                                boxFront == details.boxArtFrontUrl &&
+                                boxBack == details.boxArtBackUrl &&
+                                shots == details.screenshotUrlsJson &&
+                                video == details.videoUrl
+                            ) {
+                                details
+                            } else {
+                                details.copy(
+                                    bannerUrl = banner,
+                                    logoUrl = logo,
+                                    boxArtFrontUrl = boxFront,
+                                    boxArtBackUrl = boxBack,
+                                    screenshotUrlsJson = shots,
+                                    videoUrl = video,
+                                )
+                            }
+                        }
+                    if (mappedCover == entry.coverFrontUrl && mappedDetails == entry.details) {
+                        entry
+                    } else {
+                        changed = true
+                        entry.copy(coverFrontUrl = mappedCover, details = mappedDetails)
+                    }
+                }
+            if (changed) {
+                writeArchiveLocked(updated)
+            }
+        }
+    }
 
     private fun readArchiveLocked(): List<ArchivedGameEntry> {
         val file = archiveFile()

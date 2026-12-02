@@ -5,6 +5,10 @@ import androidx.startup.Initializer
 import androidx.work.WorkManagerInitializer
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.savesync.SaveSyncWork
+import com.swordfish.lemuroid.lib.storage.NomediaManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 class MainProcessInitializer : Initializer<Unit> {
@@ -12,6 +16,10 @@ class MainProcessInitializer : Initializer<Unit> {
         Timber.i("Requested initialization of main process tasks")
         SaveSyncWork.enqueueAutoWork(context, 0)
         LibraryIndexScheduler.scheduleCoreUpdate(context)
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            NomediaManager.ensureAllProtectedNomedia(appContext)
+        }
     }
 
     override fun dependencies(): List<Class<out Initializer<*>>> {

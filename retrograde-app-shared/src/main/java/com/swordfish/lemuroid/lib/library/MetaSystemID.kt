@@ -153,6 +153,11 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
         R.drawable.game_system_saturn,
         listOf(SystemID.SATURN),
     ),
+    COLECOVISION(
+        R.string.game_system_title_colecovision,
+        R.drawable.game_system_colecovision,
+        listOf(SystemID.COLECOVISION),
+    ),
     ;
 
     fun color(): Int {
@@ -195,6 +200,7 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
                 SystemID.VECTREX -> VECTREX
                 SystemID.DREAMCAST -> DREAMCAST
                 SystemID.SATURN -> SATURN
+                SystemID.COLECOVISION -> COLECOVISION
             }
         }
     }

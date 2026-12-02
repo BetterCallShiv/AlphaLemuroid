@@ -303,6 +303,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         "vectrex" -> 46
         "dreamcast" -> 40
         "saturn" -> 39
+        "coleco", "colecovision" -> 44
         else -> 0
     }
 

@@ -73,6 +73,7 @@ object ShaderChooser {
             SystemID.VECTREX -> ShaderConfig.CRT
             SystemID.DREAMCAST -> ShaderConfig.CRT
             SystemID.SATURN -> ShaderConfig.CRT
+            SystemID.COLECOVISION -> ShaderConfig.CRT
         }
     }
 
@@ -304,6 +305,7 @@ object ShaderChooser {
             SystemID.VECTREX -> upscale16Bits
             SystemID.DREAMCAST -> modern
             SystemID.SATURN -> upscale32Bits
+            SystemID.COLECOVISION -> upscale8Bits
         }
     }
 }

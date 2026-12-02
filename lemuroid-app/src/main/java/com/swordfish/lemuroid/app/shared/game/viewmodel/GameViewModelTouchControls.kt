@@ -51,8 +51,11 @@ class GameViewModelTouchControls(
     private val menuPressed = MutableStateFlow(false)
     private val showEditControls = MutableStateFlow(false)
     private val showAdvancedHudEditor = MutableStateFlow(false)
+    private val colecoKeypadVisible = MutableStateFlow(false)
     private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
     private val virtualDirectionTracker = VirtualDirectionPadTracker()
+    private var colecoKey9Pressed = false
+    private var colecoKey0Pressed = false
 
     private var loadingMenuJob: Job? = null
 
@@ -231,9 +234,14 @@ class GameViewModelTouchControls(
         return showAdvancedHudEditor
     }
 
+    fun isColecoKeypadVisible(): Flow<Boolean> {
+        return colecoKeypadVisible
+    }
+
     fun showAdvancedHudEditor(show: Boolean) {
         if (show) {
             showEditControls.value = false
+            colecoKeypadVisible.value = false
             resetVirtualDirections()
         }
         showAdvancedHudEditor.value = show
@@ -247,11 +255,40 @@ class GameViewModelTouchControls(
         virtualDirectionTracker.resetAll().forEach { update ->
             handleVirtualInputDirection(update.motionSource, update.xAxis, update.yAxis)
         }
+        if (colecoKey9Pressed || colecoKey0Pressed) {
+            colecoKey9Pressed = false
+            colecoKey0Pressed = false
+            retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_LEFT, 0f, 0f)
+        }
+    }
+
+    private fun updateColecoAnalogKeypad() {
+        retroGameView.retroGameView?.sendMotionEvent(
+            MOTION_SOURCE_ANALOG_LEFT,
+            if (colecoKey0Pressed) 1f else 0f,
+            if (colecoKey9Pressed) 1f else 0f,
+        )
     }
 
     private fun handleVirtualInputButton(event: InputEvent.Button) {
-        if (event.id == ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT) {
-            return
+        when (event.id) {
+            ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT -> return
+            ComposeTouchLayouts.VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE -> {
+                if (event.pressed) {
+                    colecoKeypadVisible.value = !colecoKeypadVisible.value
+                }
+                return
+            }
+            ComposeTouchLayouts.VIRTUAL_KEY_COLECO_9 -> {
+                colecoKey9Pressed = event.pressed
+                updateColecoAnalogKeypad()
+                return
+            }
+            ComposeTouchLayouts.VIRTUAL_KEY_COLECO_0 -> {
+                colecoKey0Pressed = event.pressed
+                updateColecoAnalogKeypad()
+                return
+            }
         }
         val directionUpdate = virtualDirectionTracker.onKeyEvent(event.id, event.pressed)
         if (directionUpdate != null) {

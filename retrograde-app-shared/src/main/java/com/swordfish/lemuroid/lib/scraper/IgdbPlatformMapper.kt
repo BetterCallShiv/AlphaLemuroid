@@ -38,6 +38,7 @@ object IgdbPlatformMapper {
             SystemID.VECTREX -> 70
             SystemID.DREAMCAST -> 23
             SystemID.SATURN -> 32
+            SystemID.COLECOVISION -> 68
         }
     }
 

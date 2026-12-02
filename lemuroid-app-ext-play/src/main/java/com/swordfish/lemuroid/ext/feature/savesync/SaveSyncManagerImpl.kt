@@ -13,6 +13,7 @@ import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.NomediaManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -106,6 +107,7 @@ class SaveSyncManagerImpl(
     private fun getSizeHumanReadable(directory: File): String {
         val size =
             directory.walkBottomUp()
+                .filter { it.isFile && !NomediaManager.isNomediaFile(it) }
                 .fold(0L) { acc, file -> acc + file.length() }
         return android.text.format.Formatter.formatShortFileSize(appContext, size)
     }
@@ -263,7 +265,7 @@ class SaveSyncManagerImpl(
     private fun buildLocalFileMap(folder: File): Map<String, File> {
         return folder
             .walkBottomUp()
-            .filter { it.exists() && !it.isDirectory && it.length() > 0 }
+            .filter { it.exists() && !it.isDirectory && !NomediaManager.isNomediaFile(it) && it.length() > 0 }
             .map { it.toRelativeString(folder) to it }
             .toMap()
     }

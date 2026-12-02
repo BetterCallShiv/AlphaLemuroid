@@ -72,7 +72,15 @@ class GamesViewModel(
 
     private val systemDbNames =
         metaSystemId.map { metaSystem ->
-            metaSystem?.systemIDs?.map { it.dbname } ?: SystemID.values().map { it.dbname }
+            val ids = metaSystem?.systemIDs ?: SystemID.values().toList()
+            buildList {
+                ids.forEach { id ->
+                    add(id.dbname)
+                    if (id == SystemID.COLECOVISION) {
+                        add("colecovision")
+                    }
+                }
+            }
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)

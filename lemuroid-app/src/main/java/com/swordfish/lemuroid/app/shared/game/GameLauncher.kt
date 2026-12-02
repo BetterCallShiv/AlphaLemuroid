@@ -1,12 +1,15 @@
 package com.swordfish.lemuroid.app.shared.game
 
 import android.app.Activity
+import androidx.appcompat.app.AlertDialog
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -17,6 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class GameLauncher(
     private val coresSelection: CoresSelection,
     private val gameLaunchTaskHandler: GameLaunchTaskHandler,
+    private val directoriesManager: DirectoriesManager,
 ) {
     private val launchInProgress = AtomicBoolean(false)
 
@@ -35,6 +39,20 @@ class GameLauncher(
         val appContext = activity.applicationContext
         GlobalScope.launch(Dispatchers.IO) {
             try {
+                val dataRootStatus = directoriesManager.getCustomDataRootStatus()
+                if (dataRootStatus != DirectoriesManager.DataRootStatus.DEFAULT &&
+                    dataRootStatus != DirectoriesManager.DataRootStatus.CUSTOM_ACCESSIBLE
+                ) {
+                    val configuredPath = directoriesManager.getConfiguredCustomDataFolderPath().orEmpty()
+                    withContext(Dispatchers.Main) {
+                        if (!activity.isFinishing && !activity.isDestroyed) {
+                            showDataFolderErrorDialog(activity, dataRootStatus, configuredPath)
+                        }
+                        onLaunchRejected?.invoke()
+                    }
+                    return@launch
+                }
+
                 // Allow a recently closed :game process a brief window to finish flushing and exit
                 // instead of rejecting rapid exits/relaunches immediately.
                 if (!GameProcessLock.waitForProcessExit(appContext)) {
@@ -61,5 +79,40 @@ class GameLauncher(
         }
 
         return true
+    }
+
+    private fun showDataFolderErrorDialog(
+        activity: Activity,
+        status: DirectoriesManager.DataRootStatus,
+        configuredPath: String,
+    ) {
+        val message =
+            if (status == DirectoriesManager.DataRootStatus.CUSTOM_MISSING_ALL_FILES_ACCESS) {
+                activity.getString(R.string.game_data_folder_missing_permission, configuredPath)
+            } else {
+                activity.getString(R.string.game_data_folder_unavailable, configuredPath)
+            }
+
+        val builder =
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_title_data_folder)
+                .setMessage(message)
+
+        if (status == DirectoriesManager.DataRootStatus.CUSTOM_MISSING_ALL_FILES_ACCESS) {
+            builder.setPositiveButton(R.string.data_folder_grant_permission) { _, _ ->
+                runCatching {
+                    activity.startActivity(ExternalStorageHelper.createManageAllFilesIntent(activity))
+                }.onFailure {
+                    runCatching {
+                        activity.startActivity(ExternalStorageHelper.createManageAllFilesFallbackIntent(activity))
+                    }
+                }
+            }
+            builder.setNegativeButton(R.string.cancel, null)
+        } else {
+            builder.setPositiveButton(R.string.ok, null)
+        }
+
+        builder.show()
     }
 }

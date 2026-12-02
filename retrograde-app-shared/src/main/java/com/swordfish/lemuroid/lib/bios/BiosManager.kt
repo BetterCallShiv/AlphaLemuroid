@@ -1,18 +1,33 @@
 package com.swordfish.lemuroid.lib.bios
 
+import android.content.Context
+import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
 import com.swordfish.lemuroid.common.files.safeDelete
+import com.swordfish.lemuroid.common.kotlin.ArchiveFormat
 import com.swordfish.lemuroid.common.kotlin.associateByNotNull
+import com.swordfish.lemuroid.common.kotlin.extractEntryForUri
+import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
+import com.swordfish.lemuroid.common.kotlin.listEntriesForUri
+import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
+import com.swordfish.lemuroid.common.kotlin.toStringCRC32
 import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.StorageFile
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
+import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
+import java.util.zip.CRC32
 
 class BiosManager(private val directoriesManager: DirectoriesManager) {
     private val crcLookup = SUPPORTED_BIOS.associateByNotNull { it.externalCRC32?.uppercase() }
@@ -126,17 +141,282 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             getBiosInfo()
         }
 
+    fun isKnownBiosFileName(fileName: String): Boolean {
+        return findBiosMatch(fileName, null) != null
+    }
+
+    fun isBiosFile(storageFile: StorageFile): Boolean {
+        return findBiosMatch(storageFile.name, storageFile.crc) != null
+    }
+
+    fun tryAddBiosFromBaseFile(
+        context: Context,
+        baseStorageFile: BaseStorageFile,
+        storageFile: StorageFile,
+        openRawStream: () -> InputStream?,
+        timestampMs: Long,
+    ): Boolean {
+        val bios = findBiosMatch(storageFile.name, storageFile.crc) ?: return false
+
+        Timber.i("Importing bios file: $bios from ${baseStorageFile.name}")
+
+        val biosFile = File(directoriesManager.getSystemDirectory(), bios.libretroFileName)
+        val sizeMatches = storageFile.size <= 0L || biosFile.length() == storageFile.size
+        if (biosFile.exists() && biosFile.length() > 0L && sizeMatches && biosFile.setLastModified(normalizeTimestamp(timestampMs))) {
+            Timber.d("Bios file already present. Updated last modification date.")
+            return true
+        }
+
+        biosFile.parentFile?.mkdirs()
+        val isNestedArchiveEntry = !baseStorageFile.name.equals(storageFile.name, ignoreCase = true)
+        val archiveFormat =
+            if (isNestedArchiveEntry) {
+                ExternalStorageHelper.getArchiveFormat(context, storageFile.uri, baseStorageFile.name)
+            } else {
+                null
+            }
+
+        val tempFile = createTempBiosFile(biosFile)
+        return try {
+            val written =
+                when (archiveFormat) {
+                    ArchiveFormat.ZIP -> {
+                        openRawStream()?.toBufferedZipInputStream()?.use { zipStream ->
+                            zipStream.extractEntryToFile(storageFile.name, tempFile)
+                            true
+                        } ?: false
+                    }
+                    ArchiveFormat.SEVEN_ZIP -> {
+                        LibretroDroidSevenZipBackend.ensureRegistered()
+                        LibretroDroidSevenZipBackend.extractEntryForUri(
+                            context = context,
+                            uri = storageFile.uri,
+                            entryName = storageFile.name,
+                            destFile = tempFile,
+                        )
+                    }
+                    null -> {
+                        openRawStream()?.use { stream ->
+                            stream.writeToFile(tempFile)
+                            true
+                        } ?: false
+                    }
+                }
+
+            if (!written) {
+                Timber.w("Failed importing bios file: ${bios.libretroFileName} from ${baseStorageFile.name}")
+                false
+            } else {
+                installTempBiosFile(tempFile, bios, timestampMs)
+            }
+        } catch (e: Throwable) {
+            Timber.e(e, "Failed importing bios file: ${bios.libretroFileName}")
+            false
+        } finally {
+            tempFile.safeDelete()
+        }
+    }
+
+    suspend fun importBiosFromUris(
+        context: Context,
+        uris: List<Uri>,
+    ): List<Bios> =
+        withContext(Dispatchers.IO) {
+            if (uris.isEmpty()) return@withContext emptyList()
+            val imported = linkedMapOf<String, Bios>()
+            val timestampMs = System.currentTimeMillis()
+            uris.forEach { uri ->
+                runCatching {
+                    importBiosFromUri(context, uri, timestampMs)
+                }.onFailure {
+                    Timber.e(it, "Failed to import BIOS from URI: $uri")
+                }.getOrDefault(emptyList()).forEach { bios ->
+                    imported.putIfAbsent(bios.libretroFileName, bios)
+                }
+            }
+            imported.values.toList()
+        }
+
+    private fun importBiosFromUri(
+        context: Context,
+        uri: Uri,
+        timestampMs: Long,
+    ): List<Bios> {
+        val displayName =
+            runCatching { DocumentFile.fromSingleUri(context, uri)?.name }.getOrNull()
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast('\\')
+                ?: "bios.bin"
+
+        val archiveFormat = ExternalStorageHelper.getArchiveFormat(context, uri, displayName)
+        return when (archiveFormat) {
+            ArchiveFormat.ZIP -> importBiosFromZipUri(context, uri, timestampMs)
+            ArchiveFormat.SEVEN_ZIP -> importBiosFromSevenZipUri(context, uri, timestampMs)
+            null -> importRawBiosUri(context, uri, displayName, timestampMs)
+        }
+    }
+
+    private fun importRawBiosUri(
+        context: Context,
+        uri: Uri,
+        displayName: String,
+        timestampMs: Long,
+    ): List<Bios> {
+        val tempFile = createTempBiosFile()
+        return try {
+            val copied =
+                context.openUriInputStream(uri)?.use { stream ->
+                    copyStreamWithCrc32(stream, tempFile, MAX_IMPORT_ENTRY_BYTES)
+                } ?: return emptyList()
+
+            val (_, crcHex) = copied
+            val bios = findBiosMatch(displayName, crcHex) ?: return emptyList()
+            if (installTempBiosFile(tempFile, bios, timestampMs)) listOf(bios) else emptyList()
+        } finally {
+            tempFile.safeDelete()
+        }
+    }
+
+    private fun importBiosFromZipUri(
+        context: Context,
+        uri: Uri,
+        timestampMs: Long,
+    ): List<Bios> {
+        val imported = mutableListOf<Bios>()
+        context.openUriInputStream(uri)?.toBufferedZipInputStream()?.use { zipStream ->
+            while (true) {
+                val entry = zipStream.nextEntry ?: break
+                try {
+                    if (entry.isDirectory) continue
+                    if (entry.size > MAX_IMPORT_ENTRY_BYTES) continue
+                    val tempFile = createTempBiosFile()
+                    try {
+                        val copied = copyStreamWithCrc32(zipStream, tempFile, MAX_IMPORT_ENTRY_BYTES) ?: continue
+                        val (_, crcHex) = copied
+                        val bios = findBiosMatch(entry.name, crcHex) ?: continue
+                        if (installTempBiosFile(tempFile, bios, timestampMs)) {
+                            imported.add(bios)
+                        }
+                    } finally {
+                        tempFile.safeDelete()
+                    }
+                } finally {
+                    zipStream.closeEntry()
+                }
+            }
+        }
+        return imported
+    }
+
+    private fun importBiosFromSevenZipUri(
+        context: Context,
+        uri: Uri,
+        timestampMs: Long,
+    ): List<Bios> {
+        LibretroDroidSevenZipBackend.ensureRegistered()
+        val entries = LibretroDroidSevenZipBackend.listEntriesForUri(context, uri).orEmpty()
+        val imported = mutableListOf<Bios>()
+        entries.forEach { entry ->
+            if (entry.isDirectory || entry.size <= 0L || entry.size > MAX_IMPORT_ENTRY_BYTES) return@forEach
+            val crcHex = entry.crc?.takeIf { it >= 0L }?.toStringCRC32()?.uppercase()
+            val bios = findBiosMatch(entry.name, crcHex) ?: return@forEach
+            val tempFile = createTempBiosFile()
+            try {
+                val extracted =
+                    LibretroDroidSevenZipBackend.extractEntryForUri(
+                        context = context,
+                        uri = uri,
+                        entryName = entry.name,
+                        destFile = tempFile,
+                    )
+                if (extracted && installTempBiosFile(tempFile, bios, timestampMs)) {
+                    imported.add(bios)
+                }
+            } finally {
+                tempFile.safeDelete()
+            }
+        }
+        return imported
+    }
+
+    private fun createTempBiosFile(targetFile: File? = null): File {
+        val parent = targetFile?.parentFile ?: directoriesManager.getSystemDirectory()
+        parent.mkdirs()
+        return File.createTempFile("bios_", ".tmp", parent)
+    }
+
+    private fun installTempBiosFile(
+        tempFile: File,
+        bios: Bios,
+        timestampMs: Long,
+    ): Boolean {
+        if (!tempFile.exists() || tempFile.length() == 0L) {
+            Timber.w("Failed importing bios file: ${bios.libretroFileName}")
+            return false
+        }
+        val biosFile = File(directoriesManager.getSystemDirectory(), bios.libretroFileName)
+        biosFile.parentFile?.mkdirs()
+        if (biosFile.exists()) {
+            biosFile.safeDelete()
+        }
+        if (!tempFile.renameTo(biosFile)) {
+            tempFile.inputStream().writeToFile(biosFile)
+        }
+        biosFile.setLastModified(normalizeTimestamp(timestampMs))
+        Timber.i("Installed bios file: ${bios.libretroFileName}")
+        return true
+    }
+
+    private fun copyStreamWithCrc32(
+        input: InputStream,
+        destFile: File,
+        maxBytes: Long,
+    ): Pair<Long, String>? {
+        val crc = CRC32()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var totalBytes = 0L
+        FileOutputStream(destFile).use { output ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                totalBytes += read
+                if (totalBytes > maxBytes) {
+                    return null
+                }
+                crc.update(buffer, 0, read)
+                output.write(buffer, 0, read)
+            }
+        }
+        return if (totalBytes > 0L) {
+            totalBytes to crc.value.toStringCRC32().uppercase()
+        } else {
+            null
+        }
+    }
+
+    private fun findBiosMatch(
+        fileName: String?,
+        crcHex: String?,
+    ): Bios? {
+        crcHex?.uppercase()?.let { crcLookup[it] }?.let { return it }
+        if (fileName.isNullOrBlank()) return null
+        val exact = nameLookup[fileName.lowercase()]
+        if (exact != null) return exact
+        val bareName = fileName.substringAfterLast('/').substringAfterLast('\\').lowercase()
+        return nameLookup[bareName]
+    }
+
     fun tryAddBiosAfter(
         storageFile: StorageFile,
         inputStream: InputStream,
         timestampMs: Long,
     ): Boolean {
-        val bios = findByCRC(storageFile) ?: findByName(storageFile) ?: return false
+        val bios = findBiosMatch(storageFile.name, storageFile.crc) ?: return false
 
         Timber.i("Importing bios file: $bios")
 
         val biosFile = File(directoriesManager.getSystemDirectory(), bios.libretroFileName)
-        if (biosFile.exists() && biosFile.setLastModified(normalizeTimestamp(timestampMs))) {
+        val sizeMatches = storageFile.size <= 0L || biosFile.length() == storageFile.size
+        if (biosFile.exists() && biosFile.length() > 0L && sizeMatches && biosFile.setLastModified(normalizeTimestamp(timestampMs))) {
             Timber.d("Bios file already present. Updated last modification date.")
         } else {
             Timber.d("Bios file not available. Copying new file.")
@@ -146,22 +426,12 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         return true
     }
 
-    private fun findByCRC(storageFile: StorageFile): Bios? {
-        return crcLookup[storageFile.crc?.uppercase()]
-    }
-
-    private fun findByName(storageFile: StorageFile): Bios? {
-        val exact = nameLookup[storageFile.name.lowercase()]
-        if (exact != null) return exact
-        val bareName = storageFile.name.substringAfterLast('/').substringAfterLast('\\').lowercase()
-        return nameLookup[bareName]
-    }
-
     private fun normalizeTimestamp(timestamp: Long) = (timestamp / 1000) * 1000
 
     data class BiosInfo(val detected: List<Bios>, val notDetected: List<Bios>)
 
     companion object {
+        private const val MAX_IMPORT_ENTRY_BYTES = 16L * 1024L * 1024L
         private val REGION_BRACKET_REGEX = Regex("[\\(\\[]([^\\)\\]]+)[\\)\\]]")
 
         private val SUPPORTED_BIOS =
@@ -263,10 +533,10 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                 ),
                 Bios(
                     "saturn_bios.bin",
-                    "",
+                    "AF5828FDFF51384F99B3C4926BE27762",
                     "Sega Saturn BIOS",
                     SystemID.SATURN,
-                    null,
+                    "2ABA43C2",
                     "saturn_bios.bin",
                 ),
                 Bios(
@@ -284,6 +554,15 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     SystemID.DREAMCAST,
                     "C611B498",
                     "dc_flash.bin",
+                ),
+                Bios(
+                    "colecovision.rom",
+                    "2C66F5911E5B42B8EBE113403548EEE7",
+                    "ColecoVision OS-7 BIOS",
+                    SystemID.COLECOVISION,
+                    "3AA93EF3",
+                    "colecovision.rom",
+                    externalAliases = setOf("coleco.rom", "os7.u2", "colecovision.bin", "coleco.bin"),
                 ),
             )
     }

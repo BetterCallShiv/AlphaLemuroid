@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -34,17 +36,21 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -98,6 +104,8 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
+import com.swordfish.lemuroid.lib.storage.DataFolderMigrationManager
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -139,6 +147,31 @@ fun SettingsScreen(
             .collectAsState(false)
             .value
 
+    val anyOperationInProgress =
+        viewModel.anyBackgroundOperationInProgress
+            .collectAsState(false)
+            .value
+
+    val dataFolderState by viewModel.dataFolderUiState.collectAsState()
+    val context = LocalContext.current
+
+    val dataFolderPickerLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocumentTree(),
+        ) { pickedUri ->
+            if (pickedUri != null) {
+                viewModel.onChangeDataFolderPicked(pickedUri)
+            }
+        }
+
+    LaunchedEffect(dataFolderState.successMessage) {
+        val message = dataFolderState.successMessage
+        if (!message.isNullOrBlank()) {
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            viewModel.consumeSuccessMessage()
+        }
+    }
+
     ComposableLifecycle { _, event ->
         if (event == Lifecycle.Event.ON_RESUME) {
             viewModel.updatePermissions()
@@ -159,6 +192,20 @@ fun SettingsScreen(
             indexingInProgress = indexingInProgress,
             scanInProgress = scanInProgress,
         )
+        DataFolderSettings(
+            state = state,
+            isBusy = anyOperationInProgress || dataFolderState.isMigrating,
+            onChangeFolderClick = {
+                if (!state.hasAllFilesAccess) {
+                    viewModel.requestAllFilesDialog()
+                } else {
+                    runCatching { dataFolderPickerLauncher.launch(null) }
+                        .onFailure { viewModel.onDataFolderPickerUnavailable() }
+                }
+            },
+            onResetFolderClick = { viewModel.requestResetDataFolderToDefault() },
+            onResolveWarningClick = requestAllFilesAccess,
+        )
         AppearanceSettings()
         GeneralSettings()
         ScraperSettings()
@@ -175,6 +222,19 @@ fun SettingsScreen(
             onCheckForUpdatesClick = onCheckForUpdatesClick,
         )
     }
+
+    DataFolderDialogs(
+        uiState = dataFolderState,
+        onGrantAllFilesAccess = {
+            viewModel.dismissAllFilesDialog()
+            requestAllFilesAccess()
+        },
+        onDismissAllFilesDialog = { viewModel.dismissAllFilesDialog() },
+        onConfirmMove = { resolution -> viewModel.confirmPendingMigration(resolution) },
+        onConfirmUnreachableSwitch = { viewModel.confirmUnreachableSwitch() },
+        onCancelMove = { viewModel.cancelPendingMigration() },
+        onDismissError = { viewModel.dismissError() },
+    )
 }
 
 @Composable
@@ -1386,6 +1446,299 @@ private fun RomsSettings(
             dismissButton = {
                 TextButton(onClick = { folderToRemove = null }) {
                     Text(text = stringResource(id = R.string.cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DataFolderSettings(
+    state: SettingsViewModel.State,
+    isBusy: Boolean,
+    onChangeFolderClick: () -> Unit,
+    onResetFolderClick: () -> Unit,
+    onResolveWarningClick: () -> Unit,
+) {
+    val activePath = state.customDataFolderPath
+    val isWarningStatus =
+        state.dataRootStatus == DirectoriesManager.DataRootStatus.CUSTOM_MISSING_ALL_FILES_ACCESS ||
+            state.dataRootStatus == DirectoriesManager.DataRootStatus.CUSTOM_UNAVAILABLE
+
+    val statusText =
+        when (state.dataRootStatus) {
+            DirectoriesManager.DataRootStatus.DEFAULT ->
+                "${stringResource(R.string.settings_data_folder_default)}\n${stringResource(R.string.settings_data_folder_description)}"
+            DirectoriesManager.DataRootStatus.CUSTOM_ACCESSIBLE ->
+                activePath ?: stringResource(R.string.settings_data_folder_default)
+            DirectoriesManager.DataRootStatus.CUSTOM_MISSING_ALL_FILES_ACCESS ->
+                stringResource(R.string.settings_data_folder_status_missing_permission, activePath.orEmpty())
+            DirectoriesManager.DataRootStatus.CUSTOM_UNAVAILABLE ->
+                stringResource(R.string.settings_data_folder_status_unavailable, activePath.orEmpty())
+        }
+
+    LemuroidCardSettingsGroup(title = { Text(text = stringResource(id = R.string.settings_category_data_folder)) }) {
+        LemuroidSettingsMenuLink(
+            icon = {
+                Icon(
+                    imageVector = if (isWarningStatus) Icons.Outlined.Warning else Icons.Outlined.Storage,
+                    contentDescription = null,
+                    tint = if (isWarningStatus) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            title = { Text(text = stringResource(id = R.string.settings_title_data_folder)) },
+            subtitle = { Text(text = statusText) },
+            onClick = {
+                if (state.dataRootStatus == DirectoriesManager.DataRootStatus.CUSTOM_MISSING_ALL_FILES_ACCESS) {
+                    onResolveWarningClick()
+                }
+            },
+        )
+        LemuroidSettingsMenuLink(
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.FolderOpen,
+                    contentDescription = null,
+                )
+            },
+            title = { Text(text = stringResource(id = R.string.settings_data_folder_change)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_data_folder_change_subtitle)) },
+            enabled = !isBusy,
+            onClick = onChangeFolderClick,
+        )
+        if (activePath != null) {
+            LemuroidSettingsMenuLink(
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                    )
+                },
+                title = { Text(text = stringResource(id = R.string.settings_data_folder_reset)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_data_folder_reset_subtitle)) },
+                enabled = !isBusy,
+                onClick = onResetFolderClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DataFolderDialogs(
+    uiState: SettingsViewModel.DataFolderUiState,
+    onGrantAllFilesAccess: () -> Unit,
+    onDismissAllFilesDialog: () -> Unit,
+    onConfirmMove: (DataFolderMigrationManager.ConflictResolution) -> Unit,
+    onConfirmUnreachableSwitch: () -> Unit,
+    onCancelMove: () -> Unit,
+    onDismissError: () -> Unit,
+) {
+    val context = LocalContext.current
+
+    if (uiState.showAllFilesRequiredDialog) {
+        AlertDialog(
+            onDismissRequest = onDismissAllFilesDialog,
+            title = { Text(stringResource(R.string.data_folder_all_files_required_title)) },
+            text = { Text(stringResource(R.string.data_folder_all_files_required_message)) },
+            confirmButton = {
+                TextButton(onClick = onGrantAllFilesAccess) {
+                    Text(stringResource(R.string.data_folder_grant_permission))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissAllFilesDialog) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    uiState.pendingUnreachableSwitch?.let { unreachable ->
+        val targetDisplay =
+            unreachable.targetCustomPath ?: stringResource(R.string.settings_data_folder_default)
+        AlertDialog(
+            onDismissRequest = onCancelMove,
+            title = { Text(stringResource(R.string.data_folder_unreachable_source_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.data_folder_unreachable_source_message,
+                        unreachable.unavailablePath,
+                        targetDisplay,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmUnreachableSwitch) {
+                    Text(
+                        text = stringResource(R.string.data_folder_action_switch_anyway),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelMove) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    uiState.pendingPlan?.let { plan ->
+        val isResetToDefault = plan.targetCustomPath == null
+        val targetDisplay =
+            plan.targetCustomPath ?: stringResource(R.string.settings_data_folder_default)
+        val sizeStr = Formatter.formatShortFileSize(context, plan.sourceTotalBytes)
+        val freeStr = Formatter.formatShortFileSize(context, plan.destinationAvailableBytes)
+        val baseMessage =
+            stringResource(
+                R.string.data_folder_confirm_message,
+                targetDisplay,
+                plan.sourceFileCount,
+                sizeStr,
+                freeStr,
+            )
+
+        AlertDialog(
+            onDismissRequest = onCancelMove,
+            title = {
+                Text(
+                    stringResource(
+                        if (isResetToDefault) {
+                            R.string.data_folder_confirm_reset_title
+                        } else {
+                            R.string.data_folder_confirm_title
+                        },
+                    ),
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = baseMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (plan.usedAutoSubfolder) {
+                        Text(
+                            text = stringResource(R.string.data_folder_auto_subfolder_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (plan.conflictingFileCount > 0) {
+                        Text(
+                            text =
+                                stringResource(
+                                    R.string.data_folder_conflict_notice,
+                                    plan.destinationExistingFileCount,
+                                    plan.conflictingFileCount,
+                                ),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            TextButton(
+                                onClick = { onConfirmMove(DataFolderMigrationManager.ConflictResolution.KEEP_EXISTING) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.data_folder_action_keep_existing))
+                            }
+                            TextButton(
+                                onClick = { onConfirmMove(DataFolderMigrationManager.ConflictResolution.OVERWRITE_FROM_SOURCE) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.data_folder_action_overwrite),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (plan.conflictingFileCount == 0) {
+                    TextButton(
+                        onClick = { onConfirmMove(DataFolderMigrationManager.ConflictResolution.OVERWRITE_FROM_SOURCE) },
+                    ) {
+                        Text(stringResource(R.string.data_folder_action_move))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelMove) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (uiState.isMigrating) {
+        val progress = uiState.migrationProgress
+        val phaseLabel =
+            when (progress?.phase) {
+                DataFolderMigrationManager.MigrationPhase.PREPARING, null ->
+                    stringResource(R.string.data_folder_phase_preparing)
+                DataFolderMigrationManager.MigrationPhase.COPYING ->
+                    stringResource(
+                        R.string.data_folder_phase_copying,
+                        (progress.processedFiles + 1).coerceAtMost(progress.totalFiles.coerceAtLeast(1)),
+                        progress.totalFiles.coerceAtLeast(1),
+                        progress.currentFileName,
+                    )
+                DataFolderMigrationManager.MigrationPhase.VERIFYING ->
+                    stringResource(R.string.data_folder_phase_verifying)
+                DataFolderMigrationManager.MigrationPhase.UPDATING_DATABASE ->
+                    stringResource(R.string.data_folder_phase_updating_db)
+                DataFolderMigrationManager.MigrationPhase.CLEANING_OLD ->
+                    stringResource(R.string.data_folder_phase_cleaning)
+            }
+
+        AlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            title = { Text(stringResource(R.string.data_folder_moving_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = phaseLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (progress != null && progress.phase == DataFolderMigrationManager.MigrationPhase.COPYING && progress.totalBytes > 0L) {
+                        val fraction = (progress.copiedBytes.toFloat() / progress.totalBytes.toFloat()).coerceIn(0f, 1f)
+                        LinearProgressIndicator(
+                            progress = { fraction },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "${Formatter.formatShortFileSize(context, progress.copiedBytes)} / ${Formatter.formatShortFileSize(context, progress.totalBytes)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {},
+        )
+    }
+
+    uiState.errorMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = onDismissError,
+            title = { Text(stringResource(R.string.data_folder_error_title)) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = onDismissError) {
+                    Text(stringResource(R.string.ok))
                 }
             },
         )

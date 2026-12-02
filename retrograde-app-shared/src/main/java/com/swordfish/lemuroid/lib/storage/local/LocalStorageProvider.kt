@@ -129,16 +129,33 @@ class LocalStorageProvider(
         seenPaths: MutableSet<String>,
     ): Flow<List<BaseStorageFile>> =
         flow {
+            val excludedDataRoot =
+                directoriesManager.getCustomDataRootDirectory()
+                    ?.let { runCatching { it.canonicalPath }.getOrNull() ?: it.absolutePath }
             val directories = mutableListOf(rootDirectory)
 
             while (directories.isNotEmpty()) {
                 val directory = directories.removeAt(0)
+                val directoryCanonical =
+                    runCatching { directory.canonicalPath }.getOrNull() ?: directory.absolutePath
+                if (excludedDataRoot != null &&
+                    (directoryCanonical == excludedDataRoot || directoryCanonical.startsWith("$excludedDataRoot${File.separator}"))
+                ) {
+                    continue
+                }
                 val groups =
                     directory.listFiles()
                         ?.filterNot { it.name.startsWith(".") }
                         ?.groupBy { it.isDirectory } ?: mapOf()
 
-                val newDirectories = groups[true] ?: listOf()
+                val newDirectories =
+                    (groups[true] ?: listOf())
+                        .filterNot { subdir ->
+                            val subdirCanonical =
+                                runCatching { subdir.canonicalPath }.getOrNull() ?: subdir.absolutePath
+                            excludedDataRoot != null &&
+                                (subdirCanonical == excludedDataRoot || subdirCanonical.startsWith("$excludedDataRoot${File.separator}"))
+                        }
                 val newFiles =
                     (groups[false] ?: listOf())
                         .filterNot { it.extension.lowercase() in NON_GAME_EXTENSIONS }

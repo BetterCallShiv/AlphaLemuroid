@@ -9,6 +9,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class PendingOperationsMonitor(private val appContext: Context) {
@@ -22,6 +23,10 @@ class PendingOperationsMonitor(private val appContext: Context) {
 
     fun anyOperationInProgress(): Flow<Boolean> {
         return operationsInProgress(*Operation.values())
+    }
+
+    suspend fun isAnyOperationInProgressNow(): Boolean {
+        return anyOperationInProgress().first()
     }
 
     fun anySaveOperationInProgress(): Flow<Boolean> {

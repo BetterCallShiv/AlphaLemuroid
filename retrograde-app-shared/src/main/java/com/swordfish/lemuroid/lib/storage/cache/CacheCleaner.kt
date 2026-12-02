@@ -7,6 +7,7 @@ import android.system.Os
 import android.text.format.Formatter
 import com.swordfish.lemuroid.common.kotlin.gigaBytes
 import com.swordfish.lemuroid.common.kotlin.megaBytes
+import com.swordfish.lemuroid.lib.storage.NomediaManager
 import com.swordfish.lemuroid.lib.storage.local.LocalStorageProvider
 import com.swordfish.lemuroid.lib.storage.local.StorageAccessFrameworkProvider
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,8 @@ object CacheCleaner {
         withContext(Dispatchers.IO) {
             Timber.i("Running cache cleanup everything task")
             appContext.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+            NomediaManager.ensureNomediaInDirectory(appContext.cacheDir)
+            NomediaManager.ensureNomediaInDirectory(File(appContext.cacheDir, "image_cache"))
         }
 
     suspend fun clean(

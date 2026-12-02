@@ -125,13 +125,15 @@ class GameViewModelRetroGameView(
         loadingStatesFlow
             .flowOn(Dispatchers.IO)
             .catch {
+                val loaderException = it as? GameLoaderException
                 val message =
-                    if (it is GameLoaderException) {
-                        getErrorMessage(it.error)
+                    if (loaderException != null) {
+                        getErrorMessage(loaderException.error)
                     } else {
                         ""
                     }
-                sideEffects.requestFailureFinish(message)
+                val isMissingBios = loaderException?.error is GameLoaderError.MissingBiosFiles
+                sideEffects.requestFailureFinish(message, isMissingBios)
             }
             .debounce(200)
             .collect { loadingState ->

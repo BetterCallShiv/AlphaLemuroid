@@ -51,6 +51,7 @@ class GameLaunchTaskHandler(
                     activity,
                     data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR)!!,
                     null,
+                    data?.getBooleanExtra(BaseGameActivity.PLAY_GAME_RESULT_MISSING_BIOS, false) == true,
                 )
             }
             BaseGameActivity.RESULT_UNEXPECTED_ERROR -> {
@@ -80,8 +81,9 @@ class GameLaunchTaskHandler(
         activity: Activity,
         message: String,
         messageDetail: String?,
+        isMissingBios: Boolean = false,
     ) {
-        GameCrashActivity.launch(activity, message, messageDetail)
+        GameCrashActivity.launch(activity, message, messageDetail, isMissingBios)
     }
 
     private suspend fun handleSuccessfulGameFinish(

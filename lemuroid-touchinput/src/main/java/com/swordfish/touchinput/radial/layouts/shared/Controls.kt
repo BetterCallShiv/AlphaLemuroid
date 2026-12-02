@@ -318,4 +318,8 @@ object ComposeTouchLayouts {
     const val VIRTUAL_KEY_RIGHT_DPAD_RIGHT = -1014
 
     const val VIRTUAL_KEY_SCREENSHOT = -1020
+
+    const val VIRTUAL_KEY_COLECO_9 = -1021
+    const val VIRTUAL_KEY_COLECO_0 = -1022
+    const val VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE = -1023
 }

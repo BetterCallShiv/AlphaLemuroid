@@ -494,4 +494,18 @@ object ControllerConfigs {
                     TILT_CONFIGURATION_L2_R2,
                 ),
         )
+
+    val COLECOVISION =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.COLECOVISION,
+            allowTouchRotation = true,
+            mergeDPADAndLeftStickEvents = false,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                ),
+        )
 }

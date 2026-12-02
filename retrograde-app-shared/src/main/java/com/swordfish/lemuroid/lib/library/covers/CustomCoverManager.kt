@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.NomediaManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -21,10 +23,7 @@ import java.io.FileOutputStream
 class CustomCoverManager(private val appContext: Context) {
 
     /** Returns (and creates if necessary) the directory for custom covers. */
-    fun getCoversDirectory(): File =
-        File(appContext.getExternalFilesDir(null), "custom-covers").apply {
-            mkdirs()
-        }
+    fun getCoversDirectory(): File = DirectoriesManager(appContext).getCustomCoversDirectory()
 
     /**
      * Resolves a file extension from the source URI's MIME type.
@@ -78,7 +77,7 @@ class CustomCoverManager(private val appContext: Context) {
 
     fun getArchivedCoversDirectory(): File =
         File(appContext.filesDir, "archived-covers").apply {
-            mkdirs()
+            NomediaManager.ensureNomediaInDirectory(this)
         }
 
     fun migrateCover(oldGameId: Int, newGameId: Int): String? {

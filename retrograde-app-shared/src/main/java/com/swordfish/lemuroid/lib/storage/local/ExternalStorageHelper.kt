@@ -89,25 +89,31 @@ object ExternalStorageHelper {
         return File(path).takeIf { it.exists() }
     }
 
-    fun resolveTreeUriToDirectory(
+    fun resolveTreeUriRawDirectory(
         context: Context,
         folderUriString: String,
     ): File? {
         if (folderUriString.isBlank()) return null
 
-        val directFile =
-            if (folderUriString.startsWith("/")) {
-                File(folderUriString)
-            } else {
-                val parsed = runCatching { Uri.parse(folderUriString) }.getOrNull() ?: return null
-                when {
-                    parsed.scheme.equals("file", ignoreCase = true) ->
-                        parsed.path?.let { File(it) }
-                    parsed.scheme == "content" && parsed.authority == EXTERNAL_STORAGE_AUTHORITY ->
-                        resolveExternalStorageDocumentTree(context, parsed)
-                    else -> null
-                }
-            } ?: return null
+        return if (folderUriString.startsWith("/")) {
+            File(folderUriString)
+        } else {
+            val parsed = runCatching { Uri.parse(folderUriString) }.getOrNull() ?: return null
+            when {
+                parsed.scheme.equals("file", ignoreCase = true) ->
+                    parsed.path?.let { File(it) }
+                parsed.scheme == "content" && parsed.authority == EXTERNAL_STORAGE_AUTHORITY ->
+                    resolveExternalStorageDocumentTree(context, parsed)
+                else -> null
+            }
+        }
+    }
+
+    fun resolveTreeUriToDirectory(
+        context: Context,
+        folderUriString: String,
+    ): File? {
+        val directFile = resolveTreeUriRawDirectory(context, folderUriString) ?: return null
 
         if (!hasAllFilesAccess(context) && !isAppOwnedDirectory(context, directFile)) {
             return null
@@ -215,7 +221,7 @@ object ExternalStorageHelper {
         return File("/storage/$volumeId").takeIf { it.exists() && it.isDirectory }
     }
 
-    private fun isAppOwnedDirectory(
+    fun isAppOwnedDirectory(
         context: Context,
         dir: File,
     ): Boolean {

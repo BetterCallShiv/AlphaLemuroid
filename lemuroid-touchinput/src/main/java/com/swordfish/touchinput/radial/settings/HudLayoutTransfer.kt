@@ -125,9 +125,8 @@ fun buildHudLayoutExportPayload(
     specs.forEach { spec ->
         val ov = draft.controlOverrides[spec.id] ?: baseline.controlOverrides[spec.id]
         val scale =
-            (ov?.scale ?: 1.0f).finiteOr(1.0f).coerceIn(
-                TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE,
-                TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
+            TouchControllerSettingsManager.quantizeCustomControlScale(
+                (ov?.scale ?: 1.0f).finiteOr(1.0f),
             )
         val x = (ov?.xFraction ?: spec.defaultXFraction).finiteOr(spec.defaultXFraction).coerceIn(0.04f, 0.96f)
         val y = (ov?.yFraction ?: spec.defaultYFraction).finiteOr(spec.defaultYFraction).coerceIn(0.04f, 0.96f)
@@ -142,7 +141,7 @@ fun buildHudLayoutExportPayload(
                 label = spec.label,
                 xFraction = x.roundTo4(),
                 yFraction = y.roundTo4(),
-                scale = scale.roundTo4(),
+                scale = scale.roundTo1(),
                 sizeDp = (spec.baseSizeDp * scale).roundTo1(),
                 visible = visible,
                 opacity = controlOpacity,
@@ -301,9 +300,8 @@ fun applyHudLayoutImport(
                     xFraction = importedControl.xFraction.finiteOr(spec.defaultXFraction).coerceIn(0.04f, 0.96f),
                     yFraction = importedControl.yFraction.finiteOr(spec.defaultYFraction).coerceIn(0.04f, 0.96f),
                     scale =
-                        importedControl.scale.finiteOr(1.0f).coerceIn(
-                            TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE,
-                            TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
+                        TouchControllerSettingsManager.quantizeCustomControlScale(
+                            importedControl.scale.finiteOr(1.0f),
                         ),
                     visible = if (spec.canHide) importedControl.visible else true,
                     opacity =

@@ -264,6 +264,9 @@ interface GameDao {
         lastPlayedAt: Long?,
     )
 
+    @Query("SELECT * FROM games WHERE coverFrontUrl IS NOT NULL OR customCoverUri IS NOT NULL")
+    suspend fun selectGamesWithUrls(): List<Game>
+
     @Insert
     fun insert(games: List<Game>): List<Long>
 

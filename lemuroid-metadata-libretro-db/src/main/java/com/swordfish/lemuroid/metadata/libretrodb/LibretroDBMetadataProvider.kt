@@ -51,6 +51,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 "vectrex" to listOf("vectrex", "vecx"),
                 "dreamcast" to listOf("dreamcast", "dc", "sega dreamcast"),
                 "saturn" to listOf("saturn", "sega saturn", "ss"),
+                "coleco" to listOf("coleco", "colecovision", "coleco vision"),
                 "fbneo" to listOf("fbneo", "finalburn neo", "final burn neo", "fba"),
                 "mame2003plus" to listOf("mame2003plus", "mame2003 plus", "mame 2003 plus", "mame2003"),
             )

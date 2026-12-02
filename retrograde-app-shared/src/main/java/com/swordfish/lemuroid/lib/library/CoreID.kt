@@ -160,6 +160,12 @@ enum class CoreID(
         "libyabasanshiro_libretro_android.so",
         "yabasanshiro_libretro_android.so.zip",
     ),
+    GEARCOLECO(
+        "gearcoleco",
+        "Gearcoleco",
+        "libgearcoleco_libretro_android.so",
+        "gearcoleco_libretro_android.so.zip",
+    ),
     ;
 
     companion object {

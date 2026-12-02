@@ -17,12 +17,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.swordfish.touchinput.controller.R
+import com.swordfish.touchinput.radial.LocalColecoKeypadVisible
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
+import com.swordfish.touchinput.radial.layouts.ColecoKeypadPanel
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidCentralButton
@@ -73,6 +75,8 @@ object HudControlIds {
     const val BTN_MIC = "btn_mic"
     const val BTN_CLOSE_SCREEN = "btn_close_screen"
     const val BTN_KEYBOARD = "btn_keyboard"
+    const val BTN_KEYPAD_TOGGLE = "btn_keypad_toggle"
+    const val COLECO_KEYPAD = "coleco_keypad"
 
     val dpadChildIds = setOf(DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT)
     val secondaryDpadChildIds = setOf(ALT_DPAD_UP, ALT_DPAD_DOWN, ALT_DPAD_LEFT, ALT_DPAD_RIGHT)
@@ -164,6 +168,8 @@ fun getHudControlSpecs(
             TouchControllerID.POKEMINI,
             TouchControllerID.VB,
             -> screenshotButtonSpec(defaultX = 0.50f, defaultY = 0.72f)
+
+            TouchControllerID.COLECOVISION -> screenshotButtonSpec(defaultX = 0.0926f, defaultY = 0.5688f)
 
             else -> screenshotButtonSpec(defaultX = 0.74f, defaultY = 0.86f)
         }
@@ -781,6 +787,60 @@ private fun getBaseHudControlSpecs(
                     textButtonSpec(HudControlIds.BTN_R2, "R", KeyEvent.KEYCODE_BUTTON_R2, "R", 0.91f, 0.475f),
                 )
         }
+
+        TouchControllerID.COLECOVISION ->
+            dpadSpecs(
+                motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+                defaultX = 0.1944f,
+                defaultY = 0.8667f,
+                baseSizeDp = 148f,
+                ungrouped = settings.ungroupDpad,
+            ) +
+                faceSpecs(
+                    ungrouped = settings.ungroupFaceButtons,
+                    rotation = -30f,
+                    defaultX = 0.8056f,
+                    defaultY = 0.8667f,
+                    baseSizeDp = 148f,
+                    items =
+                        listOf(
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "R Fire", buttonText = "R"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "L Fire", buttonText = "L"),
+                        ),
+                ) +
+                listOf(
+                    textButtonSpec(HudControlIds.BTN_SELECT, "#", KeyEvent.KEYCODE_BUTTON_SELECT, "#", 0.10f, 0.47f),
+                    fastForwardButtonSpec(defaultX = 0.0926f, defaultY = 0.4771f),
+                    HudControlSpec(
+                        id = HudControlIds.BTN_KEYPAD_TOGGLE,
+                        label = "Keypad Toggle (123)",
+                        baseSizeDp = 56f,
+                        defaultXFraction = 0.1435f,
+                        defaultYFraction = 0.5688f,
+                        canHide = true,
+                    ) {
+                        LemuroidControlButton(
+                            modifier = Modifier.fillMaxSize(),
+                            id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE),
+                            label = "123",
+                            active = LocalColecoKeypadVisible.current,
+                        )
+                    },
+                    iconButtonSpec(HudControlIds.BTN_MENU, "Menu", KeyEvent.KEYCODE_BUTTON_MODE, R.drawable.button_menu, 0.9074f, 0.4771f, canHide = false),
+                    textButtonSpec(HudControlIds.BTN_START, "*", KeyEvent.KEYCODE_BUTTON_START, "*", 0.9074f, 0.5917f),
+                    HudControlSpec(
+                        id = HudControlIds.COLECO_KEYPAD,
+                        label = "Keypad (0-9, *, #)",
+                        baseSizeDp = 140f,
+                        defaultXFraction = 0.50f,
+                        defaultYFraction = 0.5917f,
+                        canHide = true,
+                        widthAspect = 1.0f,
+                        heightAspect = 1.30f,
+                    ) {
+                        ColecoKeypadPanel(modifier = Modifier.fillMaxSize())
+                    },
+                )
     }
 }
 
@@ -1167,6 +1227,7 @@ internal fun getGroupChildUnitOffsets(
                         TouchControllerID.WS_LANDSCAPE,
                         TouchControllerID.GBA,
                         TouchControllerID.POKEMINI,
+                        TouchControllerID.COLECOVISION,
                         -> 2 to -30f
                         TouchControllerID.LYNX -> 2 to -15f
                         TouchControllerID.GENESIS_3 -> 3 to -30f

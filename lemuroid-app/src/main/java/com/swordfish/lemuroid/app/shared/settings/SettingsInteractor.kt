@@ -15,8 +15,18 @@ class SettingsInteractor(
     }
 
     fun resetAllSettings() {
+        val harmonyPrefs = SharedPreferencesHelper.getSharedPreferences(context)
+        val dataFolderKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_custom_data_folder)
+        val preservedDataFolder = harmonyPrefs.getString(dataFolderKey, null)
+
         SharedPreferencesHelper.getLegacySharedPreferences(context).edit().clear().apply()
-        SharedPreferencesHelper.getSharedPreferences(context).edit().clear().apply()
+        harmonyPrefs.edit().apply {
+            clear()
+            if (!preservedDataFolder.isNullOrBlank()) {
+                putString(dataFolderKey, preservedDataFolder)
+            }
+        }.commit()
+
         LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
         CacheCleanerWork.enqueueCleanCacheAll(context.applicationContext)
         deleteDownloadedCores()

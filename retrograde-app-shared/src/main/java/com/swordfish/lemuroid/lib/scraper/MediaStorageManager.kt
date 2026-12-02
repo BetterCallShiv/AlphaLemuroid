@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.NomediaManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -104,10 +106,10 @@ class MediaStorageManager(
         MANUALS("manuals"),
     }
 
-    val rootMediaDir: File by lazy {
-        val base = context.getExternalFilesDir(null) ?: context.filesDir
-        File(base, "media").apply { mkdirs() }
-    }
+    private val directoriesManager by lazy { DirectoriesManager(context) }
+
+    val rootMediaDir: File
+        get() = directoriesManager.getMediaDirectory()
 
     fun getSystemDir(systemId: String): File {
         val cleanSystem = sanitizeFilename(systemId.lowercase())
@@ -387,11 +389,13 @@ class MediaStorageManager(
         return when (type) {
             MediaType.SCREENSHOTS, MediaType.TITLES -> {
                 val romDir = File(categoryDir, cleanRom)
-                romDir.exists() && romDir.listFiles()?.any { it.isFile && it.length() > 0L } == true
+                romDir.exists() && romDir.listFiles()?.any {
+                    it.isFile && !NomediaManager.isNomediaFile(it) && it.length() > 0L
+                } == true
             }
             else -> {
                 categoryDir.listFiles()?.any { file ->
-                    file.isFile && file.length() > 0L &&
+                    file.isFile && !NomediaManager.isNomediaFile(file) && file.length() > 0L &&
                         (file.name == cleanRom || file.name.startsWith("$cleanRom."))
                 } == true
             }
@@ -413,18 +417,19 @@ class MediaStorageManager(
     )
 
     fun calculateStorageStats(): MediaStorageStats {
-        if (!rootMediaDir.exists()) return MediaStorageStats()
+        val mediaRoot = rootMediaDir
+        if (!mediaRoot.exists()) return MediaStorageStats()
         var totalBytes = 0L
         var fileCount = 0
         val perSystem = linkedMapOf<String, Long>()
         val perSystemType = linkedMapOf<String, Map<MediaType, Long>>()
         val perType = linkedMapOf<MediaType, Long>()
 
-        rootMediaDir.listFiles()?.forEach { systemDir ->
+        mediaRoot.listFiles()?.forEach { systemDir ->
             if (systemDir.isDirectory) {
                 var sysBytes = 0L
                 systemDir.walkTopDown().forEach { file ->
-                    if (file.isFile) {
+                    if (file.isFile && !NomediaManager.isNomediaFile(file)) {
                         val len = file.length()
                         sysBytes += len
                         totalBytes += len
@@ -437,7 +442,9 @@ class MediaStorageManager(
                     MediaType.values().forEach { type ->
                         val typeDir = File(systemDir, type.folderName)
                         if (typeDir.isDirectory) {
-                            val bytes = typeDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                            val bytes = typeDir.walkTopDown()
+                                .filter { it.isFile && !NomediaManager.isNomediaFile(it) }
+                                .sumOf { it.length() }
                             if (bytes > 0L) {
                                 typeMap[type] = bytes
                                 perType[type] = (perType[type] ?: 0L) + bytes
@@ -449,7 +456,7 @@ class MediaStorageManager(
                             .sortedByDescending { it.value }
                             .associate { it.key to it.value }
                 }
-            } else if (systemDir.isFile) {
+            } else if (systemDir.isFile && !NomediaManager.isNomediaFile(systemDir)) {
                 totalBytes += systemDir.length()
                 fileCount++
             }
@@ -470,11 +477,12 @@ class MediaStorageManager(
 
 
     fun clearMediaType(systemId: String?, type: MediaType): Boolean {
-        if (!rootMediaDir.exists()) return true
+        val mediaRoot = rootMediaDir
+        if (!mediaRoot.exists()) return true
         val systemDirs = if (systemId != null) {
-            listOf(File(rootMediaDir, sanitizeFilename(systemId.lowercase())))
+            listOf(File(mediaRoot, sanitizeFilename(systemId.lowercase())))
         } else {
-            rootMediaDir.listFiles()?.filter { it.isDirectory }.orEmpty()
+            mediaRoot.listFiles()?.filter { it.isDirectory }.orEmpty()
         }
         var allDeleted = true
         systemDirs.forEach { systemDir ->
@@ -487,13 +495,16 @@ class MediaStorageManager(
     }
 
     fun clearAllMedia(): Boolean {
-        if (!rootMediaDir.exists()) return true
+        val mediaRoot = rootMediaDir
+        if (!mediaRoot.exists()) return true
         var allDeleted = true
-        rootMediaDir.listFiles()?.forEach { child ->
+        mediaRoot.listFiles()?.forEach { child ->
+            if (NomediaManager.isNomediaFile(child)) return@forEach
             if (!child.deleteRecursively()) {
                 allDeleted = false
             }
         }
+        NomediaManager.ensureNomediaInDirectory(mediaRoot)
         return allDeleted
     }
 

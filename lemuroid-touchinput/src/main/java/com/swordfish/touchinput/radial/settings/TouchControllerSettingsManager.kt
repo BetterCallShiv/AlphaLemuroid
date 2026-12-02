@@ -93,12 +93,13 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
             )
         val verticalPadding = paddings.calculateBottomPadding()
         val defaultSettings =
-            Settings(
-                scale = DEFAULT_SCALE,
-                rotation = DEFAULT_ROTATION,
-                marginX = horizontalPadding.value / MAX_MARGINS,
-                marginY = verticalPadding.value / MAX_MARGINS,
-            )
+            defaultPresetFor(touchControllerID, orientation)
+                ?: Settings(
+                    scale = DEFAULT_SCALE,
+                    rotation = DEFAULT_ROTATION,
+                    marginX = horizontalPadding.value / MAX_MARGINS,
+                    marginY = verticalPadding.value / MAX_MARGINS,
+                )
         val settingsKey = getPreferenceString(touchControllerID, orientation)
         val cachedStateFlow =
             cachedSettings.getOrPut(settingsKey) {
@@ -168,6 +169,11 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
             return ((value * 100f).roundToInt() / 100f).coerceIn(MIN_OPACITY, MAX_OPACITY)
         }
 
+        fun quantizeCustomControlScale(value: Float): Float {
+            if (!value.isFinite()) return 1.0f
+            return ((value * 10f).roundToInt() / 10f).coerceIn(MIN_CUSTOM_CONTROL_SCALE, MAX_CUSTOM_CONTROL_SCALE)
+        }
+
         const val MAX_ROTATION = 45f
         const val MIN_SCALE = 0.75f
         const val MAX_SCALE = 1.5f
@@ -179,6 +185,85 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         const val MIN_VIEWPORT_HEIGHT = 0.12f
 
         const val MAX_MARGINS = 96f
+
+        private fun colecoDefaultPreset(
+            marginX: Float,
+            viewport: HudViewportRect,
+            controls: Map<String, HudControlOverride>,
+        ): Settings =
+            Settings(
+                scale = DEFAULT_SCALE,
+                rotation = DEFAULT_ROTATION,
+                marginX = marginX,
+                marginY = DEFAULT_MARGIN_Y,
+                opacity = DEFAULT_OPACITY,
+                hudStyle = null,
+                customHudEnabled = true,
+                ungroupDpad = false,
+                ungroupFaceButtons = false,
+                ungroupSecondaryDpad = false,
+                customViewport = viewport,
+                controlOverrides = controls,
+            )
+
+        private val COLECOVISION_PORTRAIT_DEFAULT_SETTINGS =
+            colecoDefaultPreset(
+                marginX = DEFAULT_MARGIN_X,
+                viewport =
+                    HudViewportRect(
+                        xFraction = 0.0f,
+                        yFraction = 0.0875f,
+                        widthFraction = 1.0f,
+                        heightFraction = 0.3375f,
+                    ),
+                controls =
+                    mapOf(
+                        HudControlIds.LEFT_DPAD to HudControlOverride(0.1944f, 0.8667f, scale = 1.0f),
+                        HudControlIds.RIGHT_FACE to HudControlOverride(0.8056f, 0.8667f, scale = 1.0f),
+                        HudControlIds.BTN_SELECT to HudControlOverride(0.1f, 0.47f, scale = 1.1f, visible = false),
+                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.0926f, 0.4771f, scale = 1.0f),
+                        HudControlIds.BTN_KEYPAD_TOGGLE to HudControlOverride(0.1435f, 0.5688f, scale = 0.8f, visible = false),
+                        HudControlIds.BTN_MENU to HudControlOverride(0.9074f, 0.4771f, scale = 1.0f),
+                        HudControlIds.BTN_START to HudControlOverride(0.9074f, 0.5917f, scale = 0.8f, visible = false),
+                        HudControlIds.COLECO_KEYPAD to HudControlOverride(0.5f, 0.5917f, scale = 1.5f),
+                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.0926f, 0.5688f, scale = 1.0f),
+                    ),
+            )
+
+        private val COLECOVISION_LANDSCAPE_DEFAULT_SETTINGS =
+            colecoDefaultPreset(
+                marginX = 0.3864f,
+                viewport =
+                    HudViewportRect(
+                        xFraction = 0.2213f,
+                        yFraction = 0.0f,
+                        widthFraction = 0.6f,
+                        heightFraction = 1.0f,
+                    ),
+                controls =
+                    mapOf(
+                        HudControlIds.LEFT_DPAD to HudControlOverride(0.1104f, 0.8056f, scale = 1.0f),
+                        HudControlIds.RIGHT_FACE to HudControlOverride(0.9125f, 0.8056f, scale = 1.0f),
+                        HudControlIds.BTN_SELECT to HudControlOverride(0.1563f, 0.3981f, scale = 1.0f),
+                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.1563f, 0.0926f, scale = 1.0f),
+                        HudControlIds.BTN_KEYPAD_TOGGLE to HudControlOverride(0.1563f, 0.2454f, scale = 1.0f),
+                        HudControlIds.BTN_MENU to HudControlOverride(0.8896f, 0.0926f, scale = 1.0f),
+                        HudControlIds.BTN_START to HudControlOverride(0.8896f, 0.3981f, scale = 1.0f),
+                        HudControlIds.COLECO_KEYPAD to HudControlOverride(0.5002f, 0.544f, scale = 1.4f),
+                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.8896f, 0.2454f, scale = 1.0f),
+                    ),
+            )
+
+        fun defaultPresetFor(
+            controllerId: TouchControllerID,
+            orientation: Orientation,
+        ): Settings? {
+            if (controllerId != TouchControllerID.COLECOVISION) return null
+            return when (orientation) {
+                Orientation.PORTRAIT -> COLECOVISION_PORTRAIT_DEFAULT_SETTINGS
+                Orientation.LANDSCAPE -> COLECOVISION_LANDSCAPE_DEFAULT_SETTINGS
+            }
+        }
     }
 
     private fun getPreferenceString(

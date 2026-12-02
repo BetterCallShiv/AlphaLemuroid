@@ -11,6 +11,9 @@ import com.swordfish.touchinput.radial.layouts.Atari2600Right
 import com.swordfish.touchinput.radial.layouts.Atari7800Center
 import com.swordfish.touchinput.radial.layouts.Atari7800Left
 import com.swordfish.touchinput.radial.layouts.Atari7800Right
+import com.swordfish.touchinput.radial.layouts.ColecoCenter
+import com.swordfish.touchinput.radial.layouts.ColecoLeft
+import com.swordfish.touchinput.radial.layouts.ColecoRight
 import com.swordfish.touchinput.radial.layouts.DOSCenter
 import com.swordfish.touchinput.radial.layouts.DOSLeft
 import com.swordfish.touchinput.radial.layouts.DOSRight
@@ -109,6 +112,7 @@ enum class TouchControllerID {
     DREAMCAST,
     SATURN,
     SATURN_3D,
+    COLECOVISION,
     ;
 
     class Config(
@@ -325,6 +329,13 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> Saturn3DLeft(modifier, settings) },
                         { modifier, settings -> SaturnRight(modifier, settings) },
+                    )
+
+                COLECOVISION ->
+                    Config(
+                        { modifier, settings -> ColecoLeft(modifier, settings) },
+                        { modifier, settings -> ColecoRight(modifier, settings) },
+                        { modifier, settings -> ColecoCenter(modifier, settings) },
                     )
             }
         }

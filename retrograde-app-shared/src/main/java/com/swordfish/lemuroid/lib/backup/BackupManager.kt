@@ -17,6 +17,8 @@ import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.MediaUriRemapper
+import com.swordfish.lemuroid.lib.storage.NomediaManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
@@ -41,6 +43,7 @@ import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import java.util.concurrent.atomic.AtomicInteger
 
 class CountingInputStream(wrapped: InputStream) : FilterInputStream(wrapped) {
     var bytesRead: Long = 0L
@@ -84,7 +87,7 @@ class BackupManager(
         if (options.includeSaves) {
             val savesDir = directoriesManager.getSavesDirectory()
             if (savesDir.exists()) {
-                savesDir.walkTopDown().filter { it.isFile }.forEach { file ->
+                savesDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
                     saveCount++
                     uncompressedBytes += file.length()
                     estimatedCompressedBytes += (file.length() * 0.4).toLong()
@@ -100,7 +103,7 @@ class BackupManager(
         if (options.includeStates) {
             val statesDir = directoriesManager.getStatesDirectory()
             if (statesDir.exists()) {
-                statesDir.walkTopDown().filter { it.isFile }.forEach { file ->
+                statesDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
                     stateCount++
                     uncompressedBytes += file.length()
                     estimatedCompressedBytes += (file.length() * 0.95).toLong()
@@ -108,7 +111,7 @@ class BackupManager(
             }
             val previewsDir = directoriesManager.getStatesPreviewDirectory()
             if (previewsDir.exists()) {
-                previewsDir.walkTopDown().filter { it.isFile }.forEach { file ->
+                previewsDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
                     uncompressedBytes += file.length()
                     estimatedCompressedBytes += (file.length() * 0.98).toLong()
                 }
@@ -160,7 +163,7 @@ class BackupManager(
         uncompressedBytes += jsonBytes
         estimatedCompressedBytes += (jsonBytes * 0.3).toLong()
 
-        val statPath = appContext.getExternalFilesDir(null)?.path ?: appContext.filesDir.path
+        val statPath = directoriesManager.getDataRootDirectory().path
         val statFs = StatFs(statPath)
         val availableBytes = statFs.availableBlocksLong * statFs.blockSizeLong
         val requiredBytes = (estimatedCompressedBytes * 1.15).toLong().coerceAtLeast(1024L * 1024L)
@@ -188,6 +191,8 @@ class BackupManager(
         appVersion: String = resolveAppVersion(),
         onProgress: (step: String, progress: Float, bytesProcessed: Long, totalBytes: Long) -> Unit = { _, _, _, _ -> },
     ): Result<BackupManifest> = withContext(Dispatchers.IO) {
+        activeOperationsCount.incrementAndGet()
+        try {
         runCatching {
             var saveCount = 0
             var stateCount = 0
@@ -224,7 +229,7 @@ class BackupManager(
                     reportProgress(stepSavesAndData)
                     val savesDir = directoriesManager.getSavesDirectory()
                     if (savesDir.exists()) {
-                        savesDir.walkTopDown().filter { it.isFile }.forEach { file ->
+                        savesDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
                             val rel = file.relativeTo(savesDir).path.replace('\\', '/')
                             val bytesWritten = addFileToZip(file, "saves/$rel", zipOut)
                             saveCount++
@@ -244,7 +249,7 @@ class BackupManager(
                     reportProgress(stepSavesAndData)
                     val statesDir = directoriesManager.getStatesDirectory()
                     if (statesDir.exists()) {
-                        statesDir.walkTopDown().filter { it.isFile }.forEach { file ->
+                        statesDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
                             val rel = file.relativeTo(statesDir).path.replace('\\', '/')
                             val bytesWritten = addFileToZip(file, "states/$rel", zipOut)
                             stateCount++
@@ -254,7 +259,7 @@ class BackupManager(
 
                     val previewsDir = directoriesManager.getStatesPreviewDirectory()
                     if (previewsDir.exists()) {
-                        previewsDir.walkTopDown().filter { it.isFile }.forEach { file ->
+                        previewsDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
                             val rel = file.relativeTo(previewsDir).path.replace('\\', '/')
                             val bytesWritten = addFileToZip(file, "state-previews/$rel", zipOut)
                             reportProgress(stepSavesAndData, bytesWritten)
@@ -266,7 +271,7 @@ class BackupManager(
                     reportProgress(stepMedia)
                     val mediaDir = mediaStorageManager.rootMediaDir
                     if (mediaDir.exists()) {
-                        mediaDir.walkTopDown().filter { it.isFile }.forEach { file ->
+                        mediaDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
                             val rel = file.relativeTo(mediaDir).path.replace('\\', '/')
                             val bytesWritten = addFileToZip(file, "media/$rel", zipOut)
                             mediaCount++
@@ -450,6 +455,9 @@ class BackupManager(
                 manifest
             }
         }
+        } finally {
+            activeOperationsCount.decrementAndGet()
+        }
     }
 
     suspend fun inspectBackup(inputUri: Uri): InspectedBackupInfo? = withContext(Dispatchers.IO) {
@@ -491,6 +499,7 @@ class BackupManager(
         var settingsRestored = false
 
         val stagingCoversDir = File(appContext.cacheDir, "restore-custom-covers-${System.currentTimeMillis()}")
+        activeOperationsCount.incrementAndGet()
 
         try {
             val fileSizeBytes = runCatching {
@@ -524,7 +533,11 @@ class BackupManager(
                 while (entry != null) {
                     val name = entry.name.replace('\\', '/')
 
-                    if (entry.isDirectory || name.contains("..")) {
+                    if (entry.isDirectory ||
+                        name.contains("..") ||
+                        name == NomediaManager.NOMEDIA_FILE_NAME ||
+                        name.endsWith("/${NomediaManager.NOMEDIA_FILE_NAME}")
+                    ) {
                         zipIn.closeEntry()
                         entry = zipIn.nextEntry
                         continue
@@ -653,9 +666,16 @@ class BackupManager(
                                     }
                                 }
 
+                            val restoredCoverFront =
+                                MediaUriRemapper.remapRestoredMediaUri(
+                                    item.coverFrontUrl,
+                                    mediaDir,
+                                    onlyIfExistsOnTarget = true,
+                                ) ?: match.coverFrontUrl
+
                             val updated = match.copy(
                                 title = item.title.takeIf { it.isNotBlank() } ?: match.title,
-                                coverFrontUrl = item.coverFrontUrl ?: match.coverFrontUrl,
+                                coverFrontUrl = restoredCoverFront,
                                 developer = item.developer ?: match.developer,
                                 isFavorite = item.isFavorite,
                                 totalPlayTimeMs = item.totalPlayTimeMs.coerceAtLeast(match.totalPlayTimeMs),
@@ -689,7 +709,7 @@ class BackupManager(
                             allowNormalized = true,
                         )
                         if (match != null) {
-                            val details = GameDetails(
+                            val rawDetails = GameDetails(
                                 gameId = match.id,
                                 synopsis = item.synopsis,
                                 genres = item.genres,
@@ -711,7 +731,14 @@ class BackupManager(
                                 scraperSource = item.scraperSource,
                                 lastScrapedAt = item.lastScrapedAt ?: System.currentTimeMillis(),
                             )
-                            detailsToInsert.add(details)
+                            detailsToInsert.add(
+                                MediaUriRemapper.remapGameDetailsUrls(
+                                    details = rawDetails,
+                                    oldMediaDir = null,
+                                    newMediaDir = mediaDir,
+                                    onlyIfExistsOnTarget = true,
+                                ),
+                            )
                             gameDetailsRestored++
                         }
                     }
@@ -819,6 +846,8 @@ class BackupManager(
                 settingsRestored = restoreSettingsFromJson(settingsJson!!)
             }
 
+            NomediaManager.ensureAllProtectedNomedia(appContext, forceMediaScan = true)
+
             onProgress(appContext.getString(com.swordfish.lemuroid.lib.R.string.backup_step_restore_complete), 1.0f, fileSizeBytes, fileSizeBytes)
 
             RestoreResult(
@@ -847,6 +876,7 @@ class BackupManager(
                 error = e.localizedMessage ?: "Unknown restore error",
             )
         } finally {
+            activeOperationsCount.decrementAndGet()
             stagingCoversDir.deleteRecursively()
         }
     }
@@ -888,7 +918,7 @@ class BackupManager(
         val dcDir = File(systemDir, "dc")
         if (dcDir.isDirectory) {
             dcDir.listFiles()?.forEach { file ->
-                if (file.isFile && (file.name.startsWith("vmu_save_") || file.name == "dc_nvmem.bin")) {
+                if (file.isFile && !NomediaManager.isNomediaFile(file) && (file.name.startsWith("vmu_save_") || file.name == "dc_nvmem.bin")) {
                     result.add(file)
                 }
             }
@@ -903,14 +933,14 @@ class BackupManager(
         ).forEach { relativePath ->
             val dir = File(systemDir, relativePath)
             if (dir.isDirectory) {
-                dir.walkTopDown().filter { it.isFile }.forEach { result.add(it) }
+                dir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { result.add(it) }
             }
         }
 
         val fbneoDir = File(systemDir, "fbneo")
         if (fbneoDir.isDirectory) {
             fbneoDir.listFiles()?.forEach { file ->
-                if (file.isFile && file.extension.lowercase() in setOf("fs", "hi", "nv", "eep")) {
+                if (file.isFile && !NomediaManager.isNomediaFile(file) && file.extension.lowercase() in setOf("fs", "hi", "nv", "eep")) {
                     result.add(file)
                 }
             }
@@ -1073,11 +1103,16 @@ class BackupManager(
     }
 
     companion object {
+        private val activeOperationsCount = AtomicInteger(0)
+
+        fun isOperationInProgress(): Boolean = activeOperationsCount.get() > 0
+
         private const val HARMONY_PREFS_SECTION = "__harmony__"
         private const val LEGACY_PREFS_SECTION = "__legacy__"
         private val NEVER_BACKED_UP_PREF_KEYS = setOf(
             "cfg_x9k4m2_v1",
             "cfg_p7r3q8_ts",
+            "custom_data_folder",
             com.swordfish.lemuroid.lib.updater.AppUpdateChecker.PREF_KEY_LAST_CHECK_MS,
             com.swordfish.lemuroid.lib.updater.AppUpdateChecker.PREF_KEY_ETAG,
             com.swordfish.lemuroid.lib.updater.AppUpdateChecker.PREF_KEY_CACHED_JSON,

@@ -105,6 +105,7 @@ import com.swordfish.lemuroid.lib.android.RetrogradeComponentActivity
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.injection.PerActivity
+import com.swordfish.lemuroid.lib.library.LemuroidLibrary
 import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
@@ -118,6 +119,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
+import com.swordfish.lemuroid.lib.storage.DataFolderMigrationManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import dagger.Provides
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -158,6 +160,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
     @Inject
     lateinit var backupManager: com.swordfish.lemuroid.lib.backup.BackupManager
+
+    @Inject
+    lateinit var directoriesManager: DirectoriesManager
+
+    @Inject
+    lateinit var dataFolderMigrationManager: DataFolderMigrationManager
+
+    @Inject
+    lateinit var lemuroidLibrary: LemuroidLibrary
 
     private val reviewManager = ReviewManager()
 
@@ -529,6 +540,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             applicationContext,
                                             settingsInteractor,
                                             saveSyncManager,
+                                            directoriesManager,
+                                            dataFolderMigrationManager,
+                                            lemuroidLibrary,
                                         ),
                                 ),
                             navController = navController,

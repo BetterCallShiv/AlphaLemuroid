@@ -1783,6 +1783,75 @@ data class GameSystem(
                         ),
                     hasMultiDiskSupport = true,
                 ),
+                GameSystem(
+                    SystemID.COLECOVISION,
+                    "Coleco - ColecoVision",
+                    R.string.game_system_title_colecovision,
+                    R.string.game_system_abbr_colecovision,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.GEARCOLECO,
+                            requiredBIOSFiles = listOf("colecovision.rom"),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "gearcoleco_overscan",
+                                        R.string.setting_gearcoleco_overscan,
+                                        arrayListOf(
+                                            ExposedSetting.Value("Disabled", R.string.value_gearsystem_overscan_disabled),
+                                            ExposedSetting.Value("Top+Bottom", R.string.value_gearsystem_overscan_topbottom),
+                                            ExposedSetting.Value("Full (284 width)", R.string.value_gearsystem_overscan_full284),
+                                            ExposedSetting.Value("Full (320 width)", R.string.value_gearsystem_overscan_full320),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "gearcoleco_aspect_ratio",
+                                        R.string.setting_gearcoleco_aspect_ratio,
+                                        arrayListOf(
+                                            ExposedSetting.Value("1:1 PAR", R.string.value_gearcoleco_aspect_1_1),
+                                            ExposedSetting.Value("4:3 DAR", R.string.value_gearcoleco_aspect_4_3),
+                                            ExposedSetting.Value("16:9 DAR", R.string.value_gearcoleco_aspect_16_9),
+                                            ExposedSetting.Value("16:10 DAR", R.string.value_gearcoleco_aspect_16_10),
+                                        ),
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "gearcoleco_no_sprite_limit",
+                                        R.string.setting_gearcoleco_no_sprite_limit,
+                                        arrayListOf(
+                                            ExposedSetting.Value("Disabled", R.string.value_gearsystem_disabled),
+                                            ExposedSetting.Value("Enabled", R.string.value_gearsystem_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "gearcoleco_up_down_allowed",
+                                        R.string.setting_gearcoleco_up_down_allowed,
+                                        arrayListOf(
+                                            ExposedSetting.Value("Disabled", R.string.value_gearsystem_disabled),
+                                            ExposedSetting.Value("Enabled", R.string.value_gearsystem_enabled),
+                                        ),
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.COLECOVISION),
+                                    1 to arrayListOf(ControllerConfigs.COLECOVISION),
+                                ),
+                            supportsLibretroVFS = true,
+                        ),
+                    ),
+                    uniqueExtensions = listOf("col", "cv"),
+                    supportedExtensions = listOf("col", "cv", "bin", "rom"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                ),
             )
 
         private val byIdCache by lazy { mapOf(*SYSTEMS.map { it.id.dbname to it }.toTypedArray()) }
@@ -1796,7 +1865,13 @@ data class GameSystem(
             mutableMap.toMap()
         }
 
-        fun findById(id: String): GameSystem = byIdCache.getValue(id)
+        fun findById(id: String): GameSystem =
+            byIdCache[id]
+                ?: if (id == "colecovision") {
+                    byIdCache.getValue(SystemID.COLECOVISION.dbname)
+                } else {
+                    byIdCache.getValue(id)
+                }
 
         fun all() = SYSTEMS
 
