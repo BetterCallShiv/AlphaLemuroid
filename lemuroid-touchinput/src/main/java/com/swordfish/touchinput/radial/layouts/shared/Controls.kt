@@ -322,4 +322,11 @@ object ComposeTouchLayouts {
     const val VIRTUAL_KEY_COLECO_9 = -1021
     const val VIRTUAL_KEY_COLECO_0 = -1022
     const val VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE = -1023
+
+    const val VIRTUAL_KEY_ATARI5200_2 = -1024
+    const val VIRTUAL_KEY_ATARI5200_4 = -1025
+    const val VIRTUAL_KEY_ATARI5200_6 = -1026
+    const val VIRTUAL_KEY_ATARI5200_8 = -1027
+    const val VIRTUAL_KEY_ATARI5200_9 = -1028
+    const val VIRTUAL_KEY_ATARI5200_KEYPAD_TOGGLE = -1029
 }

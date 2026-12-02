@@ -349,8 +349,8 @@ class BaseGameScreenViewModel(
         return touchControls.isMenuPressed()
     }
 
-    fun isColecoKeypadVisible(): Flow<Boolean> {
-        return touchControls.isColecoKeypadVisible()
+    fun isKeypadVisible(): Flow<Boolean> {
+        return touchControls.isKeypadVisible()
     }
 
     fun openGameMenu() {

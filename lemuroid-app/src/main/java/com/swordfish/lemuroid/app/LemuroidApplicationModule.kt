@@ -283,7 +283,10 @@ abstract class LemuroidApplicationModule {
         @Provides
         @PerApp
         @JvmStatic
-        fun coreVariablesManager(sharedPreferences: Lazy<SharedPreferences>) = CoreVariablesManager(sharedPreferences)
+        fun coreVariablesManager(
+            sharedPreferences: Lazy<SharedPreferences>,
+            directoriesManager: DirectoriesManager,
+        ) = CoreVariablesManager(sharedPreferences, directoriesManager)
 
         @Provides
         @PerApp

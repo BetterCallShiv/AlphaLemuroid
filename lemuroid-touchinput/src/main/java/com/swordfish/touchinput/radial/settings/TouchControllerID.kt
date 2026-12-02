@@ -8,6 +8,9 @@ import com.swordfish.touchinput.radial.layouts.Arcade6Left
 import com.swordfish.touchinput.radial.layouts.Arcade6Right
 import com.swordfish.touchinput.radial.layouts.Atari2600Left
 import com.swordfish.touchinput.radial.layouts.Atari2600Right
+import com.swordfish.touchinput.radial.layouts.Atari5200Center
+import com.swordfish.touchinput.radial.layouts.Atari5200Left
+import com.swordfish.touchinput.radial.layouts.Atari5200Right
 import com.swordfish.touchinput.radial.layouts.Atari7800Center
 import com.swordfish.touchinput.radial.layouts.Atari7800Left
 import com.swordfish.touchinput.radial.layouts.Atari7800Right
@@ -113,6 +116,8 @@ enum class TouchControllerID {
     SATURN,
     SATURN_3D,
     COLECOVISION,
+    ATARI5200,
+    ATARI5200_ANALOG,
     ;
 
     class Config(
@@ -336,6 +341,20 @@ enum class TouchControllerID {
                         { modifier, settings -> ColecoLeft(modifier, settings) },
                         { modifier, settings -> ColecoRight(modifier, settings) },
                         { modifier, settings -> ColecoCenter(modifier, settings) },
+                    )
+
+                ATARI5200 ->
+                    Config(
+                        { modifier, settings -> Atari5200Left(modifier, settings, useAnalogStick = false) },
+                        { modifier, settings -> Atari5200Right(modifier, settings) },
+                        { modifier, settings -> Atari5200Center(modifier, settings) },
+                    )
+
+                ATARI5200_ANALOG ->
+                    Config(
+                        { modifier, settings -> Atari5200Left(modifier, settings, useAnalogStick = true) },
+                        { modifier, settings -> Atari5200Right(modifier, settings) },
+                        { modifier, settings -> Atari5200Center(modifier, settings) },
                     )
             }
         }

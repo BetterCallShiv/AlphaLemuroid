@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.swordfish.touchinput.radial.LemuroidPadTheme
-import com.swordfish.touchinput.radial.LocalColecoKeypadVisible
+import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.HudControlSpec
@@ -112,7 +112,7 @@ fun PadKitScope.CustomHudOverlay(
             getHudControlSpecs(controllerId, settings)
         }
     val density = LocalDensity.current
-    val isKeypadVisible = LocalColecoKeypadVisible.current
+    val isKeypadVisible = LocalKeypadVisible.current
     val keypadToggleHidden =
         settings.controlOverrides[HudControlIds.BTN_KEYPAD_TOGGLE]?.visible == false
     val shouldRenderKeypad = isEditorMode || keypadToggleHidden || isKeypadVisible
@@ -133,7 +133,7 @@ fun PadKitScope.CustomHudOverlay(
                     )
 
                 val visibleForGameplay =
-                    if (spec.id == HudControlIds.COLECO_KEYPAD) {
+                    if (spec.id == HudControlIds.COLECO_KEYPAD || spec.id == HudControlIds.ATARI5200_KEYPAD) {
                         resolved.visible && shouldRenderKeypad
                     } else {
                         resolved.visible

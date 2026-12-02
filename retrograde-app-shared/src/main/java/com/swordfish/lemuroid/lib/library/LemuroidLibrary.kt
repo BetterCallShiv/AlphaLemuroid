@@ -252,10 +252,10 @@ class LemuroidLibrary(
             entries.map { entry ->
                 val existingGame = entry.game
                 val normalizedSystemId =
-                    if (existingGame.systemId == "colecovision") {
-                        SystemID.COLECOVISION.dbname
-                    } else {
-                        existingGame.systemId
+                    when (existingGame.systemId) {
+                        "colecovision" -> SystemID.COLECOVISION.dbname
+                        "a5200" -> SystemID.ATARI5200.dbname
+                        else -> existingGame.systemId
                     }
                 if (existingGame.coverFrontUrl == null && existingGame.customCoverUri == null) {
                     val signature = noCoverSignature(entry.file, existingGame.fileUri)

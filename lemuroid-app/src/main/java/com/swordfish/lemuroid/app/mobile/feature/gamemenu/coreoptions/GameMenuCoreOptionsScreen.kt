@@ -65,14 +65,17 @@ private fun CoreOptions(
                 title = { Text(text = coreOption.getDisplayName(context)) },
             )
         } else {
+            val entriesValues = coreOption.getEntriesValues()
+            if (entriesValues.isEmpty()) continue
+            val defaultValue = coreOption.getCurrentValue().takeIf { it in entriesValues } ?: entriesValues.first()
             LemuroidSettingsList(
                 title = { Text(text = coreOption.getDisplayName(context)) },
                 items = coreOption.getEntries(context),
                 state =
                     indexPreferenceState(
                         CoreVariablesManager.computeSharedPreferenceKey(coreOption.getKey(), systemID),
-                        coreOption.getEntriesValues().first(),
-                        coreOption.getEntriesValues(),
+                        defaultValue,
+                        entriesValues,
                     ),
             )
         }

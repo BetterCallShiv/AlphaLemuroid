@@ -13,7 +13,9 @@ fun supportsControlGroup(
     kind: HudControlGroupKind,
 ): Boolean =
     when (kind) {
-        HudControlGroupKind.DPAD -> controllerId != TouchControllerID.VECTREX
+        HudControlGroupKind.DPAD ->
+            controllerId != TouchControllerID.VECTREX &&
+                controllerId != TouchControllerID.ATARI5200_ANALOG
         HudControlGroupKind.FACE_BUTTONS ->
             controllerId != TouchControllerID.ATARI2600 && controllerId != TouchControllerID.VB
         HudControlGroupKind.SECONDARY_DPAD ->

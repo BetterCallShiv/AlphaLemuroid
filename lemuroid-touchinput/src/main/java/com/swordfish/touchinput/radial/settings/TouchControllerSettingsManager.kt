@@ -206,7 +206,14 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                 controlOverrides = controls,
             )
 
-        private val COLECOVISION_PORTRAIT_DEFAULT_SETTINGS =
+        private fun keypadPortraitPreset(
+            leftControlId: String,
+            keypadId: String,
+            showStartAndSelect: Boolean,
+            keypadVisibleByDefault: Boolean = true,
+            keypadY: Float = 0.5917f,
+            keypadScale: Float = 1.5f,
+        ): Settings =
             colecoDefaultPreset(
                 marginX = DEFAULT_MARGIN_X,
                 viewport =
@@ -217,20 +224,45 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                         heightFraction = 0.3375f,
                     ),
                 controls =
-                    mapOf(
-                        HudControlIds.LEFT_DPAD to HudControlOverride(0.1944f, 0.8667f, scale = 1.0f),
-                        HudControlIds.RIGHT_FACE to HudControlOverride(0.8056f, 0.8667f, scale = 1.0f),
-                        HudControlIds.BTN_SELECT to HudControlOverride(0.1f, 0.47f, scale = 1.1f, visible = false),
-                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.0926f, 0.4771f, scale = 1.0f),
-                        HudControlIds.BTN_KEYPAD_TOGGLE to HudControlOverride(0.1435f, 0.5688f, scale = 0.8f, visible = false),
-                        HudControlIds.BTN_MENU to HudControlOverride(0.9074f, 0.4771f, scale = 1.0f),
-                        HudControlIds.BTN_START to HudControlOverride(0.9074f, 0.5917f, scale = 0.8f, visible = false),
-                        HudControlIds.COLECO_KEYPAD to HudControlOverride(0.5f, 0.5917f, scale = 1.5f),
-                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.0926f, 0.5688f, scale = 1.0f),
-                    ),
+                    buildMap {
+                        put(leftControlId, HudControlOverride(0.1944f, 0.8667f, scale = 1.0f))
+                        put(HudControlIds.RIGHT_FACE, HudControlOverride(0.8056f, 0.8667f, scale = 1.0f))
+                        put(
+                            HudControlIds.BTN_SELECT,
+                            if (showStartAndSelect) {
+                                HudControlOverride(0.0926f, 0.6605f, scale = 1.0f, visible = true)
+                            } else {
+                                HudControlOverride(0.1f, 0.47f, scale = 1.1f, visible = false)
+                            },
+                        )
+                        put(HudControlIds.BTN_FAST_FORWARD, HudControlOverride(0.0926f, 0.4771f, scale = 1.0f))
+                        put(
+                            HudControlIds.BTN_KEYPAD_TOGGLE,
+                            HudControlOverride(
+                                0.9074f,
+                                0.6605f,
+                                scale = 1.0f,
+                                visible = !keypadVisibleByDefault,
+                            ),
+                        )
+                        put(HudControlIds.BTN_MENU, HudControlOverride(0.9074f, 0.4771f, scale = 1.0f))
+                        put(
+                            HudControlIds.BTN_START,
+                            if (showStartAndSelect) {
+                                HudControlOverride(0.9074f, 0.5688f, scale = 1.0f, visible = true)
+                            } else {
+                                HudControlOverride(0.9074f, 0.5917f, scale = 0.8f, visible = false)
+                            },
+                        )
+                        put(keypadId, HudControlOverride(0.5f, keypadY, scale = keypadScale))
+                        put(HudControlIds.BTN_SCREENSHOT, HudControlOverride(0.0926f, 0.5688f, scale = 1.0f))
+                    },
             )
 
-        private val COLECOVISION_LANDSCAPE_DEFAULT_SETTINGS =
+        private fun keypadLandscapePreset(
+            leftControlId: String,
+            keypadId: String,
+        ): Settings =
             colecoDefaultPreset(
                 marginX = 0.3864f,
                 viewport =
@@ -242,26 +274,71 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                     ),
                 controls =
                     mapOf(
-                        HudControlIds.LEFT_DPAD to HudControlOverride(0.1104f, 0.8056f, scale = 1.0f),
+                        leftControlId to HudControlOverride(0.1104f, 0.8056f, scale = 1.0f),
                         HudControlIds.RIGHT_FACE to HudControlOverride(0.9125f, 0.8056f, scale = 1.0f),
                         HudControlIds.BTN_SELECT to HudControlOverride(0.1563f, 0.3981f, scale = 1.0f),
                         HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.1563f, 0.0926f, scale = 1.0f),
                         HudControlIds.BTN_KEYPAD_TOGGLE to HudControlOverride(0.1563f, 0.2454f, scale = 1.0f),
                         HudControlIds.BTN_MENU to HudControlOverride(0.8896f, 0.0926f, scale = 1.0f),
                         HudControlIds.BTN_START to HudControlOverride(0.8896f, 0.3981f, scale = 1.0f),
-                        HudControlIds.COLECO_KEYPAD to HudControlOverride(0.5002f, 0.544f, scale = 1.4f),
+                        keypadId to HudControlOverride(0.5002f, 0.544f, scale = 1.4f),
                         HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.8896f, 0.2454f, scale = 1.0f),
                     ),
             )
+
+        private val COLECOVISION_PORTRAIT_DEFAULT_SETTINGS =
+            keypadPortraitPreset(HudControlIds.LEFT_DPAD, HudControlIds.COLECO_KEYPAD, showStartAndSelect = false)
+
+        private val COLECOVISION_LANDSCAPE_DEFAULT_SETTINGS =
+            keypadLandscapePreset(HudControlIds.LEFT_DPAD, HudControlIds.COLECO_KEYPAD)
+
+        private val ATARI5200_PORTRAIT_DEFAULT_SETTINGS =
+            keypadPortraitPreset(
+                HudControlIds.LEFT_DPAD,
+                HudControlIds.ATARI5200_KEYPAD,
+                showStartAndSelect = true,
+                keypadVisibleByDefault = false,
+                keypadY = 0.60f,
+                keypadScale = 1.2f,
+            )
+
+        private val ATARI5200_LANDSCAPE_DEFAULT_SETTINGS =
+            keypadLandscapePreset(HudControlIds.LEFT_DPAD, HudControlIds.ATARI5200_KEYPAD)
+
+        private val ATARI5200_ANALOG_PORTRAIT_DEFAULT_SETTINGS =
+            keypadPortraitPreset(
+                HudControlIds.LEFT_ANALOG,
+                HudControlIds.ATARI5200_KEYPAD,
+                showStartAndSelect = true,
+                keypadVisibleByDefault = false,
+                keypadY = 0.60f,
+                keypadScale = 1.2f,
+            )
+
+        private val ATARI5200_ANALOG_LANDSCAPE_DEFAULT_SETTINGS =
+            keypadLandscapePreset(HudControlIds.LEFT_ANALOG, HudControlIds.ATARI5200_KEYPAD)
 
         fun defaultPresetFor(
             controllerId: TouchControllerID,
             orientation: Orientation,
         ): Settings? {
-            if (controllerId != TouchControllerID.COLECOVISION) return null
-            return when (orientation) {
-                Orientation.PORTRAIT -> COLECOVISION_PORTRAIT_DEFAULT_SETTINGS
-                Orientation.LANDSCAPE -> COLECOVISION_LANDSCAPE_DEFAULT_SETTINGS
+            return when (controllerId) {
+                TouchControllerID.COLECOVISION ->
+                    when (orientation) {
+                        Orientation.PORTRAIT -> COLECOVISION_PORTRAIT_DEFAULT_SETTINGS
+                        Orientation.LANDSCAPE -> COLECOVISION_LANDSCAPE_DEFAULT_SETTINGS
+                    }
+                TouchControllerID.ATARI5200 ->
+                    when (orientation) {
+                        Orientation.PORTRAIT -> ATARI5200_PORTRAIT_DEFAULT_SETTINGS
+                        Orientation.LANDSCAPE -> ATARI5200_LANDSCAPE_DEFAULT_SETTINGS
+                    }
+                TouchControllerID.ATARI5200_ANALOG ->
+                    when (orientation) {
+                        Orientation.PORTRAIT -> ATARI5200_ANALOG_PORTRAIT_DEFAULT_SETTINGS
+                        Orientation.LANDSCAPE -> ATARI5200_ANALOG_LANDSCAPE_DEFAULT_SETTINGS
+                    }
+                else -> null
             }
         }
     }

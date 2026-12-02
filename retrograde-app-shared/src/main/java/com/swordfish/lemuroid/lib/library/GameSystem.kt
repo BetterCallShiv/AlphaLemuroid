@@ -791,6 +791,10 @@ data class GameSystem(
                                         "pcsx_rearmed_frameskip",
                                         R.string.setting_pcsx_rearmed_frameskip,
                                     ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_neon_enhancement_enable",
+                                        R.string.setting_pcsx_rearmed_neon_enhancement_enable,
+                                    ),
                                 ),
                             exposedAdvancedSettings =
                                 listOf(
@@ -801,6 +805,14 @@ data class GameSystem(
                                     ExposedSetting(
                                         "pcsx_rearmed_show_bios_bootlogo",
                                         R.string.setting_pcsx_rearmed_show_bios_bootlogo,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_neon_enhancement_no_main",
+                                        R.string.setting_pcsx_rearmed_neon_enhancement_no_main,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_neon_enhancement_tex_adj_v2",
+                                        R.string.setting_pcsx_rearmed_neon_enhancement_tex_adj_v2,
                                     ),
                                 ),
                             defaultSettings =
@@ -1852,6 +1864,99 @@ data class GameSystem(
                             scanByPathAndSupportedExtensions = true,
                         ),
                 ),
+                GameSystem(
+                    SystemID.ATARI5200,
+                    "Atari - 5200",
+                    R.string.game_system_title_atari5200,
+                    R.string.game_system_abbr_atari5200,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.A5200,
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "a5200_bios",
+                                        R.string.setting_a5200_bios,
+                                        arrayListOf(
+                                            ExposedSetting.Value("internal", R.string.value_a5200_bios_internal),
+                                            ExposedSetting.Value("official", R.string.value_a5200_bios_official),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "a5200_mix_frames",
+                                        R.string.setting_a5200_mix_frames,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_a5200_disabled),
+                                            ExposedSetting.Value("mix", R.string.value_a5200_mix_simple),
+                                            ExposedSetting.Value("ghost_65", R.string.value_a5200_mix_ghost_65),
+                                            ExposedSetting.Value("ghost_75", R.string.value_a5200_mix_ghost_75),
+                                            ExposedSetting.Value("ghost_85", R.string.value_a5200_mix_ghost_85),
+                                            ExposedSetting.Value("ghost_95", R.string.value_a5200_mix_ghost_95),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "a5200_pause_is_reset",
+                                        R.string.setting_a5200_pause_is_reset,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_a5200_disabled),
+                                            ExposedSetting.Value("enabled", R.string.value_a5200_enabled),
+                                        ),
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "a5200_input_hack",
+                                        R.string.setting_a5200_input_hack,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_a5200_disabled),
+                                            ExposedSetting.Value("dual_stick", R.string.value_a5200_hack_dual_stick),
+                                            ExposedSetting.Value("swap_ports", R.string.value_a5200_hack_swap_ports),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "a5200_analog_response",
+                                        R.string.setting_a5200_analog_response,
+                                        arrayListOf(
+                                            ExposedSetting.Value("linear", R.string.value_a5200_response_linear),
+                                            ExposedSetting.Value("quadratic", R.string.value_a5200_response_quadratic),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "a5200_enable_new_pokey",
+                                        R.string.setting_a5200_enable_new_pokey,
+                                        arrayListOf(
+                                            ExposedSetting.Value("enabled", R.string.value_a5200_enabled),
+                                            ExposedSetting.Value("disabled", R.string.value_a5200_disabled),
+                                        ),
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to
+                                        arrayListOf(
+                                            ControllerConfigs.ATARI5200,
+                                            ControllerConfigs.ATARI5200_ANALOG,
+                                        ),
+                                    1 to
+                                        arrayListOf(
+                                            ControllerConfigs.ATARI5200,
+                                            ControllerConfigs.ATARI5200_ANALOG,
+                                        ),
+                                ),
+                            supportsLibretroVFS = true,
+                        ),
+                    ),
+                    uniqueExtensions = listOf("a52"),
+                    supportedExtensions = listOf("a52", "bin"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                ),
             )
 
         private val byIdCache by lazy { mapOf(*SYSTEMS.map { it.id.dbname to it }.toTypedArray()) }
@@ -1867,10 +1972,10 @@ data class GameSystem(
 
         fun findById(id: String): GameSystem =
             byIdCache[id]
-                ?: if (id == "colecovision") {
-                    byIdCache.getValue(SystemID.COLECOVISION.dbname)
-                } else {
-                    byIdCache.getValue(id)
+                ?: when (id) {
+                    "colecovision" -> byIdCache.getValue(SystemID.COLECOVISION.dbname)
+                    "a5200" -> byIdCache.getValue(SystemID.ATARI5200.dbname)
+                    else -> byIdCache.getValue(id)
                 }
 
         fun all() = SYSTEMS

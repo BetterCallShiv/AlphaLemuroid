@@ -313,6 +313,7 @@ class BatchScraperManager(
                     MetaSystemID.DREAMCAST -> "[DC]"
                     MetaSystemID.SATURN -> "[SATURN]"
                     MetaSystemID.COLECOVISION -> "[COLECO]"
+                    MetaSystemID.ATARI5200 -> "[A5200]"
                     else -> "[${meta.name}]"
                 }
 

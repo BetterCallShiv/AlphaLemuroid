@@ -263,4 +263,4 @@ val LocalLemuroidPadTheme =
 
 val LocalFastForwardEnabled = compositionLocalOf { false }
 
-val LocalColecoKeypadVisible = compositionLocalOf { false }
+val LocalKeypadVisible = compositionLocalOf { false }

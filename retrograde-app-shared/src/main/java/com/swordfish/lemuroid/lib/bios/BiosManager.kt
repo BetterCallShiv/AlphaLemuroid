@@ -564,6 +564,15 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     "colecovision.rom",
                     externalAliases = setOf("coleco.rom", "os7.u2", "colecovision.bin", "coleco.bin"),
                 ),
+                Bios(
+                    "5200.rom",
+                    "281F20EA4320404EC820FB7EC0693B38",
+                    "Atari 5200 BIOS",
+                    SystemID.ATARI5200,
+                    "4248D3E3",
+                    "5200.rom",
+                    externalAliases = setOf("atari5200.rom", "atari5200.bin", "5200.bin"),
+                ),
             )
     }
 }

@@ -74,6 +74,7 @@ object ShaderChooser {
             SystemID.DREAMCAST -> ShaderConfig.CRT
             SystemID.SATURN -> ShaderConfig.CRT
             SystemID.COLECOVISION -> ShaderConfig.CRT
+            SystemID.ATARI5200 -> ShaderConfig.CRT
         }
     }
 
@@ -306,6 +307,7 @@ object ShaderChooser {
             SystemID.DREAMCAST -> modern
             SystemID.SATURN -> upscale32Bits
             SystemID.COLECOVISION -> upscale8Bits
+            SystemID.ATARI5200 -> upscale8Bits
         }
     }
 }

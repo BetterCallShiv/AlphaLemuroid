@@ -41,6 +41,7 @@ object ScreenScraperSystemMapper {
             SystemID.DREAMCAST -> 23
             SystemID.SATURN -> 22
             SystemID.COLECOVISION -> 48
+            SystemID.ATARI5200 -> 40
         }
     }
 

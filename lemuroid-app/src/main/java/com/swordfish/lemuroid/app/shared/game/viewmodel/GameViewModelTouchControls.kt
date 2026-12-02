@@ -51,11 +51,12 @@ class GameViewModelTouchControls(
     private val menuPressed = MutableStateFlow(false)
     private val showEditControls = MutableStateFlow(false)
     private val showAdvancedHudEditor = MutableStateFlow(false)
-    private val colecoKeypadVisible = MutableStateFlow(false)
+    private val keypadVisible = MutableStateFlow(false)
     private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
     private val virtualDirectionTracker = VirtualDirectionPadTracker()
     private var colecoKey9Pressed = false
     private var colecoKey0Pressed = false
+    private var atari5200ActiveNumpadKey: Int? = null
 
     private var loadingMenuJob: Job? = null
 
@@ -234,14 +235,14 @@ class GameViewModelTouchControls(
         return showAdvancedHudEditor
     }
 
-    fun isColecoKeypadVisible(): Flow<Boolean> {
-        return colecoKeypadVisible
+    fun isKeypadVisible(): Flow<Boolean> {
+        return keypadVisible
     }
 
     fun showAdvancedHudEditor(show: Boolean) {
         if (show) {
             showEditControls.value = false
-            colecoKeypadVisible.value = false
+            keypadVisible.value = false
             resetVirtualDirections()
         }
         showAdvancedHudEditor.value = show
@@ -260,6 +261,10 @@ class GameViewModelTouchControls(
             colecoKey0Pressed = false
             retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_LEFT, 0f, 0f)
         }
+        if (atari5200ActiveNumpadKey != null) {
+            atari5200ActiveNumpadKey = null
+            retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f)
+        }
     }
 
     private fun updateColecoAnalogKeypad() {
@@ -273,9 +278,11 @@ class GameViewModelTouchControls(
     private fun handleVirtualInputButton(event: InputEvent.Button) {
         when (event.id) {
             ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT -> return
-            ComposeTouchLayouts.VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE -> {
+            ComposeTouchLayouts.VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE,
+            ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_KEYPAD_TOGGLE,
+            -> {
                 if (event.pressed) {
-                    colecoKeypadVisible.value = !colecoKeypadVisible.value
+                    keypadVisible.value = !keypadVisible.value
                 }
                 return
             }
@@ -289,6 +296,16 @@ class GameViewModelTouchControls(
                 updateColecoAnalogKeypad()
                 return
             }
+        }
+        ATARI5200_ANALOG_KEYPAD_DIRECTIONS[event.id]?.let { (xAxis, yAxis) ->
+            if (event.pressed) {
+                atari5200ActiveNumpadKey = event.id
+                retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, xAxis, yAxis)
+            } else if (atari5200ActiveNumpadKey == event.id) {
+                atari5200ActiveNumpadKey = null
+                retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f)
+            }
+            return
         }
         val directionUpdate = virtualDirectionTracker.onKeyEvent(event.id, event.pressed)
         if (directionUpdate != null) {
@@ -350,5 +367,13 @@ class GameViewModelTouchControls(
 
     companion object {
         const val MENU_LOADING_ANIMATION_MILLIS = 500
+        private val ATARI5200_ANALOG_KEYPAD_DIRECTIONS =
+            mapOf(
+                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_2 to (0f to -1f),
+                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_4 to (-1f to 0f),
+                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_6 to (1f to 0f),
+                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_8 to (0f to 1f),
+                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_9 to (1f to 1f),
+            )
     }
 }

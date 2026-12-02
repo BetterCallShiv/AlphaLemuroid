@@ -158,6 +158,11 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
         R.drawable.game_system_colecovision,
         listOf(SystemID.COLECOVISION),
     ),
+    ATARI5200(
+        R.string.game_system_title_atari5200,
+        R.drawable.game_system_atari5200,
+        listOf(SystemID.ATARI5200),
+    ),
     ;
 
     fun color(): Int {
@@ -201,6 +206,7 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
                 SystemID.DREAMCAST -> DREAMCAST
                 SystemID.SATURN -> SATURN
                 SystemID.COLECOVISION -> COLECOVISION
+                SystemID.ATARI5200 -> ATARI5200
             }
         }
     }

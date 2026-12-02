@@ -508,4 +508,34 @@ object ControllerConfigs {
                     TILT_CONFIGURATION_CROSS,
                 ),
         )
+
+    val ATARI5200 =
+        ControllerConfig(
+            "default",
+            R.string.controller_standard,
+            TouchControllerID.ATARI5200,
+            allowTouchRotation = true,
+            mergeDPADAndLeftStickEvents = false,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                    TILT_CONFIGURATION_ANALOG_LEFT,
+                ),
+        )
+
+    val ATARI5200_ANALOG =
+        ControllerConfig(
+            "analog",
+            R.string.controller_atari5200_analog,
+            TouchControllerID.ATARI5200_ANALOG,
+            allowTouchRotation = true,
+            mergeDPADAndLeftStickEvents = false,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_ANALOG_LEFT,
+                    TILT_CONFIGURATION_CROSS,
+                ),
+        )
 }

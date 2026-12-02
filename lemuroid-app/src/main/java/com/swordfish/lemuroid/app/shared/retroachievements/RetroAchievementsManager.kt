@@ -286,6 +286,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         "psx" -> 12
         "psp" -> 41
         "atari2600" -> 25
+        "atari5200" -> 0
         "atari7800" -> 51
         "lynx" -> 13
         "pce", "pcecd" -> 8

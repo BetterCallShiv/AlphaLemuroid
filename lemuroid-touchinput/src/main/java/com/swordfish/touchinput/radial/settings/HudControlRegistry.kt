@@ -17,13 +17,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.swordfish.touchinput.controller.R
-import com.swordfish.touchinput.radial.LocalColecoKeypadVisible
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
+import com.swordfish.touchinput.radial.layouts.Atari5200KeypadPanel
 import com.swordfish.touchinput.radial.layouts.ColecoKeypadPanel
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
@@ -77,6 +78,7 @@ object HudControlIds {
     const val BTN_KEYBOARD = "btn_keyboard"
     const val BTN_KEYPAD_TOGGLE = "btn_keypad_toggle"
     const val COLECO_KEYPAD = "coleco_keypad"
+    const val ATARI5200_KEYPAD = "atari5200_keypad"
 
     val dpadChildIds = setOf(DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT)
     val secondaryDpadChildIds = setOf(ALT_DPAD_UP, ALT_DPAD_DOWN, ALT_DPAD_LEFT, ALT_DPAD_RIGHT)
@@ -169,7 +171,10 @@ fun getHudControlSpecs(
             TouchControllerID.VB,
             -> screenshotButtonSpec(defaultX = 0.50f, defaultY = 0.72f)
 
-            TouchControllerID.COLECOVISION -> screenshotButtonSpec(defaultX = 0.0926f, defaultY = 0.5688f)
+            TouchControllerID.COLECOVISION,
+            TouchControllerID.ATARI5200,
+            TouchControllerID.ATARI5200_ANALOG,
+            -> screenshotButtonSpec(defaultX = 0.0926f, defaultY = 0.5688f)
 
             else -> screenshotButtonSpec(defaultX = 0.74f, defaultY = 0.86f)
         }
@@ -789,60 +794,136 @@ private fun getBaseHudControlSpecs(
         }
 
         TouchControllerID.COLECOVISION ->
+            keypadConsoleSpecs(
+                primaryLeft =
+                    dpadSpecs(
+                        motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+                        defaultX = 0.1944f,
+                        defaultY = 0.8667f,
+                        baseSizeDp = 148f,
+                        ungrouped = settings.ungroupDpad,
+                    ),
+                faceItems =
+                    listOf(
+                        FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "R Fire", buttonText = "R"),
+                        FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "L Fire", buttonText = "L"),
+                    ),
+                ungroupFaceButtons = settings.ungroupFaceButtons,
+                selectLabel = "#",
+                selectText = "#",
+                selectDefaultX = 0.10f,
+                selectDefaultY = 0.47f,
+                startSpec = textButtonSpec(HudControlIds.BTN_START, "*", KeyEvent.KEYCODE_BUTTON_START, "*", 0.9074f, 0.5917f),
+                keypadToggleId = ComposeTouchLayouts.VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE,
+                keypadId = HudControlIds.COLECO_KEYPAD,
+                keypadContent = { ColecoKeypadPanel(modifier = Modifier.fillMaxSize()) },
+            )
+
+        TouchControllerID.ATARI5200 ->
+            atari5200Specs(useAnalogStick = false, settings = settings)
+
+        TouchControllerID.ATARI5200_ANALOG ->
+            atari5200Specs(useAnalogStick = true, settings = settings)
+    }
+}
+
+private fun atari5200Specs(
+    useAnalogStick: Boolean,
+    settings: TouchControllerSettingsManager.Settings,
+): List<HudControlSpec> {
+    val leftControl =
+        if (useAnalogStick) {
+            listOf(
+                leftAnalogSpec(
+                    baseSizeDp = 148f,
+                    defaultXFraction = 0.1944f,
+                    defaultYFraction = 0.8667f,
+                    analogPressId = null,
+                ),
+            )
+        } else {
             dpadSpecs(
                 motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
                 defaultX = 0.1944f,
                 defaultY = 0.8667f,
                 baseSizeDp = 148f,
                 ungrouped = settings.ungroupDpad,
-            ) +
-                faceSpecs(
-                    ungrouped = settings.ungroupFaceButtons,
-                    rotation = -30f,
-                    defaultX = 0.8056f,
-                    defaultY = 0.8667f,
-                    baseSizeDp = 148f,
-                    items =
-                        listOf(
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "R Fire", buttonText = "R"),
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "L Fire", buttonText = "L"),
-                        ),
-                ) +
-                listOf(
-                    textButtonSpec(HudControlIds.BTN_SELECT, "#", KeyEvent.KEYCODE_BUTTON_SELECT, "#", 0.10f, 0.47f),
-                    fastForwardButtonSpec(defaultX = 0.0926f, defaultY = 0.4771f),
-                    HudControlSpec(
-                        id = HudControlIds.BTN_KEYPAD_TOGGLE,
-                        label = "Keypad Toggle (123)",
-                        baseSizeDp = 56f,
-                        defaultXFraction = 0.1435f,
-                        defaultYFraction = 0.5688f,
-                        canHide = true,
-                    ) {
-                        LemuroidControlButton(
-                            modifier = Modifier.fillMaxSize(),
-                            id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE),
-                            label = "123",
-                            active = LocalColecoKeypadVisible.current,
-                        )
-                    },
-                    iconButtonSpec(HudControlIds.BTN_MENU, "Menu", KeyEvent.KEYCODE_BUTTON_MODE, R.drawable.button_menu, 0.9074f, 0.4771f, canHide = false),
-                    textButtonSpec(HudControlIds.BTN_START, "*", KeyEvent.KEYCODE_BUTTON_START, "*", 0.9074f, 0.5917f),
-                    HudControlSpec(
-                        id = HudControlIds.COLECO_KEYPAD,
-                        label = "Keypad (0-9, *, #)",
-                        baseSizeDp = 140f,
-                        defaultXFraction = 0.50f,
-                        defaultYFraction = 0.5917f,
-                        canHide = true,
-                        widthAspect = 1.0f,
-                        heightAspect = 1.30f,
-                    ) {
-                        ColecoKeypadPanel(modifier = Modifier.fillMaxSize())
-                    },
-                )
-    }
+            )
+        }
+
+    return keypadConsoleSpecs(
+        primaryLeft = leftControl,
+        faceItems =
+            listOf(
+                FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "1", buttonText = "1"),
+                FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "2", buttonText = "2"),
+            ),
+        ungroupFaceButtons = settings.ungroupFaceButtons,
+        selectLabel = "Pause",
+        selectText = "II",
+        selectDefaultX = 0.0926f,
+        selectDefaultY = 0.6605f,
+        startSpec = startButtonSpec(defaultX = 0.9074f, defaultY = 0.5688f),
+        keypadToggleId = ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_KEYPAD_TOGGLE,
+        keypadId = HudControlIds.ATARI5200_KEYPAD,
+        keypadContent = { Atari5200KeypadPanel(modifier = Modifier.fillMaxSize()) },
+    )
 }
+
+private fun keypadConsoleSpecs(
+    primaryLeft: List<HudControlSpec>,
+    faceItems: List<FaceButtonItem>,
+    ungroupFaceButtons: Boolean,
+    selectLabel: String,
+    selectText: String,
+    selectDefaultX: Float,
+    selectDefaultY: Float,
+    startSpec: HudControlSpec,
+    keypadToggleId: Int,
+    keypadId: String,
+    keypadContent: @Composable PadKitScope.() -> Unit,
+): List<HudControlSpec> =
+    primaryLeft +
+        faceSpecs(
+            ungrouped = ungroupFaceButtons,
+            rotation = -30f,
+            defaultX = 0.8056f,
+            defaultY = 0.8667f,
+            baseSizeDp = 148f,
+            items = faceItems,
+        ) +
+        listOf(
+            textButtonSpec(HudControlIds.BTN_SELECT, selectLabel, KeyEvent.KEYCODE_BUTTON_SELECT, selectText, selectDefaultX, selectDefaultY),
+            fastForwardButtonSpec(defaultX = 0.0926f, defaultY = 0.4771f),
+            HudControlSpec(
+                id = HudControlIds.BTN_KEYPAD_TOGGLE,
+                label = "Keypad Toggle (123)",
+                baseSizeDp = 56f,
+                defaultXFraction = 0.1435f,
+                defaultYFraction = 0.5688f,
+                canHide = true,
+            ) {
+                LemuroidControlButton(
+                    modifier = Modifier.fillMaxSize(),
+                    id = Id.Key(keypadToggleId),
+                    label = "123",
+                    active = LocalKeypadVisible.current,
+                )
+            },
+            iconButtonSpec(HudControlIds.BTN_MENU, "Menu", KeyEvent.KEYCODE_BUTTON_MODE, R.drawable.button_menu, 0.9074f, 0.4771f, canHide = false),
+            startSpec,
+            HudControlSpec(
+                id = keypadId,
+                label = "Keypad (0-9, *, #)",
+                baseSizeDp = 140f,
+                defaultXFraction = 0.50f,
+                defaultYFraction = 0.5917f,
+                canHide = true,
+                widthAspect = 1.0f,
+                heightAspect = 1.30f,
+                content = keypadContent,
+            ),
+        )
 
 private fun abxyItems(): List<FaceButtonItem> =
     listOf(
@@ -1228,6 +1309,8 @@ internal fun getGroupChildUnitOffsets(
                         TouchControllerID.GBA,
                         TouchControllerID.POKEMINI,
                         TouchControllerID.COLECOVISION,
+                        TouchControllerID.ATARI5200,
+                        TouchControllerID.ATARI5200_ANALOG,
                         -> 2 to -30f
                         TouchControllerID.LYNX -> 2 to -15f
                         TouchControllerID.GENESIS_3 -> 3 to -30f
@@ -1252,6 +1335,7 @@ private fun leftAnalogSpec(
     baseSizeDp: Float = 112f,
     defaultXFraction: Float = 0.28f,
     defaultYFraction: Float = 0.82f,
+    analogPressId: Id.Key? = Id.Key(KeyEvent.KEYCODE_BUTTON_THUMBL),
 ) = HudControlSpec(
     id = HudControlIds.LEFT_ANALOG,
     label = label,
@@ -1262,7 +1346,7 @@ private fun leftAnalogSpec(
     LemuroidControlAnalog(
         modifier = Modifier.fillMaxSize(),
         id = Id.ContinuousDirection(ComposeTouchLayouts.MOTION_SOURCE_LEFT_STICK),
-        analogPressId = Id.Key(KeyEvent.KEYCODE_BUTTON_THUMBL),
+        analogPressId = analogPressId,
     )
 }
 

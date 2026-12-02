@@ -166,6 +166,12 @@ enum class CoreID(
         "libgearcoleco_libretro_android.so",
         "gearcoleco_libretro_android.so.zip",
     ),
+    A5200(
+        "a5200",
+        "a5200",
+        "liba5200_libretro_android.so",
+        "a5200_libretro_android.so.zip",
+    ),
     ;
 
     companion object {

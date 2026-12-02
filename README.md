@@ -238,6 +238,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Arcade (FBNeo)** | `fbneo` | `.zip` | [fbneo](https://github.com/libretro/FBNeo/) |
 | **Arcade (MAME 2003-Plus)** | `mame2003plus` | `.zip` | [mame2003_plus](https://docs.libretro.com/library/mame2003_plus/) |
 | **Atari 2600** | `atari2600` | `.a26`, `.zip`, `.7z` | [stella](https://docs.libretro.com/library/stella/) |
+| **Atari 5200** | `atari5200` | `.a52`, `.bin`, `.zip`, `.7z` | [a5200](https://docs.libretro.com/library/a5200/) |
 | **Atari 7800** | `atari7800` | `.a78`, `.bin`, `.zip`, `.7z` | [prosystem](https://docs.libretro.com/library/prosystem/) |
 | **Atari Lynx** | `lynx` | `.lnx`, `.zip`, `.7z` | [handy](https://docs.libretro.com/library/handy/) |
 | **PC Engine / TurboGrafx-16** | `pce` | `.pce`, `.bin`, `.zip`, `.7z` | [beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/) |
@@ -260,6 +261,7 @@ You can check which BIOS files are active anytime under **Settings → BIOS**.
 
 | System | Status | File Names | CRC32 | MD5 | Notes |
 |---|---|---|---|---|---|
+| **Atari 5200** | Optional (Internal Altirra OS fallback) | `5200.rom` (or `atari5200.rom`, `atari5200.bin`, `5200.bin`) | `4248D3E3` | `281F20EA4320404EC820FB7EC0693B38` | Official BIOS recommended for best compatibility |
 | **Atari Lynx** | Required | `lynxboot.img` | `0D973C9D` | `FCD403DB69F54290B51035D82F835E7B` | Lynx Boot Image |
 | **ColecoVision** | Required | `colecovision.rom` (or `coleco.rom`, `os7.u2`, `colecovision.bin`, `coleco.bin`) | `3AA93EF3` | `2C66F5911E5B42B8EBE113403548EEE7` | ColecoVision OS-7 BIOS |
 | **Sega CD** | Required (by ROM region) | `bios_CD_U.bin` | `C6D10268` | `2EFD74E3232FF260E371B99F84024F7F` | USA |

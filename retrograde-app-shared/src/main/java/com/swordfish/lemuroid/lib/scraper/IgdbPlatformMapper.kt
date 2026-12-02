@@ -39,6 +39,7 @@ object IgdbPlatformMapper {
             SystemID.DREAMCAST -> 23
             SystemID.SATURN -> 32
             SystemID.COLECOVISION -> 68
+            SystemID.ATARI5200 -> 66
         }
     }
 

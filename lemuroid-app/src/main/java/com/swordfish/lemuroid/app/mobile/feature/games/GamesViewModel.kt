@@ -76,8 +76,10 @@ class GamesViewModel(
             buildList {
                 ids.forEach { id ->
                     add(id.dbname)
-                    if (id == SystemID.COLECOVISION) {
-                        add("colecovision")
+                    when (id) {
+                        SystemID.COLECOVISION -> add("colecovision")
+                        SystemID.ATARI5200 -> add("a5200")
+                        else -> Unit
                     }
                 }
             }

@@ -3,12 +3,10 @@ package com.swordfish.touchinput.radial.layouts
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,22 +15,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.swordfish.touchinput.controller.R
-import com.swordfish.touchinput.radial.LocalColecoKeypadVisible
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
-import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.ResponsivePadContainer
+import com.swordfish.touchinput.radial.layouts.shared.TouchKeypadPanel
 import com.swordfish.touchinput.radial.layouts.shared.rememberIsPortraitScreen
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.trackHudBounds
-import com.swordfish.touchinput.radial.ui.GlassSurface
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import gg.padkit.PadKitScope
 import gg.padkit.ids.Id
@@ -126,7 +122,7 @@ fun PadKitScope.ColecoCenter(
     modifier: Modifier = Modifier,
     settings: TouchControllerSettingsManager.Settings,
 ) {
-    val isKeypadVisible = LocalColecoKeypadVisible.current
+    val isKeypadVisible = LocalKeypadVisible.current
     val isPortrait = rememberIsPortraitScreen()
 
     ResponsivePadContainer(
@@ -269,53 +265,8 @@ fun PadKitScope.ColecoRight(
 
 @Composable
 fun PadKitScope.ColecoKeypadPanel(modifier: Modifier = Modifier) {
-    val theme = LocalLemuroidPadTheme.current
-    GlassSurface(
+    TouchKeypadPanel(
+        rows = COLECO_KEYPAD_ROWS,
         modifier = modifier,
-        cornerRadius = 16.dp,
-        fillColor =
-            if (theme.isOutlineOrGlass) {
-                theme.compositeFill(false)
-            } else {
-                Color.Black.copy(alpha = 0.28f * theme.opacity.coerceIn(0f, 1f))
-            },
-        fillGradient = theme.compositeFillGradient(false),
-        borderColor = theme.compositeBorder(false),
-        borderGradient = theme.compositeBorderGradient(false),
-        borderWidth = theme.level2BorderWidth,
-        shadowColor = theme.level2Shadow,
-        shadowWidth = theme.level2ShadowWidth,
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            val panelPadding = (maxWidth * 0.03f).coerceIn(3.dp, 8.dp)
-            val gridGap = (maxWidth * 0.02f).coerceIn(2.dp, 5.dp)
-            val availWidth = (maxWidth - panelPadding * 2 - gridGap * 2).coerceAtLeast(36.dp)
-            val availHeight = (maxHeight - panelPadding * 2 - gridGap * 3).coerceAtLeast(48.dp)
-            val cellSize = minOf(availWidth / 3f, availHeight / 4f).coerceAtLeast(12.dp)
-
-            Column(
-                modifier = Modifier.padding(panelPadding),
-                verticalArrangement = Arrangement.spacedBy(gridGap, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                COLECO_KEYPAD_ROWS.forEach { row ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(gridGap, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        row.forEach { (label, keyCode) ->
-                            LemuroidControlButton(
-                                modifier = Modifier.size(cellSize),
-                                id = Id.Key(keyCode),
-                                label = label,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+    )
 }

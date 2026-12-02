@@ -82,8 +82,8 @@ import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.LemuroidPadTheme
-import com.swordfish.touchinput.radial.LocalColecoKeypadVisible
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.layouts.CustomHudOverlay
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
@@ -345,7 +345,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
                 if (isVisible) {
                     val isFfEnabled = viewModel.isFastForwardEnabled.collectAsState().value
-                    val isColecoKeypadVisible = viewModel.isColecoKeypadVisible().collectAsState(false).value
+                    val isKeypadVisible = viewModel.isKeypadVisible().collectAsState(false).value
                     val padOpacity =
                         effectiveSettings.opacity.coerceIn(
                             TouchControllerSettingsManager.MIN_OPACITY,
@@ -359,7 +359,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     CompositionLocalProvider(
                         LocalLemuroidPadTheme provides padTheme,
                         LocalFastForwardEnabled provides isFfEnabled,
-                        LocalColecoKeypadVisible provides isColecoKeypadVisible,
+                        LocalKeypadVisible provides isKeypadVisible,
                     ) {
                         if (isCustomHudActive) {
                             CustomHudOverlay(

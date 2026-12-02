@@ -3,21 +3,40 @@ package com.swordfish.lemuroid.lib.core
 import android.content.SharedPreferences
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.security.InvalidParameterException
 
-class CoreVariablesManager(private val sharedPreferences: Lazy<SharedPreferences>) {
+class CoreVariablesManager(
+    private val sharedPreferences: Lazy<SharedPreferences>,
+    private val directoriesManager: DirectoriesManager,
+) {
     suspend fun getOptionsForCore(
         systemID: SystemID,
         systemCoreConfig: SystemCoreConfig,
     ): List<CoreVariable> {
-        val defaultMap = convertCoreVariablesToMap(systemCoreConfig.defaultSettings)
+        val defaultMap = resolveDefaultSettings(systemID, systemCoreConfig)
         val coreVariables = retrieveCustomCoreVariables(systemID, systemCoreConfig)
         val coreVariablesMap = defaultMap + convertCoreVariablesToMap(coreVariables)
         return convertMapToCoreVariables(coreVariablesMap)
     }
+
+    private suspend fun resolveDefaultSettings(
+        systemID: SystemID,
+        systemCoreConfig: SystemCoreConfig,
+    ): Map<String, String> =
+        withContext(Dispatchers.IO) {
+            val baseDefaults = convertCoreVariablesToMap(systemCoreConfig.defaultSettings)
+            if (systemID == SystemID.ATARI5200 && "a5200_bios" !in baseDefaults) {
+                val hasOfficialBios = File(directoriesManager.getSystemDirectory(), "5200.rom").exists()
+                baseDefaults + ("a5200_bios" to if (hasOfficialBios) "official" else "internal")
+            } else {
+                baseDefaults
+            }
+        }
 
     private fun convertMapToCoreVariables(variablesMap: Map<String, String>): List<CoreVariable> {
         return variablesMap.entries.map { CoreVariable(it.key, it.value) }

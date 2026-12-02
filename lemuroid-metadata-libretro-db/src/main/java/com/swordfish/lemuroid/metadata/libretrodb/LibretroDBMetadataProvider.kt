@@ -34,6 +34,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 "psp" to listOf("psp", "playstation portable", "sony playstation portable"),
                 "nds" to listOf("nds", "ds", "nintendo ds"),
                 "atari2600" to listOf("atari2600", "atari 2600", "a2600", "2600"),
+                "atari5200" to listOf("atari5200", "atari 5200", "a5200", "5200"),
                 "atari7800" to listOf("atari7800", "atari 7800", "a7800", "7800"),
                 "lynx" to listOf("lynx", "atari lynx"),
                 "pce" to listOf("pce", "pcengine", "pc engine", "turbografx", "turbografx 16", "tg16"),
