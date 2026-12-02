@@ -74,7 +74,7 @@ enum class CoreID(
     ),
     MELONDS(
         "melonds",
-        "MelonDS",
+        "melonDS DS",
         "libmelonds_libretro_android.so",
     ),
     HANDY(

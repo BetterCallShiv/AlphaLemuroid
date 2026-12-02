@@ -132,11 +132,25 @@ fun getHudControlSpecs(
 ): List<HudControlSpec> {
     val screenshotSpec =
         when (controllerId) {
-            TouchControllerID.GB -> screenshotButtonSpec(defaultX = 0.70f, defaultY = 0.66f)
+            TouchControllerID.GB,
+            TouchControllerID.NES,
+            TouchControllerID.PCE,
+            TouchControllerID.ATARI7800,
+            -> screenshotButtonSpec(defaultX = 0.70f, defaultY = 0.66f)
+
+            TouchControllerID.SNES,
+            TouchControllerID.GBA,
+            -> screenshotButtonSpec(defaultX = 0.70f, defaultY = 0.56f)
+
+            TouchControllerID.SMS,
+            TouchControllerID.GG,
+            TouchControllerID.NGP,
+            -> screenshotButtonSpec(defaultX = 0.60f, defaultY = 0.66f)
+
+            TouchControllerID.N64 -> screenshotButtonSpec(defaultX = 0.2963f, defaultY = 0.5458f)
 
             TouchControllerID.DESMUME,
             TouchControllerID.MELONDS,
-            TouchControllerID.N64,
             TouchControllerID.PSP,
             TouchControllerID.NINTENDO_3DS,
             -> screenshotButtonSpec(defaultX = 0.78f, defaultY = 0.56f)
@@ -168,131 +182,90 @@ private fun getBaseHudControlSpecs(
             ungrouped = settings.ungroupDpad,
         )
 
-    return when (controllerId) {
-        TouchControllerID.GB ->
-            dpadSpecs(
-                motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
-                defaultX = 0.245f,
+    val twoButtonUtilitySpecs: (Boolean) -> List<HudControlSpec> = { hasSelect ->
+        if (hasSelect) {
+            listOf(
+                iconButtonSpec(
+                    id = HudControlIds.BTN_SELECT,
+                    label = "Select",
+                    keyCode = KeyEvent.KEYCODE_BUTTON_SELECT,
+                    iconRes = R.drawable.button_select,
+                    defaultX = 0.10f,
+                    defaultY = 0.66f,
+                ),
+                fastForwardButtonSpec(defaultX = 0.30f, defaultY = 0.66f),
+                startButtonSpec(defaultX = 0.50f, defaultY = 0.66f),
+                menuButtonSpec(defaultX = 0.90f, defaultY = 0.66f),
+            )
+        } else {
+            listOf(
+                fastForwardButtonSpec(defaultX = 0.20f, defaultY = 0.66f),
+                startButtonSpec(defaultX = 0.40f, defaultY = 0.66f),
+                menuButtonSpec(defaultX = 0.80f, defaultY = 0.66f),
+            )
+        }
+    }
+
+    val twoButtonSpecs: (List<FaceButtonItem>, Boolean) -> List<HudControlSpec> = { faceItems, hasSelect ->
+        dpadSpecs(
+            motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+            defaultX = 0.245f,
+            defaultY = 0.825f,
+            baseSizeDp = 170f,
+            ungrouped = settings.ungroupDpad,
+        ) +
+            faceSpecs(
+                ungrouped = settings.ungroupFaceButtons,
+                rotation = -30f,
+                defaultX = 0.755f,
                 defaultY = 0.825f,
                 baseSizeDp = 170f,
-                ungrouped = settings.ungroupDpad,
+                items = faceItems,
             ) +
-                faceSpecs(
-                    ungrouped = settings.ungroupFaceButtons,
-                    rotation = -30f,
-                    defaultX = 0.755f,
-                    defaultY = 0.825f,
-                    baseSizeDp = 170f,
-                    items =
-                        listOf(
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "A", buttonText = "A"),
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "B", buttonText = "B"),
-                        ),
-                ) +
-                listOf(
-                    iconButtonSpec(
-                        id = HudControlIds.BTN_SELECT,
-                        label = "Select",
-                        keyCode = KeyEvent.KEYCODE_BUTTON_SELECT,
-                        iconRes = R.drawable.button_select,
-                        defaultX = 0.10f,
-                        defaultY = 0.66f,
-                    ),
-                    fastForwardButtonSpec(defaultX = 0.30f, defaultY = 0.66f),
-                    startButtonSpec(defaultX = 0.50f, defaultY = 0.66f),
-                    menuButtonSpec(defaultX = 0.90f, defaultY = 0.66f),
-                )
+            twoButtonUtilitySpecs(hasSelect)
+    }
 
-        TouchControllerID.NES ->
-            primaryDpad +
-                faceSpecs(
-                    ungrouped = settings.ungroupFaceButtons,
-                    items =
-                        listOf(
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "A", buttonText = "A"),
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "B", buttonText = "B"),
-                        ),
-                ) +
+    return when (controllerId) {
+        TouchControllerID.GB,
+        TouchControllerID.NES,
+        ->
+            twoButtonSpecs(
                 listOf(
-                    selectButtonSpec(),
-                    startButtonSpec(),
-                    fastForwardButtonSpec(),
-                    menuButtonSpec(),
-                )
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "A", buttonText = "A"),
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "B", buttonText = "B"),
+                ),
+                true,
+            )
 
         TouchControllerID.SMS,
         TouchControllerID.ATARI7800,
+        TouchControllerID.GG,
         ->
-            (
-                primaryDpad +
-                    faceSpecs(
-                        ungrouped = settings.ungroupFaceButtons,
-                        items =
-                            listOf(
-                                FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "2", buttonText = "2"),
-                                FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "1", buttonText = "1"),
-                            ),
-                    ) +
-                    listOf(
-                        selectButtonSpec(),
-                        startButtonSpec(),
-                        fastForwardButtonSpec(),
-                        menuButtonSpec(),
-                    )
-                ).let { base ->
-                    if (controllerId == TouchControllerID.SMS) base.filterNot { it.id == HudControlIds.BTN_SELECT } else base
-                }
-
-        TouchControllerID.GG ->
-            primaryDpad +
-                faceSpecs(
-                    ungrouped = settings.ungroupFaceButtons,
-                    rotation = -30f,
-                    items =
-                        listOf(
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "2", buttonText = "2"),
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "1", buttonText = "1"),
-                        ),
-                ) +
+            twoButtonSpecs(
                 listOf(
-                    startButtonSpec(),
-                    fastForwardButtonSpec(),
-                    menuButtonSpec(),
-                )
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "2", buttonText = "2"),
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "1", buttonText = "1"),
+                ),
+                controllerId == TouchControllerID.ATARI7800,
+            )
 
         TouchControllerID.NGP ->
-            primaryDpad +
-                faceSpecs(
-                    ungrouped = settings.ungroupFaceButtons,
-                    rotation = -30f,
-                    items =
-                        listOf(
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "B", buttonText = "B"),
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "A", buttonText = "A"),
-                        ),
-                ) +
+            twoButtonSpecs(
                 listOf(
-                    startButtonSpec(),
-                    fastForwardButtonSpec(),
-                    menuButtonSpec(),
-                )
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "B", buttonText = "B"),
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "A", buttonText = "A"),
+                ),
+                false,
+            )
 
         TouchControllerID.PCE ->
-            primaryDpad +
-                faceSpecs(
-                    ungrouped = settings.ungroupFaceButtons,
-                    items =
-                        listOf(
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "II", buttonText = "II"),
-                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "I", buttonText = "I"),
-                        ),
-                ) +
+            twoButtonSpecs(
                 listOf(
-                    selectButtonSpec(),
-                    startButtonSpec(),
-                    fastForwardButtonSpec(),
-                    menuButtonSpec(),
-                )
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "II", buttonText = "II"),
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "I", buttonText = "I"),
+                ),
+                true,
+            )
 
         TouchControllerID.WS_LANDSCAPE ->
             primaryDpad +
@@ -408,10 +381,19 @@ private fun getBaseHudControlSpecs(
                 )
 
         TouchControllerID.GBA ->
-            primaryDpad +
+            dpadSpecs(
+                motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+                defaultX = 0.24f,
+                defaultY = 0.86f,
+                baseSizeDp = 170f,
+                ungrouped = settings.ungroupDpad,
+            ) +
                 faceSpecs(
                     ungrouped = settings.ungroupFaceButtons,
                     rotation = -30f,
+                    defaultX = 0.76f,
+                    defaultY = 0.86f,
+                    baseSizeDp = 170f,
                     items =
                         listOf(
                             FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "A", buttonText = "A"),
@@ -419,27 +401,36 @@ private fun getBaseHudControlSpecs(
                         ),
                 ) +
                 listOf(
-                    lButtonSpec(),
-                    rButtonSpec(),
-                    selectButtonSpec(),
-                    startButtonSpec(),
-                    fastForwardButtonSpec(),
-                    menuButtonSpec(),
+                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", 0.10f, 0.68f),
+                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", 0.90f, 0.68f),
+                    iconButtonSpec(HudControlIds.BTN_SELECT, "Select", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_select, 0.10f, 0.56f),
+                    fastForwardButtonSpec(defaultX = 0.30f, defaultY = 0.56f),
+                    startButtonSpec(defaultX = 0.50f, defaultY = 0.56f),
+                    menuButtonSpec(defaultX = 0.90f, defaultY = 0.56f),
                 )
 
         TouchControllerID.SNES ->
-            primaryDpad +
+            dpadSpecs(
+                motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+                defaultX = 0.245f,
+                defaultY = 0.825f,
+                baseSizeDp = 170f,
+                ungrouped = settings.ungroupDpad,
+            ) +
                 faceSpecs(
                     ungrouped = settings.ungroupFaceButtons,
+                    defaultX = 0.755f,
+                    defaultY = 0.825f,
+                    baseSizeDp = 170f,
                     items = abxyItems(),
                 ) +
                 listOf(
-                    lButtonSpec(),
-                    rButtonSpec(),
-                    selectButtonSpec(),
-                    startButtonSpec(),
-                    fastForwardButtonSpec(),
-                    menuButtonSpec(),
+                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", 0.10f, 0.675f),
+                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", 0.90f, 0.675f),
+                    iconButtonSpec(HudControlIds.BTN_SELECT, "Select", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_select, 0.10f, 0.575f),
+                    fastForwardButtonSpec(defaultX = 0.30f, defaultY = 0.575f),
+                    startButtonSpec(defaultX = 0.50f, defaultY = 0.575f),
+                    menuButtonSpec(defaultX = 0.90f, defaultY = 0.575f),
                 )
 
         TouchControllerID.DESMUME ->
@@ -507,11 +498,20 @@ private fun getBaseHudControlSpecs(
                 )
 
         TouchControllerID.N64 ->
-            primaryDpad +
+            dpadSpecs(
+                motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+                defaultX = 0.1989f,
+                defaultY = 0.6833f,
+                baseSizeDp = 156.2f,
+                ungrouped = settings.ungroupDpad,
+            ) +
                 faceSpecs(
                     ungrouped = settings.ungroupFaceButtons,
                     label = "A / B / Z",
                     rotation = 90f,
+                    defaultX = 0.8011f,
+                    defaultY = 0.6833f,
+                    baseSizeDp = 156.2f,
                     items =
                         listOf(
                             FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "A", buttonText = "A"),
@@ -519,15 +519,25 @@ private fun getBaseHudControlSpecs(
                             FaceButtonItem(KeyEvent.KEYCODE_BUTTON_L2, "Z", buttonText = "Z"),
                         ),
                 ) +
-                listOf(leftAnalogSpec()) +
-                n64CPadSpecs(settings.ungroupSecondaryDpad) +
                 listOf(
-                    lButtonSpec(),
-                    textButtonSpec(HudControlIds.BTN_L2, "Z (Left)", KeyEvent.KEYCODE_BUTTON_L2, "Z", 0.25f, 0.52f),
-                    rButtonSpec(),
-                    startButtonSpec(),
-                    fastForwardButtonSpec(),
-                    menuButtonSpec(),
+                    leftAnalogSpec(
+                        baseSizeDp = 145.2f,
+                        defaultXFraction = 0.1944f,
+                        defaultYFraction = 0.8896f,
+                    ),
+                ) +
+                n64CPadSpecs(
+                    ungrouped = settings.ungroupSecondaryDpad,
+                    defaultX = 0.8056f,
+                    defaultY = 0.8667f,
+                    baseSizeDp = 149.3f,
+                ) +
+                listOf(
+                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", 0.0926f, 0.5458f),
+                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", 0.9074f, 0.5458f),
+                    startButtonSpec(defaultX = 0.50f, defaultY = 0.5458f),
+                    fastForwardButtonSpec(defaultX = 0.50f, defaultY = 0.7979f),
+                    menuButtonSpec(defaultX = 0.7037f, defaultY = 0.5458f),
                 )
 
         TouchControllerID.PSP ->
@@ -1081,21 +1091,25 @@ private fun central6FaceSpecs(
     }
 }
 
-private fun n64CPadSpecs(ungrouped: Boolean) =
-    dpadSpecs(
-        motionSource = ComposeTouchLayouts.MOTION_SOURCE_RIGHT_STICK,
-        groupId = HudControlIds.RIGHT_C_PAD,
-        groupLabel = "C-Buttons",
-        childLabelPrefix = "C-",
-        defaultX = 0.72f,
-        defaultY = 0.82f,
-        baseSizeDp = 112f,
-        childSizeDp = SPLIT_CPAD_BUTTON_DP,
-        allowDiagonals = false,
-        isSecondary = true,
-        alternateStyle = true,
-        ungrouped = ungrouped,
-    )
+private fun n64CPadSpecs(
+    ungrouped: Boolean,
+    defaultX: Float = 0.72f,
+    defaultY: Float = 0.82f,
+    baseSizeDp: Float = 112f,
+) = dpadSpecs(
+    motionSource = ComposeTouchLayouts.MOTION_SOURCE_RIGHT_STICK,
+    groupId = HudControlIds.RIGHT_C_PAD,
+    groupLabel = "C-Buttons",
+    childLabelPrefix = "C-",
+    defaultX = defaultX,
+    defaultY = defaultY,
+    baseSizeDp = baseSizeDp,
+    childSizeDp = SPLIT_CPAD_BUTTON_DP,
+    allowDiagonals = false,
+    isSecondary = true,
+    alternateStyle = true,
+    ungrouped = ungrouped,
+)
 
 internal fun getGroupChildUnitOffsets(
     controllerId: TouchControllerID,
@@ -1140,18 +1154,17 @@ internal fun getGroupChildUnitOffsets(
                 val (count, faceRotation) =
                     when (controllerId) {
                         TouchControllerID.GB,
+                        TouchControllerID.NES,
                         TouchControllerID.GG,
                         TouchControllerID.NGP,
+                        TouchControllerID.SMS,
+                        TouchControllerID.ATARI7800,
+                        TouchControllerID.PCE,
                         TouchControllerID.WS_LANDSCAPE,
                         TouchControllerID.GBA,
                         TouchControllerID.POKEMINI,
                         -> 2 to -30f
                         TouchControllerID.LYNX -> 2 to -15f
-                        TouchControllerID.NES,
-                        TouchControllerID.SMS,
-                        TouchControllerID.ATARI7800,
-                        TouchControllerID.PCE,
-                        -> 2 to 0f
                         TouchControllerID.GENESIS_3 -> 3 to -30f
                         TouchControllerID.N64 -> 3 to 90f
                         TouchControllerID.ATARI2600 -> 1 to 0f

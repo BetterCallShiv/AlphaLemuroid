@@ -133,7 +133,7 @@
     <string name="home_all_files_title">Enable All Files Access</string>
     <string name="home_all_files_message">Grant full storage access for faster library scanning and instant loading of large disc games.</string>
     <string name="settings_title_all_files_access">All files access</string>
-    <string name="settings_description_all_files_access_granted">Enabled — using full file access for local ROM folders</string>
+    <string name="settings_description_all_files_access_granted">Enabled — using full file access for ROM folders</string>
 
     <string name="home_empty_title">Select ROMs directory</string>
     <string name="home_empty_message">Lemuroid needs to scan a directory containing ROM files.\nThis might take up to a few minutes.</string>

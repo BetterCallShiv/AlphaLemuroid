@@ -175,6 +175,24 @@ data class GameSystem(
                                             ),
                                         ),
                                     ),
+                                    ExposedSetting(
+                                        "genesis_plus_gx_left_border",
+                                        R.string.setting_genesis_plus_gx_left_border,
+                                        arrayListOf(
+                                            ExposedSetting.Value(
+                                                "disabled",
+                                                R.string.value_genesis_plus_gx_left_border_disabled,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "left border",
+                                                R.string.value_genesis_plus_gx_left_border_left,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "left & right borders",
+                                                R.string.value_genesis_plus_gx_left_border_left_right,
+                                            ),
+                                        ),
+                                    ),
                                 ),
                             exposedAdvancedSettings =
                                 listOf(

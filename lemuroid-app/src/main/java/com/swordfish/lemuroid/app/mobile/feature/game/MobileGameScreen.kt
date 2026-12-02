@@ -14,14 +14,16 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Height
 import androidx.compose.material.icons.filled.Opacity
@@ -58,6 +60,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -547,94 +550,103 @@ private fun MenuEditTouchControls(
     val showEditControls = viewModel.isEditControlShown().collectAsState(false)
     if (!showEditControls.value) return
 
+    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.90f).dp
     Dialog(onDismissRequest = { viewModel.showEditControls(false) }) {
         Card(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .wrapContentHeight(),
+                    .heightIn(max = maxDialogHeight),
         ) {
             val isCustomActive = touchControllerSettings.customHudEnabled
             Column(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .wrapContentHeight()
                         .padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                MenuEditTouchControlRow(Icons.Default.OpenInFull, "Scale", 0f) {
-                    Slider(
-                        value = touchControllerSettings.scale,
-                        enabled = !isCustomActive,
-                        onValueChange = {
-                            viewModel.updateTouchControllerSettings(
-                                touchControllerSettings.copy(scale = it),
-                            )
-                        },
-                    )
-                }
-                MenuEditTouchControlRow(Icons.Default.Height, "Horizontal Margin", 90f) {
-                    Slider(
-                        value = touchControllerSettings.marginX,
-                        enabled = !isCustomActive,
-                        onValueChange = {
-                            viewModel.updateTouchControllerSettings(
-                                touchControllerSettings.copy(marginX = it),
-                            )
-                        },
-                    )
-                }
-                MenuEditTouchControlRow(Icons.Default.Height, "Vertical Margin", 0f) {
-                    Slider(
-                        value = (touchControllerSettings.marginY / maxVerticalMargin).coerceIn(0f, 1f),
-                        enabled = !isCustomActive,
-                        onValueChange = {
-                            viewModel.updateTouchControllerSettings(
-                                touchControllerSettings.copy(marginY = it * maxVerticalMargin),
-                            )
-                        },
-                    )
-                }
-                if (controllerConfig.allowTouchRotation) {
-                    MenuEditTouchControlRow(Icons.Default.RotateLeft, "Rotate", 0f) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    MenuEditTouchControlRow(Icons.Default.OpenInFull, "Scale", 0f) {
                         Slider(
-                            value = touchControllerSettings.rotation,
+                            value = touchControllerSettings.scale,
+                            enabled = !isCustomActive,
                             onValueChange = {
                                 viewModel.updateTouchControllerSettings(
-                                    touchControllerSettings.copy(rotation = it),
+                                    touchControllerSettings.copy(scale = it),
                                 )
                             },
                         )
                     }
-                }
-                val currentOpacity =
-                    touchControllerSettings.opacity.coerceIn(
-                        TouchControllerSettingsManager.MIN_OPACITY,
-                        TouchControllerSettingsManager.MAX_OPACITY,
-                    )
-                MenuEditTouchControlRow(Icons.Default.Opacity, stringResource(R.string.touch_hud_editor_opacity), 0f) {
-                    Slider(
-                        value = currentOpacity,
-                        onValueChange = { newOpacity ->
-                            viewModel.updateTouchControllerSettings(
-                                touchControllerSettings.copy(
-                                    opacity = TouchControllerSettingsManager.quantizeOpacity(newOpacity),
-                                ),
+                    MenuEditTouchControlRow(Icons.Default.Height, "Horizontal Margin", 90f) {
+                        Slider(
+                            value = touchControllerSettings.marginX,
+                            enabled = !isCustomActive,
+                            onValueChange = {
+                                viewModel.updateTouchControllerSettings(
+                                    touchControllerSettings.copy(marginX = it),
+                                )
+                            },
+                        )
+                    }
+                    MenuEditTouchControlRow(Icons.Default.Height, "Vertical Margin", 0f) {
+                        Slider(
+                            value = (touchControllerSettings.marginY / maxVerticalMargin).coerceIn(0f, 1f),
+                            enabled = !isCustomActive,
+                            onValueChange = {
+                                viewModel.updateTouchControllerSettings(
+                                    touchControllerSettings.copy(marginY = it * maxVerticalMargin),
+                                )
+                            },
+                        )
+                    }
+                    if (controllerConfig.allowTouchRotation) {
+                        MenuEditTouchControlRow(Icons.Default.RotateLeft, "Rotate", 0f) {
+                            Slider(
+                                value = touchControllerSettings.rotation,
+                                onValueChange = {
+                                    viewModel.updateTouchControllerSettings(
+                                        touchControllerSettings.copy(rotation = it),
+                                    )
+                                },
                             )
-                        },
-                        valueRange =
-                            TouchControllerSettingsManager.MIN_OPACITY..
-                                TouchControllerSettingsManager.MAX_OPACITY,
-                    )
-                }
-                if (isCustomActive) {
-                    Text(
-                        text = stringResource(R.string.touch_hud_editor_custom_active_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    )
+                        }
+                    }
+                    val currentOpacity =
+                        touchControllerSettings.opacity.coerceIn(
+                            TouchControllerSettingsManager.MIN_OPACITY,
+                            TouchControllerSettingsManager.MAX_OPACITY,
+                        )
+                    MenuEditTouchControlRow(Icons.Default.Opacity, stringResource(R.string.touch_hud_editor_opacity), 0f) {
+                        Slider(
+                            value = currentOpacity,
+                            onValueChange = { newOpacity ->
+                                viewModel.updateTouchControllerSettings(
+                                    touchControllerSettings.copy(
+                                        opacity = TouchControllerSettingsManager.quantizeOpacity(newOpacity),
+                                    ),
+                                )
+                            },
+                            valueRange =
+                                TouchControllerSettingsManager.MIN_OPACITY..
+                                    TouchControllerSettingsManager.MAX_OPACITY,
+                        )
+                    }
+                    if (isCustomActive) {
+                        Text(
+                            text = stringResource(R.string.touch_hud_editor_custom_active_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                    }
                 }
                 OutlinedButton(
                     onClick = onOpenAdvancedHud,
@@ -656,13 +668,13 @@ private fun MenuEditTouchControls(
                 ) {
                     TextButton(
                         onClick = { viewModel.resetTouchControls() },
-                        modifier = Modifier.padding(8.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     ) {
                         Text(text = stringResource(R.string.touch_customize_button_reset))
                     }
                     TextButton(
                         onClick = { viewModel.showEditControls(false) },
-                        modifier = Modifier.padding(8.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     ) {
                         Text(text = stringResource(R.string.touch_customize_button_done))
                     }

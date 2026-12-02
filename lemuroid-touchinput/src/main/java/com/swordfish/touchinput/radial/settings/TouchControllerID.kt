@@ -8,6 +8,7 @@ import com.swordfish.touchinput.radial.layouts.Arcade6Left
 import com.swordfish.touchinput.radial.layouts.Arcade6Right
 import com.swordfish.touchinput.radial.layouts.Atari2600Left
 import com.swordfish.touchinput.radial.layouts.Atari2600Right
+import com.swordfish.touchinput.radial.layouts.Atari7800Center
 import com.swordfish.touchinput.radial.layouts.Atari7800Left
 import com.swordfish.touchinput.radial.layouts.Atari7800Right
 import com.swordfish.touchinput.radial.layouts.DOSCenter
@@ -17,6 +18,7 @@ import com.swordfish.touchinput.radial.layouts.DesmumeLeft
 import com.swordfish.touchinput.radial.layouts.DesmumeRight
 import com.swordfish.touchinput.radial.layouts.DreamcastLeft
 import com.swordfish.touchinput.radial.layouts.DreamcastRight
+import com.swordfish.touchinput.radial.layouts.GBACenter
 import com.swordfish.touchinput.radial.layouts.GBALeft
 import com.swordfish.touchinput.radial.layouts.GBARight
 import com.swordfish.touchinput.radial.layouts.GBCenter
@@ -33,14 +35,17 @@ import com.swordfish.touchinput.radial.layouts.LynxLeft
 import com.swordfish.touchinput.radial.layouts.LynxRight
 import com.swordfish.touchinput.radial.layouts.MelonDSLeft
 import com.swordfish.touchinput.radial.layouts.MelonDSRight
+import com.swordfish.touchinput.radial.layouts.N64Center
 import com.swordfish.touchinput.radial.layouts.N64Left
 import com.swordfish.touchinput.radial.layouts.N64Right
+import com.swordfish.touchinput.radial.layouts.NESCenter
 import com.swordfish.touchinput.radial.layouts.NESLeft
 import com.swordfish.touchinput.radial.layouts.NESRight
 import com.swordfish.touchinput.radial.layouts.NGPLeft
 import com.swordfish.touchinput.radial.layouts.NGPRight
 import com.swordfish.touchinput.radial.layouts.Nintendo3DSLeft
 import com.swordfish.touchinput.radial.layouts.Nintendo3DSRight
+import com.swordfish.touchinput.radial.layouts.PCECenter
 import com.swordfish.touchinput.radial.layouts.PCELeft
 import com.swordfish.touchinput.radial.layouts.PCERight
 import com.swordfish.touchinput.radial.layouts.PSPLeft
@@ -55,6 +60,7 @@ import com.swordfish.touchinput.radial.layouts.PokeminiLeft
 import com.swordfish.touchinput.radial.layouts.PokeminiRight
 import com.swordfish.touchinput.radial.layouts.SMSLeft
 import com.swordfish.touchinput.radial.layouts.SMSRight
+import com.swordfish.touchinput.radial.layouts.SNESCenter
 import com.swordfish.touchinput.radial.layouts.SNESLeft
 import com.swordfish.touchinput.radial.layouts.SNESRight
 import com.swordfish.touchinput.radial.layouts.Saturn3DLeft
@@ -134,6 +140,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> NESLeft(modifier, settings) },
                         { modifier, settings -> NESRight(modifier, settings) },
+                        { modifier, settings -> NESCenter(modifier, settings) },
                     )
 
                 DESMUME ->
@@ -165,6 +172,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> N64Left(modifier, settings) },
                         { modifier, settings -> N64Right(modifier, settings) },
+                        { modifier, settings -> N64Center(modifier, settings) },
                     )
 
                 PSP ->
@@ -177,12 +185,14 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> SNESLeft(modifier, settings) },
                         { modifier, settings -> SNESRight(modifier, settings) },
+                        { modifier, settings -> SNESCenter(modifier, settings) },
                     )
 
                 GBA ->
                     Config(
                         { modifier, settings -> GBALeft(modifier, settings) },
                         { modifier, settings -> GBARight(modifier, settings) },
+                        { modifier, settings -> GBACenter(modifier, settings) },
                     )
 
                 GENESIS_3 ->
@@ -238,12 +248,14 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> Atari7800Left(modifier, settings) },
                         { modifier, settings -> Atari7800Right(modifier, settings) },
+                        { modifier, settings -> Atari7800Center(modifier, settings) },
                     )
 
                 PCE ->
                     Config(
                         { modifier, settings -> PCELeft(modifier, settings) },
                         { modifier, settings -> PCERight(modifier, settings) },
+                        { modifier, settings -> PCECenter(modifier, settings) },
                     )
 
                 NGP ->
