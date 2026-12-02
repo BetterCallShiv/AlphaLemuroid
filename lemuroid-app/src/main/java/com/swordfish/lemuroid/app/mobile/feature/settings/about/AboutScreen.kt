@@ -95,7 +95,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                 icon = Icons.Outlined.Code,
                 title = stringResource(id = R.string.about_source_title),
                 subtitle = stringResource(id = R.string.about_source_subtitle),
-                onClick = { openExternalUri(context, "https://github.com/BetterCallShiv/Lemuroid") },
+                onClick = { openExternalUri(context, "https://github.com/BetterCallShiv/AlphaLemuroid") },
             )
         }
 

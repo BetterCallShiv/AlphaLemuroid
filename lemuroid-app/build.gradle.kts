@@ -10,8 +10,8 @@ plugins {
 
 android {
     defaultConfig {
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = 100
+        versionName = "1.0.0"
         applicationId = "com.swordfish.lemuroid"
     }
 
@@ -60,8 +60,8 @@ android {
         create("alpha") {
             dimension = "brand"
             applicationId = "com.bettercallshiv.alphalemuroid"
-            versionCode = 110
-            versionName = "1.1.0"
+            versionCode = 100
+            versionName = "1.0.0"
         }
 
         create("official") {

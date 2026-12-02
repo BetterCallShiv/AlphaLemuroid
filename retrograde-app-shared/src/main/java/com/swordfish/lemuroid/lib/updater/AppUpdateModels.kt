@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 const val GITHUB_OWNER = "BetterCallShiv"
-const val GITHUB_REPO = "Lemuroid"
+const val GITHUB_REPO = "AlphaLemuroid"
 const val GITHUB_RELEASES_LATEST_URL = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
 const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
 

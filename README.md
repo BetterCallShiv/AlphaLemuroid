@@ -1,13 +1,13 @@
 # AlphaLemuroid 🚀
 
-[![Release](https://img.shields.io/github/v/release/BetterCallShiv/Lemuroid?style=flat-square&logo=github&logoColor=00C64E&label=Release&labelColor=000000&color=008F39)](https://github.com/BetterCallShiv/Lemuroid/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/BetterCallShiv/Lemuroid/total?style=flat-square&label=Downloads&labelColor=000000&color=111827)](https://github.com/BetterCallShiv/Lemuroid/releases)
-[![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/Lemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/Lemuroid/commits)
-[![Stars](https://img.shields.io/github/stars/BetterCallShiv/Lemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/Lemuroid/stargazers)
+[![Release](https://img.shields.io/github/v/release/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&logoColor=00C64E&label=Release&labelColor=000000&color=008F39)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/BetterCallShiv/AlphaLemuroid/total?style=flat-square&label=Downloads&labelColor=000000&color=111827)](https://github.com/BetterCallShiv/AlphaLemuroid/releases)
+[![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/AlphaLemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/AlphaLemuroid/commits)
+[![Stars](https://img.shields.io/github/stars/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/AlphaLemuroid/stargazers)
 
 **AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Advanced Controls Editor, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
-[![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/Lemuroid/releases/latest)
+[![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
 
 ---
 
@@ -241,8 +241,8 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 ### Build Commands
 Clone the repository with submodules:
 ```bash
-git clone --recurse-submodules https://github.com/BetterCallShiv/Lemuroid.git
-cd Lemuroid
+git clone --recurse-submodules https://github.com/BetterCallShiv/AlphaLemuroid.git
+cd AlphaLemuroid
 ```
 
 Build the debug APK:
