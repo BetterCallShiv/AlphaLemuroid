@@ -6,8 +6,8 @@ import android.view.KeyEvent
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.RetroKey
 import com.swordfish.lemuroid.app.shared.input.bindingsOf
+import com.swordfish.lemuroid.app.shared.input.countSupportedKeys
 import com.swordfish.lemuroid.app.shared.input.inputKeysOf
-import com.swordfish.lemuroid.app.shared.input.supportsAllKeys
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 
 class LemuroidInputDeviceKeyboard(private val device: InputDevice) : LemuroidInputDevice {
@@ -22,44 +22,33 @@ class LemuroidInputDeviceKeyboard(private val device: InputDevice) : LemuroidInp
     override fun getSupportedShortcuts(): List<GameShortcutType> = emptyList()
 
     override fun isSupported(): Boolean {
-        return sequenceOf(
-            (device.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD,
-            device.supportsAllKeys(MINIMAL_SUPPORTED_KEYS),
-            device.isVirtual.not(),
-        ).all { it }
+        if (device.isVirtual) return false
+        if ((device.sources and InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN) return false
+        if ((device.sources and InputDevice.SOURCE_KEYBOARD) != InputDevice.SOURCE_KEYBOARD) return false
+        return device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC ||
+            device.countSupportedKeys(MINIMAL_SUPPORTED_KEYS) >= MINIMAL_COMPACT_KEYBOARD_KEYS
     }
 
     companion object {
+        private const val MINIMAL_COMPACT_KEYBOARD_KEYS = 4
+
         private val MINIMAL_SUPPORTED_KEYS =
             inputKeysOf(
                 KeyEvent.KEYCODE_Q,
                 KeyEvent.KEYCODE_W,
                 KeyEvent.KEYCODE_E,
                 KeyEvent.KEYCODE_R,
-                KeyEvent.KEYCODE_T,
-                KeyEvent.KEYCODE_Y,
-                KeyEvent.KEYCODE_U,
-                KeyEvent.KEYCODE_I,
-                KeyEvent.KEYCODE_O,
-                KeyEvent.KEYCODE_P,
                 KeyEvent.KEYCODE_A,
                 KeyEvent.KEYCODE_S,
                 KeyEvent.KEYCODE_D,
-                KeyEvent.KEYCODE_F,
-                KeyEvent.KEYCODE_G,
-                KeyEvent.KEYCODE_H,
+                KeyEvent.KEYCODE_I,
                 KeyEvent.KEYCODE_J,
                 KeyEvent.KEYCODE_K,
                 KeyEvent.KEYCODE_L,
                 KeyEvent.KEYCODE_Z,
                 KeyEvent.KEYCODE_X,
-                KeyEvent.KEYCODE_C,
-                KeyEvent.KEYCODE_V,
-                KeyEvent.KEYCODE_B,
-                KeyEvent.KEYCODE_N,
-                KeyEvent.KEYCODE_M,
+                KeyEvent.KEYCODE_SPACE,
                 KeyEvent.KEYCODE_ENTER,
-                KeyEvent.KEYCODE_SHIFT_LEFT,
                 KeyEvent.KEYCODE_ESCAPE,
             )
 

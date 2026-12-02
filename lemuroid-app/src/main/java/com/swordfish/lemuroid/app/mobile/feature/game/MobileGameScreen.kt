@@ -15,14 +15,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Height
@@ -54,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,7 +67,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -74,13 +80,16 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchContro
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.touchinput.controller.R
+import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.LemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.layouts.CustomHudOverlay
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.LocalHudControlBoundsRecorder
+import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
+import com.swordfish.touchinput.radial.ui.GlassSurface
 import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
 import gg.padkit.PadKit
 import gg.padkit.config.HapticFeedbackType
@@ -134,11 +143,15 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
 
         val showAdvancedHudEditor = viewModel.isAdvancedHudEditorShown().collectAsState(false).value
+        val globalHudStyle = viewModel.getGlobalTouchHudStyleFlow().collectAsState(HudVisualStyle.DEFAULT).value
         val density = LocalDensity.current
         val screenWidthDp = with(density) { constraints.maxWidth.toDp().value }
         val screenHeightDp = with(density) { constraints.maxHeight.toDp().value }
+        val avoidDisplayCutout by viewModel.getAvoidDisplayCutoutFlow().collectAsState(true)
         val topCutoutPx = WindowInsets.displayCutout.getTop(density).toFloat()
         val topCutoutInsetDp = with(density) { topCutoutPx.toDp().value }
+        val leftCutoutPx = WindowInsets.displayCutout.getLeft(density, LayoutDirection.Ltr).toFloat()
+        val rightCutoutPx = WindowInsets.displayCutout.getRight(density, LayoutDirection.Ltr).toFloat()
         val canvasAspectRatio =
             if (constraints.maxHeight > 0) {
                 constraints.maxWidth.toFloat() / constraints.maxHeight.toFloat()
@@ -148,6 +161,18 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val topCutoutFraction =
             if (constraints.maxHeight > 0) {
                 topCutoutPx / constraints.maxHeight.toFloat()
+            } else {
+                0f
+            }
+        val leftCutoutFraction =
+            if (avoidDisplayCutout && isLandscape && constraints.maxWidth > 0) {
+                leftCutoutPx / constraints.maxWidth.toFloat()
+            } else {
+                0f
+            }
+        val rightCutoutFraction =
+            if (avoidDisplayCutout && isLandscape && constraints.maxWidth > 0) {
+                rightCutoutPx / constraints.maxWidth.toFloat()
             } else {
                 0f
             }
@@ -279,6 +304,11 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 gameView.viewport = viewport
             }
 
+            val isVisible =
+                effectiveSettings != null &&
+                    currentControllerConfig != null &&
+                    touchControlsVisible
+
             ConstraintLayout(
                 modifier = Modifier.fillMaxSize(),
                 constraintSet =
@@ -287,10 +317,13 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         allowTouchOverlay = currentControllerConfig?.allowTouchOverlay ?: true,
                         customViewport = activeCustomViewport,
                         includeDefaultPads = !isCustomHudActive,
+                        hasVisibleTouchControls = isVisible,
                         gameAspectRatio = gameAspectRatio,
                         screenAspectRatio = canvasAspectRatio,
                         viewportAlignment = viewportAlignment,
                         topInsetFraction = topCutoutFraction,
+                        leftInsetFraction = leftCutoutFraction,
+                        rightInsetFraction = rightCutoutFraction,
                     ),
             ) {
                 Box(
@@ -309,11 +342,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             },
                 )
 
-                val isVisible =
-                    effectiveSettings != null &&
-                        currentControllerConfig != null &&
-                        touchControlsVisible
-
                 if (isVisible) {
                     val isFfEnabled = viewModel.isFastForwardEnabled.collectAsState().value
                     val padOpacity =
@@ -321,7 +349,11 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             TouchControllerSettingsManager.MIN_OPACITY,
                             TouchControllerSettingsManager.MAX_OPACITY,
                         )
-                    val padTheme = remember(padOpacity) { LemuroidPadTheme(padOpacity) }
+                    val effectiveHudStyle = effectiveSettings.hudStyle ?: globalHudStyle
+                    val padTheme =
+                        remember(padOpacity, effectiveHudStyle) {
+                            LemuroidPadTheme(padOpacity, effectiveHudStyle)
+                        }
                     CompositionLocalProvider(
                         LocalLemuroidPadTheme provides padTheme,
                         LocalFastForwardEnabled provides isFfEnabled,
@@ -363,6 +395,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_GAME_CONTAINER),
                             controllerConfig = currentControllerConfig,
                             touchControllerSettings = effectiveSettings,
+                            globalHudStyle = globalHudStyle,
                             maxVerticalMargin = maxVerticalMargin,
                             viewModel = viewModel,
                             onOpenAdvancedHud = {
@@ -386,6 +419,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                         gameAspectRatio = gameAspectRatio,
                                         viewportAlignment = viewportAlignment,
                                         topInsetFraction = topCutoutFraction,
+                                        leftInsetFraction = leftCutoutFraction,
+                                        rightInsetFraction = rightCutoutFraction,
                                     )
                                 editorInitialSettings = effectiveSettings
                                 editorBaseline = baseline
@@ -395,6 +430,53 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             },
                         )
                     }
+                }
+            }
+        }
+
+        if (!touchControlsVisible && currentControllerConfig != null && !showAdvancedHudEditor) {
+            val effectiveHudStyle = effectiveSettings?.hudStyle ?: globalHudStyle
+            val menuTheme = remember(effectiveHudStyle) { LemuroidPadTheme(0.65f, effectiveHudStyle) }
+            val menuAlignmentModifier =
+                if (isLandscape) {
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.End))
+                        .padding(12.dp)
+                } else {
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(bottom = 20.dp)
+                }
+            Box(
+                modifier =
+                    menuAlignmentModifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClick = { viewModel.openGameMenu() },
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                GlassSurface(
+                    modifier = Modifier.fillMaxSize(),
+                    fillColor = menuTheme.foregroundFill(false),
+                    fillGradient = menuTheme.foregroundFillGradient(false),
+                    shadowColor = menuTheme.level3Shadow,
+                    shadowWidth = menuTheme.level3ShadowWidth,
+                    borderColor = menuTheme.foregroundBorder(false),
+                    borderGradient = menuTheme.foregroundBorderGradient(false),
+                    borderWidth = menuTheme.level3BorderWidth,
+                    specularTint = menuTheme.foregroundSpecularTint(false),
+                ) {
+                    Icon(
+                        modifier = Modifier.size(22.dp),
+                        painter = painterResource(R.drawable.button_menu),
+                        contentDescription = stringResource(com.swordfish.lemuroid.R.string.settings_gamepad_title_game_menu),
+                        tint = menuTheme.icons(false),
+                    )
                 }
             }
         }
@@ -411,9 +493,11 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 gameAspectRatio = gameAspectRatio,
                 draft = activeDraft,
                 baseline = activeBaseline,
+                globalHudStyle = globalHudStyle,
                 showHiddenInEditor = showHiddenInEditor,
                 onToggleShowHidden = { showHiddenInEditor = !showHiddenInEditor },
                 onDraftChange = { editorDraft = it },
+                onSetGlobalHudStyle = { viewModel.updateGlobalTouchHudStyle(it) },
                 onResetAll = {
                     viewModel.resetTouchControls()
                     editorDraft = null
@@ -515,6 +599,7 @@ private fun GameScreenRunningCentralMenu(
     modifier: Modifier = Modifier,
     viewModel: BaseGameScreenViewModel,
     touchControllerSettings: TouchControllerSettingsManager.Settings,
+    globalHudStyle: HudVisualStyle,
     maxVerticalMargin: Float,
     controllerConfig: ControllerConfig,
     onOpenAdvancedHud: () -> Unit,
@@ -533,6 +618,7 @@ private fun GameScreenRunningCentralMenu(
             viewModel = viewModel,
             controllerConfig = controllerConfig,
             touchControllerSettings = touchControllerSettings,
+            globalHudStyle = globalHudStyle,
             maxVerticalMargin = maxVerticalMargin,
             onOpenAdvancedHud = onOpenAdvancedHud,
         )
@@ -544,6 +630,7 @@ private fun MenuEditTouchControls(
     viewModel: BaseGameScreenViewModel,
     controllerConfig: ControllerConfig,
     touchControllerSettings: TouchControllerSettingsManager.Settings,
+    globalHudStyle: HudVisualStyle,
     maxVerticalMargin: Float,
     onOpenAdvancedHud: () -> Unit,
 ) {
@@ -608,9 +695,13 @@ private fun MenuEditTouchControls(
                         )
                     }
                     if (controllerConfig.allowTouchRotation) {
+                        val canRotateInCustomHud =
+                            !touchControllerSettings.ungroupFaceButtons &&
+                                controllerConfig.touchControllerID in CUSTOM_HUD_ROTATABLE_IDS
                         MenuEditTouchControlRow(Icons.Default.RotateLeft, "Rotate", 0f) {
                             Slider(
                                 value = touchControllerSettings.rotation,
+                                enabled = !isCustomActive || canRotateInCustomHud,
                                 onValueChange = {
                                     viewModel.updateTouchControllerSettings(
                                         touchControllerSettings.copy(rotation = it),
@@ -639,6 +730,22 @@ private fun MenuEditTouchControls(
                                     TouchControllerSettingsManager.MAX_OPACITY,
                         )
                     }
+                    HudStyleSelectorRow(
+                        selectedOverride = touchControllerSettings.hudStyle,
+                        globalStyle = globalHudStyle,
+                        onSelectStyle = { newOverride ->
+                            viewModel.updateTouchControllerSettings(
+                                touchControllerSettings.copy(hudStyle = newOverride),
+                            )
+                        },
+                        onSetAsGlobal = { style ->
+                            viewModel.updateGlobalTouchHudStyle(style)
+                            viewModel.updateTouchControllerSettings(
+                                touchControllerSettings.copy(hudStyle = null),
+                            )
+                        },
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
                     if (isCustomActive) {
                         Text(
                             text = stringResource(R.string.touch_hud_editor_custom_active_note),
@@ -704,3 +811,12 @@ private fun MenuEditTouchControlRow(
         slider()
     }
 }
+
+private val CUSTOM_HUD_ROTATABLE_IDS =
+    setOf(
+        TouchControllerID.GENESIS_6,
+        TouchControllerID.ARCADE_6,
+        TouchControllerID.SATURN,
+        TouchControllerID.SATURN_3D,
+        TouchControllerID.N64,
+    )

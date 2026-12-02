@@ -46,6 +46,10 @@ fun buildCentral6ButtonsAnchors(
     return result
 }
 
+fun n64FaceRotationDegrees(rotation: Float): Float {
+    return 90f - rotation * TouchControllerSettingsManager.MAX_ROTATION
+}
+
 fun buildSaturn6ButtonsAnchors(
     rotation: Float,
     keyCodes: List<Int>,

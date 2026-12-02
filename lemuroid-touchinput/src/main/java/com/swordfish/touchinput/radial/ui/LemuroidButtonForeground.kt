@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.common.compose.textUnit
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 
@@ -29,8 +30,13 @@ fun LemuroidButtonForeground(
     GlassSurface(
         modifier = modifier.fillMaxSize().padding(theme.foregroundPadding),
         fillColor = theme.foregroundFill(pressed.value),
+        fillGradient = theme.foregroundFillGradient(pressed.value),
         shadowColor = theme.level3Shadow,
         shadowWidth = theme.level3ShadowWidth,
+        borderColor = theme.foregroundBorder(pressed.value),
+        borderGradient = theme.foregroundBorderGradient(pressed.value),
+        borderWidth = theme.level3BorderWidth,
+        specularTint = theme.foregroundSpecularTint(pressed.value),
         content = {
             icon()
             label()

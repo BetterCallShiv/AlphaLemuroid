@@ -8,6 +8,7 @@ import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.common.math.Fraction
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
 import com.swordfish.lemuroid.lib.storage.cache.CacheCleaner
+import com.swordfish.touchinput.radial.HudVisualStyle
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,21 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     suspend fun hapticFeedbackMode() = stringPreference(R.string.pref_key_haptic_feedback_mode, "press")
 
+    fun touchHudStyleFlow(): Flow<HudVisualStyle> =
+        sharedPreferences.getString(getString(R.string.pref_key_touch_hud_style), "default")
+            .asFlow()
+            .map { HudVisualStyle.parse(it) }
+
+    fun setTouchHudStyle(style: HudVisualStyle) {
+        val raw =
+            when (style) {
+                HudVisualStyle.DEFAULT -> "default"
+                HudVisualStyle.OUTLINE -> "outline"
+                HudVisualStyle.GLASS -> "glass"
+            }
+        sharedPreferences.getString(getString(R.string.pref_key_touch_hud_style), "default").set(raw)
+    }
+
     suspend fun lowLatencyAudio() = booleanPreference(R.string.pref_key_low_latency_audio, false)
 
     suspend fun screenFilter() =
@@ -41,6 +57,11 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     fun viewportAlignmentFlow(): Flow<String> =
         sharedPreferences.getString(getString(R.string.pref_key_viewport_alignment), "center").asFlow()
+
+    suspend fun avoidDisplayCutout() = booleanPreference(R.string.pref_key_avoid_display_cutout, true)
+
+    fun avoidDisplayCutoutFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_avoid_display_cutout), true).asFlow()
 
     suspend fun appTheme() = stringPreference(R.string.pref_key_app_theme, "auto")
 

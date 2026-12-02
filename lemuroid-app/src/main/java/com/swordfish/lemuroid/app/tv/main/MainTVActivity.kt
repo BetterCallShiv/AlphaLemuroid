@@ -89,12 +89,7 @@ class MainTVActivity : BaseTVActivity(), BusyActivity {
                     if (isRestart) {
                         val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as? Game
                         if (game != null) {
-                            val isLeanback = data.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LEANBACK) == true
-                            var attempts = 0
-                            while (attempts < 25 && GameProcessLock.isHeldByAnotherProcess(applicationContext)) {
-                                delay(100)
-                                attempts++
-                            }
+                            GameProcessLock.waitForProcessExit(applicationContext)
                             withContext(Dispatchers.Main) {
                                 gameInteractor.onGameRestart(game)
                             }

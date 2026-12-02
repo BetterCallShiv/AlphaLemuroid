@@ -286,6 +286,18 @@ private fun InputSettings(navController: NavController) {
         LemuroidSettingsList(
             state =
                 indexPreferenceState(
+                    R.string.pref_key_touch_hud_style,
+                    "default",
+                    stringListResource(R.array.pref_key_touch_hud_style_values),
+                ),
+            title = {
+                Text(text = stringResource(id = R.string.settings_title_touch_hud_style))
+            },
+            items = stringListResource(R.array.pref_key_touch_hud_style_display_names),
+        )
+        LemuroidSettingsList(
+            state =
+                indexPreferenceState(
                     R.string.pref_key_haptic_feedback_mode,
                     "press",
                     stringListResource(R.array.pref_key_haptic_feedback_mode_values),
@@ -1141,6 +1153,11 @@ private fun GeneralSettings() {
                 ),
             title = { Text(text = stringResource(id = R.string.settings_title_viewport_alignment)) },
             items = stringListResource(R.array.pref_key_viewport_alignment_display_names),
+        )
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_avoid_display_cutout, true),
+            title = { Text(text = stringResource(id = R.string.settings_title_avoid_display_cutout)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_avoid_display_cutout)) },
         )
         LemuroidSettingsList(
             state =

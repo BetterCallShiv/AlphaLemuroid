@@ -22,15 +22,20 @@ class DesmumeMigrationHandler(
         val savesDirectory = directoriesManager.getSavesDirectory()
         val baseFileName = game.fileName.substringBeforeLast(".", game.fileName)
         val srmFile = File(savesDirectory, "$baseFileName.$SRM_EXTENSION")
+        val savFile = File(savesDirectory, "$baseFileName.$SAV_EXTENSION")
         val dsvFile = File(savesDirectory, "$baseFileName.$DSV_EXTENSION")
-        val srmInfo = SaveCandidate(srmFile, defaultData ?: srmFile.readBytesIfValid())
-        val dsvInfo = SaveCandidate(dsvFile, dsvFile.readBytesIfValid())
+        val resolvedSrmFile =
+            when {
+                srmFile.exists() && srmFile.length() > 0 -> srmFile
+                savFile.exists() && savFile.length() > 0 -> savFile
+                else -> srmFile
+            }
+        val srmData = defaultData?.takeIf { it.isNotEmpty() } ?: resolvedSrmFile.readBytesIfValid()
+        val srmInfo = SaveCandidate(resolvedSrmFile, srmData)
+        val dsvRawData = dsvFile.readBytesIfValid()?.let(::convertDsvToRaw)?.takeIf { it.isNotEmpty() }
+        val dsvInfo = SaveCandidate(dsvFile, dsvRawData)
 
-        return when (coreID) {
-            CoreID.MELONDS -> selectRawSave(baseFileName, srmInfo, dsvInfo)
-            CoreID.DESMUME -> SaveDataResult(dsvInfo.data, dsvInfo.timestamp.takeIf { dsvInfo.isValid })
-            else -> SaveDataResult(srmInfo.data, srmInfo.timestamp.takeIf { srmInfo.isValid })
-        }
+        return selectRawSave(baseFileName, coreID, srmInfo, dsvInfo)
     }
 
     data class SaveDataResult(val data: ByteArray?, val timestampOverride: Long?)
@@ -43,31 +48,27 @@ class DesmumeMigrationHandler(
         val file: File,
         val data: ByteArray?,
     ) {
-        val isValid: Boolean = file.exists() && file.length() > 0 && data != null
+        val isValid: Boolean = file.exists() && file.length() > 0 && data != null && data.isNotEmpty()
         val timestamp: Long = if (isValid) file.lastModified() else 0
     }
 
     private fun selectRawSave(
         baseFileName: String,
+        coreID: CoreID,
         srmInfo: SaveCandidate,
         dsvInfo: SaveCandidate,
     ): SaveDataResult {
-        if (dsvInfo.timestamp > srmInfo.timestamp && dsvInfo.data != null) {
-            Timber.i("Using newer DSV save for %s when launching melonDS", baseFileName)
-            return SaveDataResult(convertDsvToRaw(dsvInfo.data), dsvInfo.timestamp)
+        if (dsvInfo.data != null && (!srmInfo.isValid || dsvInfo.timestamp > srmInfo.timestamp)) {
+            Timber.i("Using DSV save (footer stripped) for %s when launching %s", baseFileName, coreID.coreName)
+            return SaveDataResult(dsvInfo.data, dsvInfo.timestamp.takeIf { it > 0L })
         }
 
         if (srmInfo.data != null) {
-            Timber.d("Using SRM save for %s when launching melonDS", baseFileName)
-            return SaveDataResult(srmInfo.data, srmInfo.timestamp)
+            Timber.d("Using SRM save for %s when launching %s", baseFileName, coreID.coreName)
+            return SaveDataResult(srmInfo.data, srmInfo.timestamp.takeIf { it > 0L })
         }
 
-        if (dsvInfo.data != null) {
-            Timber.i("SRM missing for %s. Converting DSV to raw for melonDS", baseFileName)
-            return SaveDataResult(convertDsvToRaw(dsvInfo.data), dsvInfo.timestamp)
-        }
-
-        Timber.d("No save available for %s when launching melonDS", baseFileName)
+        Timber.d("No save available for %s when launching %s", baseFileName, coreID.coreName)
         return SaveDataResult(null, null)
     }
 
@@ -114,6 +115,7 @@ class DesmumeMigrationHandler(
 
     companion object {
         private const val SRM_EXTENSION = "srm"
+        private const val SAV_EXTENSION = "sav"
         private const val DSV_EXTENSION = "dsv"
         private val DESMUME_FOOTER_PREFIX =
             "|<--Snip above here to create a raw sav by excluding this DeSmuME savedata footer:"

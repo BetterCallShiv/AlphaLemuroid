@@ -7,6 +7,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollectionCrossRef
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -28,6 +29,7 @@ class LibraryGameArchiveManager(
     }
 
     private val lock = Any()
+    private val directoriesManager by lazy { DirectoriesManager(appContext) }
 
     private fun archiveFile(): File = File(appContext.filesDir, ARCHIVE_FILE_NAME)
 
@@ -165,14 +167,103 @@ class LibraryGameArchiveManager(
             collectionIds = snapshot.collectionIds,
         )
 
+        if (!sameFileName) {
+            migrateGameSaveFiles(oldGame.systemId, oldGame.fileName, targetGame)
+        }
+
         Timber.i(
             "Migrated library data from '${oldGame.fileName}' (id=${oldGame.id}) " +
                 "to '${targetGame.fileName}' (id=${targetGame.id})",
         )
     }
 
+    fun hasSaveOrStateFiles(game: Game): Boolean {
+        val baseName = game.fileName.substringBeforeLast(".", game.fileName)
+        val savesDir = directoriesManager.getSavesDirectory()
+        if (SAVE_EXTENSIONS.any { ext ->
+                val f = File(savesDir, "$baseName.$ext")
+                f.exists() && f.length() > 0L
+            }
+        ) {
+            return true
+        }
+        val statesDir = directoriesManager.getStatesDirectory()
+        val statePrefix = "${game.fileName}."
+        return statesDir.listFiles()
+            ?.any { coreDir ->
+                coreDir.isDirectory &&
+                    coreDir.listFiles()?.any {
+                        it.isFile && it.length() > 0L && it.name.startsWith(statePrefix)
+                    } == true
+            } == true
+    }
+
+    private fun migrateGameSaveFiles(
+        oldSystemId: String,
+        oldFileName: String,
+        targetGame: Game,
+    ) {
+        if (oldSystemId != targetGame.systemId ||
+            oldFileName.equals(targetGame.fileName, ignoreCase = true)
+        ) {
+            return
+        }
+
+        val oldBase = oldFileName.substringBeforeLast(".", oldFileName)
+        val newBase = targetGame.fileName.substringBeforeLast(".", targetGame.fileName)
+        val savesDir = directoriesManager.getSavesDirectory()
+        for (ext in SAVE_EXTENSIONS) {
+            copyIfMissing(File(savesDir, "$oldBase.$ext"), File(savesDir, "$newBase.$ext"))
+        }
+
+        val oldPrefix = "$oldFileName."
+        val newPrefix = "${targetGame.fileName}."
+        migratePrefixedCoreFiles(directoriesManager.getStatesDirectory(), oldPrefix, newPrefix)
+        migratePrefixedCoreFiles(directoriesManager.getStatesPreviewDirectory(), oldPrefix, newPrefix)
+    }
+
+    private fun migratePrefixedCoreFiles(
+        rootDir: File,
+        oldPrefix: String,
+        newPrefix: String,
+    ) {
+        val coreDirs = rootDir.listFiles() ?: return
+        for (coreDir in coreDirs) {
+            if (!coreDir.isDirectory) continue
+            val files = coreDir.listFiles() ?: continue
+            for (src in files) {
+                if (!src.isFile || !src.name.startsWith(oldPrefix)) continue
+                val suffix = src.name.removePrefix(oldPrefix)
+                if (suffix == "state" ||
+                    suffix == "state.metadata" ||
+                    STATE_SLOT_SUFFIX_REGEX.matches(suffix) ||
+                    PREVIEW_SLOT_SUFFIX_REGEX.matches(suffix)
+                ) {
+                    copyIfMissing(src, File(coreDir, "$newPrefix$suffix"))
+                }
+            }
+        }
+    }
+
+    private fun copyIfMissing(
+        src: File,
+        dst: File,
+    ) {
+        if (!src.exists() || src.length() <= 0L) return
+        if (dst.exists() && dst.length() > 0L) return
+        runCatching {
+            src.copyTo(dst, overwrite = true)
+            val mtime = src.lastModified()
+            if (mtime > 0L) {
+                dst.setLastModified(mtime)
+            }
+        }.onFailure {
+            Timber.w(it, "Failed migrating file ${src.name} -> ${dst.name}")
+        }
+    }
+
     fun archiveSnapshots(snapshots: List<GameDataSnapshot>) {
-        val worthArchiving = snapshots.filter { it.isWorthPreserving() }
+        val worthArchiving = snapshots.filter { it.isWorthPreserving() || hasSaveOrStateFiles(it.game) }
         if (worthArchiving.isEmpty()) return
 
         synchronized(lock) {
@@ -268,6 +359,10 @@ class LibraryGameArchiveManager(
             collectionIds = matched.collectionIds,
         )
 
+        if (!sameFileName) {
+            migrateGameSaveFiles(matched.systemId, matched.fileName, game)
+        }
+
         Timber.i(
             "Restored archived library data from '${matched.fileName}' " +
                 "to newly indexed '${game.fileName}' (id=${game.id})",
@@ -361,11 +456,23 @@ class LibraryGameArchiveManager(
         val keys = candidateKeysForGame(game)
         if (keys.isEmpty()) return null
 
-        return sameSystem
+        sameSystem
             .filter { entry ->
                 entry.normalizedTitle in keys || entry.normalizedFileBase in keys
             }
             .maxByOrNull { it.archivedAtMs }
+            ?.let { return it }
+
+        if (game.fileName.endsWith(".m3u", ignoreCase = true)) {
+            return sameSystem
+                .filter { entry ->
+                    stripDiscOneSuffix(entry.normalizedTitle) in keys ||
+                        stripDiscOneSuffix(entry.normalizedFileBase) in keys
+                }
+                .maxByOrNull { it.archivedAtMs }
+        }
+
+        return null
     }
 
     private fun isScraped(
@@ -450,6 +557,10 @@ class LibraryGameArchiveManager(
     companion object {
         private const val ARCHIVE_FILE_NAME = "deleted_games_archive.json"
         private const val MAX_ARCHIVE_ENTRIES = 1000
+        private val SAVE_EXTENSIONS = listOf("srm", "rtc", "dsv", "sav")
+        private val STATE_SLOT_SUFFIX_REGEX = Regex("^slot\\d+(?:\\.metadata)?$")
+        private val PREVIEW_SLOT_SUFFIX_REGEX = Regex("^slot\\d+\\.jpg$")
+        private val DISC_ONE_KEY_SUFFIX_REGEX = Regex("\\s+disc\\s+(?:1|a|i)$")
 
         private val DISC_TOKEN_REGEX = Regex("\\((?:disc|disk)\\s*([a-z0-9]+)\\)", RegexOption.IGNORE_CASE)
         private val TAGS_REGEX = Regex("\\([^)]*\\)|\\[[^\\]]*]")
@@ -468,9 +579,25 @@ class LibraryGameArchiveManager(
             val deletedKeys = candidateKeysForGame(deletedGame)
             if (deletedKeys.isEmpty()) return null
 
-            return sameSystem.firstOrNull { candidate ->
+            sameSystem.firstOrNull { candidate ->
                 candidateKeysForGame(candidate).any { it in deletedKeys }
+            }?.let { return it }
+
+            val discOneBaseKeys =
+                deletedKeys
+                    .mapNotNull(::stripDiscOneSuffix)
+                    .toSet()
+            if (discOneBaseKeys.isEmpty()) return null
+
+            return sameSystem.firstOrNull { candidate ->
+                candidate.fileName.endsWith(".m3u", ignoreCase = true) &&
+                    candidateKeysForGame(candidate).any { it in discOneBaseKeys }
             }
+        }
+
+        private fun stripDiscOneSuffix(key: String): String? {
+            val stripped = DISC_ONE_KEY_SUFFIX_REGEX.replace(key, "").trim()
+            return stripped.takeIf { it != key && it.isNotEmpty() }
         }
 
         fun candidateKeysForGame(game: Game): Set<String> {

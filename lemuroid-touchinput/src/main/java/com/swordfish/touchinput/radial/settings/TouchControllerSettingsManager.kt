@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.max
 import androidx.core.content.edit
 import com.swordfish.lemuroid.common.compose.pxToDp
+import com.swordfish.touchinput.radial.HudVisualStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val marginX: Float = DEFAULT_MARGIN_X,
         val marginY: Float = DEFAULT_MARGIN_Y,
         val opacity: Float = DEFAULT_OPACITY,
+        val hudStyle: HudVisualStyle? = null,
         val customHudEnabled: Boolean = false,
         val ungroupDpad: Boolean = false,
         val ungroupFaceButtons: Boolean = false,

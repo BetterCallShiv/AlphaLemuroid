@@ -145,7 +145,7 @@ class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManage
                 val preference = preferenceScreen.findPreference<Preference>(preferenceKey)
                 preference?.summaryProvider =
                     Preference.SummaryProvider<Preference> {
-                        shortcuts[type]?.name ?: ""
+                        shortcuts[type]?.name?.ifBlank { " - " } ?: " - "
                     }
             }
     }

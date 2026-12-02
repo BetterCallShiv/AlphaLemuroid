@@ -3,6 +3,28 @@ package com.swordfish.lemuroid.app.shared.input
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import com.swordfish.lemuroid.app.shared.input.inputclass.getInputClass
+
+internal const val AXIS_PRESS_THRESHOLD = 0.5f
+
+internal fun MotionEvent.resolvePressedMotionKeys(): Set<Int> {
+    return buildSet {
+        device.getInputClass().getAxesMap().entries
+            .forEach { (axis, keyCode) ->
+                if (getAxisValue(axis) > AXIS_PRESS_THRESHOLD) {
+                    add(keyCode)
+                }
+            }
+
+        val hatX = getAxisValue(MotionEvent.AXIS_HAT_X)
+        if (hatX < -AXIS_PRESS_THRESHOLD) add(KeyEvent.KEYCODE_DPAD_LEFT)
+        if (hatX > AXIS_PRESS_THRESHOLD) add(KeyEvent.KEYCODE_DPAD_RIGHT)
+
+        val hatY = getAxisValue(MotionEvent.AXIS_HAT_Y)
+        if (hatY < -AXIS_PRESS_THRESHOLD) add(KeyEvent.KEYCODE_DPAD_UP)
+        if (hatY > AXIS_PRESS_THRESHOLD) add(KeyEvent.KEYCODE_DPAD_DOWN)
+    }
+}
 
 internal fun inputKeySetOf(vararg keyCodes: Int) = inputKeysOf(*keyCodes).toSet()
 
@@ -30,6 +52,12 @@ fun InputDevice.supportsAnyKey(inputKeys: List<InputKey>): Boolean {
     return this.hasKeys(*keyCodes).any { it }
 }
 
+fun InputDevice.countSupportedKeys(inputKeys: List<InputKey>): Int {
+    if (inputKeys.isEmpty()) return 0
+    val keyCodes = inputKeys.map { it.keyCode }.toIntArray()
+    return this.hasKeys(*keyCodes).count { it }
+}
+
 private val GAMEPAD_DETECTION_KEYS =
     inputKeysOf(
         KeyEvent.KEYCODE_BUTTON_A,
@@ -42,6 +70,13 @@ private val GAMEPAD_DETECTION_KEYS =
         KeyEvent.KEYCODE_BUTTON_R1,
         KeyEvent.KEYCODE_BUTTON_C,
         KeyEvent.KEYCODE_BUTTON_Z,
+    )
+
+// Linux BTN_0..BTN_4 (mapped to BUTTON_1..4 in Generic.kl) are also exposed by
+// non-gamepad kernel devices such as headset audio button jacks (e.g. "Button Jack").
+// Only treat them as gamepad controls when paired with gamepad/joystick capabilities.
+private val NUMBERED_GAMEPAD_KEYS =
+    inputKeysOf(
         KeyEvent.KEYCODE_BUTTON_1,
         KeyEvent.KEYCODE_BUTTON_2,
         KeyEvent.KEYCODE_BUTTON_3,
@@ -58,8 +93,7 @@ private val GAMEPAD_DETECTION_AXES =
         MotionEvent.AXIS_RZ,
     )
 
-fun InputDevice.hasJoystickAxes(): Boolean =
-    motionRanges.any { it.axis in GAMEPAD_DETECTION_AXES }
+fun InputDevice.hasJoystickAxes(): Boolean = motionRanges.any { it.axis in GAMEPAD_DETECTION_AXES }
 
 fun InputDevice.hasGamePadSignal(): Boolean {
     if (isVirtual) return false
@@ -67,7 +101,14 @@ fun InputDevice.hasGamePadSignal(): Boolean {
     if (supportsAnyKey(GAMEPAD_DETECTION_KEYS)) return true
     if ((sources and InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK) return false
 
-    return controllerNumber > 0 || hasJoystickAxes()
+    return controllerNumber > 0 || hasJoystickAxes() || supportsAnyKey(NUMBERED_GAMEPAD_KEYS)
 }
 
-fun InputDevice.hasAnyGamepadKeys(): Boolean = supportsAnyKey(GAMEPAD_DETECTION_KEYS)
+fun InputDevice.hasAnyGamepadKeys(): Boolean {
+    if (supportsAnyKey(GAMEPAD_DETECTION_KEYS)) return true
+    val hasControllerSource =
+        (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+            (sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK ||
+            controllerNumber > 0
+    return hasControllerSource && supportsAnyKey(NUMBERED_GAMEPAD_KEYS)
+}

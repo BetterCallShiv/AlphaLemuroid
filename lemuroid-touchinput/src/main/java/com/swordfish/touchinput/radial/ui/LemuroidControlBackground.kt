@@ -11,7 +11,11 @@ fun LemuroidControlBackground(modifier: Modifier = Modifier) {
     GlassSurface(
         modifier = modifier.fillMaxSize(),
         fillColor = theme.level1Fill,
+        fillGradient = theme.backgroundFillGradient(),
         shadowColor = theme.level1Shadow,
         shadowWidth = theme.level1ShadowWidth,
+        borderColor = theme.level1Border,
+        borderGradient = theme.backgroundBorderGradient(),
+        borderWidth = theme.level1BorderWidth,
     )
 }

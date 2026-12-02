@@ -20,6 +20,7 @@
 package com.swordfish.lemuroid.lib.library
 
 import android.content.Context
+import androidx.core.content.pm.PackageInfoCompat
 import com.swordfish.lemuroid.common.coroutines.batchWithSizeAndTime
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
@@ -34,6 +35,7 @@ import com.swordfish.lemuroid.lib.storage.RomFiles
 import com.swordfish.lemuroid.lib.storage.StorageFile
 import com.swordfish.lemuroid.lib.storage.StorageProvider
 import com.swordfish.lemuroid.lib.storage.StorageProviderRegistry
+import com.swordfish.lemuroid.lib.storage.local.DocumentFileParser
 import dagger.Lazy
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -63,14 +65,16 @@ class LemuroidLibrary(
         val startedAtMs = System.currentTimeMillis()
         val newlyInsertedGameIds = Collections.synchronizedSet(mutableSetOf<Int>())
         val systemSizes = mutableMapOf<String, Long>()
+        val knownNoCoverSignatures = loadKnownNoCoverSignatures()
         var completedCleanly = false
 
         try {
-            indexProviders(startedAtMs, newlyInsertedGameIds, systemSizes)
+            indexProviders(startedAtMs, newlyInsertedGameIds, systemSizes, knownNoCoverSignatures)
             completedCleanly = true
         } catch (e: Throwable) {
             Timber.e(e, "Library indexing stopped due to exception")
         } finally {
+            saveKnownNoCoverSignatures(knownNoCoverSignatures)
             cleanUp(startedAtMs, newlyInsertedGameIds)
             if (completedCleanly) {
                 val snapshot = synchronized(systemSizes) { HashMap(systemSizes) }
@@ -87,11 +91,21 @@ class LemuroidLibrary(
         startedAtMs: Long,
         newlyInsertedGameIds: MutableSet<Int>,
         systemSizes: MutableMap<String, Long>,
+        knownNoCoverSignatures: MutableSet<String>,
     ) {
         val gameMetadata = gameMetadataProvider.get()
         val enabledProviders = storageProviderRegistry.get().enabledProviders
         enabledProviders.asFlow()
-            .flatMapConcat { indexSingleProvider(it, startedAtMs, gameMetadata, newlyInsertedGameIds, systemSizes) }
+            .flatMapConcat {
+                indexSingleProvider(
+                    it,
+                    startedAtMs,
+                    gameMetadata,
+                    newlyInsertedGameIds,
+                    systemSizes,
+                    knownNoCoverSignatures,
+                )
+            }
             .collect()
     }
 
@@ -102,11 +116,22 @@ class LemuroidLibrary(
         gameMetadata: GameMetadataProvider,
         newlyInsertedGameIds: MutableSet<Int>,
         systemSizes: MutableMap<String, Long>,
+        knownNoCoverSignatures: MutableSet<String>,
     ): Flow<Unit> {
         return provider.listBaseStorageFiles()
             .flatMapConcat { StorageFilesMerger.mergeDataFiles(provider, it).asFlow() }
             .batchWithSizeAndTime(MAX_BUFFER_SIZE, MAX_TIME)
-            .flatMapMerge { processBatch(it, provider, startedAtMs, gameMetadata, newlyInsertedGameIds, systemSizes) }
+            .flatMapMerge {
+                processBatch(
+                    it,
+                    provider,
+                    startedAtMs,
+                    gameMetadata,
+                    newlyInsertedGameIds,
+                    systemSizes,
+                    knownNoCoverSignatures,
+                )
+            }
     }
 
     private suspend fun processBatch(
@@ -116,17 +141,35 @@ class LemuroidLibrary(
         gameMetadata: GameMetadataProvider,
         newlyInsertedGameIds: MutableSet<Int>,
         systemSizes: MutableMap<String, Long>,
+        knownNoCoverSignatures: MutableSet<String>,
     ) = flow<Unit> {
         val entries = batch.map { fetchEntriesFromDatabase(it) }
 
-        val existingEntries = entries.filterIsInstance<ScanEntry.GameFile>()
-        handleExistingEntries(existingEntries, startedAtMs, systemSizes)
+        val existingEntries =
+            entries
+                .filterIsInstance<ScanEntry.GameFile>()
+                .filterNot { DocumentFileParser.isArcadeBiosArchive(it.file.primaryFile) }
+        handleExistingEntries(
+            existingEntries,
+            provider,
+            gameMetadata,
+            startedAtMs,
+            systemSizes,
+            knownNoCoverSignatures,
+        )
 
         val newEntries =
             entries.filterIsInstance<ScanEntry.File>()
                 .map { buildEntryFromMetadata(it.file, provider, gameMetadata, startedAtMs) }
 
-        handleNewEntries(newEntries, startedAtMs, provider, newlyInsertedGameIds, systemSizes)
+        handleNewEntries(
+            newEntries,
+            startedAtMs,
+            provider,
+            newlyInsertedGameIds,
+            systemSizes,
+            knownNoCoverSignatures,
+        )
     }
 
     private fun fetchEntriesFromDatabase(storageFile: GroupedStorageFiles): ScanEntry {
@@ -162,28 +205,108 @@ class LemuroidLibrary(
         }
     }
 
-    private fun handleExistingEntries(
+    private suspend fun handleExistingEntries(
         entries: List<ScanEntry.GameFile>,
+        provider: StorageProvider,
+        gameMetadata: GameMetadataProvider,
         startedAtMs: Long,
         systemSizes: MutableMap<String, Long>,
+        knownNoCoverSignatures: MutableSet<String>,
     ) {
-        updateGames(entries, startedAtMs)
+        updateGames(entries, provider, gameMetadata, startedAtMs, knownNoCoverSignatures)
         updateDataFiles(entries, startedAtMs)
         recordSystemSizes(entries, systemSizes)
     }
 
-    private fun updateGames(
+    private suspend fun updateGames(
         entries: List<ScanEntry.GameFile>,
+        provider: StorageProvider,
+        gameMetadata: GameMetadataProvider,
         startedAtMs: Long,
+        knownNoCoverSignatures: MutableSet<String>,
     ) {
         val updatedGames =
-            entries
-                .map { it.game.copy(lastIndexedAt = startedAtMs) }
+            entries.map { entry ->
+                val existingGame = entry.game
+                if (existingGame.coverFrontUrl == null && existingGame.customCoverUri == null) {
+                    val signature = noCoverSignature(entry.file, existingGame.fileUri)
+                    val shouldRefresh =
+                        synchronized(knownNoCoverSignatures) {
+                            signature !in knownNoCoverSignatures
+                        }
+                    if (shouldRefresh) {
+                        val refreshed = retrieveMetadataForGroup(entry.file, provider, gameMetadata)
+                        synchronized(knownNoCoverSignatures) {
+                            if (refreshed?.thumbnail != null) {
+                                knownNoCoverSignatures.remove(signature)
+                            } else {
+                                knownNoCoverSignatures.add(signature)
+                            }
+                        }
+                        existingGame.copy(
+                            coverFrontUrl = refreshed?.thumbnail ?: existingGame.coverFrontUrl,
+                            developer = existingGame.developer ?: refreshed?.developer,
+                            lastIndexedAt = startedAtMs,
+                        )
+                    } else {
+                        existingGame.copy(lastIndexedAt = startedAtMs)
+                    }
+                } else {
+                    existingGame.copy(lastIndexedAt = startedAtMs)
+                }
+            }
 
         updatedGames
             .forEach { Timber.d("Updating game: $it") }
 
         retrogradedb.gameDao().update(updatedGames)
+    }
+
+    private fun noCoverSignature(
+        groupedStorageFiles: GroupedStorageFiles,
+        fileUri: String,
+    ): String {
+        val totalBytes = groupedStorageFiles.allFiles().sumOf { it.size.coerceAtLeast(0L) }
+        return "$fileUri|${groupedStorageFiles.primaryFile.name}|$totalBytes"
+    }
+
+    private fun getAppVersionCode(): Long {
+        return runCatching {
+            val info = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+            PackageInfoCompat.getLongVersionCode(info)
+        }.getOrDefault(0L)
+    }
+
+    private fun loadKnownNoCoverSignatures(): MutableSet<String> {
+        val prefs = appContext.getSharedPreferences(NO_COVER_PREFS_NAME, Context.MODE_PRIVATE)
+        val currentVersion = getAppVersionCode()
+        val cachedVersion = prefs.getLong(KEY_NO_COVER_APP_VERSION, -1L)
+        if (cachedVersion != currentVersion) {
+            return mutableSetOf()
+        }
+        return prefs.getStringSet(KEY_NO_COVER_SIGNATURES, emptySet())
+            ?.toMutableSet()
+            ?: mutableSetOf()
+    }
+
+    private fun saveKnownNoCoverSignatures(signatures: MutableSet<String>) {
+        val snapshot = synchronized(signatures) { HashSet(signatures) }
+        appContext.getSharedPreferences(NO_COVER_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_NO_COVER_APP_VERSION, getAppVersionCode())
+            .putStringSet(KEY_NO_COVER_SIGNATURES, snapshot)
+            .apply()
+    }
+
+    private suspend fun retrieveMetadataForGroup(
+        groupedStorageFile: GroupedStorageFiles,
+        provider: StorageProvider,
+        metadataProvider: GameMetadataProvider,
+    ): GameMetadata? {
+        return sortedFilesForScanning(groupedStorageFile).asFlow()
+            .mapNotNull { safeStorageFile(provider, it) }
+            .mapNotNull { metadataProvider.retrieveMetadata(it) }
+            .firstOrNull()
     }
 
     private fun updateDataFiles(
@@ -221,6 +344,7 @@ class LemuroidLibrary(
         provider: StorageProvider,
         newlyInsertedGameIds: MutableSet<Int>,
         systemSizes: MutableMap<String, Long>,
+        knownNoCoverSignatures: MutableSet<String>,
     ) {
         val gameFiles =
             entries
@@ -231,7 +355,7 @@ class LemuroidLibrary(
                 .filterIsInstance<ScanEntry.File>()
                 .flatMap { it.file.allFiles() }
 
-        handleNewGames(gameFiles, startedAtMs, newlyInsertedGameIds, systemSizes)
+        handleNewGames(gameFiles, startedAtMs, newlyInsertedGameIds, systemSizes, knownNoCoverSignatures)
         handleUnknownFiles(provider, unknownFiles, startedAtMs)
     }
 
@@ -240,8 +364,19 @@ class LemuroidLibrary(
         startedAtMs: Long,
         newlyInsertedGameIds: MutableSet<Int>,
         systemSizes: MutableMap<String, Long>,
+        knownNoCoverSignatures: MutableSet<String>,
     ) {
         recordSystemSizes(pairs, systemSizes)
+        synchronized(knownNoCoverSignatures) {
+            pairs.forEach { pair ->
+                val signature = noCoverSignature(pair.file, pair.game.fileUri)
+                if (pair.game.coverFrontUrl == null && pair.game.customCoverUri == null) {
+                    knownNoCoverSignatures.add(signature)
+                } else {
+                    knownNoCoverSignatures.remove(signature)
+                }
+            }
+        }
         val games =
             pairs
                 .map { it.game }
@@ -404,10 +539,10 @@ class LemuroidLibrary(
             val replacement = LibraryGameArchiveManager.findReplacementCandidate(deletedGame, remainingNewCandidates)
             if (replacement != null) {
                 remainingNewCandidates.remove(replacement)
-                if (snapshot.isWorthPreserving()) {
+                if (snapshot.isWorthPreserving() || archiveManager.hasSaveOrStateFiles(deletedGame)) {
                     archiveManager.migrateSnapshotToGame(snapshot, replacement)
                 }
-            } else if (snapshot.isWorthPreserving()) {
+            } else if (snapshot.isWorthPreserving() || archiveManager.hasSaveOrStateFiles(deletedGame)) {
                 toArchive.add(snapshot)
             }
         }
@@ -441,5 +576,8 @@ class LemuroidLibrary(
         // We batch database updates to avoid unnecessary UI updates.
         const val MAX_BUFFER_SIZE = 200
         const val MAX_TIME = 5000
+        private const val NO_COVER_PREFS_NAME = "lemuroid_cover_refresh_cache"
+        private const val KEY_NO_COVER_APP_VERSION = "app_version_code"
+        private const val KEY_NO_COVER_SIGNATURES = "checked_no_cover_signatures"
     }
 }

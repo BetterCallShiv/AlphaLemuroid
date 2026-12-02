@@ -88,7 +88,7 @@ class InputDeviceManager(
         return if (flows.isEmpty()) {
             flowOf(emptyList())
         } else {
-            combine(flows) { shortcuts -> shortcuts.mapNotNull { it } }
+            combine(flows) { shortcuts -> shortcuts.toList() }
         }.flowOn(Dispatchers.IO)
     }
 
@@ -96,12 +96,15 @@ class InputDeviceManager(
         preference: String?,
         device: InputDevice,
         type: GameShortcutType,
-    ): GameShortcut? {
+    ): GameShortcut {
         return if (preference.isNullOrEmpty()) {
-            GameShortcut.getDefault(device, type)
+            GameShortcut.getDefault(device, type) ?: GameShortcut(type = type, keys = emptySet())
         } else {
             val decoded = runCatching { Json.decodeFromString(bindingsComboSerializer, preference) }
-            val combo = decoded.getOrNull() ?: return GameShortcut.getDefault(device, type)
+            val combo =
+                decoded.getOrNull()
+                    ?: return GameShortcut.getDefault(device, type)
+                        ?: GameShortcut(type = type, keys = emptySet())
             GameShortcut(type = type, keys = setOf(combo.first.keyCode, combo.second.keyCode))
         }
     }
@@ -119,7 +122,7 @@ class InputDeviceManager(
 
     suspend fun getCurrentShortcuts(inputDevice: InputDevice): List<GameShortcut> {
         return withContext(Dispatchers.IO) {
-            GameShortcutType.entries.mapNotNull { type ->
+            GameShortcutType.entries.map { type ->
                 val preference = sharedPreferences.getString(computeGameShortcutPreference(inputDevice, type), "")
                 parseShortcutPreference(preference, inputDevice, type)
             }

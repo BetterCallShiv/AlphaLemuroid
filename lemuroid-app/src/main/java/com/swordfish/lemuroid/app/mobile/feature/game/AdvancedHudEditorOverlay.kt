@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Upload
@@ -103,6 +104,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.touchinput.controller.R
+import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.layouts.resolveHudControlBounds
 import com.swordfish.touchinput.radial.settings.HudControlGroupKind
 import com.swordfish.touchinput.radial.settings.HudControlSpec
@@ -161,6 +163,8 @@ fun buildBaselineCustomSettings(
     gameAspectRatio: Float? = null,
     viewportAlignment: String = "center",
     topInsetFraction: Float = 0f,
+    leftInsetFraction: Float = 0f,
+    rightInsetFraction: Float = 0f,
 ): TouchControllerSettingsManager.Settings {
     val specs = getHudControlSpecs(controllerId, baseSettings)
     val safeFull = fullScreenRect?.takeIf { it.width > 1f && it.height > 1f }
@@ -181,6 +185,8 @@ fun buildBaselineCustomSettings(
             screenAspectRatio = screenAspect,
             viewportAlignment = viewportAlignment,
             topInsetFraction = topInsetFraction,
+            leftInsetFraction = leftInsetFraction,
+            rightInsetFraction = rightInsetFraction,
         )
 
     val initialViewport =
@@ -200,8 +206,9 @@ fun buildBaselineCustomSettings(
             val override =
                 if (safeFull != null && measured != null && measured.width > 1f && measured.height > 1f) {
                     val measuredWidthDp = measured.width / density.density
+                    val baseWidthDp = (spec.baseSizeDp * spec.widthAspect).coerceAtLeast(1f)
                     val scale =
-                        (measuredWidthDp / spec.baseSizeDp).coerceIn(
+                        (measuredWidthDp / baseWidthDp).coerceIn(
                             TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE,
                             TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
                         )
@@ -323,9 +330,11 @@ fun AdvancedHudEditorOverlay(
     gameAspectRatio: Float? = null,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
+    globalHudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
     showHiddenInEditor: Boolean,
     onToggleShowHidden: () -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
+    onSetGlobalHudStyle: (HudVisualStyle) -> Unit = {},
     onResetAll: () -> Unit,
     onCancel: () -> Unit,
     onSave: () -> Unit,
@@ -688,7 +697,7 @@ fun AdvancedHudEditorOverlay(
                                         resolved.topPx.roundToInt(),
                                     )
                                 }
-                                .size(resolved.sizeDp)
+                                .size(resolved.widthDp, resolved.heightDp)
                                 .border(
                                     width = if (isControlSelected) 2.5.dp else 1.dp,
                                     color = borderColor,
@@ -763,6 +772,7 @@ fun AdvancedHudEditorOverlay(
                 selection = activeSelection,
                 draft = draft,
                 baseline = baseline,
+                globalHudStyle = globalHudStyle,
                 canvasAspectRatio = widthPx / heightPx,
                 gameAspectRatio = gameAspectRatio,
                 lockGameScreenAspect = lockGameScreenAspect,
@@ -784,6 +794,7 @@ fun AdvancedHudEditorOverlay(
                 onToggleShowHidden = onToggleShowHidden,
                 onToggleGroup = toggleGroup,
                 onDraftChange = onDraftChange,
+                onSetGlobalHudStyle = onSetGlobalHudStyle,
                 onOpenImport = { showImportDialog = true },
                 onOpenExport = { showExportDialog = true },
                 onRequestResetAll = { showResetConfirm = true },
@@ -953,6 +964,7 @@ private fun HudInspectorBar(
     selection: HudSelection?,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
+    globalHudStyle: HudVisualStyle,
     canvasAspectRatio: Float,
     gameAspectRatio: Float?,
     lockGameScreenAspect: Boolean,
@@ -966,6 +978,7 @@ private fun HudInspectorBar(
     onToggleShowHidden: () -> Unit,
     onToggleGroup: (HudControlGroupKind) -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
+    onSetGlobalHudStyle: (HudVisualStyle) -> Unit,
     onOpenImport: () -> Unit,
     onOpenExport: () -> Unit,
     onRequestResetAll: () -> Unit,
@@ -1101,6 +1114,17 @@ private fun HudInspectorBar(
             }
 
             if (selection == null) {
+                HudStyleSelectorRow(
+                    selectedOverride = draft.hudStyle,
+                    globalStyle = globalHudStyle,
+                    onSelectStyle = { newOverride ->
+                        onDraftChange(draft.copy(hudStyle = newOverride))
+                    },
+                    onSetAsGlobal = { style ->
+                        onSetGlobalHudStyle(style)
+                        onDraftChange(draft.copy(hudStyle = null))
+                    },
+                )
                 val availableGroups =
                     remember(controllerId) {
                         HudControlGroupKind.entries.filter { supportsControlGroup(controllerId, it) }
@@ -1814,6 +1838,122 @@ private fun groupToggleLabel(
 }
 
 @Composable
+internal fun HudStyleSelectorRow(
+    selectedOverride: HudVisualStyle?,
+    globalStyle: HudVisualStyle,
+    onSelectStyle: (HudVisualStyle?) -> Unit,
+    onSetAsGlobal: (HudVisualStyle) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HudStyleChip(
+            label = stringResource(R.string.touch_hud_editor_style_global),
+            selected = selectedOverride == null,
+            onClick = { onSelectStyle(null) },
+            modifier = Modifier.weight(1f),
+        )
+        HudStyleChip(
+            label = stringResource(R.string.touch_hud_editor_style_classic),
+            selected = selectedOverride == HudVisualStyle.DEFAULT,
+            onClick = { onSelectStyle(HudVisualStyle.DEFAULT) },
+            modifier = Modifier.weight(1f),
+        )
+        HudStyleChip(
+            label = stringResource(R.string.touch_hud_editor_style_outline),
+            selected = selectedOverride == HudVisualStyle.OUTLINE,
+            onClick = { onSelectStyle(HudVisualStyle.OUTLINE) },
+            modifier = Modifier.weight(1f),
+        )
+        HudStyleChip(
+            label = stringResource(R.string.touch_hud_editor_style_glass),
+            selected = selectedOverride == HudVisualStyle.GLASS,
+            onClick = { onSelectStyle(HudVisualStyle.GLASS) },
+            modifier = Modifier.weight(0.9f),
+        )
+        if (selectedOverride != null && selectedOverride != globalStyle) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.primary,
+                border =
+                    BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    ),
+                modifier =
+                    Modifier
+                        .size(width = 30.dp, height = 30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onSetAsGlobal(selectedOverride) },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Public,
+                        contentDescription = stringResource(R.string.touch_hud_editor_set_global),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HudStyleChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color =
+            if (selected) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            },
+        contentColor =
+            if (selected) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        border =
+            BorderStroke(
+                width = 1.dp,
+                color =
+                    if (selected) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    },
+            ),
+        modifier =
+            modifier
+                .height(30.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
 private fun HudGroupToggleChip(
     label: String,
     isUngrouped: Boolean,
@@ -1890,10 +2030,11 @@ private fun hitTestHudTarget(
                 densityScale = densityScale,
             )
         if (!resolved.visible && !showHiddenInEditor) continue
-        val halfHit = max(resolved.sizePx / 2f, minControlHalfHitPx)
+        val halfHitW = max(resolved.widthPx / 2f, minControlHalfHitPx)
+        val halfHitH = max(resolved.heightPx / 2f, minControlHalfHitPx)
         val centerX = resolved.centerXFraction * canvasWidthPx
         val centerY = resolved.centerYFraction * canvasHeightPx
-        if (abs(position.x - centerX) <= halfHit && abs(position.y - centerY) <= halfHit) {
+        if (abs(position.x - centerX) <= halfHitW && abs(position.y - centerY) <= halfHitH) {
             return HudDragTarget.Control(spec)
         }
     }
@@ -1981,8 +2122,8 @@ private fun clampRawDragAnchor(
                     canvasHeightPx = safeH,
                     densityScale = densityScale,
                 )
-            val halfW = (resolved.sizePx / 2f).coerceAtMost(safeW / 2f)
-            val halfH = (resolved.sizePx / 2f).coerceAtMost(safeH / 2f)
+            val halfW = (resolved.widthPx / 2f).coerceAtMost(safeW / 2f)
+            val halfH = (resolved.heightPx / 2f).coerceAtMost(safeH / 2f)
             Offset(
                 raw.x.coerceIn(halfW, (safeW - halfW).coerceAtLeast(halfW)),
                 raw.y.coerceIn(halfH, (safeH - halfH).coerceAtLeast(halfH)),
@@ -2056,8 +2197,8 @@ private fun applyHudDragAtRawPosition(
                     canvasHeightPx = safeH,
                     densityScale = densityScale,
                 )
-            val halfW = (curBounds.sizePx / 2f).coerceAtMost(safeW / 2f)
-            val halfH = (curBounds.sizePx / 2f).coerceAtMost(safeH / 2f)
+            val halfW = (curBounds.widthPx / 2f).coerceAtMost(safeW / 2f)
+            val halfH = (curBounds.heightPx / 2f).coerceAtMost(safeH / 2f)
 
             val candidateX = if (snapToGrid) snapCoordinateToGrid(rawAnchor.x, axisCenterX, stepPx) else rawAnchor.x
             val candidateY = if (snapToGrid) snapCoordinateToGrid(rawAnchor.y, axisCenterY, stepPx) else rawAnchor.y

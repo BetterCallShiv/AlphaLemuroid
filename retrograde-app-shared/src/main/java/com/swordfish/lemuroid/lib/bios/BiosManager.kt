@@ -16,33 +16,48 @@ import java.io.InputStream
 
 class BiosManager(private val directoriesManager: DirectoriesManager) {
     private val crcLookup = SUPPORTED_BIOS.associateByNotNull { it.externalCRC32?.uppercase() }
-    private val nameLookup = SUPPORTED_BIOS.associateByNotNull { it.externalName?.lowercase() }
+    private val nameLookup: Map<String, Bios> =
+        buildMap {
+            SUPPORTED_BIOS.forEach { bios ->
+                val canonicalName = bios.libretroFileName.substringAfterLast('/').lowercase()
+                putIfAbsent(canonicalName, bios)
+                bios.externalName?.lowercase()?.let { putIfAbsent(it, bios) }
+                bios.externalAliases.forEach { alias -> putIfAbsent(alias.lowercase(), bios) }
+            }
+        }
 
     fun getMissingBiosFiles(
         coreConfig: SystemCoreConfig,
         game: Game,
     ): List<String> {
         val regionalBiosFiles = coreConfig.regionalBIOSFiles
-
-        val gameLabels =
-            Regex("\\([A-Za-z]+\\)")
-                .findAll(game.title)
-                .map { it.value.drop(1).dropLast(1) }
-                .filter { it.isNotBlank() }
-                .toSet()
-
-        Timber.d("Found game labels: $gameLabels")
-
-        val requiredRegionalFiles =
-            gameLabels.intersect(regionalBiosFiles.keys)
-                .ifEmpty { regionalBiosFiles.keys }
-                .mapNotNull { regionalBiosFiles[it] }
-
-        Timber.d("Required regional files for game: $requiredRegionalFiles")
-
         val systemDir = directoriesManager.getSystemDirectory()
+
+        val matchedRegions = extractRegionKeys(game.title, game.fileName, regionalBiosFiles.keys)
+        Timber.d("Matched regional keys for ${game.title}: $matchedRegions")
+
+        val missingRegionalFiles =
+            when {
+                regionalBiosFiles.isEmpty() -> emptyList()
+                matchedRegions.size == 1 -> {
+                    val fileName = regionalBiosFiles.getValue(matchedRegions.first())
+                    if (File(systemDir, fileName).exists()) emptyList() else listOf(fileName)
+                }
+                else -> {
+                    val candidateKeys = matchedRegions.ifEmpty { regionalBiosFiles.keys }
+                    val candidates = candidateKeys.mapNotNull { regionalBiosFiles[it] }.distinct()
+                    if (candidates.any { File(systemDir, it).exists() }) {
+                        emptyList()
+                    } else if (candidates.size > 1) {
+                        listOf(candidates.joinToString(" / "))
+                    } else {
+                        candidates
+                    }
+                }
+            }
+
         val missingDirectFiles =
-            (coreConfig.requiredBIOSFiles + requiredRegionalFiles)
+            coreConfig.requiredBIOSFiles
                 .filter { !File(systemDir, it).exists() }
 
         val missingAlternativeGroups =
@@ -50,7 +65,39 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                 .filter { group -> group.none { File(systemDir, it).exists() } }
                 .map { it.joinToString(" / ") }
 
-        return missingDirectFiles + missingAlternativeGroups
+        return missingDirectFiles + missingRegionalFiles + missingAlternativeGroups
+    }
+
+    private fun extractRegionKeys(
+        title: String,
+        fileName: String,
+        supportedKeys: Set<String>,
+    ): Set<String> {
+        if (supportedKeys.isEmpty()) return emptySet()
+        val rawTokens =
+            REGION_BRACKET_REGEX.findAll("$title $fileName")
+                .flatMap { match ->
+                    match.groupValues[1]
+                        .split(',', '/', '+', ';', '|')
+                        .asSequence()
+                        .map { it.trim().lowercase() }
+                        .filter { it.isNotEmpty() }
+                }
+
+        val resolved = linkedSetOf<String>()
+        for (token in rawTokens) {
+            val mapped =
+                when (token) {
+                    "u", "us", "usa", "ntsc-u", "ntsc u", "america", "north america" -> listOf("USA")
+                    "e", "eu", "eur", "europe", "pal", "uk", "au", "australia", "france", "germany", "spain", "italy" ->
+                        listOf("Europe")
+                    "j", "jp", "jpn", "japan", "ntsc-j", "ntsc j" -> listOf("Japan")
+                    "w", "world", "export" -> listOf("USA", "Europe", "Japan")
+                    else -> emptyList()
+                }
+            mapped.filterTo(resolved) { it in supportedKeys }
+        }
+        return resolved
     }
 
     fun deleteBiosBefore(timestampMs: Long) {
@@ -104,7 +151,10 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     }
 
     private fun findByName(storageFile: StorageFile): Bios? {
-        return nameLookup[storageFile.name.lowercase()]
+        val exact = nameLookup[storageFile.name.lowercase()]
+        if (exact != null) return exact
+        val bareName = storageFile.name.substringAfterLast('/').substringAfterLast('\\').lowercase()
+        return nameLookup[bareName]
     }
 
     private fun normalizeTimestamp(timestamp: Long) = (timestamp / 1000) * 1000
@@ -112,6 +162,8 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     data class BiosInfo(val detected: List<Bios>, val notDetected: List<Bios>)
 
     companion object {
+        private val REGION_BRACKET_REGEX = Regex("[\\(\\[]([^\\)\\]]+)[\\)\\]]")
+
         private val SUPPORTED_BIOS =
             listOf(
                 Bios(
@@ -191,6 +243,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     SystemID.NDS,
                     "945F9DC9",
                     "nds_firmware.bin",
+                    externalAliases = setOf("firmware.bin", "firmware.rom"),
                 ),
                 Bios(
                     "sega_101.bin",

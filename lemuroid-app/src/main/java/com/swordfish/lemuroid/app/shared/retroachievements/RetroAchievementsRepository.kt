@@ -18,6 +18,7 @@ import com.swordfish.lemuroid.lib.storage.local.LocalStorageProvider
 import com.swordfish.lemuroid.lib.storage.local.StorageAccessFrameworkProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import okhttp3.FormBody
@@ -89,7 +90,13 @@ sealed interface AchievementsUiState {
 }
 
 private sealed interface HashResolutionOutcome {
-    data class Supported(val data: GameAchievementsData) : HashResolutionOutcome
+    data class Supported(
+        val data: GameAchievementsData,
+        val rawPatchBody: String,
+        val unlockedMap: Map<Int, Long>,
+        val hardcoreSet: Set<Int>,
+        val needsStatsRefresh: Boolean,
+    ) : HashResolutionOutcome
     data class Unsupported(val state: AchievementsUiState.UnsupportedVersion) : HashResolutionOutcome
     object NotFound : HashResolutionOutcome
 }
@@ -114,6 +121,13 @@ class RetroAchievementsRepository(private val context: Context) {
             chain.proceed(request)
         }
         .build()
+
+    private val statsClient by lazy {
+        client.newBuilder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .build()
+    }
 
     fun getAchievementsFlow(game: Game, crc32: String? = null): Flow<AchievementsUiState> = flow {
         if (!prefs.enabled) {
@@ -156,7 +170,7 @@ class RetroAchievementsRepository(private val context: Context) {
         if (!cachedHash.isNullOrEmpty()) {
             when (val outcome = tryResolveAchievementsWithHash(cachedHash, game, keys, username, token)) {
                 is HashResolutionOutcome.Supported -> {
-                    emit(AchievementsUiState.Success(outcome.data))
+                    emitSupportedWithDeferredStats(outcome)
                     return@flow
                 }
                 is HashResolutionOutcome.Unsupported -> unsupportedOutcome = outcome.state
@@ -173,7 +187,7 @@ class RetroAchievementsRepository(private val context: Context) {
         for (hash in distinctHashes) {
             when (val outcome = tryResolveAchievementsWithHash(hash, game, keys, username, token)) {
                 is HashResolutionOutcome.Supported -> {
-                    emit(AchievementsUiState.Success(outcome.data))
+                    emitSupportedWithDeferredStats(outcome)
                     return@flow
                 }
                 is HashResolutionOutcome.Unsupported -> {
@@ -198,6 +212,34 @@ class RetroAchievementsRepository(private val context: Context) {
             emit(AchievementsUiState.NoAchievements)
         }
     }.flowOn(Dispatchers.IO)
+
+    private suspend fun FlowCollector<AchievementsUiState>.emitSupportedWithDeferredStats(
+        outcome: HashResolutionOutcome.Supported,
+    ) {
+        emit(AchievementsUiState.Success(outcome.data))
+        if (!outcome.needsStatsRefresh) {
+            return
+        }
+        val freshStats = fetchGameStats(outcome.data.gameId) ?: return
+        val updated =
+            parseAchievementsJson(
+                outcome.data.gameId,
+                outcome.rawPatchBody,
+                outcome.unlockedMap,
+                outcome.hardcoreSet,
+                freshStats,
+            )
+        if (updated != null && updated.totalCount > 0) {
+            saveToDiskCache(
+                outcome.data.gameId,
+                outcome.rawPatchBody,
+                outcome.unlockedMap,
+                outcome.hardcoreSet,
+                freshStats,
+            )
+            emit(AchievementsUiState.Success(updated))
+        }
+    }
 
     private fun tryResolveAchievementsWithHash(
         hash: String,
@@ -245,15 +287,24 @@ class RetroAchievementsRepository(private val context: Context) {
                         val unlockedMap = mutableMapOf<Int, Long>()
                         val hardcoreSet = mutableSetOf<Int>()
                         fetchUserUnlocks(resolvedId, username, token, unlockedMap, hardcoreSet)
-                        val statsSnapshot = fetchGameStats(resolvedId)
 
-                        val parsed = parseAchievementsJson(resolvedId, body, unlockedMap, hardcoreSet, statsSnapshot)
+                        val cachedStats = readCachedStatsFromDisk(resolvedId)
+                        val now = System.currentTimeMillis()
+                        val statsFresh = cachedStats != null && (now - cachedStats.fetchedAt) < STATS_CACHE_TTL_MS
+
+                        val parsed = parseAchievementsJson(resolvedId, body, unlockedMap, hardcoreSet, cachedStats)
                         if (parsed != null && parsed.totalCount > 0) {
                             prefs.setCachedGameId(keys, resolvedId)
                             prefs.setCachedGameHash(game.fileName, hash)
                             prefs.setCachedGameHash(game.fileUri, hash)
-                            saveToDiskCache(resolvedId, body, unlockedMap, hardcoreSet, statsSnapshot)
-                            return HashResolutionOutcome.Supported(parsed)
+                            saveToDiskCache(resolvedId, body, unlockedMap, hardcoreSet, cachedStats)
+                            return HashResolutionOutcome.Supported(
+                                data = parsed,
+                                rawPatchBody = body,
+                                unlockedMap = unlockedMap,
+                                hardcoreSet = hardcoreSet,
+                                needsStatsRefresh = !statsFresh,
+                            )
                         }
 
                         if (hasWarningAchievement(root)) {
@@ -1003,7 +1054,7 @@ class RetroAchievementsRepository(private val context: Context) {
                 .header("User-Agent", "AlphaLemuroid")
                 .get()
                 .build()
-            client.newCall(req).execute().use { resp ->
+            statsClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return null
                 val body = resp.body?.string() ?: return null
                 val obj = JSONObject(body)
@@ -1032,7 +1083,7 @@ class RetroAchievementsRepository(private val context: Context) {
             try {
                 val url = "https://retroachievements.org/API/API_GetGameExtended.php?i=$gameId&y=$apiKey"
                 val req = Request.Builder().url(url).get().build()
-                client.newCall(req).execute().use { resp ->
+                statsClient.newCall(req).execute().use { resp ->
                     if ((resp.code == 401 || resp.code == 403) && attempt == 0) {
                         prefs.clearCachedSyncValue()
                         apiKey = resolveStatsKey(forceRefresh = true) ?: return cached

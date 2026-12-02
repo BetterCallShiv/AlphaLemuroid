@@ -204,7 +204,7 @@ internal fun PadKitScope.PortraitTwoButtonSplitLeft(
                     modifier =
                         Modifier
                             .offset(
-                                x = halfW * 0.20f - dims.buttonSize / 2f,
+                                x = halfW * 0.24f - dims.buttonSize / 2f,
                                 y = dims.buttonSize + dims.topGap,
                             )
                             .size(dims.buttonSize)
@@ -308,7 +308,7 @@ internal fun PadKitScope.PortraitTwoButtonSplitRight(
                     modifier =
                         Modifier
                             .offset(
-                                x = halfW * 0.80f - dims.buttonSize / 2f,
+                                x = halfW * 0.76f - dims.buttonSize / 2f,
                                 y = dims.buttonSize + dims.topGap,
                             )
                             .size(dims.buttonSize)

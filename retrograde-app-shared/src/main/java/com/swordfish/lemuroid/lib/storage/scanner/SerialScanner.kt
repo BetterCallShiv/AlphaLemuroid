@@ -7,8 +7,11 @@ import com.swordfish.lemuroid.common.kotlin.megaBytes
 import com.swordfish.lemuroid.common.kotlin.startsWithAny
 import com.swordfish.lemuroid.lib.library.SystemID
 import timber.log.Timber
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.charset.Charset
+import java.util.zip.Inflater
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -91,6 +94,9 @@ object SerialScanner {
     private const val PS2_BOOT_MARKER_TEXT = "BOOT2"
     private val ISO9660_MAGIC = "CD001".toByteArray(Charsets.US_ASCII)
     private val PS2_BOOT_MARKER = PS2_BOOT_MARKER_TEXT.toByteArray(Charsets.US_ASCII)
+    private val CISO_MAGIC = "CISO".toByteArray(Charsets.US_ASCII)
+    private val NCSD_MAGIC = "NCSD".toByteArray(Charsets.US_ASCII)
+    private val NCCH_MAGIC = "NCCH".toByteArray(Charsets.US_ASCII)
     private val UDF_DESCRIPTOR_SECTOR_OFFSETS = listOf(0x8800, 0x9000, 0x9800, 0xA000, 0xA800)
     private val UDF_DESCRIPTOR_IDS =
         listOf("BEA01", "NSR02", "NSR03", "TEA01").map { it.toByteArray(Charsets.US_ASCII) }
@@ -157,7 +163,8 @@ object SerialScanner {
             return when (FileUtils.extractExtension(fileName)) {
                 "pbp" -> extractInfoForPBP(it)
                 "iso", "bin" -> standardExtractInfo(it)
-                "3ds" -> extractInfoFor3DS(it)
+                "cso" -> extractInfoForCSO(it)
+                "3ds", "cci", "cxi" -> extractInfoFor3DS(it)
                 else -> DiskInfo(null, null)
             }
         }
@@ -170,7 +177,7 @@ object SerialScanner {
         val detectedSystem =
             MAGIC_NUMBERS
                 .firstOrNull {
-                    header.copyOfRange(it.offset, it.offset + it.numbers.size).contentEquals(it.numbers)
+                    header.matchesMagicAt(it.offset, it.numbers)
                 }
                 ?.systemID
 
@@ -228,28 +235,162 @@ object SerialScanner {
 
     private fun extractInfoFor3DS(openedStream: InputStream): DiskInfo {
         Timber.d("Parsing 3DS game")
-        openedStream.mark(0x2000)
-        openedStream.skip(0x1150)
-
-        val rawSerial = String(readByteArray(openedStream, ByteArray(10)), Charsets.US_ASCII)
-
-        openedStream.reset()
+        val header = readByteArray(openedStream, ByteArray(0x2000))
+        val serialOffset =
+            when {
+                header.matchesMagicAt(0x1100, NCCH_MAGIC) || header.matchesMagicAt(0x100, NCSD_MAGIC) -> 0x1150
+                header.matchesMagicAt(0x100, NCCH_MAGIC) -> 0x150
+                else -> return DiskInfo(null, null)
+            }
+        if (header.size < serialOffset + 10) {
+            return DiskInfo(null, SystemID.NINTENDO_3DS)
+        }
+        val rawSerial =
+            String(header.copyOfRange(serialOffset, serialOffset + 10), Charsets.US_ASCII)
+                .trim('\u0000', ' ')
+                .takeIf { it.isNotEmpty() }
 
         Timber.d("Found 3DS serial: $rawSerial")
         return DiskInfo(rawSerial, SystemID.NINTENDO_3DS)
     }
 
+    private fun extractInfoForCSO(openedStream: InputStream): DiskInfo {
+        return runCatching {
+            val header = readByteArray(openedStream, ByteArray(24))
+            if (header.size < 24 || !header.matchesMagicAt(0, CISO_MAGIC)) {
+                return@runCatching DiskInfo(null, null)
+            }
+
+            val headerSize = readUInt32LE(header, 4).toInt()
+            val totalBytes = readUInt64LE(header, 8)
+            val blockSize = readUInt32LE(header, 16).toInt()
+            val version = header[20].toInt() and 0xFF
+            val align = header[21].toInt() and 0xFF
+
+            if (blockSize !in 512..65536 || totalBytes <= 0L || version > 1) {
+                return@runCatching DiskInfo(null, SystemID.PSP)
+            }
+
+            val totalBlocksLong = totalBytes / blockSize
+            if (totalBlocksLong <= 0L || totalBlocksLong > 4_000_000L) {
+                return@runCatching DiskInfo(null, SystemID.PSP)
+            }
+            val totalBlocks = totalBlocksLong.toInt()
+            val blocksNeeded = minOf(totalBlocks, (READ_BUFFER_SIZE + blockSize - 1) / blockSize)
+
+            val effectiveHeaderSize = maxOf(headerSize, 24)
+            if (effectiveHeaderSize > 4096) {
+                return@runCatching DiskInfo(null, SystemID.PSP)
+            }
+
+            val extraHeaderBytes = effectiveHeaderSize - 24
+            if (extraHeaderBytes > 0 && !skipFully(openedStream, extraHeaderBytes.toLong())) {
+                return@runCatching DiskInfo(null, SystemID.PSP)
+            }
+
+            val indexBytes = readByteArray(openedStream, ByteArray((blocksNeeded + 1) * 4))
+            if (indexBytes.size < (blocksNeeded + 1) * 4) {
+                return@runCatching DiskInfo(null, SystemID.PSP)
+            }
+
+            val remainingIndexEntries = (totalBlocks - blocksNeeded) * 4L
+            if (remainingIndexEntries > 0 && !skipFully(openedStream, remainingIndexEntries)) {
+                return@runCatching DiskInfo(null, SystemID.PSP)
+            }
+
+            var currentOffset = effectiveHeaderSize.toLong() + (totalBlocks + 1L) * 4L
+            val decompressed = ByteArrayOutputStream(blocksNeeded * blockSize)
+            val inflateBuffer = ByteArray(blockSize)
+
+            for (i in 0 until blocksNeeded) {
+                val entry = readUInt32LE(indexBytes, i * 4)
+                val nextEntry = readUInt32LE(indexBytes, (i + 1) * 4)
+                val isUncompressed = (entry and 0x80000000L) != 0L
+                val blockStart = (entry and 0x7FFFFFFFL) shl align
+                val blockEnd = (nextEntry and 0x7FFFFFFFL) shl align
+                val blockLenLong = blockEnd - blockStart
+                if (blockLenLong <= 0L || blockLenLong > blockSize * 2L || blockStart < currentOffset) {
+                    break
+                }
+                val blockLen = blockLenLong.toInt()
+                if (blockStart > currentOffset) {
+                    if (!skipFully(openedStream, blockStart - currentOffset)) break
+                    currentOffset = blockStart
+                }
+                val rawBlock = readByteArray(openedStream, ByteArray(blockLen))
+                if (rawBlock.size != blockLen) break
+                currentOffset += rawBlock.size
+
+                if (isUncompressed) {
+                    decompressed.write(rawBlock, 0, minOf(rawBlock.size, blockSize))
+                } else {
+                    val inflater = Inflater(true)
+                    try {
+                        inflater.setInput(rawBlock)
+                        val inflated = inflater.inflate(inflateBuffer)
+                        if (inflated > 0) {
+                            decompressed.write(inflateBuffer, 0, inflated)
+                        }
+                    } finally {
+                        inflater.end()
+                    }
+                }
+            }
+
+            val decompressedBytes = decompressed.toByteArray()
+            if (decompressedBytes.size >= 0x8010) {
+                if (isPS2DiscImage(decompressedBytes)) {
+                    Timber.d("Ignoring PS2 CSO image matched by PS2 header")
+                    DiskInfo(null, null)
+                } else {
+                    val info = standardExtractInfo(ByteArrayInputStream(decompressedBytes))
+                    DiskInfo(info.serial, info.systemID ?: SystemID.PSP)
+                }
+            } else {
+                DiskInfo(null, SystemID.PSP)
+            }
+        }.getOrDefault(DiskInfo(null, SystemID.PSP))
+    }
+
+    private fun ByteArray.matchesMagicAt(
+        offset: Int,
+        magic: ByteArray,
+    ): Boolean {
+        if (offset < 0 || size < offset + magic.size) return false
+        for (i in magic.indices) {
+            if (this[offset + i] != magic[i]) return false
+        }
+        return true
+    }
+
+    private fun readUInt32LE(
+        bytes: ByteArray,
+        offset: Int,
+    ): Long {
+        return (bytes[offset].toLong() and 0xFFL) or
+            ((bytes[offset + 1].toLong() and 0xFFL) shl 8) or
+            ((bytes[offset + 2].toLong() and 0xFFL) shl 16) or
+            ((bytes[offset + 3].toLong() and 0xFFL) shl 24)
+    }
+
+    private fun readUInt64LE(
+        bytes: ByteArray,
+        offset: Int,
+    ): Long {
+        return readUInt32LE(bytes, offset) or (readUInt32LE(bytes, offset + 4) shl 32)
+    }
+
     private fun extractInfoForSegaCD(openedStream: InputStream): DiskInfo {
         Timber.d("Parsing SegaCD game")
         openedStream.mark(20000)
-        openedStream.skip(0x193)
+        if (!skipFully(openedStream, 0x193)) return DiskInfo(null, SystemID.SEGACD)
 
         val rawSerial = String(readByteArray(openedStream, ByteArray(16)), Charsets.US_ASCII)
 
         Timber.d("Detected SegaCD raw serial read: $rawSerial")
 
         openedStream.reset()
-        openedStream.skip(0x200)
+        if (!skipFully(openedStream, 0x200)) return DiskInfo(null, SystemID.SEGACD)
 
         val regionID = String(readByteArray(openedStream, ByteArray(1)), Charsets.US_ASCII)
 
@@ -308,9 +449,6 @@ object SerialScanner {
 
     private fun extractInfoForPSP(openedStream: InputStream): DiskInfo {
         val headerSize = 64.kiloBytes()
-        if (openedStream.available() < headerSize) {
-            return DiskInfo(null, null)
-        }
 
         return textSearch(PSP_BASE_SERIALS, openedStream, PS_SERIAL_MAX_SIZE, headerSize)
             .mapNotNull { serial -> parsePSXSerial(serial) }
@@ -320,9 +458,6 @@ object SerialScanner {
 
     private fun extractInfoForPBP(openedStream: InputStream): DiskInfo {
         val headerSize = 2.megaBytes()
-        if (openedStream.available() < headerSize) {
-            return DiskInfo(null, null)
-        }
 
         val queries = (PSP_BASE_SERIALS + PSX_BASE_SERIALS)
 
@@ -383,7 +518,28 @@ object SerialScanner {
             if (chunk.isEmpty()) break
             yield(chunk)
             inputStream.reset()
-        } while (inputStream.skip(windowSkip) != 0L)
+        } while (skipFully(inputStream, windowSkip))
+    }
+
+    private fun skipFully(
+        inputStream: InputStream,
+        bytesToSkip: Long,
+    ): Boolean {
+        if (bytesToSkip <= 0L) return true
+        var remaining = bytesToSkip
+        val scratch = ByteArray(minOf(remaining, 4096L).toInt())
+        while (remaining > 0L) {
+            val skipped = inputStream.skip(remaining)
+            if (skipped > 0L) {
+                remaining -= skipped
+                continue
+            }
+            val toRead = minOf(remaining, scratch.size.toLong()).toInt()
+            val read = inputStream.read(scratch, 0, toRead)
+            if (read < 0) return false
+            remaining -= read
+        }
+        return true
     }
 
     private fun readByteArray(

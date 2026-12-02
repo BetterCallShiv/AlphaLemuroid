@@ -22,4 +22,8 @@ object ThrottleFailedThumbnailsInterceptor : Interceptor {
 
         return response
     }
+
+    fun clear() {
+        failedThumbnailsStatusCode.evictAll()
+    }
 }

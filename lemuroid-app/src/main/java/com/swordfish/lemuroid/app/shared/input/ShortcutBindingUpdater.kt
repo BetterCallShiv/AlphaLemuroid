@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -14,6 +15,9 @@ class ShortcutBindingUpdater(private val inputDeviceManager: InputDeviceManager,
     val extras = parseExtras(intent)
 
     private var firstKeyCodeInCombo: Int? = null
+    private var activeMotionKeys: Set<Int> = emptySet()
+    var isCompleted: Boolean = false
+        private set
 
     fun getTitle(context: Context): String {
         return context.getString(R.string.shortcut_binding_update_title, extras.shortcutType.displayName())
@@ -31,25 +35,51 @@ class ShortcutBindingUpdater(private val inputDeviceManager: InputDeviceManager,
         }
     }
 
+    fun handleMotionEvent(event: MotionEvent): Boolean {
+        if (isCompleted) return false
+        if (!isTargetedDevice(event.device)) return false
+        if ((event.source and InputDevice.SOURCE_CLASS_JOYSTICK) != InputDevice.SOURCE_CLASS_JOYSTICK) {
+            return false
+        }
+
+        val currentKeys = event.resolvePressedMotionKeys()
+        val releasedKey = (activeMotionKeys - currentKeys).firstOrNull()
+        activeMotionKeys = currentKeys
+        if (releasedKey == null) {
+            return currentKeys.isNotEmpty()
+        }
+
+        return recordReleasedKey(event.device, releasedKey)
+    }
+
     private fun onKeyDown(event: KeyEvent): Boolean {
+        if (isCompleted) return false
         return isTargetedDevice(event.device)
     }
 
     private fun onKeyUp(event: KeyEvent): Boolean {
+        if (isCompleted) return false
         if (!isTargetedDevice(event.device)) return false
+        activeMotionKeys = activeMotionKeys - event.keyCode
+        return recordReleasedKey(event.device, event.keyCode)
+    }
 
+    private fun recordReleasedKey(
+        device: InputDevice,
+        keyCode: Int,
+    ): Boolean {
         if (firstKeyCodeInCombo == null) {
-            firstKeyCodeInCombo = event.keyCode
+            firstKeyCodeInCombo = keyCode
             return false // wait for second key
-        } else {
-            if (firstKeyCodeInCombo == event.keyCode) return false // ignore same key press
-            val combo = Pair(InputKey(firstKeyCodeInCombo!!), InputKey(event.keyCode))
-            // TODO runBlocking here should go away.
-            runBlocking {
-                inputDeviceManager.updateShortcutBinding(event.device, extras.shortcutType, combo)
-            }
-            return true
         }
+        if (firstKeyCodeInCombo == keyCode) return false // ignore duplicate release of same key
+        val combo = Pair(InputKey(firstKeyCodeInCombo!!), InputKey(keyCode))
+        // TODO runBlocking here should go away.
+        runBlocking {
+            inputDeviceManager.updateShortcutBinding(device, extras.shortcutType, combo)
+        }
+        isCompleted = true
+        return true
     }
 
     private fun isTargetedDevice(device: InputDevice?): Boolean {

@@ -97,13 +97,29 @@ object GameScreenLayout {
         screenAspectRatio: Float = if (isLandscape) 16f / 9f else 9f / 16f,
         viewportAlignment: String = "center",
         topInsetFraction: Float = 0f,
+        leftInsetFraction: Float = 0f,
+        rightInsetFraction: Float = 0f,
     ): TouchControllerSettingsManager.HudViewportRect {
-        val safeTop = if (!isLandscape) topInsetFraction.coerceIn(0f, 0.25f) else 0f
+        val safeTop =
+            if (!isLandscape) {
+                topInsetFraction.coerceIn(0f, 0.25f)
+            } else {
+                topInsetFraction.coerceIn(0f, 0.15f)
+            }
+        val safeLeft = if (isLandscape) leftInsetFraction.coerceIn(0f, 0.25f) else 0f
+        val safeRight = if (isLandscape) rightInsetFraction.coerceIn(0f, 0.25f) else 0f
         val availableNorm =
             when {
                 !isLandscape -> Rect(0f, safeTop, 1f, 0.62f.coerceAtLeast(safeTop + 0.20f))
-                allowTouchOverlay -> Rect(0f, 0f, 1f, 1f)
-                else -> Rect(0.22f, 0f, 0.78f, 1f)
+                allowTouchOverlay -> {
+                    val rightBound = (1f - safeRight).coerceAtLeast(safeLeft + 0.20f)
+                    Rect(safeLeft, safeTop, rightBound, 1f)
+                }
+                else -> {
+                    val leftBound = maxOf(0.22f, safeLeft)
+                    val rightBound = minOf(0.78f, 1f - safeRight).coerceAtLeast(leftBound + 0.20f)
+                    Rect(leftBound, safeTop, rightBound, 1f)
+                }
             }
         val fitted =
             fitNormalizedRectToAspectRatio(
@@ -175,23 +191,30 @@ object GameScreenLayout {
         allowTouchOverlay: Boolean,
         customViewport: TouchControllerSettingsManager.HudViewportRect? = null,
         includeDefaultPads: Boolean = true,
+        hasVisibleTouchControls: Boolean = true,
         gameAspectRatio: Float? = null,
         screenAspectRatio: Float = if (isLandscape) 16f / 9f else 9f / 16f,
         viewportAlignment: String = "center",
         topInsetFraction: Float = 0f,
+        leftInsetFraction: Float = 0f,
+        rightInsetFraction: Float = 0f,
     ): ConstraintSet {
         val effectiveCustomViewport =
-            customViewport ?: if (!includeDefaultPads) {
-                defaultViewportFor(
-                    isLandscape = isLandscape,
-                    allowTouchOverlay = allowTouchOverlay,
-                    gameAspectRatio = gameAspectRatio,
-                    screenAspectRatio = screenAspectRatio,
-                    viewportAlignment = viewportAlignment,
-                    topInsetFraction = topInsetFraction,
-                )
-            } else {
-                null
+            when {
+                !hasVisibleTouchControls -> null
+                customViewport != null -> customViewport
+                !includeDefaultPads ->
+                    defaultViewportFor(
+                        isLandscape = isLandscape,
+                        allowTouchOverlay = allowTouchOverlay,
+                        gameAspectRatio = gameAspectRatio,
+                        screenAspectRatio = screenAspectRatio,
+                        viewportAlignment = viewportAlignment,
+                        topInsetFraction = topInsetFraction,
+                        leftInsetFraction = leftInsetFraction,
+                        rightInsetFraction = rightInsetFraction,
+                    )
+                else -> null
             }
 
         return ConstraintSet {
@@ -201,7 +224,7 @@ object GameScreenLayout {
             val rightPad = createRefFor(CONSTRAINTS_RIGHT_PAD)
             val centerPad = createRefFor(CONSTRAINTS_CENTER_PAD)
 
-            if (includeDefaultPads) {
+            if (includeDefaultPads && hasVisibleTouchControls) {
                 constrain(centerPad) {
                     absoluteLeft.linkTo(parent.absoluteLeft)
                     absoluteRight.linkTo(parent.absoluteRight)
@@ -281,19 +304,37 @@ object GameScreenLayout {
                     this.bottom.linkTo(bottomGuideline)
                 }
             } else {
+                val safeLeft = if (isLandscape) leftInsetFraction.coerceIn(0f, 0.25f) else 0f
+                val safeRight =
+                    if (isLandscape) {
+                        (1f - rightInsetFraction.coerceIn(0f, 0.25f)).coerceAtLeast(safeLeft + 0.20f)
+                    } else {
+                        1f
+                    }
+                val usesFullWidth = !hasVisibleTouchControls || (isLandscape && allowTouchOverlay)
+                val leftCutoutGuideline =
+                    if (usesFullWidth && safeLeft > 0f) createGuidelineFromAbsoluteLeft(safeLeft) else null
+                val rightCutoutGuideline =
+                    if (usesFullWidth && safeRight < 1f) createGuidelineFromAbsoluteLeft(safeRight) else null
+
                 constrain(gameView) {
                     width = Dimension.fillToConstraints
                     height = Dimension.fillToConstraints
                     top.linkTo(parent.top)
                     when {
+                        !hasVisibleTouchControls -> {
+                            absoluteLeft.linkTo(leftCutoutGuideline ?: parent.absoluteLeft)
+                            absoluteRight.linkTo(rightCutoutGuideline ?: parent.absoluteRight)
+                            bottom.linkTo(parent.bottom)
+                        }
                         !isLandscape -> {
                             absoluteLeft.linkTo(parent.absoluteLeft)
                             absoluteRight.linkTo(parent.absoluteRight)
                             bottom.linkTo(leftPad.top)
                         }
                         allowTouchOverlay -> {
-                            absoluteLeft.linkTo(parent.absoluteLeft)
-                            absoluteRight.linkTo(parent.absoluteRight)
+                            absoluteLeft.linkTo(leftCutoutGuideline ?: parent.absoluteLeft)
+                            absoluteRight.linkTo(rightCutoutGuideline ?: parent.absoluteRight)
                             bottom.linkTo(parent.bottom)
                         }
                         else -> {

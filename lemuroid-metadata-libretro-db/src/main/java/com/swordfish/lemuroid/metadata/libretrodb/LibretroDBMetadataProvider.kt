@@ -16,22 +16,56 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
     GameMetadataProvider {
     companion object {
         private val THUMB_REPLACE = Regex("[&*/:`<>?\\\\|]")
+        private val NORMALIZE_FOLDER_REGEX = Regex("[\\-_]+|\\s+")
 
         private val SYSTEM_FOLDER_ALIASES =
             mapOf(
-                "pce" to listOf("pce", "pcengine", "pc-engine", "pc engine", "turbografx", "tg16"),
-                "32x" to listOf("32x", "sega32x", "sega 32x", "sega-32x"),
-                "sg1000" to listOf("sg1000", "sg-1000", "sg 1000"),
+                "nes" to listOf("nes", "famicom", "nintendo", "nintendo entertainment system"),
+                "snes" to listOf("snes", "sfc", "super nintendo", "super famicom", "super nes"),
+                "sms" to listOf("sms", "master system", "sega master system"),
+                "md" to listOf("genesis", "md", "megadrive", "mega drive", "sega genesis", "sega mega drive"),
+                "scd" to listOf("scd", "segacd", "sega cd", "megacd", "mega cd"),
+                "gg" to listOf("gg", "gamegear", "game gear", "sega game gear"),
+                "gb" to listOf("gb", "gameboy", "game boy"),
+                "gbc" to listOf("gbc", "gameboy color", "game boy color"),
+                "gba" to listOf("gba", "gameboy advance", "game boy advance"),
+                "n64" to listOf("n64", "nintendo 64"),
+                "psx" to listOf("psx", "ps1", "psone", "ps one", "playstation", "sony playstation"),
+                "psp" to listOf("psp", "playstation portable", "sony playstation portable"),
+                "nds" to listOf("nds", "ds", "nintendo ds"),
+                "atari2600" to listOf("atari2600", "atari 2600", "a2600", "2600"),
+                "atari7800" to listOf("atari7800", "atari 7800", "a7800", "7800"),
+                "lynx" to listOf("lynx", "atari lynx"),
+                "pce" to listOf("pce", "pcengine", "pc engine", "turbografx", "turbografx 16", "tg16"),
+                "ngp" to listOf("ngp", "neo geo pocket", "neogeo pocket"),
+                "ngc" to listOf("ngc", "ngpc", "neo geo pocket color", "neogeo pocket color"),
+                "ws" to listOf("ws", "wonderswan", "wonder swan"),
+                "wsc" to listOf("wsc", "wonderswan color", "wonder swan color"),
+                "dos" to listOf("dos", "msdos", "ms dos"),
+                "3ds" to listOf("3ds", "n3ds", "nintendo 3ds"),
+                "32x" to listOf("32x", "sega32x", "sega 32x"),
+                "sg1000" to listOf("sg1000", "sg 1000"),
                 "sgx" to listOf("sgx", "supergrafx", "super grafx"),
-                "vb" to listOf("vb", "virtualboy", "virtual boy", "virtual-boy", "vboy"),
-                "pokemini" to listOf("pokemini", "pokemon mini", "pokemonmini", "pokemon-mini", "poke mini"),
+                "vb" to listOf("vb", "virtualboy", "virtual boy", "vboy"),
+                "pokemini" to listOf("pokemini", "pokemon mini", "pokemonmini", "poke mini"),
                 "vectrex" to listOf("vectrex", "vecx"),
-                "dreamcast" to listOf("dreamcast", "dc", "sega dreamcast", "sega-dreamcast"),
-                "saturn" to listOf("saturn", "sega saturn", "sega-saturn", "ss"),
+                "dreamcast" to listOf("dreamcast", "dc", "sega dreamcast"),
+                "saturn" to listOf("saturn", "sega saturn", "ss"),
+                "fbneo" to listOf("fbneo", "finalburn neo", "final burn neo", "fba"),
+                "mame2003plus" to listOf("mame2003plus", "mame2003 plus", "mame 2003 plus", "mame2003"),
             )
 
         private val UNSUPPORTED_PLAYSTATION_FOLDERS =
-            setOf("ps2", "playstation 2", "playstation2", "ps-2", "ps3", "playstation 3", "playstation3", "ps-3")
+            setOf(
+                "ps2",
+                "playstation 2",
+                "playstation2",
+                "sony playstation 2",
+                "ps3",
+                "playstation 3",
+                "playstation3",
+                "sony playstation 3",
+            )
     }
 
     private val sortedSystemIds: List<String> by lazy {
@@ -77,6 +111,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
             path?.lowercase(Locale.getDefault())
                 ?.split('/', '\\', ':')
                 ?.filter { it.isNotBlank() }
+                ?.map { normalizeFolderSegment(it) }
                 ?: return false
         val parentSegments = if (segments.size > 1) segments.dropLast(1) else emptyList()
         return parentSegments.any { it in UNSUPPORTED_PLAYSTATION_FOLDERS }
@@ -93,11 +128,20 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         )
     }
 
+    private suspend fun findByFileNameOrBare(
+        db: LibretroDatabase,
+        file: StorageFile,
+    ): LibretroRom? {
+        db.gameDao().findByFileName(file.name)?.let { return it }
+        val bareName = file.name.substringAfterLast('/').substringAfterLast('\\')
+        return if (bareName != file.name) db.gameDao().findByFileName(bareName) else null
+    }
+
     private suspend fun findByFilename(
         db: LibretroDatabase,
         file: StorageFile,
     ): GameMetadata? {
-        return db.gameDao().findByFileName(file.name)
+        return findByFileNameOrBare(db, file)
             .filterNullable { extractGameSystem(it).scanOptions.scanByFilename }
             ?.let { convertToGameMetadata(it) }
     }
@@ -106,7 +150,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         db: LibretroDatabase,
         file: StorageFile,
     ): GameMetadata? {
-        return db.gameDao().findByFileName(file.name)
+        return findByFileNameOrBare(db, file)
             .filterNullable { extractGameSystem(it).scanOptions.scanByPathAndFilename }
             .filterNullable { parentContainsSystem(file.path, extractGameSystem(it).id.dbname) }
             ?.let { convertToGameMetadata(it) }
@@ -115,8 +159,10 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
     private fun findByPathAndSupportedExtension(file: StorageFile): GameMetadata? {
         val system =
             sortedSystemIds
-                .filter { parentContainsSystem(file.path, it) }
-                .map { GameSystem.findById(it) }
+                .map { dbname -> dbname to matchAliasLength(file.path, dbname) }
+                .filter { (_, score) -> score > 0 }
+                .sortedByDescending { (_, score) -> score }
+                .map { (dbname, _) -> GameSystem.findById(dbname) }
                 .filter { it.scanOptions.scanByPathAndSupportedExtensions }
                 .firstOrNull { it.supportedExtensions.contains(file.extension) }
 
@@ -148,19 +194,45 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
     private fun parentContainsSystem(
         parent: String?,
         dbname: String,
-    ): Boolean {
-        val normalized = parent?.toLowerCase(Locale.getDefault()) ?: return false
+    ): Boolean = matchAliasLength(parent, dbname) > 0
+
+    private fun matchAliasLength(
+        parent: String?,
+        dbname: String,
+    ): Int {
+        val normalized = parent?.toLowerCase(Locale.getDefault()) ?: return 0
         val aliases = SYSTEM_FOLDER_ALIASES[dbname]
         if (aliases != null) {
             val segments = normalized.split('/', '\\', ':').filter { it.isNotBlank() }
-            val parentSegments = if (segments.size > 1) segments.dropLast(1) else segments
-            return parentSegments.any { segment ->
-                aliases.any { alias ->
-                    if (alias.length <= 3) segment == alias else segment.contains(alias)
+            val rawParentSegments = if (segments.size > 1) segments.dropLast(1) else segments
+            val parentSegments = rawParentSegments.map { normalizeFolderSegment(it) }
+            var bestMatch = 0
+            for ((index, segment) in parentSegments.withIndex()) {
+                for (alias in aliases) {
+                    val matched =
+                        if (alias.length <= 3) {
+                            segment == alias
+                        } else {
+                            segment == alias ||
+                                segment.startsWith("$alias ") ||
+                                segment.endsWith(" $alias") ||
+                                segment.contains(" $alias ")
+                        }
+                    if (matched) {
+                        val score = (index + 1) * 1000 + alias.length
+                        if (score > bestMatch) {
+                            bestMatch = score
+                        }
+                    }
                 }
             }
+            return bestMatch
         }
-        return normalized.contains(dbname)
+        return if (normalized.contains(dbname)) dbname.length else 0
+    }
+
+    private fun normalizeFolderSegment(segment: String): String {
+        return segment.replace(NORMALIZE_FOLDER_REGEX, " ").trim()
     }
 
     private suspend fun findByCRC(

@@ -12,13 +12,28 @@ import com.swordfish.lemuroid.ext.feature.review.ReviewManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.delay
+import java.util.concurrent.ConcurrentHashMap
 
 class GameLaunchTaskHandler(
     private val reviewManager: ReviewManager,
     private val retrogradeDb: RetrogradeDatabase,
 ) {
-    fun handleGameStart(context: Context) {
+    // Wrapper avoids ConcurrentHashMap throwing NullPointerException for unplayed games (lastPlayedAt == null).
+    private data class PreviousLastPlayed(val value: Long?)
+
+    private val pendingPreviousLastPlayedAt = ConcurrentHashMap<Int, PreviousLastPlayed>()
+
+    suspend fun handleGameStart(
+        context: Context,
+        game: Game? = null,
+    ) {
         cancelBackgroundWork(context)
+        if (game != null) {
+            pendingPreviousLastPlayedAt[game.id] = PreviousLastPlayed(game.lastPlayedAt)
+            runCatching {
+                retrogradeDb.gameDao().updateLastPlayedAt(game.id, System.currentTimeMillis())
+            }
+        }
     }
 
     suspend fun handleGameFinish(
@@ -30,18 +45,22 @@ class GameLaunchTaskHandler(
         rescheduleBackgroundWork(activity.applicationContext)
         when (resultCode) {
             Activity.RESULT_OK -> handleSuccessfulGameFinish(activity, enableRatingFlow, data)
-            BaseGameActivity.RESULT_ERROR ->
+            BaseGameActivity.RESULT_ERROR -> {
+                handleErrorSessionStats(data)
                 handleUnsuccessfulGameFinish(
                     activity,
                     data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR)!!,
                     null,
                 )
-            BaseGameActivity.RESULT_UNEXPECTED_ERROR ->
+            }
+            BaseGameActivity.RESULT_UNEXPECTED_ERROR -> {
+                handleErrorSessionStats(data)
                 handleUnsuccessfulGameFinish(
                     activity,
                     activity.getString(R.string.lemuroid_crash_disclamer),
                     data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR),
                 )
+            }
         }
     }
 
@@ -89,7 +108,28 @@ class GameLaunchTaskHandler(
         reviewManager.launchReviewFlow(activity, durationMillis)
     }
 
-    private suspend fun updateGamePlayedStats(game: Game, durationMillis: Long) {
+    private suspend fun handleErrorSessionStats(data: Intent?) {
+        val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as? Game ?: return
+        val sessionStarted = data.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_SESSION_STARTED) == true
+        val previousEntry = pendingPreviousLastPlayedAt.remove(game.id)
+        val previousLastPlayedAt = if (previousEntry != null) previousEntry.value else game.lastPlayedAt
+        if (sessionStarted) {
+            val duration = data.extras?.getLong(BaseGameActivity.PLAY_GAME_RESULT_SESSION_DURATION) ?: 0L
+            runCatching {
+                updateGamePlayedStats(game, duration)
+            }
+        } else {
+            runCatching {
+                retrogradeDb.gameDao().updateLastPlayedAt(game.id, previousLastPlayedAt)
+            }
+        }
+    }
+
+    private suspend fun updateGamePlayedStats(
+        game: Game,
+        durationMillis: Long,
+    ) {
+        pendingPreviousLastPlayedAt.remove(game.id)
         retrogradeDb.gameDao().recordPlaySession(
             gameId = game.id,
             lastPlayedAt = System.currentTimeMillis(),

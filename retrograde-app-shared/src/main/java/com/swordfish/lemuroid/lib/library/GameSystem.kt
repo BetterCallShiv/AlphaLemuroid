@@ -21,6 +21,7 @@ package com.swordfish.lemuroid.lib.library
 
 import androidx.annotation.StringRes
 import com.swordfish.lemuroid.lib.R
+import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import java.util.Locale
 
@@ -40,6 +41,17 @@ data class GameSystem(
     val hasTouchScreen: Boolean = false,
 ) {
     companion object {
+        private fun multiPortConfigs(
+            vararg configs: ControllerConfig,
+            ports: IntRange = 0..3,
+        ): HashMap<Int, ArrayList<ControllerConfig>> {
+            return HashMap<Int, ArrayList<ControllerConfig>>().apply {
+                for (port in ports) {
+                    put(port, arrayListOf(*configs))
+                }
+            }
+        }
+
         private val SYSTEMS =
             listOf(
                 GameSystem(
@@ -114,10 +126,7 @@ data class GameSystem(
                                         R.string.setting_fceumm_nospritelimit,
                                     ),
                                 ),
-                            controllerConfigs =
-                                hashMapOf(
-                                    0 to arrayListOf(ControllerConfigs.NES),
-                                ),
+                            controllerConfigs = multiPortConfigs(ControllerConfigs.NES),
                         ),
                     ),
                     uniqueExtensions = listOf("nes"),
@@ -137,7 +146,7 @@ data class GameSystem(
                                 ),
                         ),
                     ),
-                    uniqueExtensions = listOf("smc", "sfc"),
+                    uniqueExtensions = listOf("smc", "sfc", "fig", "bs"),
                 ),
                 GameSystem(
                     SystemID.SMS,
@@ -738,10 +747,7 @@ data class GameSystem(
                                     CoreVariable("mupen64plus-43screensize", "320x240"),
                                     CoreVariable("mupen64plus-FrameDuping", "True"),
                                 ),
-                            controllerConfigs =
-                                hashMapOf(
-                                    0 to arrayListOf(ControllerConfigs.N64),
-                                ),
+                            controllerConfigs = multiPortConfigs(ControllerConfigs.N64),
                             rumbleSupported = true,
                             skipDuplicateFrames = false,
                         ),
@@ -791,6 +797,10 @@ data class GameSystem(
                                     ExposedSetting(
                                         "pcsx_rearmed_drc",
                                         R.string.setting_pcsx_rearmed_drc,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_show_bios_bootlogo",
+                                        R.string.setting_pcsx_rearmed_show_bios_bootlogo,
                                     ),
                                 ),
                             defaultSettings =
@@ -860,6 +870,10 @@ data class GameSystem(
                                         "ppsspp_texture_scaling_level",
                                         R.string.setting_ppsspp_texture_scaling_level,
                                     ),
+                                    ExposedSetting(
+                                        "ppsspp_fast_memory",
+                                        R.string.setting_ppsspp_fast_memory,
+                                    ),
                                 ),
                             controllerConfigs =
                                 hashMapOf(
@@ -895,10 +909,15 @@ data class GameSystem(
                                         "fbneo-cpu-speed-adjust",
                                         R.string.setting_fbneo_cpu_speed_adjust,
                                     ),
+                                    ExposedSetting(
+                                        "fbneo-neogeo-mode",
+                                        R.string.setting_fbneo_neogeo_mode,
+                                    ),
                                 ),
                             controllerConfigs =
-                                hashMapOf(
-                                    0 to arrayListOf(ControllerConfigs.FB_NEO_4, ControllerConfigs.FB_NEO_6),
+                                multiPortConfigs(
+                                    ControllerConfigs.FB_NEO_4,
+                                    ControllerConfigs.FB_NEO_6,
                                 ),
                         ),
                     ),
@@ -924,12 +943,9 @@ data class GameSystem(
                             saveStateSupportMode = SaveStateSupportMode.RUNTIME_PROBED,
                             autoSaveSupported = false,
                             controllerConfigs =
-                                hashMapOf(
-                                    0 to
-                                        arrayListOf(
-                                            ControllerConfigs.MAME_2003_4,
-                                            ControllerConfigs.MAME_2003_6,
-                                        ),
+                                multiPortConfigs(
+                                    ControllerConfigs.MAME_2003_4,
+                                    ControllerConfigs.MAME_2003_6,
                                 ),
                         ),
                     ),
@@ -999,6 +1015,22 @@ data class GameSystem(
                                                 "left-right",
                                                 R.string.value_melonds_screen_layout_leftright,
                                             ),
+                                            ExposedSetting.Value(
+                                                "hybrid-top",
+                                                R.string.value_melonds_screen_layout_hybridtop,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "hybrid-bottom",
+                                                R.string.value_melonds_screen_layout_hybridbottom,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "top",
+                                                R.string.value_melonds_screen_layout_top,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "bottom",
+                                                R.string.value_melonds_screen_layout_bottom,
+                                            ),
                                         ),
                                     ),
                                     ExposedSetting(
@@ -1025,6 +1057,10 @@ data class GameSystem(
                                     ExposedSetting(
                                         "melonds_jit_enable",
                                         R.string.setting_melonds_jit_enable,
+                                    ),
+                                    ExposedSetting(
+                                        "melonds_firmware_language",
+                                        R.string.setting_melonds_firmware_language,
                                     ),
                                 ),
                             defaultSettings =
@@ -1115,10 +1151,7 @@ data class GameSystem(
                     listOf(
                         SystemCoreConfig(
                             CoreID.MEDNAFEN_PCE_FAST,
-                            controllerConfigs =
-                                hashMapOf(
-                                    0 to arrayListOf(ControllerConfigs.PCE),
-                                ),
+                            controllerConfigs = multiPortConfigs(ControllerConfigs.PCE),
                         ),
                     ),
                     uniqueExtensions = listOf("pce"),
@@ -1139,6 +1172,7 @@ data class GameSystem(
                         ),
                     ),
                     uniqueExtensions = listOf("ngp"),
+                    supportedExtensions = listOf("ngp", "npc"),
                 ),
                 GameSystem(
                     SystemID.NGC,
@@ -1154,7 +1188,7 @@ data class GameSystem(
                                 ),
                         ),
                     ),
-                    uniqueExtensions = listOf("ngc"),
+                    uniqueExtensions = listOf("ngc", "npc"),
                 ),
                 GameSystem(
                     SystemID.WS,
@@ -1294,11 +1328,27 @@ data class GameSystem(
                                                 "Side by Side",
                                                 R.string.value_citra_layout_option_sidebyside,
                                             ),
+                                            ExposedSetting.Value(
+                                                "Large Screen, Small Screen",
+                                                R.string.value_citra_layout_option_largesmall,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "Single Screen Only",
+                                                R.string.value_citra_layout_option_single,
+                                            ),
                                         ),
                                     ),
                                     ExposedSetting(
                                         "citra_resolution_factor",
                                         R.string.setting_citra_resolution_factor,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_region_value",
+                                        R.string.setting_citra_region_value,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_language",
+                                        R.string.setting_citra_language,
                                     ),
                                     ExposedSetting(
                                         "citra_use_acc_mul",
@@ -1314,7 +1364,7 @@ data class GameSystem(
                             supportedOnlyArchitectures = setOf("arm64-v8a"),
                         ),
                     ),
-                    uniqueExtensions = listOf("3ds"),
+                    uniqueExtensions = listOf("3ds", "cci", "cxi"),
                     hasTouchScreen = true,
                 ),
                 GameSystem(

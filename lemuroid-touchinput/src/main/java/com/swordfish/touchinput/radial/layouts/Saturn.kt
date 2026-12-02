@@ -92,7 +92,6 @@ fun PadKitScope.SaturnRight(
                 primaryAnchors = centralAnchors,
                 background = { },
                 applyPadding = false,
-                trackPointers = false,
                 idsForegrounds =
                     persistentMapOf<Id.Key, @Composable (State<Boolean>) -> Unit>(
                         Id.Key(KeyEvent.KEYCODE_BUTTON_Y) to { LemuroidCentralButton(pressedState = it, label = "X") },

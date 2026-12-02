@@ -25,8 +25,8 @@ private val PCE_FACE_IDS =
 
 private val PCE_FACE_FOREGROUNDS =
     persistentMapOf<Id.Key, @Composable (State<Boolean>) -> Unit>(
-        Id.Key(KeyEvent.KEYCODE_BUTTON_A) to { LemuroidButtonForeground(pressed = it, label = "II") },
-        Id.Key(KeyEvent.KEYCODE_BUTTON_B) to { LemuroidButtonForeground(pressed = it, label = "I") },
+        Id.Key(KeyEvent.KEYCODE_BUTTON_A) to { LemuroidButtonForeground(pressed = it, label = "I") },
+        Id.Key(KeyEvent.KEYCODE_BUTTON_B) to { LemuroidButtonForeground(pressed = it, label = "II") },
     )
 
 @Composable

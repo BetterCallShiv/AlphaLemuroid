@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.tv.input
 
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.leanback.app.GuidedStepSupportFragment
 import com.swordfish.lemuroid.app.shared.input.InputBindingUpdater
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
@@ -47,5 +48,16 @@ class TVGamePadBindingActivity : BaseTVActivity() {
         }
 
         return result
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        val result = inputBindingUpdater.handleMotionEvent(event)
+        if (inputBindingUpdater.isCompleted) {
+            finish()
+        }
+        if (result) {
+            return true
+        }
+        return super.onGenericMotionEvent(event)
     }
 }

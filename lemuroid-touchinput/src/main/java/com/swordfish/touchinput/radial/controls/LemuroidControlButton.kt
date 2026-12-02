@@ -36,6 +36,10 @@ fun LemuroidControlButton(
                 label = label,
             )
         },
-        background = { LemuroidControlBackground() },
+        background = {
+            if (!theme.isGlass) {
+                LemuroidControlBackground()
+            }
+        },
     )
 }

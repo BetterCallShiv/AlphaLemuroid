@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
+import com.swordfish.lemuroid.app.shared.covers.ThrottleFailedThumbnailsInterceptor
 import com.swordfish.lemuroid.app.utils.android.createSyncForegroundInfo
 import com.swordfish.lemuroid.lib.injection.AndroidWorkerInjection
 import com.swordfish.lemuroid.lib.injection.WorkerKey
@@ -34,6 +35,8 @@ class LibraryIndexWork(context: Context, workerParams: WorkerParameters) :
             )
 
         setForegroundAsync(foregroundInfo)
+
+        ThrottleFailedThumbnailsInterceptor.clear()
 
         val result =
             withContext(Dispatchers.IO) {

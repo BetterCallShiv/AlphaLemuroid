@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
@@ -28,6 +29,7 @@ import com.swordfish.touchinput.radial.ui.LemuroidCentralButton
 import com.swordfish.touchinput.radial.ui.LemuroidCrossForegroundAlternate
 import com.swordfish.touchinput.radial.utils.buildCentral6ButtonsAnchors
 import com.swordfish.touchinput.radial.utils.buildSaturn6ButtonsAnchors
+import com.swordfish.touchinput.radial.utils.n64FaceRotationDegrees
 import gg.padkit.PadKitScope
 import gg.padkit.anchors.Anchor
 import gg.padkit.ids.Id
@@ -87,6 +89,8 @@ data class HudControlSpec(
     val defaultXFraction: Float,
     val defaultYFraction: Float,
     val canHide: Boolean = true,
+    val widthAspect: Float = 1.0f,
+    val heightAspect: Float = 1.0f,
     val content: @Composable PadKitScope.() -> Unit,
 )
 
@@ -261,8 +265,8 @@ private fun getBaseHudControlSpecs(
         TouchControllerID.PCE ->
             twoButtonSpecs(
                 listOf(
-                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "II", buttonText = "II"),
-                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "I", buttonText = "I"),
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "I", buttonText = "I"),
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "II", buttonText = "II"),
                 ),
                 true,
             )
@@ -401,8 +405,8 @@ private fun getBaseHudControlSpecs(
                         ),
                 ) +
                 listOf(
-                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", 0.10f, 0.68f),
-                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", 0.90f, 0.68f),
+                    lButtonSpec(defaultX = 0.10f, defaultY = 0.68f),
+                    rButtonSpec(defaultX = 0.90f, defaultY = 0.68f),
                     iconButtonSpec(HudControlIds.BTN_SELECT, "Select", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_select, 0.10f, 0.56f),
                     fastForwardButtonSpec(defaultX = 0.30f, defaultY = 0.56f),
                     startButtonSpec(defaultX = 0.50f, defaultY = 0.56f),
@@ -425,8 +429,8 @@ private fun getBaseHudControlSpecs(
                     items = abxyItems(),
                 ) +
                 listOf(
-                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", 0.10f, 0.675f),
-                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", 0.90f, 0.675f),
+                    lButtonSpec(defaultX = 0.10f, defaultY = 0.675f),
+                    rButtonSpec(defaultX = 0.90f, defaultY = 0.675f),
                     iconButtonSpec(HudControlIds.BTN_SELECT, "Select", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_select, 0.10f, 0.575f),
                     fastForwardButtonSpec(defaultX = 0.30f, defaultY = 0.575f),
                     startButtonSpec(defaultX = 0.50f, defaultY = 0.575f),
@@ -508,7 +512,7 @@ private fun getBaseHudControlSpecs(
                 faceSpecs(
                     ungrouped = settings.ungroupFaceButtons,
                     label = "A / B / Z",
-                    rotation = 90f,
+                    rotation = n64FaceRotationDegrees(settings.rotation),
                     defaultX = 0.8011f,
                     defaultY = 0.6833f,
                     baseSizeDp = 156.2f,
@@ -533,8 +537,8 @@ private fun getBaseHudControlSpecs(
                     baseSizeDp = 149.3f,
                 ) +
                 listOf(
-                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", 0.0926f, 0.5458f),
-                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", 0.9074f, 0.5458f),
+                    lButtonSpec(defaultX = 0.0926f, defaultY = 0.5458f),
+                    rButtonSpec(defaultX = 0.9074f, defaultY = 0.5458f),
                     startButtonSpec(defaultX = 0.50f, defaultY = 0.5458f),
                     fastForwardButtonSpec(defaultX = 0.50f, defaultY = 0.7979f),
                     menuButtonSpec(defaultX = 0.7037f, defaultY = 0.5458f),
@@ -930,11 +934,12 @@ private fun dpadSpecs(
             defaultXFraction = (defaultX + normX * DEFAULT_GROUP_OFFSET_X * scaleRatio).coerceIn(0.04f, 0.96f),
             defaultYFraction = (defaultY + normY * DEFAULT_GROUP_OFFSET_Y * scaleRatio).coerceIn(0.04f, 0.96f),
         ) {
+            val useTriangleArrows = alternateStyle || LocalLemuroidPadTheme.current.isOutlineOrGlass
             LemuroidControlButton(
                 modifier = Modifier.fillMaxSize(),
                 id = Id.Key(item.keyCode),
-                icon = if (alternateStyle) item.altIconRes else null,
-                imageVector = if (alternateStyle) null else item.arrowVector,
+                icon = if (useTriangleArrows) item.altIconRes else null,
+                imageVector = if (useTriangleArrows) null else item.arrowVector,
             )
         }
     }
@@ -1063,7 +1068,6 @@ private fun central6FaceSpecs(
                     primaryAnchors = anchors,
                     background = { },
                     applyPadding = false,
-                    trackPointers = false,
                     idsForegrounds = foregrounds,
                 )
             },
@@ -1166,7 +1170,7 @@ internal fun getGroupChildUnitOffsets(
                         -> 2 to -30f
                         TouchControllerID.LYNX -> 2 to -15f
                         TouchControllerID.GENESIS_3 -> 3 to -30f
-                        TouchControllerID.N64 -> 3 to 90f
+                        TouchControllerID.N64 -> 3 to n64FaceRotationDegrees(rotation)
                         TouchControllerID.ATARI2600 -> 1 to 0f
                         TouchControllerID.VB -> 0 to 0f
                         else -> 4 to 0f
@@ -1260,9 +1264,15 @@ private fun iconButtonSpec(
     )
 }
 
-private fun lButtonSpec() = textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", 0.12f, 0.54f)
+private fun lButtonSpec(
+    defaultX: Float = 0.12f,
+    defaultY: Float = 0.54f,
+) = textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", defaultX, defaultY)
 
-private fun rButtonSpec() = textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", 0.88f, 0.54f)
+private fun rButtonSpec(
+    defaultX: Float = 0.88f,
+    defaultY: Float = 0.54f,
+) = textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", defaultX, defaultY)
 
 private fun l1ButtonSpec() = textButtonSpec(HudControlIds.BTN_L1, "L1", KeyEvent.KEYCODE_BUTTON_L1, "L1", 0.20f, 0.52f)
 

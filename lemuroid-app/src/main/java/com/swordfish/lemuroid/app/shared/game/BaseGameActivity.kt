@@ -1,17 +1,23 @@
 package com.swordfish.lemuroid.app.shared.game
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.game.GameActivity
 import com.swordfish.lemuroid.app.mobile.feature.game.GameService
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
@@ -91,15 +97,48 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private lateinit var baseGameScreenViewModel: BaseGameScreenViewModel
 
     private val startGameTime = System.currentTimeMillis()
+    private var sessionId: Long = 0L
     private var finishTriggered = false
+    private var hasConsumedLoadSave = false
+    private var waitingForMicPermission = false
+    private var pendingLoadSave = false
+    private var gameLoadStarted = false
+
+    @Volatile
+    private var destroyStarted = false
+
+    private val micPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            waitingForMicPermission = false
+            if (!granted) {
+                displayToast(R.string.game_microphone_permission_denied)
+            }
+            startGameLoading(pendingLoadSave)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.decorView.isForceDarkAllowed = false
+        }
         setUpExceptionsHandler()
+        sessionId = GameService.registerSession()
         GameService.startService(applicationContext, intent)
         game = intent.getSerializableExtra(EXTRA_GAME) as Game
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         system = GameSystem.findById(game.systemId)
+        hasConsumedLoadSave = savedInstanceState?.getBoolean(STATE_LOAD_SAVE_CONSUMED, false) == true
+        waitingForMicPermission = savedInstanceState?.getBoolean(STATE_WAITING_MIC_PERMISSION, false) == true
+        pendingLoadSave = savedInstanceState?.getBoolean(STATE_PENDING_LOAD_SAVE, false) == true
+        val requestLoadSave =
+            if (!hasConsumedLoadSave) {
+                intent.getBooleanExtra(EXTRA_LOAD_SAVE, false).also {
+                    hasConsumedLoadSave = true
+                    intent.removeExtra(EXTRA_LOAD_SAVE)
+                }
+            } else {
+                false
+            }
 
         val viewModel by viewModels<BaseGameScreenViewModel> {
             BaseGameScreenViewModel.Factory(
@@ -132,15 +171,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             }
         }
 
-        lifecycleScope.launch {
-            baseGameScreenViewModel.loadGame(
-                applicationContext,
-                game,
-                systemCoreConfig,
-                gameLoader,
-                intent.getBooleanExtra(EXTRA_LOAD_SAVE, false),
-            )
-        }
+        maybeRequestMicPermissionAndLoad(requestLoadSave)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -152,6 +183,42 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         )
 
         initialiseFlows()
+    }
+
+    private fun maybeRequestMicPermissionAndLoad(requestLoadSave: Boolean) {
+        if (waitingForMicPermission) {
+            return
+        }
+        val needsMicPermission =
+            systemCoreConfig.supportsMicrophone &&
+                ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.RECORD_AUDIO,
+                ) != PackageManager.PERMISSION_GRANTED &&
+                !sharedPreferences.get().getBoolean(PREF_MIC_PERMISSION_PROMPTED, false)
+
+        if (needsMicPermission) {
+            waitingForMicPermission = true
+            pendingLoadSave = requestLoadSave
+            sharedPreferences.get().edit().putBoolean(PREF_MIC_PERMISSION_PROMPTED, true).apply()
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            startGameLoading(requestLoadSave)
+        }
+    }
+
+    private fun startGameLoading(requestLoadSave: Boolean) {
+        if (gameLoadStarted) return
+        gameLoadStarted = true
+        lifecycleScope.launch {
+            baseGameScreenViewModel.loadGame(
+                applicationContext,
+                game,
+                systemCoreConfig,
+                gameLoader,
+                requestLoadSave,
+            )
+        }
     }
 
     @Composable
@@ -329,9 +396,15 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     private fun performUnexpectedErrorFinish(exception: Throwable) {
         Timber.e(exception, "Handling java exception in BaseGameActivity")
+        val hasRenderedFrame =
+            ::baseGameScreenViewModel.isInitialized && baseGameScreenViewModel.hasRenderedFrame
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_ERROR, exception.message)
+                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
+                putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
+                putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
+                putExtra(PLAY_GAME_RESULT_SESSION_STARTED, hasRenderedFrame)
             }
 
         setResult(RESULT_UNEXPECTED_ERROR, resultIntent)
@@ -339,9 +412,15 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     }
 
     private fun performErrorFinish(message: String) {
+        val hasRenderedFrame =
+            ::baseGameScreenViewModel.isInitialized && baseGameScreenViewModel.hasRenderedFrame
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_ERROR, message)
+                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
+                putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
+                putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
+                putExtra(PLAY_GAME_RESULT_SESSION_STARTED, hasRenderedFrame)
             }
 
         setResult(RESULT_ERROR, resultIntent)
@@ -350,9 +429,16 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     private fun finishAndExitProcess() {
         onFinishTriggered()
+        val fallbackDelayMs =
+            maxOf(
+                animationDuration().toLong() + FALLBACK_TERMINATION_GRACE_MS,
+                FALLBACK_TERMINATION_MIN_MS,
+            )
         GlobalScope.launch {
-            delay(animationDuration().toLong())
-            GameService.requestTermination()
+            delay(fallbackDelayMs)
+            if (!isDestroyed && !destroyStarted) {
+                GameService.requestTermination(sessionId)
+            }
         }
         finish()
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
@@ -391,11 +477,21 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         super.onStop()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_LOAD_SAVE_CONSUMED, hasConsumedLoadSave)
+        outState.putBoolean(STATE_WAITING_MIC_PERMISSION, waitingForMicPermission)
+        outState.putBoolean(STATE_PENDING_LOAD_SAVE, pendingLoadSave)
+    }
+
     override fun onDestroy() {
-        if (!isChangingConfigurations) {
-            GameService.requestTermination()
-        }
+        destroyStarted = true
         super.onDestroy()
+        if (!isChangingConfigurations) {
+            GameService.requestTermination(sessionId)
+        } else {
+            GameService.unregisterSession(sessionId)
+        }
     }
 
     override fun onActivityResult(
@@ -470,9 +566,15 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     companion object {
         const val DIALOG_REQUEST = 100
+        private const val FALLBACK_TERMINATION_GRACE_MS = 1000L
+        private const val FALLBACK_TERMINATION_MIN_MS = 4000L
 
         private const val EXTRA_GAME = "GAME"
         private const val EXTRA_LOAD_SAVE = "LOAD_SAVE"
+        private const val STATE_LOAD_SAVE_CONSUMED = "STATE_LOAD_SAVE_CONSUMED"
+        private const val STATE_WAITING_MIC_PERMISSION = "STATE_WAITING_MIC_PERMISSION"
+        private const val STATE_PENDING_LOAD_SAVE = "STATE_PENDING_LOAD_SAVE"
+        private const val PREF_MIC_PERMISSION_PROMPTED = "pref_key_nds_mic_permission_prompted"
         private const val EXTRA_LEANBACK = "LEANBACK"
         private const val EXTRA_SYSTEM_CORE_CONFIG = "EXTRA_SYSTEM_CORE_CONFIG"
 
@@ -481,6 +583,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         const val PLAY_GAME_RESULT_GAME = "PLAY_GAME_RESULT_GAME"
         const val PLAY_GAME_RESULT_LEANBACK = "PLAY_GAME_RESULT_LEANBACK"
         const val PLAY_GAME_RESULT_RESTART = "PLAY_GAME_RESULT_RESTART"
+        const val PLAY_GAME_RESULT_SESSION_STARTED = "PLAY_GAME_RESULT_SESSION_STARTED"
         const val PLAY_GAME_RESULT_ERROR = "PLAY_GAME_RESULT_ERROR"
 
         const val RESULT_ERROR = Activity.RESULT_FIRST_USER + 2

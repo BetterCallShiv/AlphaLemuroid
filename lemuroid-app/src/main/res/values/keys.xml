@@ -41,6 +41,7 @@
     <string name="pref_key_shader_filter" translatable="false">shader_filter_0</string>
     <string name="pref_key_hd_mode" translatable="false">hd_mode</string>
     <string name="pref_key_viewport_alignment" translatable="false">viewport_alignment</string>
+    <string name="pref_key_avoid_display_cutout" translatable="false">avoid_display_cutout</string>
 
     <string-array translatable="false" name="pref_key_haptic_feedback_mode_values">
         <item>none</item>
@@ -91,4 +92,17 @@
     <string translatable="false" name="pref_key_hud_editor_snap_to_grid">hud_editor_snap_to_grid</string>
     <string translatable="false" name="pref_key_app_theme">app_theme</string>
     <string translatable="false" name="pref_key_amoled_black">amoled_black</string>
+    <string translatable="false" name="pref_key_touch_hud_style">touch_hud_style</string>
+
+    <string-array translatable="false" name="pref_key_touch_hud_style_values">
+        <item>default</item>
+        <item>outline</item>
+        <item>glass</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_touch_hud_style_display_names">
+        <item>@string/touch_hud_style_default</item>
+        <item>@string/touch_hud_style_outline</item>
+        <item>@string/touch_hud_style_glass</item>
+    </string-array>
 </resources>

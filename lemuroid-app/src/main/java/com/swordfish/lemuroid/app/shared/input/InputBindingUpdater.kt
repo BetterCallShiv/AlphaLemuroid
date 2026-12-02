@@ -4,16 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import com.swordfish.lemuroid.R
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 
-@OptIn(DelicateCoroutinesApi::class)
 class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, intent: Intent) {
     val extras = parseExtras(intent)
+    private var activeMotionKeys: Set<Int> = emptySet()
+    var isCompleted: Boolean = false
+        private set
 
     fun getTitle(context: Context): String {
         val keyName = InputKey(extras.retroKey).displayName()
@@ -33,19 +33,41 @@ class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, in
         }
     }
 
+    fun handleMotionEvent(event: MotionEvent): Boolean {
+        if (isCompleted) return false
+        if (!isTargetedDevice(event.device)) return false
+        if ((event.source and InputDevice.SOURCE_CLASS_JOYSTICK) != InputDevice.SOURCE_CLASS_JOYSTICK) {
+            return false
+        }
+
+        val currentKeys = event.resolvePressedMotionKeys()
+        val releasedKey = (activeMotionKeys - currentKeys).firstOrNull()
+        activeMotionKeys = currentKeys
+        if (releasedKey == null) {
+            return currentKeys.isNotEmpty()
+        }
+
+        runBlocking {
+            inputDeviceManager.updateBinding(event.device, RetroKey(extras.retroKey), InputKey(releasedKey))
+        }
+        isCompleted = true
+        return true
+    }
+
     private fun onKeyDown(event: KeyEvent): Boolean {
+        if (isCompleted) return false
         return isTargetedDevice(event.device)
     }
 
     private fun onKeyUp(event: KeyEvent): Boolean {
+        if (isCompleted) return false
         if (!isTargetedDevice(event.device)) return false
 
+        activeMotionKeys = emptySet()
         runBlocking {
-            GlobalScope.async {
-                inputDeviceManager.updateBinding(event.device, RetroKey(extras.retroKey), InputKey(event.keyCode))
-            }
+            inputDeviceManager.updateBinding(event.device, RetroKey(extras.retroKey), InputKey(event.keyCode))
         }
-
+        isCompleted = true
         return true
     }
 

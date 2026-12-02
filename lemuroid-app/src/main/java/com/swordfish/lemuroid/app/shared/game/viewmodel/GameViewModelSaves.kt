@@ -43,12 +43,19 @@ class GameViewModelSaves(
     private var lastPersistedSramCrc: Long? = null
     private var lastPersistedRtcCrc: Long? = null
     private var lastPersistedAutoSaveCrc: Long? = null
+
     @Volatile
     private var isGameInitializedForSaving: Boolean = false
+
+    @Volatile
+    private var hasRestoredInitialAutoSave: Boolean = false
+
     @Volatile
     private var hasUnsavedGameplaySession: Boolean = true
+
     @Volatile
     private var cachedAutoSaveEnabled: Boolean = false
+
     @Volatile
     private var runtimeStatesSupported: Boolean = systemCoreConfig.statesSupported
 
@@ -308,7 +315,8 @@ class GameViewModelSaves(
     suspend fun restoreAutoSaveAsync(saveState: SaveState) {
         // PPSSPP and Mupen64 initialize some state while rendering the first frame, so we have to wait before restoring
         // the autosave. Do not change thread here. Stick to the GL one to avoid issues with PPSSPP.
-        if (!isAutoSaveEnabled()) return
+        if (hasRestoredInitialAutoSave || !isAutoSaveEnabled()) return
+        hasRestoredInitialAutoSave = true
 
         try {
             retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()

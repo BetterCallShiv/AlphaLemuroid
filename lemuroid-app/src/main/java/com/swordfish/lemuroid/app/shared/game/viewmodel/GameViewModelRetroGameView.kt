@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.shared.game.viewmodel
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.view.MotionEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -27,6 +28,7 @@ import com.swordfish.lemuroid.lib.storage.RomFiles
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ImmersiveMode
+import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.Variable
 import com.swordfish.libretrodroid.ViewportAlignment
 import com.swordfish.libretrodroid.VirtualFile
@@ -174,7 +176,9 @@ class GameViewModelRetroGameView(
                     isFocusableInTouchMode = false
                 }
 
-        if (!system.hasTouchScreen) {
+        if (system.hasTouchScreen) {
+            installStylusTouchHandler(result)
+        } else {
             result.disableTouchEvents()
         }
 
@@ -190,6 +194,100 @@ class GameViewModelRetroGameView(
         gameState.value = GameState.Ready
 
         return currentState.gameData to result
+    }
+
+    private fun installStylusTouchHandler(retroView: GLRetroView) {
+        var activePointerId = MotionEvent.INVALID_POINTER_ID
+
+        fun isInsideViewport(
+            x: Float,
+            y: Float,
+        ): Boolean {
+            if (retroView.width <= 0 || retroView.height <= 0) return false
+            val nx = x / retroView.width
+            val ny = y / retroView.height
+            val vp = retroView.viewport
+            return nx in vp.left..vp.right && ny in vp.top..vp.bottom
+        }
+
+        fun sendOutsideTouch() {
+            LibretroDroid.onTouchEvent(TOUCH_EVENT_OUTSIDE_X, TOUCH_EVENT_OUTSIDE_Y)
+        }
+
+        fun sendNormalizedTouch(
+            x: Float,
+            y: Float,
+        ) {
+            val nx = (2f * x / retroView.width - 1f).coerceIn(-1f, 1f)
+            val ny = (2f * y / retroView.height - 1f).coerceIn(-1f, 1f)
+            LibretroDroid.onTouchEvent(nx, ny)
+        }
+
+        retroView.setOnTouchListener { _, event ->
+            if (retroView.width <= 0 || retroView.height <= 0) return@setOnTouchListener true
+
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val x = event.getX(0)
+                    val y = event.getY(0)
+                    if (isInsideViewport(x, y)) {
+                        activePointerId = event.getPointerId(0)
+                        sendNormalizedTouch(x, y)
+                    } else {
+                        activePointerId = MotionEvent.INVALID_POINTER_ID
+                    }
+                }
+
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    if (activePointerId == MotionEvent.INVALID_POINTER_ID) {
+                        val index = event.actionIndex
+                        val x = event.getX(index)
+                        val y = event.getY(index)
+                        if (isInsideViewport(x, y)) {
+                            activePointerId = event.getPointerId(index)
+                            sendNormalizedTouch(x, y)
+                        }
+                    }
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    if (activePointerId != MotionEvent.INVALID_POINTER_ID) {
+                        val index = event.findPointerIndex(activePointerId)
+                        if (index != -1) {
+                            sendNormalizedTouch(event.getX(index), event.getY(index))
+                        } else {
+                            activePointerId = MotionEvent.INVALID_POINTER_ID
+                            sendOutsideTouch()
+                        }
+                    }
+                }
+
+                MotionEvent.ACTION_POINTER_UP -> {
+                    val liftedIndex = event.actionIndex
+                    if (event.getPointerId(liftedIndex) == activePointerId) {
+                        val nextIndex =
+                            (0 until event.pointerCount).firstOrNull { index ->
+                                index != liftedIndex && isInsideViewport(event.getX(index), event.getY(index))
+                            }
+                        if (nextIndex != null) {
+                            activePointerId = event.getPointerId(nextIndex)
+                            sendNormalizedTouch(event.getX(nextIndex), event.getY(nextIndex))
+                        } else {
+                            activePointerId = MotionEvent.INVALID_POINTER_ID
+                            sendOutsideTouch()
+                        }
+                    }
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (activePointerId != MotionEvent.INVALID_POINTER_ID) {
+                        activePointerId = MotionEvent.INVALID_POINTER_ID
+                        sendOutsideTouch()
+                    }
+                }
+            }
+            true
+        }
     }
 
     suspend fun retroGameViewFlow() =
@@ -378,6 +476,9 @@ class GameViewModelRetroGameView(
                 is GameLoaderError.UnsupportedArchitecture -> {
                     appContext.getString(R.string.game_loader_error_unsupported_architecture)
                 }
+                is GameLoaderError.Encrypted3dsRom -> {
+                    appContext.getString(R.string.game_loader_error_encrypted_3ds)
+                }
                 is GameLoaderError.MissingBiosFiles -> {
                     appContext.getString(
                         R.string.game_loader_error_missing_bios,
@@ -387,5 +488,10 @@ class GameViewModelRetroGameView(
             }
 
         return message
+    }
+
+    companion object {
+        private const val TOUCH_EVENT_OUTSIDE_X = -10f
+        private const val TOUCH_EVENT_OUTSIDE_Y = 10f
     }
 }

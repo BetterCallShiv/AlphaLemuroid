@@ -145,6 +145,7 @@
 
 ### 🎛️ 7. Advanced HUD & Touch Controls Editor
 
+* **HUD Visual Styles (Classic, Outline & Glass):** Switch between Classic, Outline and Glass button styles under Settings → Input → HUD style.
 * **Move, Resize & Hide Buttons:** Drag individual buttons and sticks anywhere on screen, resize them (`0.5x`–`2.2x`) or hide ones you don't need.
 * **Custom HUD Opacity:** Adjust overall button transparency (`5%`–`100%`) per console and orientation from edit controls dialog or from the Advanced HUD Editor.
 * **Movable & Resizable Game Screen:** Move the game screen anywhere you want and resize it by dragging the corner or using the Width/Height sliders.
@@ -163,7 +164,7 @@
   * Configure default speed globally under **Settings → General → Fast-forward speed**.
 
 * **In-Game HUD Screenshot Button:**
-  * Dedicated on-screen HUD button 📸 built directly into the controls to capture instant screenshots.
+  * Dedicated on-screen HUD button built directly into the controls to capture instant screenshots.
   * Saves lossless PNG screenshots directly to your gallery under Pictures/AlphaLemuroid/.
 
 * **Unlimited Save States & State Management:**
@@ -184,6 +185,10 @@
   * Automatically detects `.ips` patch files in your ROM folder (e.g. `GameName.ips` for `GameName.zip` or `GameName.7z`) as well as any `.ips` files inside `.zip` and `.7z` archives.
   * Manage active patches via the pause menu with instant reload support.
 
+* **Expanded Keyboard & Controller Shortcuts:**
+  * Bind Space, Backspace, Tab, number keys and Shift / Ctrl / Alt on external keyboards.
+  * Bind dedicated gamepad shortcuts for Quick Save, Quick Load and Fast-Forward alongside the in-game Menu shortcut.
+
 * **Playtime Tracking:**
   * Automatically records total playtime per game across sessions.
 
@@ -198,13 +203,13 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | System | Folder | Extensions | Core |
 |---|---|---|---|
 | **Nintendo Entertainment System (NES)** | `nes` | `.nes`, `.zip`, `.7z` | [fceumm](https://docs.libretro.com/library/fceumm/) |
-| **Super Nintendo (SNES)** | `snes` | `.sfc`, `.smc`, `.zip`, `.7z` | [snes9x](https://docs.libretro.com/library/snes9x/) |
+| **Super Nintendo (SNES)** | `snes` | `.sfc`, `.smc`, `.fig`, `.bs`, `.zip`, `.7z` | [snes9x](https://docs.libretro.com/library/snes9x/) |
 | **Game Boy (GB)** | `gb` | `.gb`, `.zip`, `.7z` | [gambatte](https://docs.libretro.com/library/gambatte/) |
 | **Game Boy Color (GBC)** | `gbc` | `.gbc`, `.zip`, `.7z` | [gambatte](https://docs.libretro.com/library/gambatte/) |
 | **Game Boy Advance (GBA)** | `gba` | `.gba`, `.zip`, `.7z` | [mgba](https://docs.libretro.com/library/mgba/) |
 | **Nintendo 64 (N64)** | `n64` | `.n64`, `.z64`, `.zip`, `.7z` | [mupen64plus](https://docs.libretro.com/library/mupen64plus/) |
 | **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip`, `.7z` | [desmume](https://docs.libretro.com/library/desmume/) / [melonDS](https://docs.libretro.com/library/melonds/) |
-| **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.zip`, `.7z` | [citra](https://docs.libretro.com/library/citra/) |
+| **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.cci`, `.cxi`, `.zip`, `.7z` | [citra](https://docs.libretro.com/library/citra/) |
 | **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
 | **Sega 32X** | `32x` | `.32x`, `.bin`, `.md`, `.zip`, `.7z` | [picodrive](https://docs.libretro.com/library/picodrive/) |
 | **Sega Master System (SMS)** | `sms` | `.sms`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
@@ -222,7 +227,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Atari Lynx** | `lynx` | `.lnx`, `.zip`, `.7z` | [handy](https://docs.libretro.com/library/handy/) |
 | **PC Engine / TurboGrafx-16** | `pce` | `.pce`, `.bin`, `.zip`, `.7z` | [beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/) |
 | **PC Engine SuperGrafx** | `sgx` | `.sgx`, `.pce`, `.zip`, `.7z` | [beetle_supergrafx](https://docs.libretro.com/library/beetle_supergrafx/) |
-| **Neo Geo Pocket / Color** | `ngp` / `ngc` | `.ngp`, `.ngc`, `.zip`, `.7z` | [mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/) |
+| **Neo Geo Pocket / Color** | `ngp` / `ngc` | `.ngp`, `.ngc`, `.npc`, `.zip`, `.7z` | [mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/) |
 | **WonderSwan / Color** | `ws` / `wsc` | `.ws`, `.wsc`, `.zip`, `.7z` | [beetle_cygne](https://docs.libretro.com/library/beetle_cygne/) |
 | **Virtual Boy** | `vb` | `.vb`, `.vboy`, `.bin`, `.zip`, `.7z` | [beetle_vb](https://docs.libretro.com/library/beetle_vb/) |
 | **Pokémon mini** | `pokemini` | `.min`, `.zip`, `.7z` | [pokemini](https://docs.libretro.com/library/pokemini/) |

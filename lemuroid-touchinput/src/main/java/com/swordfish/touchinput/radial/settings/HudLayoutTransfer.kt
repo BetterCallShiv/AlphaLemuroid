@@ -1,5 +1,6 @@
 package com.swordfish.touchinput.radial.settings
 
+import com.swordfish.touchinput.radial.HudVisualStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Locale
@@ -52,6 +53,7 @@ data class HudLayoutExportPayload(
     val marginX: Float = TouchControllerSettingsManager.DEFAULT_MARGIN_X,
     val marginY: Float = TouchControllerSettingsManager.DEFAULT_MARGIN_Y,
     val opacity: Float = TouchControllerSettingsManager.DEFAULT_OPACITY,
+    val hudStyle: String? = null,
     val ungroupDpad: Boolean = false,
     val ungroupFaceButtons: Boolean = false,
     val ungroupSecondaryDpad: Boolean = false,
@@ -166,6 +168,7 @@ fun buildHudLayoutExportPayload(
                     TouchControllerSettingsManager.MAX_OPACITY,
                 )
                 .roundTo4(),
+        hudStyle = draft.hudStyle?.name?.lowercase(Locale.ROOT),
         ungroupDpad = draft.ungroupDpad && supportsControlGroup(controllerId, HudControlGroupKind.DPAD),
         ungroupFaceButtons =
             draft.ungroupFaceButtons && supportsControlGroup(controllerId, HudControlGroupKind.FACE_BUTTONS),
@@ -323,12 +326,22 @@ fun applyHudLayoutImport(
     return intermediate.copy(controlOverrides = sanitizedOverrides)
 }
 
+private fun parseOptionalHudStyle(raw: String?): HudVisualStyle? {
+    return when (raw?.trim()?.lowercase(Locale.ROOT)) {
+        "default" -> HudVisualStyle.DEFAULT
+        "outline" -> HudVisualStyle.OUTLINE
+        "glass" -> HudVisualStyle.GLASS
+        else -> null
+    }
+}
+
 private fun normalizeImportedGroupSettings(
     payload: HudLayoutExportPayload,
     targetControllerId: TouchControllerID,
 ): TouchControllerSettingsManager.Settings {
     return TouchControllerSettingsManager.Settings(
         rotation = payload.rotation.finiteOr(TouchControllerSettingsManager.DEFAULT_ROTATION).coerceIn(0f, 1f),
+        hudStyle = parseOptionalHudStyle(payload.hudStyle),
         ungroupDpad = payload.ungroupDpad && supportsControlGroup(targetControllerId, HudControlGroupKind.DPAD),
         ungroupFaceButtons =
             payload.ungroupFaceButtons && supportsControlGroup(targetControllerId, HudControlGroupKind.FACE_BUTTONS),

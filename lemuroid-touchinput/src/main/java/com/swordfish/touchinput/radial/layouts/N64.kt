@@ -33,6 +33,7 @@ import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.trackHudBounds
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidCrossForegroundAlternate
+import com.swordfish.touchinput.radial.utils.n64FaceRotationDegrees
 import gg.padkit.PadKitScope
 import gg.padkit.ids.Id
 import kotlinx.collections.immutable.persistentListOf
@@ -336,7 +337,7 @@ fun PadKitScope.N64Right(
                                 dims.primarySize,
                             )
                             .trackHudBounds(HudControlIds.RIGHT_FACE),
-                    rotationInDegrees = 90f,
+                    rotationInDegrees = n64FaceRotationDegrees(settings.rotation),
                     ids = N64_FACE_IDS,
                     idsForegrounds = N64_FACE_FOREGROUNDS,
                 )
@@ -391,7 +392,7 @@ fun PadKitScope.N64Right(
                         controlSize = faceSize,
                         controlId = HudControlIds.RIGHT_FACE,
                     ),
-                rotationInDegrees = 90f,
+                rotationInDegrees = n64FaceRotationDegrees(settings.rotation),
                 ids = N64_FACE_IDS,
                 idsForegrounds = N64_FACE_FOREGROUNDS,
             )

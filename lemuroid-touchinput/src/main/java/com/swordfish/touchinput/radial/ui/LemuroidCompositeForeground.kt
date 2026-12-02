@@ -12,7 +12,11 @@ fun LemuroidCompositeForeground(pressed: State<Boolean>) {
     GlassSurface(
         modifier = Modifier.fillMaxSize(),
         fillColor = theme.compositeFill(pressed.value),
+        fillGradient = theme.compositeFillGradient(pressed.value),
         shadowColor = theme.level2Shadow,
         shadowWidth = theme.level2ShadowWidth,
+        borderColor = theme.compositeBorder(pressed.value),
+        borderGradient = theme.compositeBorderGradient(pressed.value),
+        borderWidth = theme.level2BorderWidth,
     )
 }

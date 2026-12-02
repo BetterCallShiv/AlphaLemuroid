@@ -42,6 +42,7 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import gg.padkit.inputevents.InputEvent
@@ -147,6 +148,9 @@ class BaseGameScreenViewModel(
     private var periodicSramFlushJob: Job? = null
     @Volatile
     private var isFinishRequested = false
+    @Volatile
+    var hasRenderedFrame: Boolean = false
+        private set
 
     init {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -228,6 +232,14 @@ class BaseGameScreenViewModel(
         return touchControls.getTouchControlsSettings(density, insets)
     }
 
+    fun getGlobalTouchHudStyleFlow(): Flow<HudVisualStyle> {
+        return touchControls.getGlobalTouchHudStyleFlow()
+    }
+
+    fun updateGlobalTouchHudStyle(style: HudVisualStyle) {
+        touchControls.updateGlobalTouchHudStyle(style)
+    }
+
     fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> {
         return touchControls.getTouchHapticFeedbackMode()
     }
@@ -252,6 +264,7 @@ class BaseGameScreenViewModel(
         viewModelScope.launch {
             try {
                 retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+                hasRenderedFrame = true
                 if (!isHardcore) {
                     CheatManager.applyCheats(result, game.systemId, currentCheats, force = true)
                 }
@@ -336,9 +349,15 @@ class BaseGameScreenViewModel(
         return touchControls.isMenuPressed()
     }
 
+    fun openGameMenu() {
+        sideEffects.showMenu(tilt, inputs)
+    }
+
     fun getRetroGameViewFlow(): StateFlow<GLRetroView?> = retroGameView.getRetroGameViewStateFlow()
 
     fun getViewportAlignmentFlow(): Flow<String> = settingsManager.viewportAlignmentFlow()
+
+    fun getAvoidDisplayCutoutFlow(): Flow<Boolean> = settingsManager.avoidDisplayCutoutFlow()
 
     fun areSaveStatesSupported(): Boolean = saves.areSaveStatesSupported()
 

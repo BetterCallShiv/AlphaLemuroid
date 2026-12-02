@@ -46,18 +46,22 @@
     <string name="setting_mupen64plus_pak2">Player 2 Pak</string>
     <string name="setting_pcsx_rearmed_frameskip">Frameskip</string>
     <string name="setting_pcsx_rearmed_drc">Dynamic recompiler</string>
+    <string name="setting_pcsx_rearmed_show_bios_bootlogo">Show BIOS boot logo</string>
     <string name="setting_ppsspp_auto_frameskip">Auto frameskip</string>
     <string name="setting_ppsspp_frameskip">Frameskip</string>
     <string name="setting_ppsspp_cpu_core">Dynamic recompiler</string>
+    <string name="setting_ppsspp_fast_memory">Fast memory</string>
     <string name="setting_ppsspp_internal_resolution">Resolution</string>
     <string name="setting_ppsspp_texture_scaling_level">Texture scaling level</string>
     <string name="setting_ppsspp_texture_scaling_type">Texture scaling type</string>
     <string name="setting_ppsspp_texture_filtering">Texture filtering</string>
     <string name="setting_fbneo_frameskip">Frameskip</string>
     <string name="setting_fbneo_cpu_speed_adjust">CPU speed</string>
+    <string name="setting_fbneo_neogeo_mode">Neo Geo BIOS / Mode</string>
     <string name="setting_desmume_screens_layout">Screens layout</string>
     <string name="setting_desmume_frameskip">Frameskip</string>
     <string name="setting_melonds_screen_layout">Screens layout</string>
+    <string name="setting_melonds_firmware_language">Firmware language</string>
     <string name="setting_melonds_threaded_renderer">Threaded renderer</string>
     <string name="setting_melonds_jit_enable">Dynamic recompiler</string>
     <string name="setting_melonds_mic_input">Microphone mode</string>
@@ -66,6 +70,8 @@
     <string name="setting_handy_rot">Display rotation</string>
     <string name="setting_citra_layout_option">Screens layout</string>
     <string name="setting_citra_resolution_factor">Resolution scaling</string>
+    <string name="setting_citra_region_value">System region</string>
+    <string name="setting_citra_language">System language</string>
     <string name="setting_citra_use_acc_mul">Accurate shaders multiplication</string>
     <string name="setting_citra_use_acc_geo_shaders">Accurate geometry shaders</string>
     <string name="setting_picodrive_input1">Input device 1</string>
@@ -155,11 +161,15 @@
     <string name="value_melonds_screen_layout_leftright">Left - Right</string>
     <string name="value_melonds_screen_layout_hybridtop">Hybrid Top</string>
     <string name="value_melonds_screen_layout_hybridbottom">Hybrid Bottom</string>
+    <string name="value_melonds_screen_layout_top">Top Only</string>
+    <string name="value_melonds_screen_layout_bottom">Bottom Only</string>
     <string name="value_melonds_mic_input_microphone">Real microphone</string>
     <string name="value_melonds_mic_input_blow">Simulate blow sounds</string>
 
     <string name="value_citra_layout_option_topbottom">Top - Bottom</string>
     <string name="value_citra_layout_option_sidebyside">Left - Right</string>
+    <string name="value_citra_layout_option_largesmall">Large Screen, Small Screen</string>
+    <string name="value_citra_layout_option_single">Single Screen</string>
 
     <string name="value_desmume_screens_layout_topbottom">Top - Bottom</string>
     <string name="value_desmume_screens_layout_leftright">Left - Right</string>

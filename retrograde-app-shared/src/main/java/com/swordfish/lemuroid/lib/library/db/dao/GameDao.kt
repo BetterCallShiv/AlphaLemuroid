@@ -258,6 +258,12 @@ interface GameDao {
     @Query("UPDATE games SET lastPlayedAt = :lastPlayedAt, totalPlayTimeMs = totalPlayTimeMs + :addedPlayTimeMs WHERE id = :gameId")
     suspend fun recordPlaySession(gameId: Int, lastPlayedAt: Long, addedPlayTimeMs: Long)
 
+    @Query("UPDATE games SET lastPlayedAt = :lastPlayedAt WHERE id = :gameId")
+    suspend fun updateLastPlayedAt(
+        gameId: Int,
+        lastPlayedAt: Long?,
+    )
+
     @Insert
     fun insert(games: List<Game>): List<Long>
 

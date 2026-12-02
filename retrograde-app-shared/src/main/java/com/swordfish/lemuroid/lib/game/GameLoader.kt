@@ -21,6 +21,7 @@ package com.swordfish.lemuroid.lib.game
 
 import android.content.Context
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
@@ -41,6 +42,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.channels.FileChannel
 
 class GameLoader(
     private val lemuroidLibrary: LemuroidLibrary,
@@ -96,6 +101,13 @@ class GameLoader(
                         val dataFiles = retrogradeDatabase.dataFileDao().selectDataFilesForGame(game.id)
                         lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
                     }.getOrElse { throw it }
+
+                if (systemCoreConfig.coreID == CoreID.CITRA && isEncrypted3dsRom(gameFiles)) {
+                    if (gameFiles is RomFiles.Virtual) {
+                        gameFiles.files.forEach { entry -> runCatching { entry.fd.close() } }
+                    }
+                    throw GameLoaderException(GameLoaderError.Encrypted3dsRom)
+                }
 
                 val saveRAM =
                     runCatching {
@@ -170,6 +182,76 @@ class GameLoader(
         return files
             .flatMap { it.walkBottomUp() }
             .firstOrNull { it.name == coreID.libretroFileName }
+    }
+
+    private fun isEncrypted3dsRom(romFiles: RomFiles): Boolean {
+        return runCatching {
+            when (romFiles) {
+                is RomFiles.Standard -> {
+                    val file = romFiles.files.firstOrNull() ?: return false
+                    RandomAccessFile(file, "r").channel.use { ch ->
+                        isEncrypted3dsChannel { offset, size -> readExact(ch, offset, size) }
+                    }
+                }
+                is RomFiles.Virtual -> {
+                    val entry = romFiles.files.firstOrNull() ?: return false
+                    ParcelFileDescriptor.dup(entry.fd.fileDescriptor).use { dup ->
+                        ParcelFileDescriptor.AutoCloseInputStream(dup).channel.use { ch ->
+                            isEncrypted3dsChannel { offset, size -> readExact(ch, offset, size) }
+                        }
+                    }
+                }
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun readExact(
+        channel: FileChannel,
+        offset: Long,
+        size: Int,
+    ): ByteArray? {
+        if (offset < 0 || size <= 0) return null
+        val fileSize = channel.size()
+        if (offset + size > fileSize) return null
+        val buf = ByteBuffer.allocate(size)
+        var pos = offset
+        while (buf.hasRemaining()) {
+            val read = channel.read(buf, pos)
+            if (read <= 0) return null
+            pos += read
+        }
+        return buf.array()
+    }
+
+    internal companion object {
+        private const val MAGIC_OFFSET = 0x100L
+        private const val NCSD_PART0_OFFSET = 0x20
+        private const val NCCH_FLAG7_REL_OFFSET = 0x8F
+        private const val NCCH_NO_CRYPTO_FLAG = 0x04
+        private const val MEDIA_UNIT_BYTES = 0x200L
+
+        internal fun isEncrypted3dsChannel(readAt: (offset: Long, size: Int) -> ByteArray?): Boolean {
+            val header = readAt(MAGIC_OFFSET, 0x90) ?: return false
+            val magic = String(header, 0, 4, Charsets.US_ASCII)
+            val ncchHeader =
+                when (magic) {
+                    "NCCH" -> header
+                    "NCSD" -> {
+                        val part0Units =
+                            ByteBuffer.wrap(header, NCSD_PART0_OFFSET, 4)
+                                .order(ByteOrder.LITTLE_ENDIAN)
+                                .int
+                                .toLong() and 0xFFFFFFFFL
+                        val ncchOffset = part0Units * MEDIA_UNIT_BYTES + MAGIC_OFFSET
+                        val partHeader = readAt(ncchOffset, 0x90) ?: return false
+                        if (String(partHeader, 0, 4, Charsets.US_ASCII) != "NCCH") return false
+                        partHeader
+                    }
+                    else -> return false
+                }
+            val flag7 = ncchHeader[NCCH_FLAG7_REL_OFFSET].toInt() and 0xFF
+            return (flag7 and NCCH_NO_CRYPTO_FLAG) == 0
+        }
     }
 
     @Suppress("ArrayInDataClass")

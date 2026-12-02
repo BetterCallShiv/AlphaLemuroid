@@ -13,6 +13,8 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import gg.padkit.ui.DefaultCrossForeground
 
@@ -26,16 +28,32 @@ fun LemuroidCrossForeground(
         directionState = directionState,
         allowDiagonals = allowDiagonals,
         leftDial = {
-            LemuroidCrossButton(it, Icons.Default.KeyboardArrowLeft)
+            LemuroidCrossButton(
+                pressedState = it,
+                imageVector = Icons.Default.KeyboardArrowLeft,
+                outlineIcon = R.drawable.direction_alt_foreground_left,
+            )
         },
         rightDial = {
-            LemuroidCrossButton(it, Icons.Default.KeyboardArrowRight)
+            LemuroidCrossButton(
+                pressedState = it,
+                imageVector = Icons.Default.KeyboardArrowRight,
+                outlineIcon = R.drawable.direction_alt_foreground_right,
+            )
         },
         topDial = {
-            LemuroidCrossButton(it, Icons.Default.KeyboardArrowUp)
+            LemuroidCrossButton(
+                pressedState = it,
+                imageVector = Icons.Default.KeyboardArrowUp,
+                outlineIcon = R.drawable.direction_alt_foreground_up,
+            )
         },
         bottomDial = {
-            LemuroidCrossButton(it, Icons.Default.KeyboardArrowDown)
+            LemuroidCrossButton(
+                pressedState = it,
+                imageVector = Icons.Default.KeyboardArrowDown,
+                outlineIcon = R.drawable.direction_alt_foreground_down,
+            )
         },
         foregroundComposite = {
             LemuroidCompositeForeground(it)
@@ -47,17 +65,28 @@ fun LemuroidCrossForeground(
 private fun LemuroidCrossButton(
     pressedState: State<Boolean>,
     imageVector: ImageVector,
+    outlineIcon: Int,
 ) {
+    val theme = LocalLemuroidPadTheme.current
     LemuroidButtonForeground(
         pressed = pressedState,
         label = { },
         icon = {
-            Icon(
-                modifier = Modifier.size(maxWidth * 0.5f, maxHeight * 0.5f),
-                imageVector = imageVector,
-                contentDescription = "",
-                tint = LocalLemuroidPadTheme.current.icons(pressedState.value),
-            )
+            if (theme.isOutlineOrGlass) {
+                Icon(
+                    modifier = Modifier.size(maxWidth * 0.5f, maxHeight * 0.5f),
+                    painter = painterResource(outlineIcon),
+                    contentDescription = "",
+                    tint = theme.icons(pressedState.value),
+                )
+            } else {
+                Icon(
+                    modifier = Modifier.size(maxWidth * 0.5f, maxHeight * 0.5f),
+                    imageVector = imageVector,
+                    contentDescription = "",
+                    tint = theme.icons(pressedState.value),
+                )
+            }
         },
     )
 }

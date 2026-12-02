@@ -15,5 +15,7 @@ sealed class GameLoaderError {
 
     object UnsupportedArchitecture : GameLoaderError()
 
+    object Encrypted3dsRom : GameLoaderError()
+
     data class MissingBiosFiles(val missingFiles: List<String>) : GameLoaderError()
 }

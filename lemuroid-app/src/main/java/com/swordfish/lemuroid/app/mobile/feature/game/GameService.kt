@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
+import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import dagger.android.DaggerService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.system.exitProcess
 
 class GameService : DaggerService() {
@@ -34,6 +37,7 @@ class GameService : DaggerService() {
             withContext(Dispatchers.Main) {
                 ServiceCompat.stopForeground(this@GameService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
+                GameProcessLock.release()
                 exitProcess(0)
             }
         }
@@ -90,6 +94,9 @@ class GameService : DaggerService() {
             val terminate: Boolean = false,
         )
 
+        private val sessionCounter = AtomicLong(0L)
+        private val activeSessions = Collections.synchronizedSet(mutableSetOf<Long>())
+
         private val tasks = Channel<GameProcessTask>(capacity = Channel.BUFFERED)
 
         @Volatile
@@ -97,6 +104,18 @@ class GameService : DaggerService() {
 
         @Volatile
         private var onTaskRemovedFlush: (suspend () -> Unit)? = null
+
+        fun registerSession(): Long {
+            return sessionCounter.incrementAndGet().also { id ->
+                activeSessions.add(id)
+                Timber.i("GameService.registerSession id=%d active=%d", id, activeSessions.size)
+            }
+        }
+
+        fun unregisterSession(sessionId: Long) {
+            activeSessions.remove(sessionId)
+            Timber.i("GameService.unregisterSession id=%d active=%d", sessionId, activeSessions.size)
+        }
 
         fun startService(
             context: Context,
@@ -118,7 +137,18 @@ class GameService : DaggerService() {
             Timber.i("GameService.schedule sent=%s", result.isSuccess)
         }
 
-        fun requestTermination() {
+        fun requestTermination(sessionId: Long? = null) {
+            if (sessionId != null) {
+                activeSessions.remove(sessionId)
+            }
+            if (activeSessions.isNotEmpty()) {
+                Timber.i(
+                    "GameService.requestTermination skipped for session=%s active=%d",
+                    sessionId,
+                    activeSessions.size,
+                )
+                return
+            }
             val result = tasks.trySend(GameProcessTask(terminate = true))
             Timber.i("GameService.requestTermination sent=%s", result.isSuccess)
         }
@@ -157,7 +187,7 @@ class GameService : DaggerService() {
                         .onFailure { Timber.e(it, "GameService task failed") }
                     task.barrier?.complete(Unit)
 
-                    if (task.terminate) {
+                    if (task.terminate && activeSessions.isEmpty()) {
                         return
                     }
                 }

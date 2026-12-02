@@ -84,7 +84,7 @@ private fun DeviceShortcutBinding(
 ) {
     LemuroidSettingsMenuLink(
         title = { Text(text = shortcut.type.displayName()) },
-        subtitle = { Text(text = shortcut.name) },
+        subtitle = { Text(text = shortcut.name.ifBlank { " - " }) },
         onClick = {
             val intent =
                 Intent(context, GamePadShortcutBindingActivity::class.java).apply {

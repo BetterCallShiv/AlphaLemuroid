@@ -57,7 +57,6 @@ fun PadKitScope.Genesis6Right(
                 primaryAnchors = centralAnchors,
                 background = { },
                 applyPadding = false,
-                trackPointers = false,
                 idsForegrounds =
                     persistentMapOf<Id.Key, @Composable (State<Boolean>) -> Unit>(
                         Id.Key(KeyEvent.KEYCODE_BUTTON_X) to { LemuroidCentralButton(pressedState = it, label = "Y") },

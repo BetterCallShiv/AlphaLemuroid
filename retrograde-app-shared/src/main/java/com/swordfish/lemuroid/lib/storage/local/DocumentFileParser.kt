@@ -19,26 +19,75 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 object DocumentFileParser {
-    private const val MAX_CHECKED_ENTRIES = 5
+    private const val MAX_CHECKED_ENTRIES = 32
     private const val MAX_DISC_CHECKED_ENTRIES = 128
     private const val MAX_SIZE_CRC32 = 1_000_000_000
     private const val SINGLE_ROM_SIZE_RATIO = 0.9f
     private const val SERIAL_SCAN_MAX_BYTES_ISO = 64 * 1024
+    private const val SERIAL_SCAN_MAX_BYTES_CSO = 256 * 1024
     private const val SERIAL_SCAN_MAX_BYTES_PBP = 2 * 1024 * 1024
 
     init {
         LibretroDroidSevenZipBackend.ensureRegistered()
     }
 
+    private val ARCADE_FOLDER_NORMALIZE_REGEX = Regex("[\\-_]+|\\s+")
+
     private val ARCADE_SYSTEM_FOLDERS = setOf(
         SystemID.FBNEO.dbname.lowercase(),
+        "fba",
+        "finalburn neo",
+        "final burn neo",
         SystemID.MAME2003PLUS.dbname.lowercase(),
+        "mame2003 plus",
+        "mame 2003 plus",
+        "mame2003",
+        "mame",
+        "arcade",
+        "neogeo",
+        "neo geo",
+        "cps1",
+        "cps2",
+        "cps3",
+    )
+
+    private val ARCADE_BIOS_STEMS = setOf(
+        "neogeo",
+        "neocdz",
+        "pgm",
+        "skns",
+        "decocass",
+        "isgsm",
+        "playch10",
+        "nss",
+        "stvbios",
+        "awbios",
+        "naomi",
+        "hng64",
+        "qsound",
+        "qsound_hle",
+        "ym2608",
+        "megatech",
+        "aleck64",
+        "konamigv",
+        "konamigx",
+        "taitogn",
+    )
+
+    private val GLOBAL_ARCADE_BIOS_STEMS = setOf(
+        "neogeo",
+        "neocdz",
     )
 
     private val NON_ROM_EXTENSIONS = setOf(
         "ips", "ups", "bps", "xdelta", "cht", "txt", "nfo", "diz",
         "xml", "htm", "html", "png", "jpg", "jpeg", "bmp", "gif",
-        "pdf", "sav", "srm", "state", "url", "zip", "rar", "7z", "tar", "gz"
+        "pdf", "sav", "srm", "state", "url", "zip", "rar", "7z", "tar", "gz",
+        "rtf", "doc", "docx", "sfv", "md5", "sha1", "log"
+    )
+
+    private val NON_ROM_DOC_FILENAMES = setOf(
+        "readme.md", "changelog.md", "license.md", "credits.md", "notes.md"
     )
 
     private val DISC_DESCRIPTOR_EXTENSIONS = setOf("cue", "gdi")
@@ -47,21 +96,25 @@ object DocumentFileParser {
         "bin", "raw", "iso", "img", "wav", "sub", "ccd", "cue", "gdi", "chd", "cdi"
     )
 
-    private val SERIAL_SCAN_EXTENSIONS = setOf("pbp", "iso", "bin", "3ds")
+    private val SERIAL_SCAN_EXTENSIONS = setOf("pbp", "iso", "bin", "cso", "3ds", "cci", "cxi")
 
     private val KNOWN_ROM_EXTENSIONS = setOf(
-        "gb", "gbc", "gba", "nes", "sfc", "smc", "gen", "smd", "md",
+        "gb", "gbc", "gba", "nes", "sfc", "smc", "fig", "bs", "gen", "smd", "md",
         "sms", "gg", "n64", "z64", "v64", "nds", "a26", "a78", "lnx",
-        "pce", "ngp", "ngc", "ws", "wsc", "dosz", "3ds", "iso", "cso",
+        "pce", "ngp", "ngc", "npc", "ws", "wsc", "dosz", "3ds", "cci", "cxi", "iso", "cso",
         "chd", "pbp", "32x", "sg", "sgx", "vb", "vboy", "min", "vec", "cdi", "gdi", "cue"
     )
 
     fun parseDocumentFile(
         context: Context,
         baseStorageFile: BaseStorageFile,
-    ): StorageFile {
+    ): StorageFile? {
         val isZip = baseStorageFile.extension.equals("zip", ignoreCase = true)
         val isSevenZip = baseStorageFile.extension.equals("7z", ignoreCase = true)
+        if ((isZip || isSevenZip) && isArcadeBiosArchive(baseStorageFile)) {
+            Timber.d("Skipping arcade BIOS archive from game indexing: ${baseStorageFile.name}")
+            return null
+        }
         return when {
             isZip && isArcadeArchive(baseStorageFile) -> parseArcadeFile(baseStorageFile)
             isSevenZip && isArcadeArchive(baseStorageFile) -> {
@@ -96,6 +149,14 @@ object DocumentFileParser {
         )
     }
 
+    internal fun isArcadeBiosArchive(baseStorageFile: BaseStorageFile): Boolean {
+        val ext = baseStorageFile.extension.lowercase()
+        if (ext != "zip" && ext != "7z") return false
+        val stem = baseStorageFile.extensionlessName.lowercase()
+        return stem in GLOBAL_ARCADE_BIOS_STEMS ||
+            (isArcadeArchive(baseStorageFile) && stem in ARCADE_BIOS_STEMS)
+    }
+
     internal fun isArcadeArchive(baseStorageFile: BaseStorageFile): Boolean {
         return isArcadePath(baseStorageFile.path) || isArcadePath(baseStorageFile.uri.path)
     }
@@ -106,7 +167,10 @@ object DocumentFileParser {
             .split('/', '\\', ':')
             .filter { it.isNotBlank() }
         if (segments.size <= 1) return false
-        return segments.dropLast(1).any { it in ARCADE_SYSTEM_FOLDERS }
+        return segments.dropLast(1).any { raw ->
+            val normalized = raw.replace(ARCADE_FOLDER_NORMALIZE_REGEX, " ").trim()
+            normalized in ARCADE_SYSTEM_FOLDERS
+        }
     }
 
     private fun parseSevenZipFile(
@@ -129,7 +193,11 @@ object DocumentFileParser {
             val diskInfo =
                 if (ext in SERIAL_SCAN_EXTENSIONS) {
                     val maxBytes =
-                        if (ext == "pbp") SERIAL_SCAN_MAX_BYTES_PBP else SERIAL_SCAN_MAX_BYTES_ISO
+                        when (ext) {
+                            "pbp" -> SERIAL_SCAN_MAX_BYTES_PBP
+                            "cso" -> SERIAL_SCAN_MAX_BYTES_CSO
+                            else -> SERIAL_SCAN_MAX_BYTES_ISO
+                        }
                     runCatching {
                         LibretroDroidSevenZipBackend.readEntryHeadForUri(
                             context = context,
@@ -183,7 +251,7 @@ object DocumentFileParser {
                             size = it.size,
                             compressedSize = it.compressedSize,
                             crc = it.crc,
-                            isDirectory = it.name.endsWith("/"),
+                            isDirectory = it.name.endsWith("/") || it.name.endsWith("\\"),
                         )
                     }
             }.getOrNull()
@@ -269,19 +337,20 @@ object DocumentFileParser {
     ): ArchiveDirectoryEntry? {
         val valid =
             entries.filterNot { entry ->
-                entry.isDirectory || entry.name.endsWith("/") || isIgnoredEntryName(entry.name)
+                entry.isDirectory ||
+                    entry.name.endsWith("/") ||
+                    entry.name.endsWith("\\") ||
+                    isIgnoredEntryName(entry.name)
             }
-        val totalUncompressedSize = valid.sumOf { maxOf(it.size, 0L) }
+        val candidates = valid.filterNot { isNonRomEntryName(it.name) }
+        val totalUncompressedSize = candidates.sumOf { maxOf(it.size, 0L) }
         return valid.firstOrNull { entryExt(it.name) in DISC_DESCRIPTOR_EXTENSIONS }
-            ?: valid.firstOrNull { entryExt(it.name) !in NON_ROM_EXTENSIONS && entryExt(it.name) in KNOWN_ROM_EXTENSIONS }
-            ?: valid.firstOrNull { entry ->
-                val ext = entryExt(entry.name)
-                if (ext in NON_ROM_EXTENSIONS) {
-                    false
-                } else if (useCompressedSizeRatio && fileSize > 0 && (entry.compressedSize ?: 0L) > 0L) {
-                    ((entry.compressedSize ?: 0L).toFloat() / fileSize.toFloat()) > SINGLE_ROM_SIZE_RATIO
-                } else if (totalUncompressedSize > 0L && entry.size > 0L) {
+            ?: candidates.firstOrNull { entryExt(it.name) in KNOWN_ROM_EXTENSIONS }
+            ?: candidates.firstOrNull { entry ->
+                if (totalUncompressedSize > 0L && entry.size > 0L) {
                     (entry.size.toFloat() / totalUncompressedSize.toFloat()) > SINGLE_ROM_SIZE_RATIO
+                } else if (useCompressedSizeRatio && fileSize > 0L && (entry.compressedSize ?: 0L) > 0L) {
+                    ((entry.compressedSize ?: 0L).toFloat() / fileSize.toFloat()) > SINGLE_ROM_SIZE_RATIO
                 } else {
                     false
                 }
@@ -297,10 +366,15 @@ object DocumentFileParser {
 
         val diskInfo = SerialScanner.extractInfo(entry.name, zipInputStream)
 
+        // Streaming/data-descriptor ZIPs report size = -1 and crc = -1 until the entry is closed.
+        if (entry.size < 0L || entry.crc < 0L) {
+            runCatching { zipInputStream.closeEntry() }
+        }
+
         return StorageFile(
             entry.name,
-            entry.size,
-            entry.crc.toStringCRC32(),
+            maxOf(entry.size, 0L),
+            entry.crc.takeIf { it >= 0L }?.toStringCRC32(),
             diskInfo.serial,
             baseStorageFile.uri,
             baseStorageFile.uri.path,
@@ -348,7 +422,7 @@ object DocumentFileParser {
             if (isIgnoredEntry(entry)) continue
             checkedEntries++
             val ext = entryExt(entry.name)
-            if (ext !in DISC_TRACK_EXTENSIONS && ext !in NON_ROM_EXTENSIONS) {
+            if (ext !in DISC_TRACK_EXTENSIONS && !isNonRomEntryName(entry.name)) {
                 allDiscCandidates = false
             }
             if (ext in DISC_DESCRIPTOR_EXTENSIONS) {
@@ -365,12 +439,19 @@ object DocumentFileParser {
     }
 
     internal fun isIgnoredEntryName(name: String): Boolean {
-        return name.startsWith("__MACOSX/", ignoreCase = true) ||
-            name.contains("/__MACOSX/", ignoreCase = true) ||
-            name.substringAfterLast('/').startsWith("._")
+        val normalized = name.replace('\\', '/')
+        return normalized.startsWith("__MACOSX/", ignoreCase = true) ||
+            normalized.contains("/__MACOSX/", ignoreCase = true) ||
+            normalized.substringAfterLast('/').startsWith("._")
     }
 
     private fun entryExt(name: String): String = name.substringAfterLast('.', "").lowercase()
+
+    private fun isNonRomEntryName(name: String): Boolean {
+        val fileName = name.replace('\\', '/').substringAfterLast('/').lowercase()
+        val ext = fileName.substringAfterLast('.', "")
+        return ext in NON_ROM_EXTENSIONS || fileName in NON_ROM_DOC_FILENAMES
+    }
 
     private fun isIgnoredEntry(entry: ZipEntry): Boolean {
         if (entry.isDirectory) return true
@@ -382,8 +463,8 @@ object DocumentFileParser {
         fileSize: Long,
     ): Boolean {
         if (isIgnoredEntry(entry)) return false
-        val ext = entry.name.substringAfterLast('.', "").lowercase()
-        if (ext in NON_ROM_EXTENSIONS) {
+        val ext = entryExt(entry.name)
+        if (isNonRomEntryName(entry.name)) {
             return false
         }
         if (ext in KNOWN_ROM_EXTENSIONS) {
@@ -392,6 +473,6 @@ object DocumentFileParser {
         if (fileSize > 0 && entry.compressedSize > 0) {
             return (entry.compressedSize.toFloat() / fileSize.toFloat()) > SINGLE_ROM_SIZE_RATIO
         }
-        return false
+        return entry.compressedSize < 0 && entry.size < 0 && ext !in DISC_TRACK_EXTENSIONS
     }
 }

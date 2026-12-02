@@ -7,21 +7,28 @@ import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.RetroKey
 import com.swordfish.lemuroid.app.shared.input.bindingsOf
+import com.swordfish.lemuroid.app.shared.input.countSupportedKeys
 import com.swordfish.lemuroid.app.shared.input.hasAnyGamepadKeys
 import com.swordfish.lemuroid.app.shared.input.hasGamePadSignal
 import com.swordfish.lemuroid.app.shared.input.hasJoystickAxes
 import com.swordfish.lemuroid.app.shared.input.inputKeysOf
 import com.swordfish.lemuroid.app.shared.input.inputclass.getInputClass
 import com.swordfish.lemuroid.app.shared.input.retroKeysOf
-import com.swordfish.lemuroid.app.shared.input.supportsAllKeys
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 
 class LemuroidInputDeviceGamePad(private val device: InputDevice) : LemuroidInputDevice {
     override fun getDefaultBindings(): Map<InputKey, RetroKey> {
+        val deviceAxes = device.motionRanges.map { it.axis }.toSet()
+        val axisMappedKeys =
+            device.getInputClass().getAxesMap()
+                .filterKeys { it in deviceAxes }
+                .values
+                .toSet()
+
         val allAvailableInputs =
             InputDeviceManager.OUTPUT_KEYS
                 .associate {
-                    InputKey(it.keyCode) to getDefaultBindingForKey(device, it)
+                    InputKey(it.keyCode) to getDefaultBindingForKey(device, it, axisMappedKeys)
                 }
 
         val defaultOverride =
@@ -42,9 +49,10 @@ class LemuroidInputDeviceGamePad(private val device: InputDevice) : LemuroidInpu
     private fun getDefaultBindingForKey(
         device: InputDevice,
         it: RetroKey,
+        axisMappedKeys: Set<Int>,
     ): RetroKey {
         val defaultBinding =
-            if (device.hasKeys(it.keyCode).first()) {
+            if (device.hasKeys(it.keyCode).first() || it.keyCode in axisMappedKeys) {
                 RetroKey(it.keyCode)
             } else {
                 RetroKey(KeyEvent.KEYCODE_UNKNOWN)
@@ -53,53 +61,36 @@ class LemuroidInputDeviceGamePad(private val device: InputDevice) : LemuroidInpu
     }
 
     override fun isEnabledByDefault(appContext: Context): Boolean {
-        return device.supportsAllKeys(MINIMAL_KEYS_DEFAULT_ENABLED)
+        if (!device.hasGamePadSignal()) return false
+        return device.countSupportedKeys(DEFAULT_ENABLED_ACTION_KEYS) >= 2 ||
+            (device.controllerNumber > 0 && device.hasJoystickAxes())
     }
 
     override fun getSupportedShortcuts(): List<GameShortcutType> = GameShortcutType.values().toList()
 
     override fun isSupported(): Boolean {
         if (!device.hasGamePadSignal()) return false
-        val hasControllerIdentity =
-            device.controllerNumber > 0 ||
-                device.hasAnyGamepadKeys()
-        val hasGamePadControls =
-            device.hasAnyGamepadKeys() ||
-                device.hasJoystickAxes()
-        return hasControllerIdentity && hasGamePadControls
+        return device.hasAnyGamepadKeys() ||
+            device.hasJoystickAxes() ||
+            device.controllerNumber > 0
     }
 
-    override fun getCustomizableKeys(): List<RetroKey> {
-        val deviceAxis =
-            device.motionRanges
-                .map { it.axis }
-                .toSet()
-
-        val keysMappedToAxis =
-            device.getInputClass().getAxesMap()
-                .filter { it.key in deviceAxis }
-                .map { it.value }
-                .toSet()
-
-        return CUSTOMIZABLE_KEYS
-            .filter { it.keyCode !in keysMappedToAxis }
-    }
+    override fun getCustomizableKeys(): List<RetroKey> = CUSTOMIZABLE_KEYS
 
     companion object {
-        private val MINIMAL_SUPPORTED_KEYS =
+        private val DEFAULT_ENABLED_ACTION_KEYS =
             inputKeysOf(
                 KeyEvent.KEYCODE_BUTTON_A,
                 KeyEvent.KEYCODE_BUTTON_B,
                 KeyEvent.KEYCODE_BUTTON_X,
                 KeyEvent.KEYCODE_BUTTON_Y,
+                KeyEvent.KEYCODE_BUTTON_C,
+                KeyEvent.KEYCODE_BUTTON_Z,
+                KeyEvent.KEYCODE_BUTTON_1,
+                KeyEvent.KEYCODE_BUTTON_2,
+                KeyEvent.KEYCODE_BUTTON_3,
+                KeyEvent.KEYCODE_BUTTON_4,
             )
-
-        private val MINIMAL_KEYS_DEFAULT_ENABLED =
-            MINIMAL_SUPPORTED_KEYS +
-                inputKeysOf(
-                    KeyEvent.KEYCODE_BUTTON_START,
-                    KeyEvent.KEYCODE_BUTTON_SELECT,
-                )
 
         private val CUSTOMIZABLE_KEYS: List<RetroKey> =
             retroKeysOf(

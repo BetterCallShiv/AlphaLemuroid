@@ -28,7 +28,7 @@ class RumbleManager(
     private val settingsManager: SettingsManager,
     private val inputDeviceManager: InputDeviceManager,
 ) {
-    private val deviceVibrator = applicationContext.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+    private val deviceVibrator = applicationContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     private val rumbleContext = newSingleThreadContext("Rumble")
 
     suspend fun collectAndProcessRumbleEvents(
@@ -38,7 +38,7 @@ class RumbleManager(
         val enableRumble = settingsManager.enableRumble()
         val rumbleSupported = systemCoreConfig.rumbleSupported
 
-        if (!enableRumble && rumbleSupported) {
+        if (!enableRumble || !rumbleSupported) {
             return
         }
 
@@ -46,7 +46,7 @@ class RumbleManager(
             .map { getVibrators(it) }
             .flatMapLatest { vibrators ->
                 rumbleEventsObservable
-                    .onEach { kotlin.runCatching { vibrate(vibrators[it.port], it) } }
+                    .onEach { kotlin.runCatching { vibrate(vibrators.getOrNull(it.port), it) } }
                     .onStart { stopAllVibrators(vibrators) }
                     .onCompletion { stopAllVibrators(vibrators) }
                     .flowOn(rumbleContext)
@@ -54,27 +54,41 @@ class RumbleManager(
             .safeCollect { }
     }
 
-    private fun stopAllVibrators(vibrators: List<Vibrator>) {
+    private fun stopAllVibrators(vibrators: List<Vibrator?>) {
         vibrators.forEach {
-            kotlin.runCatching { it.cancel() }
+            kotlin.runCatching { it?.cancel() }
         }
     }
 
-    private suspend fun getVibrators(gamePads: List<InputDevice>): List<Vibrator> {
+    private suspend fun getVibrators(gamePads: List<InputDevice>): List<Vibrator?> {
         val enableDeviceRumble = settingsManager.enableDeviceRumble()
 
         return if (gamePads.isEmpty() && enableDeviceRumble) {
-            listOf(deviceVibrator)
+            listOfNotNull(deviceVibrator?.takeIf { it.hasVibrator() })
         } else {
-            gamePads.map { it.vibrator }
+            gamePads.map { resolveDeviceVibrator(it) }
         }
+    }
+
+    private fun resolveDeviceVibrator(device: InputDevice): Vibrator? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val manager = device.vibratorManager
+            if (manager.vibratorIds.isNotEmpty()) {
+                val defaultVibrator = manager.defaultVibrator
+                if (defaultVibrator.hasVibrator()) return defaultVibrator
+                val firstVibrator = manager.getVibrator(manager.vibratorIds.first())
+                if (firstVibrator.hasVibrator()) return firstVibrator
+            }
+        }
+        @Suppress("DEPRECATION")
+        return device.vibrator.takeIf { it.hasVibrator() }
     }
 
     private fun vibrate(
         vibrator: Vibrator?,
         rumbleEvent: RumbleEvent,
     ) {
-        if (vibrator == null) return
+        if (vibrator == null || !vibrator.hasVibrator()) return
 
         vibrator.cancel()
 

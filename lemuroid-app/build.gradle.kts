@@ -92,6 +92,13 @@ android {
         jniLibs {
             // Stripping created some issues with some libretro cores such as ppsspp
             keepDebugSymbols += setOf("*/*/*_libretro_android.so")
+            excludes +=
+                setOf(
+                    "**/armeabi-v7a/libcitra_libretro_android.so",
+                    "**/x86/libcitra_libretro_android.so",
+                    "**/x86_64/libcitra_libretro_android.so",
+                    "**/x86_64/libppsspp_libretro_android.so",
+                )
             useLegacyPackaging = true
         }
         resources {

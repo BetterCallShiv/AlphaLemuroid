@@ -30,6 +30,10 @@ data class HudControlPixelBounds(
     val topPx: Float,
     val sizePx: Float,
     val sizeDp: Dp,
+    val widthPx: Float = sizePx,
+    val heightPx: Float = sizePx,
+    val widthDp: Dp = sizeDp,
+    val heightDp: Dp = sizeDp,
     val centerXFraction: Float,
     val centerYFraction: Float,
     val scale: Float,
@@ -52,9 +56,13 @@ fun resolveHudControlBounds(
             TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
         )
     val sizeDpVal = spec.baseSizeDp * scale
+    val widthDpVal = sizeDpVal * spec.widthAspect
+    val heightDpVal = sizeDpVal * spec.heightAspect
     val sizePx = sizeDpVal * densityScale
-    val halfW = (sizePx / 2f).coerceAtMost(safeW / 2f)
-    val halfH = (sizePx / 2f).coerceAtMost(safeH / 2f)
+    val widthPx = widthDpVal * densityScale
+    val heightPx = heightDpVal * densityScale
+    val halfW = (widthPx / 2f).coerceAtMost(safeW / 2f)
+    val halfH = (heightPx / 2f).coerceAtMost(safeH / 2f)
 
     val rawCenterX = (override?.xFraction ?: spec.defaultXFraction) * safeW
     val rawCenterY = (override?.yFraction ?: spec.defaultYFraction) * safeH
@@ -66,10 +74,14 @@ fun resolveHudControlBounds(
             ?.let(TouchControllerSettingsManager::quantizeOpacity)
 
     return HudControlPixelBounds(
-        leftPx = centerX - sizePx / 2f,
-        topPx = centerY - sizePx / 2f,
-        sizePx = sizePx,
-        sizeDp = sizeDpVal.dp,
+        leftPx = centerX - widthPx / 2f,
+        topPx = centerY - heightPx / 2f,
+        sizePx = maxOf(widthPx, heightPx),
+        sizeDp = maxOf(widthDpVal, heightDpVal).dp,
+        widthPx = widthPx,
+        heightPx = heightPx,
+        widthDp = widthDpVal.dp,
+        heightDp = heightDpVal.dp,
         centerXFraction = centerX / safeW,
         centerYFraction = centerY / safeH,
         scale = scale,
@@ -86,6 +98,7 @@ fun PadKitScope.CustomHudOverlay(
     isEditorMode: Boolean = false,
     showHiddenInEditor: Boolean = true,
 ) {
+    val baseTheme = LocalLemuroidPadTheme.current
     val specs =
         remember(
             controllerId,
@@ -97,7 +110,6 @@ fun PadKitScope.CustomHudOverlay(
             getHudControlSpecs(controllerId, settings)
         }
     val density = LocalDensity.current
-    val baseTheme = LocalLemuroidPadTheme.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -120,7 +132,10 @@ fun PadKitScope.CustomHudOverlay(
                             TouchControllerSettingsManager.MIN_OPACITY,
                             TouchControllerSettingsManager.MAX_OPACITY,
                         )
-                    val controlTheme = remember(effectiveControlOpacity) { LemuroidPadTheme(effectiveControlOpacity) }
+                    val controlTheme =
+                        remember(effectiveControlOpacity, baseTheme.style) {
+                            LemuroidPadTheme(effectiveControlOpacity, baseTheme.style)
+                        }
                     CompositionLocalProvider(LocalLemuroidPadTheme provides controlTheme) {
                         Box(
                             modifier =
@@ -131,7 +146,7 @@ fun PadKitScope.CustomHudOverlay(
                                             resolved.topPx.roundToInt(),
                                         )
                                     }
-                                    .size(resolved.sizeDp)
+                                    .size(resolved.widthDp, resolved.heightDp)
                                     .alpha(if (resolved.visible) 1f else 0.28f),
                             contentAlignment = Alignment.Center,
                         ) {

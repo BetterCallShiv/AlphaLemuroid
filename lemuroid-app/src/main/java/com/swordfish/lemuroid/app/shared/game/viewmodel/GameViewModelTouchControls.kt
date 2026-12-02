@@ -15,6 +15,7 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LEFT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RIGHT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
+import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.VirtualDirectionPadTracker
 import com.swordfish.touchinput.radial.settings.TouchControllerID
@@ -83,6 +84,14 @@ class GameViewModelTouchControls(
 
     fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> {
         return hapticFeedbackMode
+    }
+
+    fun getGlobalTouchHudStyleFlow(): Flow<HudVisualStyle> {
+        return settingsManager.touchHudStyleFlow()
+    }
+
+    fun updateGlobalTouchHudStyle(style: HudVisualStyle) {
+        settingsManager.setTouchHudStyle(style)
     }
 
     fun updateTouchControllerSettings(touchControllerSettings: TouchControllerSettingsManager.Settings) {

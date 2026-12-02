@@ -18,6 +18,7 @@ object ControllerConfigs {
             "default",
             R.string.controller_default,
             TouchControllerID.ATARI2600,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
                 listOf(
@@ -71,6 +72,7 @@ object ControllerConfigs {
             "default_6",
             R.string.controller_genesis_6,
             TouchControllerID.GENESIS_6,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             libretroDescriptor = "MD Joypad 6 Button",
             tiltConfigurations =
@@ -85,6 +87,7 @@ object ControllerConfigs {
             "default_3",
             R.string.controller_genesis_3,
             TouchControllerID.GENESIS_3,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             libretroDescriptor = "MD Joypad 3 Button",
             tiltConfigurations =
@@ -154,6 +157,7 @@ object ControllerConfigs {
             "standard",
             R.string.controller_standard,
             TouchControllerID.PSX,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             libretroDescriptor = "standard",
             tiltConfigurations =
@@ -203,6 +207,7 @@ object ControllerConfigs {
             "default_4",
             R.string.controller_arcade_4,
             TouchControllerID.ARCADE_4,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
                 listOf(
@@ -216,6 +221,7 @@ object ControllerConfigs {
             "default_6",
             R.string.controller_arcade_6,
             TouchControllerID.ARCADE_6,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
                 listOf(
@@ -229,6 +235,7 @@ object ControllerConfigs {
             "default_4",
             R.string.controller_arcade_4,
             TouchControllerID.ARCADE_4,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
                 listOf(
@@ -242,6 +249,7 @@ object ControllerConfigs {
             "default_6",
             R.string.controller_arcade_6,
             TouchControllerID.ARCADE_6,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
                 listOf(
@@ -255,6 +263,7 @@ object ControllerConfigs {
             "default",
             R.string.controller_default,
             TouchControllerID.DESMUME,
+            allowTouchRotation = true,
             allowTouchOverlay = false,
             tiltConfigurations =
                 listOf(
@@ -269,6 +278,7 @@ object ControllerConfigs {
             "default",
             R.string.controller_default,
             TouchControllerID.MELONDS,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             allowTouchOverlay = false,
             tiltConfigurations =
@@ -284,6 +294,7 @@ object ControllerConfigs {
             "default",
             R.string.controller_default,
             TouchControllerID.LYNX,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
                 listOf(
@@ -354,6 +365,7 @@ object ControllerConfigs {
             "landscape",
             R.string.controller_landscape,
             TouchControllerID.WS_LANDSCAPE,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
                 listOf(
@@ -367,6 +379,7 @@ object ControllerConfigs {
             "portrait",
             R.string.controller_portrait,
             TouchControllerID.WS_PORTRAIT,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
                 listOf(
@@ -380,6 +393,7 @@ object ControllerConfigs {
             "default",
             R.string.controller_default,
             TouchControllerID.NINTENDO_3DS,
+            allowTouchRotation = true,
             allowTouchOverlay = false,
             tiltConfigurations =
                 listOf(
@@ -422,6 +436,7 @@ object ControllerConfigs {
             "default",
             R.string.controller_default,
             TouchControllerID.VECTREX,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
                 listOf(
@@ -453,6 +468,7 @@ object ControllerConfigs {
             "standard",
             R.string.controller_standard,
             TouchControllerID.SATURN,
+            allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
             libretroDescriptor = "Saturn Pad",
             tiltConfigurations =

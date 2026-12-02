@@ -2,16 +2,19 @@ package com.swordfish.lemuroid.app.mobile.feature.input
 
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.focusable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.shared.input.InputBindingUpdater
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
@@ -42,12 +45,38 @@ class GamePadBindingActivity : RetrogradeActivity() {
                             .onKeyEvent { handleKeyEvent(it.nativeKeyEvent) }
                             .onGloballyPositioned { focusRequester.requestFocus() },
                     title = { Text(text = inputBindingUpdater.getTitle(applicationContext)) },
-                    text = { Text(text = inputBindingUpdater.getMessage(applicationContext)) },
+                    text = {
+                        val rootView = LocalView.current.rootView
+                        DisposableEffect(rootView) {
+                            rootView.setOnGenericMotionListener { _, event ->
+                                handleMotionEvent(event)
+                            }
+                            onDispose {
+                                rootView.setOnGenericMotionListener(null)
+                            }
+                        }
+                        Text(text = inputBindingUpdater.getMessage(applicationContext))
+                    },
                     onDismissRequest = { finish() },
                     confirmButton = {},
                 )
             }
         }
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (handleMotionEvent(event)) {
+            return true
+        }
+        return super.onGenericMotionEvent(event)
+    }
+
+    private fun handleMotionEvent(event: MotionEvent): Boolean {
+        val result = inputBindingUpdater.handleMotionEvent(event)
+        if (inputBindingUpdater.isCompleted) {
+            finish()
+        }
+        return result
     }
 
     private fun handleKeyEvent(event: KeyEvent): Boolean {

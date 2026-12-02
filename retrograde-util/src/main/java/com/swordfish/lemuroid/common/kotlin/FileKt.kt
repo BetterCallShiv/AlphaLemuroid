@@ -62,7 +62,8 @@ fun InputStream.calculateCrc32(): String =
 private val NON_ROM_ZIP_EXTENSIONS =
     setOf(
         "txt", "nfo", "diz", "jpg", "jpeg", "png", "bmp", "gif", "xml", "pdf", "html", "htm",
-        "ips", "ups", "bps", "xdelta", "cht", "sav", "srm", "state", "url", "cue"
+        "ips", "ups", "bps", "xdelta", "cht", "sav", "srm", "state", "url", "cue",
+        "rtf", "doc", "docx", "sfv", "md5", "sha1", "log"
     )
 
 private val NON_ROM_DOC_FILENAMES =
@@ -99,10 +100,13 @@ fun InputStream.calculateRomCrc32(
     targetEntryName = targetEntryName,
 ).crc32
 
+private fun normalizeZipEntryPath(name: String): String = name.replace('\\', '/')
+
 private fun isIgnoredZipEntryName(name: String): Boolean {
-    val fileName = name.substringAfterLast('/')
-    return name.startsWith("__MACOSX/", ignoreCase = true) ||
-        name.contains("/__MACOSX/", ignoreCase = true) ||
+    val normalized = normalizeZipEntryPath(name)
+    val fileName = normalized.substringAfterLast('/')
+    return normalized.startsWith("__MACOSX/", ignoreCase = true) ||
+        normalized.contains("/__MACOSX/", ignoreCase = true) ||
         fileName.startsWith("._")
 }
 
@@ -111,12 +115,14 @@ private fun isMatchingTargetZipEntry(
     targetEntryName: String?,
 ): Boolean {
     if (targetEntryName == null) return false
-    val entryFileName = entryName.substringAfterLast('/')
-    return entryName == targetEntryName || entryFileName == targetEntryName
+    val normalizedEntry = normalizeZipEntryPath(entryName)
+    val normalizedTarget = normalizeZipEntryPath(targetEntryName)
+    if (normalizedEntry == normalizedTarget) return true
+    return !normalizedTarget.contains('/') && normalizedEntry.substringAfterLast('/') == normalizedTarget
 }
 
 private fun isNonRomZipEntry(entryName: String): Boolean {
-    val entryFileName = entryName.substringAfterLast('/')
+    val entryFileName = normalizeZipEntryPath(entryName).substringAfterLast('/')
     val ext = entryFileName.substringAfterLast('.', "").lowercase()
     return ext in NON_ROM_ZIP_EXTENSIONS || entryFileName.lowercase() in NON_ROM_DOC_FILENAMES
 }
@@ -386,15 +392,21 @@ private val ZIP_MIME_TYPES =
         "application/x-zip",
     )
 
+private fun ZipEntry.isTargetGameEntry(targetEntryName: String): Boolean =
+    !isDirectory && !isIgnoredZipEntryName(name) && isMatchingTargetZipEntry(name, targetEntryName)
+
 fun ZipInputStream.extractEntryToFile(
     entryName: String,
     gameFile: File,
 ) {
     this.use { inputStream ->
         while (true) {
-            val entry = inputStream.nextEntry
-                ?: throw FileNotFoundException("Entry '$entryName' not found in zip archive")
-            if (entry.name == entryName) break
+            val entry =
+                inputStream.nextEntry
+                    ?: throw FileNotFoundException("Entry '$entryName' not found in zip archive")
+            if (entry.isTargetGameEntry(entryName)) {
+                break
+            }
         }
         gameFile.parentFile?.mkdirs()
         try {
@@ -416,7 +428,7 @@ fun ZipFile.extractEntryToFile(
             var match: ZipEntry? = null
             while (all.hasMoreElements()) {
                 val candidate = all.nextElement()
-                if (!candidate.isDirectory && candidate.name.substringAfterLast('/') == entryName) {
+                if (candidate.isTargetGameEntry(entryName)) {
                     match = candidate
                     break
                 }
@@ -482,57 +494,186 @@ fun readZipDirectory(pfd: ParcelFileDescriptor): List<ZipDirectoryEntry>? {
     }.getOrNull()
 }
 
+private fun readFullyAt(
+    channel: FileChannel,
+    offset: Long,
+    size: Int,
+): ByteBuffer? {
+    if (offset < 0L || size <= 0) return null
+    val buffer = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
+    var pos = offset
+    while (buffer.hasRemaining()) {
+        val read = channel.read(buffer, pos)
+        if (read <= 0) return null
+        pos += read
+    }
+    buffer.flip()
+    return buffer
+}
+
+private fun findEocdIndex(
+    tail: ByteBuffer,
+    tailSize: Int,
+): Int {
+    var fallback = -1
+    var index = tailSize - 22
+    while (index >= 0) {
+        if (tail.getInt(index) == 0x06054b50) {
+            val diskNum = tail.getShort(index + 4).toInt() and 0xFFFF
+            val cdStartDisk = tail.getShort(index + 6).toInt() and 0xFFFF
+            val commentLen = tail.getShort(index + 20).toInt() and 0xFFFF
+            val isSingleDiskOrZip64 =
+                (diskNum == 0 || diskNum == 0xFFFF) &&
+                    (cdStartDisk == 0 || cdStartDisk == 0xFFFF)
+            if (isSingleDiskOrZip64 && index + 22 + commentLen == tailSize) {
+                return index
+            }
+            if (isSingleDiskOrZip64 && fallback < 0 && index + 22 + commentLen <= tailSize) {
+                fallback = index
+            }
+        }
+        index--
+    }
+    return fallback
+}
+
+private fun readZip64DirectoryBounds(
+    channel: FileChannel,
+    eocdFilePos: Long,
+    classicTotalEntries: Long,
+    classicCdSize: Long,
+    classicCdOffset: Long,
+): Triple<Long, Long, Long>? {
+    val locatorOffset = eocdFilePos - 20L
+    val locator = readFullyAt(channel, locatorOffset, 20) ?: return null
+    if (locator.getInt(0) != 0x07064b50) return null
+    val locatorDisk = locator.getInt(4)
+    val totalDisks = locator.getInt(16)
+    if (locatorDisk != 0 || totalDisks > 1) return null
+
+    val zip64EocdOffset = locator.getLong(8)
+    if (zip64EocdOffset < 0L || locatorOffset < 56L || zip64EocdOffset > locatorOffset - 56L) return null
+
+    val zip64Eocd = readFullyAt(channel, zip64EocdOffset, 56) ?: return null
+    if (zip64Eocd.getInt(0) != 0x06064b50) return null
+    if (zip64Eocd.getInt(16) != 0 || zip64Eocd.getInt(20) != 0) return null
+
+    val totalEntries64 = zip64Eocd.getLong(32)
+    val cdSize64 = zip64Eocd.getLong(40)
+    val cdOffset64 = zip64Eocd.getLong(48)
+
+    return Triple(
+        if (classicTotalEntries == 0xFFFFL) totalEntries64 else classicTotalEntries,
+        if (classicCdSize == 0xFFFFFFFFL) cdSize64 else classicCdSize,
+        if (classicCdOffset == 0xFFFFFFFFL) cdOffset64 else classicCdOffset,
+    )
+}
+
+private fun applyZip64EntrySizes(
+    cd: ByteBuffer,
+    extraStart: Int,
+    extraLen: Int,
+    initialSize: Long,
+    initialCompressedSize: Long,
+): Pair<Long, Long> {
+    var size = initialSize
+    var compressedSize = initialCompressedSize
+    val extraEnd = minOf(extraStart + extraLen, cd.limit())
+    var pos = extraStart
+    while (pos + 4 <= extraEnd) {
+        val tag = cd.getShort(pos).toInt() and 0xFFFF
+        val blockSize = cd.getShort(pos + 2).toInt() and 0xFFFF
+        val dataStart = pos + 4
+        val dataEnd = dataStart + blockSize
+        if (dataEnd > extraEnd) break
+        if (tag == 0x0001) {
+            var fieldPos = dataStart
+            if (size == 0xFFFFFFFFL && fieldPos + 8 <= dataEnd) {
+                val size64 = cd.getLong(fieldPos)
+                if (size64 >= 0L) {
+                    size = size64
+                }
+                fieldPos += 8
+            }
+            if (compressedSize == 0xFFFFFFFFL && fieldPos + 8 <= dataEnd) {
+                val compressed64 = cd.getLong(fieldPos)
+                if (compressed64 >= 0L) {
+                    compressedSize = compressed64
+                }
+            }
+            break
+        }
+        pos = dataEnd
+    }
+    return size to compressedSize
+}
+
 private fun readZipDirectory(channel: FileChannel): List<ZipDirectoryEntry>? {
     val fileSize = channel.size()
     if (fileSize < 22L) return null
 
     val tailSize = minOf(fileSize, 65_557L).toInt()
-    val tail = ByteBuffer.allocate(tailSize).order(ByteOrder.LITTLE_ENDIAN)
-    var pos = fileSize - tailSize
-    while (tail.hasRemaining()) {
-        val read = channel.read(tail, pos)
-        if (read <= 0) return null
-        pos += read
-    }
+    val tailStart = fileSize - tailSize
+    val tail = readFullyAt(channel, tailStart, tailSize) ?: return null
 
-    var eocdIndex = tailSize - 22
-    while (eocdIndex >= 0) {
-        if (tail.getInt(eocdIndex) == 0x06054b50) break
-        eocdIndex--
-    }
+    val eocdIndex = findEocdIndex(tail, tailSize)
     if (eocdIndex < 0) return null
 
-    val totalEntries = tail.getShort(eocdIndex + 10).toInt() and 0xFFFF
-    val cdSize = tail.getInt(eocdIndex + 12).toLong() and 0xFFFFFFFFL
-    val cdOffset = tail.getInt(eocdIndex + 16).toLong() and 0xFFFFFFFFL
+    var totalEntries = (tail.getShort(eocdIndex + 10).toInt() and 0xFFFF).toLong()
+    var cdSize = tail.getInt(eocdIndex + 12).toLong() and 0xFFFFFFFFL
+    var cdOffset = tail.getInt(eocdIndex + 16).toLong() and 0xFFFFFFFFL
 
-    if (totalEntries == 0xFFFF || cdSize == 0xFFFFFFFFL || cdOffset == 0xFFFFFFFFL) return null
-    if (cdSize > 16L * 1024L * 1024L || cdOffset + cdSize > fileSize) return null
-
-    val cd = ByteBuffer.allocate(cdSize.toInt()).order(ByteOrder.LITTLE_ENDIAN)
-    var cdPos = cdOffset
-    while (cd.hasRemaining()) {
-        val read = channel.read(cd, cdPos)
-        if (read <= 0) return null
-        cdPos += read
+    if (totalEntries == 0xFFFFL || cdSize == 0xFFFFFFFFL || cdOffset == 0xFFFFFFFFL) {
+        val bounds =
+            readZip64DirectoryBounds(
+                channel = channel,
+                eocdFilePos = tailStart + eocdIndex.toLong(),
+                classicTotalEntries = totalEntries,
+                classicCdSize = cdSize,
+                classicCdOffset = cdOffset,
+            ) ?: return null
+        totalEntries = bounds.first
+        cdSize = bounds.second
+        cdOffset = bounds.third
     }
-    cd.flip()
 
-    val entries = ArrayList<ZipDirectoryEntry>(totalEntries)
-    while (cd.remaining() >= 46 && entries.size < totalEntries) {
+    if (totalEntries < 0L || totalEntries > Int.MAX_VALUE.toLong()) return null
+    if (cdOffset < 0L || cdSize < 0L || cdSize > 32L * 1024L * 1024L || cdOffset > fileSize - cdSize) {
+        return null
+    }
+    if (cdSize == 0L) return emptyList()
+
+    val cd = readFullyAt(channel, cdOffset, cdSize.toInt()) ?: return null
+
+    val expectedEntries = totalEntries.toInt()
+    val entries = ArrayList<ZipDirectoryEntry>(minOf(expectedEntries, 4096))
+    while (cd.remaining() >= 46 && entries.size < expectedEntries) {
         val headerStart = cd.position()
         if (cd.getInt() != 0x02014b50) break
 
         val flags = cd.getShort(headerStart + 8).toInt() and 0xFFFF
         val crc = cd.getInt(headerStart + 16).toLong() and 0xFFFFFFFFL
-        val compressedSize = cd.getInt(headerStart + 20).toLong() and 0xFFFFFFFFL
-        val size = cd.getInt(headerStart + 24).toLong() and 0xFFFFFFFFL
+        val rawCompressedSize = cd.getInt(headerStart + 20).toLong() and 0xFFFFFFFFL
+        val rawSize = cd.getInt(headerStart + 24).toLong() and 0xFFFFFFFFL
         val nameLen = cd.getShort(headerStart + 28).toInt() and 0xFFFF
         val extraLen = cd.getShort(headerStart + 30).toInt() and 0xFFFF
         val commentLen = cd.getShort(headerStart + 32).toInt() and 0xFFFF
 
         val nextPos = headerStart + 46 + nameLen + extraLen + commentLen
         if (nextPos > cd.limit()) break
+
+        val (size, compressedSize) =
+            if ((rawSize == 0xFFFFFFFFL || rawCompressedSize == 0xFFFFFFFFL) && extraLen > 0) {
+                applyZip64EntrySizes(
+                    cd = cd,
+                    extraStart = headerStart + 46 + nameLen,
+                    extraLen = extraLen,
+                    initialSize = rawSize,
+                    initialCompressedSize = rawCompressedSize,
+                )
+            } else {
+                rawSize to rawCompressedSize
+            }
 
         val nameBytes = ByteArray(nameLen)
         cd.position(headerStart + 46)
