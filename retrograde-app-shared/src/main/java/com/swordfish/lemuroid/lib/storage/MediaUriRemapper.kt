@@ -14,6 +14,67 @@ import java.io.File
 object MediaUriRemapper {
     private val json = Json { ignoreUnknownKeys = true }
 
+    class PrefixMapper(
+        private val oldDir: File,
+        private val newDir: File,
+    ) {
+        private val oldPathBases: List<String> =
+            listOfNotNull(
+                runCatching { oldDir.canonicalPath }.getOrNull()?.trimEnd(File.separatorChar),
+                oldDir.absolutePath.trimEnd(File.separatorChar),
+            ).distinct()
+
+        private val encodedOldUriPrefixes: List<String> =
+            oldPathBases.map { base -> Uri.fromFile(File(base)).toString().trimEnd('/') }.distinct()
+
+        private val rawOldUriPrefixes: List<String> =
+            oldPathBases.map { base -> "file://${base.replace(File.separatorChar, '/')}" }
+                .filter { it !in encodedOldUriPrefixes }
+                .distinct()
+
+        private val newUriBase: String = Uri.fromFile(newDir).toString().trimEnd('/')
+
+        fun remap(uriString: String?): String? {
+            if (uriString.isNullOrBlank()) return uriString
+            val isSlash = uriString.startsWith("/")
+            val isFileUri = !isSlash && uriString.startsWith("file:", ignoreCase = true)
+            if (!isSlash && !isFileUri) return uriString
+
+            if (isFileUri) {
+                for (prefix in encodedOldUriPrefixes) {
+                    if (uriString == prefix) return newUriBase
+                    if (uriString.startsWith("$prefix/")) {
+                        return "$newUriBase/${uriString.substring(prefix.length + 1)}"
+                    }
+                }
+                for (prefix in rawOldUriPrefixes) {
+                    if (uriString == prefix) return newUriBase
+                    if (uriString.startsWith("$prefix/")) {
+                        val decodedPath = runCatching { Uri.parse(uriString).path }.getOrNull()
+                        if (decodedPath != null) {
+                            val rawBasePath = prefix.removePrefix("file://")
+                            if (decodedPath.startsWith("$rawBasePath/")) {
+                                val rel = decodedPath.substring(rawBasePath.length + 1)
+                                return Uri.fromFile(File(newDir, rel)).toString()
+                            }
+                        }
+                    }
+                }
+            } else {
+                for (base in oldPathBases) {
+                    if (uriString == base) return newUriBase
+                    val sep = "$base${File.separatorChar}"
+                    if (uriString.startsWith(sep)) {
+                        val rel = uriString.substring(sep.length)
+                        return Uri.fromFile(File(newDir, rel)).toString()
+                    }
+                }
+            }
+
+            return remapFileUriPrefix(uriString, oldDir, newDir, oldPathBases)
+        }
+    }
+
     fun remapFileUriPrefix(
         uriString: String?,
         oldDir: File,
@@ -22,6 +83,18 @@ object MediaUriRemapper {
         if (uriString.isNullOrBlank()) return uriString
         val localPath = extractLocalFilePath(uriString) ?: return uriString
         val relative = extractRelativePathUnder(localPath, oldDir) ?: return uriString
+        val remappedFile = if (relative.isEmpty()) newDir else File(newDir, relative)
+        return Uri.fromFile(remappedFile).toString()
+    }
+
+    private fun remapFileUriPrefix(
+        uriString: String,
+        oldDir: File,
+        newDir: File,
+        precomputedOldBases: List<String>,
+    ): String {
+        val localPath = extractLocalFilePath(uriString) ?: return uriString
+        val relative = extractRelativePathUnder(localPath, oldDir, precomputedOldBases) ?: return uriString
         val remappedFile = if (relative.isEmpty()) newDir else File(newDir, relative)
         return Uri.fromFile(remappedFile).toString()
     }
@@ -63,6 +136,9 @@ object MediaUriRemapper {
         mapper: (String?) -> String?,
     ): String? {
         if (screenshotsJson.isNullOrBlank()) return screenshotsJson
+        if (!screenshotsJson.contains("file:", ignoreCase = true) && !screenshotsJson.contains("\"/")) {
+            return screenshotsJson
+        }
         return runCatching {
             val element = json.parseToJsonElement(screenshotsJson) as? JsonArray ?: return screenshotsJson
             var changed = false
@@ -96,19 +172,21 @@ object MediaUriRemapper {
         oldCustomCoversDir: File?,
         newCustomCoversDir: File,
         onlyIfExistsOnTarget: Boolean = false,
+        mediaMapper: PrefixMapper? = null,
+        customCoverMapper: PrefixMapper? = null,
     ): Game {
         val mappedCoverFront =
-            if (oldMediaDir != null) {
-                remapFileUriPrefix(game.coverFrontUrl, oldMediaDir, newMediaDir)
-            } else {
-                remapRestoredMediaUri(game.coverFrontUrl, newMediaDir, onlyIfExistsOnTarget)
+            when {
+                mediaMapper != null -> mediaMapper.remap(game.coverFrontUrl)
+                oldMediaDir != null -> remapFileUriPrefix(game.coverFrontUrl, oldMediaDir, newMediaDir)
+                else -> remapRestoredMediaUri(game.coverFrontUrl, newMediaDir, onlyIfExistsOnTarget)
             }
 
         val mappedCustomCover =
-            if (oldCustomCoversDir != null) {
-                remapFileUriPrefix(game.customCoverUri, oldCustomCoversDir, newCustomCoversDir)
-            } else {
-                game.customCoverUri
+            when {
+                customCoverMapper != null -> customCoverMapper.remap(game.customCoverUri)
+                oldCustomCoversDir != null -> remapFileUriPrefix(game.customCoverUri, oldCustomCoversDir, newCustomCoversDir)
+                else -> game.customCoverUri
             }
 
         return if (mappedCoverFront == game.coverFrontUrl && mappedCustomCover == game.customCoverUri) {
@@ -126,12 +204,13 @@ object MediaUriRemapper {
         oldMediaDir: File?,
         newMediaDir: File,
         onlyIfExistsOnTarget: Boolean = false,
+        mediaMapper: PrefixMapper? = null,
     ): GameDetails {
         val mapper: (String?) -> String? = { value ->
-            if (oldMediaDir != null) {
-                remapFileUriPrefix(value, oldMediaDir, newMediaDir)
-            } else {
-                remapRestoredMediaUri(value, newMediaDir, onlyIfExistsOnTarget)
+            when {
+                mediaMapper != null -> mediaMapper.remap(value)
+                oldMediaDir != null -> remapFileUriPrefix(value, oldMediaDir, newMediaDir)
+                else -> remapRestoredMediaUri(value, newMediaDir, onlyIfExistsOnTarget)
             }
         }
         val mappedBanner = mapper(details.bannerUrl)
@@ -171,10 +250,11 @@ object MediaUriRemapper {
     private fun extractRelativePathUnder(
         filePath: String,
         rootDir: File,
+        precomputedOldBases: List<String>? = null,
     ): String? {
         val normalizedFile = runCatching { File(filePath).canonicalPath }.getOrNull() ?: File(filePath).absolutePath
         val candidates =
-            listOfNotNull(
+            precomputedOldBases ?: listOfNotNull(
                 runCatching { rootDir.canonicalPath }.getOrNull(),
                 rootDir.absolutePath,
             ).distinct()

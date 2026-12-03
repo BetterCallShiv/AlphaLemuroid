@@ -35,6 +35,16 @@ interface GameDetailsDao {
     @Query("SELECT * FROM game_details")
     suspend fun getAllDetails(): List<GameDetails>
 
+    @Query(
+        "SELECT * FROM game_details WHERE bannerUrl IS NOT NULL OR logoUrl IS NOT NULL " +
+            "OR boxArtFrontUrl IS NOT NULL OR boxArtBackUrl IS NOT NULL " +
+            "OR screenshotUrlsJson IS NOT NULL OR videoUrl IS NOT NULL",
+    )
+    suspend fun getDetailsWithUrls(): List<GameDetails>
+
+    @Update
+    suspend fun updateAll(details: List<GameDetails>)
+
     @Update
     suspend fun update(details: GameDetails)
 

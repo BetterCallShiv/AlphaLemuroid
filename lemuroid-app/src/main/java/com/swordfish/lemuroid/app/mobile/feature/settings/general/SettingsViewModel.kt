@@ -21,7 +21,9 @@ import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import com.swordfish.lemuroid.lib.storage.DataFolderMigrationManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +34,9 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 class SettingsViewModel(
     private val context: Context,
@@ -72,9 +76,12 @@ class SettingsViewModel(
 
     data class DataFolderUiState(
         val showAllFilesRequiredDialog: Boolean = false,
+        val isInspecting: Boolean = false,
+        val inspectingFileCount: Int = 0,
         val pendingPlan: DataFolderMigrationManager.MigrationPlan? = null,
         val pendingUnreachableSwitch: DataFolderMigrationManager.PreflightResult.UnreachableCustomSource? = null,
         val isMigrating: Boolean = false,
+        val isCancellingMigration: Boolean = false,
         val migrationProgress: DataFolderMigrationManager.MigrationProgress? = null,
         val errorMessage: String? = null,
         val successMessage: String? = null,
@@ -93,6 +100,8 @@ class SettingsViewModel(
 
     private val _dataFolderUiState = MutableStateFlow(DataFolderUiState())
     val dataFolderUiState: StateFlow<DataFolderUiState> = _dataFolderUiState.asStateFlow()
+    private var inspectJob: Job? = null
+    private val migrationCancelRequested = AtomicBoolean(false)
 
     private fun observeFolders(): Flow<Set<String>> =
         callbackFlow {
@@ -203,54 +212,97 @@ class SettingsViewModel(
     }
 
     private fun inspectTarget(targetUri: Uri?) {
-        if (_dataFolderUiState.value.isMigrating) return
-        viewModelScope.launch {
-            if (isAnyBusyOperationActive()) {
-                _dataFolderUiState.value =
-                    _dataFolderUiState.value.copy(errorMessage = context.getString(R.string.data_folder_error_busy))
-                return@launch
-            }
-            when (
-                val result =
-                    dataFolderMigrationManager.inspectChangeTarget(
-                        targetTreeUri = targetUri,
-                        isGameRunning = { GameProcessLock.isHeldByAnotherProcess(context) },
-                    )
-            ) {
-                is DataFolderMigrationManager.PreflightResult.Ready -> {
+        val current = _dataFolderUiState.value
+        if (current.isMigrating || current.isInspecting) return
+        _dataFolderUiState.value =
+            current.copy(
+                isInspecting = true,
+                inspectingFileCount = 0,
+                pendingPlan = null,
+                pendingUnreachableSwitch = null,
+                errorMessage = null,
+            )
+        inspectJob =
+            viewModelScope.launch {
+                try {
+                    if (isAnyBusyOperationActive()) {
+                        _dataFolderUiState.value =
+                            _dataFolderUiState.value.copy(
+                                isInspecting = false,
+                                inspectingFileCount = 0,
+                                errorMessage = context.getString(R.string.data_folder_error_busy),
+                            )
+                        return@launch
+                    }
+                    when (
+                        val result =
+                            dataFolderMigrationManager.inspectChangeTarget(
+                                targetTreeUri = targetUri,
+                                isGameRunning = { GameProcessLock.isHeldByAnotherProcess(context) },
+                                onScanProgress = { scannedCount ->
+                                    _dataFolderUiState.update { state ->
+                                        if (state.isInspecting) state.copy(inspectingFileCount = scannedCount) else state
+                                    }
+                                },
+                            )
+                    ) {
+                        is DataFolderMigrationManager.PreflightResult.Ready -> {
+                            _dataFolderUiState.value =
+                                _dataFolderUiState.value.copy(
+                                    isInspecting = false,
+                                    inspectingFileCount = 0,
+                                    pendingPlan = result.plan,
+                                    pendingUnreachableSwitch = null,
+                                    errorMessage = null,
+                                )
+                        }
+
+                        is DataFolderMigrationManager.PreflightResult.UnreachableCustomSource -> {
+                            _dataFolderUiState.value =
+                                _dataFolderUiState.value.copy(
+                                    isInspecting = false,
+                                    inspectingFileCount = 0,
+                                    pendingPlan = null,
+                                    pendingUnreachableSwitch = result,
+                                    errorMessage = null,
+                                )
+                        }
+
+                        DataFolderMigrationManager.PreflightResult.NeedsAllFilesAccess -> {
+                            _dataFolderUiState.value =
+                                _dataFolderUiState.value.copy(
+                                    isInspecting = false,
+                                    inspectingFileCount = 0,
+                                    showAllFilesRequiredDialog = true,
+                                )
+                        }
+
+                        is DataFolderMigrationManager.PreflightResult.Rejected -> {
+                            _dataFolderUiState.value =
+                                _dataFolderUiState.value.copy(
+                                    isInspecting = false,
+                                    inspectingFileCount = 0,
+                                    errorMessage = formatRejectionMessage(result),
+                                )
+                        }
+                    }
+                } catch (_: CancellationException) {
                     _dataFolderUiState.value =
                         _dataFolderUiState.value.copy(
-                            pendingPlan = result.plan,
-                            pendingUnreachableSwitch = null,
-                            errorMessage = null,
+                            isInspecting = false,
+                            inspectingFileCount = 0,
                         )
-                }
-
-                is DataFolderMigrationManager.PreflightResult.UnreachableCustomSource -> {
-                    _dataFolderUiState.value =
-                        _dataFolderUiState.value.copy(
-                            pendingPlan = null,
-                            pendingUnreachableSwitch = result,
-                            errorMessage = null,
-                        )
-                }
-
-                DataFolderMigrationManager.PreflightResult.NeedsAllFilesAccess -> {
-                    _dataFolderUiState.value =
-                        _dataFolderUiState.value.copy(showAllFilesRequiredDialog = true)
-                }
-
-                is DataFolderMigrationManager.PreflightResult.Rejected -> {
-                    _dataFolderUiState.value =
-                        _dataFolderUiState.value.copy(errorMessage = formatRejectionMessage(result))
                 }
             }
-        }
     }
 
     fun cancelPendingMigration() {
+        inspectJob?.cancel()
+        inspectJob = null
         _dataFolderUiState.value =
             _dataFolderUiState.value.copy(
+                isInspecting = false,
+                inspectingFileCount = 0,
                 pendingPlan = null,
                 pendingUnreachableSwitch = null,
             )
@@ -286,44 +338,75 @@ class SettingsViewModel(
                 is DataFolderMigrationManager.MigrationResult.Success -> {
                     runCatching { context.imageLoader.memoryCache?.clear() }
                     dataFolderRefreshTick.value += 1
-                    _dataFolderUiState.value =
-                        _dataFolderUiState.value.copy(
+                    _dataFolderUiState.update { state ->
+                        state.copy(
                             isMigrating = false,
+                            isCancellingMigration = false,
                             migrationProgress = null,
                             successMessage = context.getString(R.string.data_folder_success_empty_toast),
                         )
+                    }
+                }
+
+                is DataFolderMigrationManager.MigrationResult.Cancelled -> {
+                    _dataFolderUiState.update { state ->
+                        state.copy(
+                            isMigrating = false,
+                            isCancellingMigration = false,
+                            migrationProgress = null,
+                        )
+                    }
                 }
 
                 is DataFolderMigrationManager.MigrationResult.Failure -> {
-                    _dataFolderUiState.value =
-                        _dataFolderUiState.value.copy(
+                    _dataFolderUiState.update { state ->
+                        state.copy(
                             isMigrating = false,
+                            isCancellingMigration = false,
                             migrationProgress = null,
                             errorMessage = context.getString(R.string.data_folder_error_generic, result.message),
                         )
+                    }
                 }
+            }
+        }
+    }
+
+    fun cancelRunningMigration() {
+        if (!_dataFolderUiState.value.isMigrating) return
+        migrationCancelRequested.set(true)
+        _dataFolderUiState.update { state ->
+            if (state.isMigrating) {
+                state.copy(isCancellingMigration = true)
+            } else {
+                state
             }
         }
     }
 
     fun confirmPendingMigration(conflictResolution: DataFolderMigrationManager.ConflictResolution) {
         val plan = _dataFolderUiState.value.pendingPlan ?: return
-        _dataFolderUiState.value =
-            _dataFolderUiState.value.copy(
+        migrationCancelRequested.set(false)
+        _dataFolderUiState.update { state ->
+            state.copy(
                 pendingPlan = null,
                 isMigrating = true,
+                isCancellingMigration = false,
                 migrationProgress = DataFolderMigrationManager.MigrationProgress(DataFolderMigrationManager.MigrationPhase.PREPARING),
                 errorMessage = null,
             )
+        }
 
         viewModelScope.launch {
             if (isAnyBusyOperationActive()) {
-                _dataFolderUiState.value =
-                    _dataFolderUiState.value.copy(
+                _dataFolderUiState.update { state ->
+                    state.copy(
                         isMigrating = false,
+                        isCancellingMigration = false,
                         migrationProgress = null,
                         errorMessage = context.getString(R.string.data_folder_error_busy),
                     )
+                }
                 return@launch
             }
             val result =
@@ -334,8 +417,11 @@ class SettingsViewModel(
                     archiveRemapper = { oldMediaDir, newMediaDir ->
                         lemuroidLibrary.remapArchivedMediaUris(oldMediaDir, newMediaDir)
                     },
+                    isCancelled = { migrationCancelRequested.get() },
                     onProgress = { progress ->
-                        _dataFolderUiState.value = _dataFolderUiState.value.copy(migrationProgress = progress)
+                        _dataFolderUiState.update { state ->
+                            state.copy(migrationProgress = progress)
+                        }
                     },
                 )
 
@@ -344,26 +430,49 @@ class SettingsViewModel(
                     runCatching { context.imageLoader.memoryCache?.clear() }
                     dataFolderRefreshTick.value += 1
                     val successMsg =
-                        if (result.movedFilesCount > 0) {
-                            context.getString(R.string.data_folder_success_toast, result.movedFilesCount)
-                        } else {
-                            context.getString(R.string.data_folder_success_empty_toast)
+                        when {
+                            result.movedFilesCount > 0 && result.cleanedInBackground ->
+                                context.getString(
+                                    R.string.data_folder_success_background_cleanup_toast,
+                                    result.movedFilesCount,
+                                )
+                            result.movedFilesCount > 0 ->
+                                context.getString(R.string.data_folder_success_toast, result.movedFilesCount)
+                            else ->
+                                context.getString(R.string.data_folder_success_empty_toast)
                         }
-                    _dataFolderUiState.value =
-                        _dataFolderUiState.value.copy(
+                    _dataFolderUiState.update { state ->
+                        state.copy(
                             isMigrating = false,
+                            isCancellingMigration = false,
                             migrationProgress = null,
                             successMessage = successMsg,
                         )
+                    }
+                }
+
+                is DataFolderMigrationManager.MigrationResult.Cancelled -> {
+                    runCatching { context.imageLoader.memoryCache?.clear() }
+                    dataFolderRefreshTick.value += 1
+                    _dataFolderUiState.update { state ->
+                        state.copy(
+                            isMigrating = false,
+                            isCancellingMigration = false,
+                            migrationProgress = null,
+                            successMessage = context.getString(R.string.data_folder_cancelled_toast),
+                        )
+                    }
                 }
 
                 is DataFolderMigrationManager.MigrationResult.Failure -> {
-                    _dataFolderUiState.value =
-                        _dataFolderUiState.value.copy(
+                    _dataFolderUiState.update { state ->
+                        state.copy(
                             isMigrating = false,
+                            isCancellingMigration = false,
                             migrationProgress = null,
                             errorMessage = context.getString(R.string.data_folder_error_generic, result.message),
                         )
+                    }
                 }
             }
         }

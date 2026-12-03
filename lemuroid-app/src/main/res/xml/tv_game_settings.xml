@@ -34,6 +34,14 @@
         app:icon="@drawable/ic_menu_fast_forward"/>
 
     <ListPreference
+        android:key="@string/pref_key_shader_filter"
+        android:title="@string/game_menu_display_filter"
+        app:useSimpleSummaryProvider="true"
+        android:entries="@array/pref_key_shader_filter_display_names"
+        app:entryValues="@array/pref_key_shader_filter_values"
+        android:defaultValue="auto"/>
+
+    <ListPreference
         android:key="pref_game_section_change_disk"
         android:title="@string/game_menu_change_disk_button"
         app:isPreferenceVisible="false"

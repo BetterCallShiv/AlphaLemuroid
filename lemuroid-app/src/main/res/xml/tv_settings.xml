@@ -34,7 +34,7 @@
             android:title="@string/settings_title_hd_quality"
             android:summary="@string/settings_description_hd_quality"
             app:min="0"
-            android:max="2"
+            android:max="4"
             app:seekBarIncrement="1"
             app:showSeekBarValue="false"
             app:iconSpaceReserved="false"
@@ -49,6 +49,13 @@
             app:entryValues="@array/pref_key_shader_filter_values"
             app:dependency="@string/pref_key_hd_mode"
             android:defaultValue="auto"/>
+
+        <SwitchPreference
+            android:key="@string/pref_key_motion_blur_mix_frames"
+            android:title="@string/settings_title_motion_blur"
+            android:summary="@string/settings_description_motion_blur"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false"/>
 
     </PreferenceCategory>
 

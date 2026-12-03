@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game
 
 import android.content.Context
+import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.lib.library.GameSystem
@@ -15,26 +16,23 @@ object ShaderChooser {
         requestedHdModeQuality: HDModeQuality,
         screenFilter: String,
         system: GameSystem,
+        motionBlur: Boolean = false,
     ): ShaderConfig {
         Timber.i(
-            "Choosing shader for this config: screenFilter= $screenFilter hdMode=$hdMode hdModeQuality=$requestedHdModeQuality",
+            "Choosing shader: screenFilter=$screenFilter hdMode=$hdMode " +
+                "hdModeQuality=$requestedHdModeQuality motionBlur=$motionBlur",
         )
-        val hdModeQuality =
-            if (context.getGLSLVersion() >= 3) {
-                requestedHdModeQuality
-            } else {
-                HDModeQuality.LOW
+        val isGles3 = context.getGLSLVersion() >= 3
+        val hdModeQuality = if (isGles3) requestedHdModeQuality else HDModeQuality.LOW
+        val baseShader =
+            when {
+                hdMode -> getHDShaderForSystem(system, hdModeQuality)
+                else -> DisplayFilterCatalog.resolveShader(screenFilter, isGles3) ?: getDefaultShaderForSystem(system)
             }
-        return when {
-            hdMode -> getHDShaderForSystem(system, hdModeQuality)
-            else ->
-                when (screenFilter) {
-                    "crt" -> ShaderConfig.CRT
-                    "lcd" -> ShaderConfig.LCD
-                    "smooth" -> ShaderConfig.Default
-                    "sharp" -> ShaderConfig.Sharp
-                    else -> getDefaultShaderForSystem(system)
-                }
+        return if (motionBlur && isGles3 && baseShader !is ShaderConfig.MixFrames) {
+            ShaderConfig.WithMotionBlur(baseShader)
+        } else {
+            baseShader
         }
     }
 
@@ -85,7 +83,9 @@ object ShaderChooser {
         return when (hdModeQuality) {
             HDModeQuality.LOW -> getLowQualityHdMode(system)
             HDModeQuality.MEDIUM -> getMediumQualityHdMode(system)
-            HDModeQuality.HIGH -> getHighQualityHdMode(system)
+            HDModeQuality.HIGH -> buildCut3HdMode(system, CUT3_HIGH_PRESET)
+            HDModeQuality.VERY_HIGH -> buildCut3HdMode(system, CUT3_VERY_HIGH_PRESET)
+            HDModeQuality.ULTRA -> buildCut3HdMode(system, CUT3_ULTRA_PRESET)
         }
     }
 
@@ -203,63 +203,65 @@ object ShaderChooser {
         )
     }
 
-    private fun getHighQualityHdMode(system: GameSystem): ShaderConfig {
-        val upscale8BitsMobile =
-            ShaderConfig.CUT3(
-                blendMinContrastEdge = 0.00f,
-                blendMaxContrastEdge = 0.30f,
-                blendMaxSharpness = 0.75f,
-                hardEdgesSearchMaxError = 0.50f,
-            )
+    private data class Cut3Tuning(
+        val blendMinContrastEdge: Float,
+        val blendMaxContrastEdge: Float,
+        val blendMinSharpness: Float,
+        val blendMaxSharpness: Float,
+        val hardEdgesSearchMaxError: Float,
+    )
 
-        val upscale8Bits =
-            ShaderConfig.CUT3(
-                blendMinContrastEdge = 0.00f,
-                blendMaxContrastEdge = 0.30f,
-                blendMaxSharpness = 0.75f,
-                hardEdgesSearchMaxError = 0.50f,
-            )
+    private data class Cut3Preset(
+        val searchMaxDistance: Int,
+        val eightBit: Cut3Tuning,
+        val standard: Cut3Tuning,
+    )
 
-        val upscale16BitsMobile =
-            ShaderConfig.CUT3(
-                blendMinContrastEdge = 0.10f,
-                blendMaxContrastEdge = 0.50f,
-                blendMaxSharpness = 0.75f,
-                hardEdgesSearchMaxError = 0.25f,
-            )
+    private fun Cut3Tuning.toShaderConfig(searchMaxDistance: Int): ShaderConfig.CUT3 =
+        ShaderConfig.CUT3(
+            blendMinContrastEdge = blendMinContrastEdge,
+            blendMaxContrastEdge = blendMaxContrastEdge,
+            blendMinSharpness = blendMinSharpness,
+            blendMaxSharpness = blendMaxSharpness,
+            hardEdgesSearchMaxError = hardEdgesSearchMaxError,
+            hardEdgesSearchMaxDistance = searchMaxDistance,
+        )
 
-        val upscale16Bits =
-            ShaderConfig.CUT3(
-                blendMinContrastEdge = 0.10f,
-                blendMaxContrastEdge = 0.50f,
-                blendMaxSharpness = 0.75f,
-                hardEdgesSearchMaxError = 0.25f,
-            )
+    private val CUT3_HIGH_PRESET =
+        Cut3Preset(
+            searchMaxDistance = 4,
+            eightBit = Cut3Tuning(0.00f, 0.30f, 0.00f, 0.75f, 0.50f),
+            standard = Cut3Tuning(0.10f, 0.50f, 0.00f, 0.75f, 0.25f),
+        )
 
-        val upscale32Bits =
-            ShaderConfig.CUT3(
-                blendMinContrastEdge = 0.10f,
-                blendMaxContrastEdge = 0.50f,
-                blendMaxSharpness = 0.75f,
-                hardEdgesSearchMaxError = 0.25f,
-            )
+    private val CUT3_VERY_HIGH_PRESET =
+        Cut3Preset(
+            searchMaxDistance = 6,
+            eightBit = Cut3Tuning(0.00f, 0.28f, 0.10f, 0.88f, 0.40f),
+            standard = Cut3Tuning(0.08f, 0.42f, 0.15f, 0.88f, 0.22f),
+        )
 
-        val modern =
-            ShaderConfig.CUT3(
-                blendMinContrastEdge = 0.10f,
-                blendMaxContrastEdge = 0.50f,
-                blendMaxSharpness = 0.75f,
-                hardEdgesSearchMaxError = 0.25f,
-            )
+    private val CUT3_ULTRA_PRESET =
+        Cut3Preset(
+            searchMaxDistance = 8,
+            eightBit = Cut3Tuning(0.00f, 0.25f, 0.20f, 0.95f, 0.35f),
+            standard = Cut3Tuning(0.05f, 0.35f, 0.25f, 0.95f, 0.20f),
+        )
 
+    private fun buildCut3HdMode(
+        system: GameSystem,
+        preset: Cut3Preset,
+    ): ShaderConfig {
+        val upscale8Bits = preset.eightBit.toShaderConfig(preset.searchMaxDistance)
+        val upscaleStandard = preset.standard.toShaderConfig(preset.searchMaxDistance)
         return getConfigForSystem(
             system,
-            upscale16BitsMobile,
-            upscale8BitsMobile,
-            upscale32Bits,
-            upscale16Bits,
+            upscaleStandard,
             upscale8Bits,
-            modern,
+            upscaleStandard,
+            upscaleStandard,
+            upscale8Bits,
+            upscaleStandard,
         )
     }
 

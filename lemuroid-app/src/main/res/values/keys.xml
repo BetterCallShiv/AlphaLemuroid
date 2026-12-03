@@ -39,6 +39,7 @@
     <string name="pref_key_save_sync_cores" translatable="false">save_sync_cores</string>
 
     <string name="pref_key_shader_filter" translatable="false">shader_filter_0</string>
+    <string name="pref_key_motion_blur_mix_frames" translatable="false">motion_blur_mix_frames</string>
     <string name="pref_key_hd_mode" translatable="false">hd_mode</string>
     <string name="pref_key_viewport_alignment" translatable="false">viewport_alignment</string>
     <string name="pref_key_avoid_display_cutout" translatable="false">avoid_display_cutout</string>
@@ -61,6 +62,19 @@
         <item>smooth</item>
         <item>crt</item>
         <item>lcd</item>
+        <item>aann</item>
+        <item>pixel_aa</item>
+        <item>smuberstep</item>
+        <item>pixellate</item>
+        <item>sharp_bilinear</item>
+        <item>crt_geom</item>
+        <item>fake_crt_geom</item>
+        <item>zfast_crt</item>
+        <item>dot</item>
+        <item>lcd_grid_v2</item>
+        <item>retro_v2</item>
+        <item>sabr</item>
+        <item>supereagle</item>
     </string-array>
 
     <string-array translatable="false" name="pref_key_shader_filter_display_names">
@@ -69,6 +83,19 @@
         <item>@string/shader_filter_names_smooth</item>
         <item>@string/shader_filter_names_crt</item>
         <item>@string/shader_filter_names_lcd</item>
+        <item>@string/shader_filter_tv_names_aann</item>
+        <item>@string/shader_filter_tv_names_pixel_aa</item>
+        <item>@string/shader_filter_tv_names_smuberstep</item>
+        <item>@string/shader_filter_tv_names_pixellate</item>
+        <item>@string/shader_filter_tv_names_sharp_bilinear</item>
+        <item>@string/shader_filter_tv_names_crt_geom</item>
+        <item>@string/shader_filter_tv_names_fake_crt_geom</item>
+        <item>@string/shader_filter_tv_names_zfast_crt</item>
+        <item>@string/shader_filter_tv_names_dot</item>
+        <item>@string/shader_filter_tv_names_lcd_grid_v2</item>
+        <item>@string/shader_filter_tv_names_retro_v2</item>
+        <item>@string/shader_filter_tv_names_sabr</item>
+        <item>@string/shader_filter_tv_names_supereagle</item>
     </string-array>
 
     <string-array translatable="false" name="pref_key_viewport_alignment_values">

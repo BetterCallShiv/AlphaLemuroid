@@ -48,6 +48,15 @@
     <string name="settings_title_hd_mode">HD mode</string>
     <string name="settings_description_hd_mode">Apply post-processing upscaling filter</string>
     <string name="settings_description_hd_quality">Adjust the quality of HD mode</string>
+    <string name="settings_hd_quality_low">Low</string>
+    <string name="settings_hd_quality_medium">Medium</string>
+    <string name="settings_hd_quality_high">High</string>
+    <string name="settings_hd_quality_very_high">Very High</string>
+    <string name="settings_hd_quality_ultra">Ultra</string>
+    <string name="settings_title_motion_blur">Motion blur (Mix-Frames)</string>
+    <string name="settings_description_motion_blur">Blend 50% of previous frame to soften LCD flicker and ghosting</string>
+    <string name="game_menu_display_filter">Display filter</string>
+    <string name="game_menu_display_filter_hd_disabled">Disabled while HD mode is active</string>
 
     <string name="settings_title_viewport_alignment">Viewport alignment</string>
     <string name="settings_title_avoid_display_cutout">Avoid display cutout</string>
@@ -353,6 +362,63 @@
     <string name="shader_filter_names_crt">CRT</string>
     <string name="shader_filter_names_lcd">LCD</string>
 
+    <string name="shader_filter_category_classic">Classic</string>
+    <string name="shader_filter_category_interpolation">Interpolation</string>
+    <string name="shader_filter_category_crt">CRT</string>
+    <string name="shader_filter_category_handheld">Handheld</string>
+    <string name="shader_filter_category_smoothing">Smoothing</string>
+
+    <string name="shader_filter_desc_auto">Matches system display type (CRT for TV, LCD for handhelds)</string>
+    <string name="shader_filter_desc_sharp">Crisp nearest-pixel scaling with subtle border anti-aliasing</string>
+    <string name="shader_filter_desc_smooth">Standard hardware bilinear filtering</string>
+    <string name="shader_filter_desc_crt">Classic lightweight scanline effect</string>
+    <string name="shader_filter_desc_lcd">Classic lightweight handheld grid effect</string>
+
+    <string name="shader_filter_names_aann">AANN</string>
+    <string name="shader_filter_desc_aann">Anti-aliased nearest neighbor with linear-gamma edge blending</string>
+    <string name="shader_filter_names_pixel_aa">Pixel AA</string>
+    <string name="shader_filter_desc_pixel_aa">Smooth sub-pixel edge anti-aliasing for uneven screen scales</string>
+    <string name="shader_filter_names_smuberstep">Smuberstep</string>
+    <string name="shader_filter_desc_smuberstep">Quintic Hermite pixel scaling with rounded transitions</string>
+    <string name="shader_filter_names_pixellate">Pixellate</string>
+    <string name="shader_filter_desc_pixellate">Exact area-coverage pixel integration without inner blur</string>
+    <string name="shader_filter_names_sharp_bilinear">Sharp-Bilinear</string>
+    <string name="shader_filter_desc_sharp_bilinear">Integer-prescaled sharpness with clean fractional borders</string>
+
+    <string name="shader_filter_names_crt_geom">CRT-Geom</string>
+    <string name="shader_filter_desc_crt_geom">Curved bezel, Lanczos scanlines, halation and aperture mask</string>
+    <string name="shader_filter_names_fake_crt_geom">Fake-CRT-Geom</string>
+    <string name="shader_filter_desc_fake_crt_geom">Fast curved CRT tube with rounded corners and RGB mask</string>
+    <string name="shader_filter_names_zfast_crt">ZFastCRT</string>
+    <string name="shader_filter_desc_zfast_crt">High-speed CRT scanlines with bright-adaptive beam mask</string>
+
+    <string name="shader_filter_names_dot">DOT</string>
+    <string name="shader_filter_desc_dot">Backlit handheld dot-matrix pixel grid</string>
+    <string name="shader_filter_names_lcd_grid_v2">LCD-Grid-V2</string>
+    <string name="shader_filter_desc_lcd_grid_v2">Accurate RGB subpixel LCD matrix with dark scan gaps</string>
+    <string name="shader_filter_names_retro_v2">Retro-V2</string>
+    <string name="shader_filter_desc_retro_v2">Crisp backlit pixel grid with density-adaptive borders</string>
+
+    <string name="shader_filter_names_sabr">SABR</string>
+    <string name="shader_filter_desc_sabr">Single-pass 5x5 vector edge-directed pixel smoothing</string>
+    <string name="shader_filter_names_supereagle">SuperEagle</string>
+    <string name="shader_filter_desc_supereagle">Classic 2x diagonal sprite smoothing kernel</string>
+
+    <string name="shader_filter_tv_names_aann">Interpolation — AANN</string>
+    <string name="shader_filter_tv_names_pixel_aa">Interpolation — Pixel AA</string>
+    <string name="shader_filter_tv_names_smuberstep">Interpolation — Smuberstep</string>
+    <string name="shader_filter_tv_names_pixellate">Interpolation — Pixellate</string>
+    <string name="shader_filter_tv_names_sharp_bilinear">Interpolation — Sharp-Bilinear</string>
+    <string name="shader_filter_tv_names_crt_geom">CRT — CRT-Geom</string>
+    <string name="shader_filter_tv_names_fake_crt_geom">CRT — Fake-CRT-Geom</string>
+    <string name="shader_filter_tv_names_zfast_crt">CRT — ZFastCRT</string>
+    <string name="shader_filter_tv_names_dot">Handheld — DOT</string>
+    <string name="shader_filter_tv_names_lcd_grid_v2">Handheld — LCD-Grid-V2</string>
+    <string name="shader_filter_tv_names_retro_v2">Handheld — Retro-V2</string>
+    <string name="shader_filter_tv_names_sabr">Smoothing — SABR</string>
+    <string name="shader_filter_tv_names_supereagle">Smoothing — SuperEagle</string>
+    <string name="shader_filter_gles2_note">Motion blur requires OpenGL ES 3.0+</string>
+
     <string name="viewport_alignment_names_top">Top</string>
     <string name="viewport_alignment_names_center">Center</string>
     <string name="viewport_alignment_names_bottom">Bottom</string>
@@ -410,6 +476,10 @@
     <string name="settings_manual_lang_dutch">Dutch (NL)</string>
     <string name="settings_title_media_storage">Media storage</string>
     <string name="settings_media_storage_empty">No cached media</string>
+    <string name="settings_media_storage_calculating">Calculating media storage…</string>
+    <string name="settings_media_storage_clearing">Clearing media…</string>
+    <string name="settings_media_storage_updating">Updating storage breakdown…</string>
+    <string name="settings_media_storage_all_cached">all cached files</string>
     <string name="settings_media_storage_summary">%1$s • %2$d files</string>
     <string name="settings_media_storage_clear_all">Clear all media</string>
     <string name="settings_media_storage_clear_confirm_title">Clear all scraped media?</string>
@@ -832,13 +902,20 @@
     <string name="data_folder_action_move">Move Data</string>
     <string name="data_folder_action_keep_existing">Keep Destination Files</string>
     <string name="data_folder_action_overwrite">Overwrite with Current Data</string>
+    <string name="data_folder_checking_title">Checking Data Folder</string>
+    <string name="data_folder_checking_message">Scanning saves, states, covers, and media files…</string>
+    <string name="data_folder_checking_count">Scanning files… (%1$d found)</string>
     <string name="data_folder_moving_title">Moving Data Folder</string>
     <string name="data_folder_phase_preparing">Preparing migration…</string>
     <string name="data_folder_phase_copying">Copying (%1$d / %2$d): %3$s</string>
     <string name="data_folder_phase_verifying">Verifying copied files…</string>
     <string name="data_folder_phase_updating_db">Updating media links…</string>
     <string name="data_folder_phase_cleaning">Cleaning old managed folders…</string>
+    <string name="data_folder_phase_cancelling">Cancelling move &amp; removing copied files…</string>
+    <string name="data_folder_action_cancelling">Cancelling…</string>
+    <string name="data_folder_cancelled_toast">Data Folder move cancelled. Original files untouched.</string>
     <string name="data_folder_success_toast">Data Folder updated (%1$d files moved)</string>
+    <string name="data_folder_success_background_cleanup_toast">Data Folder updated (%1$d files moved). Removing old files in background…</string>
     <string name="data_folder_success_empty_toast">Data Folder updated</string>
     <string name="data_folder_error_title">Could Not Change Data Folder</string>
     <string name="data_folder_error_unsupported">That location cannot be accessed directly by native emulation cores.</string>

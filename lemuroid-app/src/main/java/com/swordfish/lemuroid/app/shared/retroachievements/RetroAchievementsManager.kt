@@ -9,8 +9,8 @@ import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.RetroAchievementsListener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -91,6 +91,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
 
     private var appContext: Context? = null
     private var activePreferences: RetroAchievementsPreferences? = null
+    private var activeLoadJob: Job? = null
     private var currentGameKeys = listOf<String>()
     private var currentGameHashKeys = listOf<String>()
     private var currentGameHash: String = ""
@@ -100,6 +101,20 @@ object RetroAchievementsManager : RetroAchievementsListener {
     fun initialize(context: Context) {
         appContext = context.applicationContext
         activePreferences = RetroAchievementsPreferences(context.applicationContext)
+    }
+
+    fun shutdownSession() {
+        activeLoadJob?.cancel()
+        activeLoadJob = null
+        currentGameKeys = emptyList()
+        currentGameHashKeys = emptyList()
+        currentGameHash = ""
+        cachedBannerShown = false
+        cachedSummary = null
+        _bannerState.value = null
+        runCatching {
+            LibretroDroid.initRetroAchievements("", "", false, null)
+        }
     }
 
     fun login(context: Context, username: String, passwordOrToken: String, isPassword: Boolean) {
@@ -127,9 +142,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
             it.username = ""
             it.token = ""
         }
-        try {
-            LibretroDroid.initRetroAchievements("", "", false, null)
-        } catch (ignored: Throwable) {}
+        shutdownSession()
         val msg = (context ?: appContext)?.getString(R.string.ra_toast_logged_out) ?: "Logged out"
         _statusMessages.tryEmit(msg)
     }
@@ -143,19 +156,22 @@ object RetroAchievementsManager : RetroAchievementsListener {
         gameUri: String = "",
     ) {
         appContext = context.applicationContext
+        val prefs = RetroAchievementsPreferences(context.applicationContext).also { activePreferences = it }
+        if (!prefs.enabled || prefs.username.isBlank() || prefs.token.isBlank()) {
+            Timber.i("RetroAchievements disabled or not logged in; shutting down active session.")
+            shutdownSession()
+            return
+        }
+
+        activeLoadJob?.cancel()
         currentGameKeys = listOf(gameFileName, gameTitle, gamePath).filter { it.isNotEmpty() }.distinct()
         currentGameHashKeys = listOf(gameFileName, gamePath, gameUri).filter { it.isNotEmpty() }.distinct()
         currentGameHash = ""
         cachedBannerShown = false
         cachedSummary = null
+        _bannerState.value = null
 
-        val prefs = activePreferences ?: RetroAchievementsPreferences(context.applicationContext).also { activePreferences = it }
-        if (!prefs.enabled) {
-            Timber.i("RetroAchievements is disabled in preferences.")
-            return
-        }
-
-        scope.launch(Dispatchers.IO) {
+        activeLoadJob = scope.launch(Dispatchers.IO) {
             val consoleId = getConsoleId(systemId)
             if (consoleId == 0) {
                 Timber.w("No RetroAchievements console ID mapping for system: $systemId")
@@ -200,13 +216,20 @@ object RetroAchievementsManager : RetroAchievementsListener {
                     )
                 }
             }
+            val latestPrefs = RetroAchievementsPreferences(context.applicationContext).also { activePreferences = it }
+            if (!latestPrefs.enabled || latestPrefs.username.isBlank() || latestPrefs.token.isBlank()) {
+                Timber.i("RetroAchievements disabled before core load; aborting init.")
+                shutdownSession()
+                return@launch
+            }
+
             currentGameHash = resolvedHash
 
-            Timber.i("Initializing RetroAchievements for user: ${prefs.username}, hardcore: ${prefs.hardcore}, consoleId: $consoleId")
+            Timber.i("Initializing RetroAchievements for user: ${latestPrefs.username}, hardcore: ${latestPrefs.hardcore}, consoleId: $consoleId")
             LibretroDroid.initRetroAchievements(
-                prefs.username,
-                prefs.token,
-                prefs.hardcore,
+                latestPrefs.username,
+                latestPrefs.token,
+                latestPrefs.hardcore,
                 this@RetroAchievementsManager,
             )
 
@@ -327,6 +350,15 @@ object RetroAchievementsManager : RetroAchievementsListener {
         _statusMessages.tryEmit(msg)
     }
 
+    private fun isDisabledAndShutdown(): Boolean {
+        val currentPrefs = appContext?.let { RetroAchievementsPreferences(it) } ?: activePreferences
+        if (currentPrefs?.enabled == false) {
+            shutdownSession()
+            return true
+        }
+        return false
+    }
+
     override fun onGameLoaded(
         gameId: Int,
         title: String,
@@ -336,6 +368,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         totalPoints: Int,
         badgeUrl: String,
     ) {
+        if (isDisabledAndShutdown()) return
         Timber.i("RetroAchievements game loaded: ID=$gameId, Title=$title, Achievements=$unlockedAchievements/$totalAchievements ($unlockedPoints/$totalPoints pts)")
         _statusMessages.tryEmit("$title ($totalAchievements achievements)")
 
@@ -421,6 +454,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         badgeName: String,
         badgeUrl: String,
     ) {
+        if (isDisabledAndShutdown()) return
         Timber.i("RetroAchievements Achievement Unlocked! ID=$id, Title='$title', Points=$points, Badge=$badgeName")
         val finalBadgeUrl = if (badgeUrl.isNotEmpty()) badgeUrl else "https://media.retroachievements.org/Badge/$badgeName.png"
         if (id >= WARNING_ACHIEVEMENT_ID || (points == 0 && title.equals("Unsupported Game Version", ignoreCase = true))) {
@@ -474,10 +508,12 @@ object RetroAchievementsManager : RetroAchievementsListener {
         progress: String,
         percent: Float,
     ) {
+        if (isDisabledAndShutdown()) return
         _progressEvents.tryEmit(AchievementProgressNotification(id, title, progress, percent))
     }
 
     override fun onGameMastered() {
+        if (isDisabledAndShutdown()) return
         val msg = appContext?.getString(R.string.ra_game_mastered) ?: "Mastery! All achievements completed!"
         _statusMessages.tryEmit(msg)
     }

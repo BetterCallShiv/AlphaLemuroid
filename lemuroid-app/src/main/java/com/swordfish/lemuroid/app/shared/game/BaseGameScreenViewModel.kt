@@ -466,6 +466,14 @@ class BaseGameScreenViewModel(
         sideEffects.showToast(msg)
     }
 
+    fun getDisplayFilterState(): GameViewModelRetroGameView.DisplayFilterState {
+        return retroGameView.getDisplayFilterState()
+    }
+
+    fun updateDisplayFilter(screenFilter: String) {
+        retroGameView.updateDisplayFilter(screenFilter)
+    }
+
     fun setFastForwardSpeed(speed: Int) {
         retroGameView.retroGameView?.apply {
             if (frameSpeed > 1) {
@@ -578,6 +586,7 @@ class BaseGameScreenViewModel(
         }
         super.onDestroy(owner)
         CheatManager.clearCheats(retroGameView.retroGameView)
+        com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager.shutdownSession()
     }
 
     companion object {

@@ -2,14 +2,22 @@ package com.swordfish.lemuroid.lib.storage
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.os.SystemClock
 import androidx.room.withTransaction
 import com.swordfish.lemuroid.lib.R
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -17,6 +25,15 @@ import timber.log.Timber
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.coroutineContext
 
 class DataFolderMigrationManager(
     private val appContext: Context,
@@ -29,6 +46,7 @@ class DataFolderMigrationManager(
         VERIFYING,
         UPDATING_DATABASE,
         CLEANING_OLD,
+        CANCELLING,
     }
 
     enum class ConflictResolution {
@@ -93,7 +111,10 @@ class DataFolderMigrationManager(
             val movedBytes: Long,
             val skippedConflictsCount: Int,
             val newCustomPath: String?,
+            val cleanedInBackground: Boolean = false,
         ) : MigrationResult()
+
+        data object Cancelled : MigrationResult()
 
         data class Failure(
             val message: String,
@@ -101,16 +122,36 @@ class DataFolderMigrationManager(
         ) : MigrationResult()
     }
 
+    private class MigrationCancelledException : RuntimeException("Data folder migration cancelled")
+
     private data class PlannedCopy(
         val sourceFile: File,
         val destFile: File,
         val sizeBytes: Long,
+        val lastModifiedMs: Long,
+        val syncOnWrite: Boolean,
+        val preserveModifiedTime: Boolean,
         val existsAtDestination: Boolean,
     )
+
+    private data class PlannedCollection(
+        val copies: List<PlannedCopy>,
+        val destExistingCount: Int,
+    )
+
+    private class CachedScan(
+        val sourcePaths: List<String>,
+        val destPaths: List<String>,
+        val copies: List<PlannedCopy>,
+    )
+
+    @Volatile
+    private var lastCachedScan: CachedScan? = null
 
     suspend fun inspectChangeTarget(
         targetTreeUri: Uri?,
         isGameRunning: () -> Boolean,
+        onScanProgress: (Int) -> Unit = {},
     ): PreflightResult =
         withContext(Dispatchers.IO) {
             if (isGameRunning()) {
@@ -150,6 +191,7 @@ class DataFolderMigrationManager(
                     usedAutoSubfolder = false,
                     availableBytesOverride = minAvailableDefault,
                     spaceCheckPath = destManaged.savesDir.parentFile ?: appContext.filesDir,
+                    onScanProgress = onScanProgress,
                 )
             }
 
@@ -235,6 +277,7 @@ class DataFolderMigrationManager(
                 targetCustomPath = resolvedCanonical.absolutePath,
                 usedAutoSubfolder = autoSubfolder,
                 spaceCheckPath = resolvedCanonical,
+                onScanProgress = onScanProgress,
             )
         }
 
@@ -243,6 +286,7 @@ class DataFolderMigrationManager(
         conflictResolution: ConflictResolution,
         isGameRunning: () -> Boolean,
         archiveRemapper: (suspend (oldMediaDir: File, newMediaDir: File) -> Unit)? = null,
+        isCancelled: () -> Boolean = { false },
         onProgress: (MigrationProgress) -> Unit = {},
     ): MigrationResult =
         migrationMutex.withLock {
@@ -255,101 +299,228 @@ class DataFolderMigrationManager(
 
                 onProgress(MigrationProgress(phase = MigrationPhase.PREPARING))
 
-                val destRoot = plan.destinationDirectories.root
-                if (destRoot != null && !destRoot.exists() && !destRoot.mkdirs()) {
-                    return@withContext MigrationResult.Failure(
-                        "Unable to create target Data Folder: ${destRoot.absolutePath}",
-                    )
-                }
-                plan.destinationDirectories.allDirs.forEach { dir ->
-                    if (!dir.exists() && !dir.mkdirs()) {
-                        return@withContext MigrationResult.Failure(
-                            "Unable to create directory: ${dir.absolutePath}",
-                        )
-                    }
-                }
-
-                val plannedCopies = collectPlannedCopies(plan.sourceDirectories, plan.destinationDirectories)
-                val bytesRequiredForCopies =
-                    plannedCopies.sumOf { item ->
-                        if (item.existsAtDestination && conflictResolution == ConflictResolution.KEEP_EXISTING) {
-                            0L
-                        } else {
-                            item.sizeBytes
-                        }
-                    }
-
-                val spaceCheckDir = destRoot ?: plan.destinationDirectories.savesDir
-                val availableBytes = queryAvailableBytes(spaceCheckDir)
-                if (bytesRequiredForCopies > 0L && availableBytes < bytesRequiredForCopies + SAFETY_BUFFER_BYTES) {
-                    return@withContext MigrationResult.Failure(
-                        "Insufficient free storage at destination.",
-                    )
-                }
-
-                val tempFilesCreated = mutableListOf<File>()
-                val copiedItems = mutableListOf<PlannedCopy>()
-                val skippedItems = mutableListOf<PlannedCopy>()
-                var copiedBytesSoFar = 0L
-                val totalCopyBytes = bytesRequiredForCopies
+                val tempFilesCreated = Collections.synchronizedList(mutableListOf<File>())
+                val newDestFilesCreated = Collections.synchronizedList(mutableListOf<File>())
+                val createdDirs = Collections.synchronizedList(mutableListOf<File>())
+                val copiedItems = Collections.synchronizedList(mutableListOf<PlannedCopy>())
+                val skippedItems = Collections.synchronizedList(mutableListOf<PlannedCopy>())
+                val ensuredParentDirs = Collections.synchronizedSet(hashSetOf<String>())
+                val copiedBytesSoFar = AtomicLong(0L)
+                var totalCopyBytes = 0L
                 val previousConfiguredPath = directoriesManager.getConfiguredCustomDataFolderPath()
                 var dbRemapped = false
                 var prefCommitted = false
 
                 try {
-                    plannedCopies.forEachIndexed { index, item ->
-                        onProgress(
-                            MigrationProgress(
-                                phase = MigrationPhase.COPYING,
-                                currentFileName = item.sourceFile.name,
-                                processedFiles = index,
-                                totalFiles = plannedCopies.size,
-                                copiedBytes = copiedBytesSoFar,
-                                totalBytes = totalCopyBytes,
-                            ),
+                    checkCancelled(isCancelled)
+                    DataFolderCleanupWork.awaitAndCleanOverlapping(appContext, plan.destinationDirectories)
+                    checkCancelled(isCancelled)
+
+                    val destRoot = plan.destinationDirectories.root
+                    if (destRoot != null && !mkdirsTracking(destRoot, createdDirs)) {
+                        rollbackDestinationChanges(
+                            tempFilesCreated = tempFilesCreated,
+                            newDestFilesCreated = newDestFilesCreated,
+                            createdDirs = createdDirs,
+                            includeCreatedDestFiles = true,
                         )
-
-                        if (item.existsAtDestination && conflictResolution == ConflictResolution.KEEP_EXISTING) {
-                            skippedItems.add(item)
-                            return@forEachIndexed
+                        return@withContext MigrationResult.Failure(
+                            "Unable to create target Data Folder: ${destRoot.absolutePath}",
+                        )
+                    }
+                    for (dir in plan.destinationDirectories.allDirs) {
+                        if (!mkdirsTracking(dir, createdDirs)) {
+                            rollbackDestinationChanges(
+                                tempFilesCreated = tempFilesCreated,
+                                newDestFilesCreated = newDestFilesCreated,
+                                createdDirs = createdDirs,
+                                includeCreatedDestFiles = true,
+                            )
+                            return@withContext MigrationResult.Failure(
+                                "Unable to create directory: ${dir.absolutePath}",
+                            )
                         }
-
-                        copyFileAtomically(item.sourceFile, item.destFile, tempFilesCreated)
-                        copiedItems.add(item)
-                        copiedBytesSoFar += item.sizeBytes
                     }
 
+                    checkCancelled(isCancelled)
+
+                    val cached = lastCachedScan
+                    lastCachedScan = null
+                    val srcPaths = plan.sourceDirectories.allDirs.map { it.path }
+                    val dstPaths = plan.destinationDirectories.allDirs.map { it.path }
+                    val plannedCopies =
+                        if (cached != null && cached.sourcePaths == srcPaths && cached.destPaths == dstPaths) {
+                            cached.copies
+                        } else {
+                            collectPlannedCopies(plan.sourceDirectories, plan.destinationDirectories).copies
+                        }
+
+                    checkCancelled(isCancelled)
+
+                    val bytesRequiredForCopies =
+                        plannedCopies.sumOf { item ->
+                            if (item.existsAtDestination && conflictResolution == ConflictResolution.KEEP_EXISTING) {
+                                0L
+                            } else {
+                                item.sizeBytes
+                            }
+                        }
+
+                    val spaceCheckDir = destRoot ?: plan.destinationDirectories.savesDir
+                    val availableBytes = queryAvailableBytes(spaceCheckDir)
+                    if (bytesRequiredForCopies > 0L && availableBytes < bytesRequiredForCopies + SAFETY_BUFFER_BYTES) {
+                        rollbackDestinationChanges(
+                            tempFilesCreated = tempFilesCreated,
+                            newDestFilesCreated = newDestFilesCreated,
+                            createdDirs = createdDirs,
+                            includeCreatedDestFiles = true,
+                        )
+                        return@withContext MigrationResult.Failure(
+                            "Insufficient free storage at destination.",
+                        )
+                    }
+
+                    totalCopyBytes = bytesRequiredForCopies
+
+                    val totalItems = plannedCopies.size
+                    val nextCopyIndex = AtomicInteger(0)
+                    val processedCount = AtomicInteger(0)
+                    val lastProgressMs = AtomicLong(0L)
+                    val progressLock = Any()
+
+                    fun reportCopyProgress(fileName: String, force: Boolean = false) {
+                        if (isCancelled()) return
+                        val done = processedCount.get()
+                        val now = SystemClock.elapsedRealtime()
+                        if (!force && done > 1 && done < totalItems && now - lastProgressMs.get() < PROGRESS_THROTTLE_MS) {
+                            return
+                        }
+                        synchronized(progressLock) {
+                            if (isCancelled()) return
+                            val currentDone = processedCount.get()
+                            if (force || currentDone == 1 || currentDone == totalItems || now - lastProgressMs.get() >= PROGRESS_THROTTLE_MS) {
+                                lastProgressMs.set(now)
+                                onProgress(
+                                    MigrationProgress(
+                                        phase = MigrationPhase.COPYING,
+                                        currentFileName = fileName,
+                                        processedFiles = (currentDone - 1).coerceAtLeast(0),
+                                        totalFiles = totalItems,
+                                        copiedBytes = copiedBytesSoFar.get(),
+                                        totalBytes = totalCopyBytes,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    val workers = minOf(PARALLEL_WORKERS, totalItems.coerceAtLeast(1))
+                    if (totalItems > 0) {
+                        coroutineScope {
+                            repeat(workers) {
+                                launch(Dispatchers.IO) {
+                                    val workerBuffer = ByteArray(COPY_BUFFER_BYTES)
+                                    val localCopied = mutableListOf<PlannedCopy>()
+                                    val localSkipped = mutableListOf<PlannedCopy>()
+                                    while (true) {
+                                        coroutineContext.ensureActive()
+                                        checkCancelled(isCancelled)
+                                        val idx = nextCopyIndex.getAndIncrement()
+                                        if (idx >= totalItems) break
+                                        val item = plannedCopies[idx]
+                                        if (item.existsAtDestination && conflictResolution == ConflictResolution.KEEP_EXISTING) {
+                                            localSkipped.add(item)
+                                            processedCount.incrementAndGet()
+                                            reportCopyProgress(item.sourceFile.name)
+                                            continue
+                                        }
+                                        copyFileAtomically(
+                                            item = item,
+                                            tempFilesCreated = tempFilesCreated,
+                                            newDestFilesCreated = newDestFilesCreated,
+                                            ensuredDirs = ensuredParentDirs,
+                                            createdDirs = createdDirs,
+                                            buffer = workerBuffer,
+                                            isCancelled = isCancelled,
+                                        )
+                                        localCopied.add(item)
+                                        copiedBytesSoFar.addAndGet(item.sizeBytes)
+                                        processedCount.incrementAndGet()
+                                        reportCopyProgress(item.sourceFile.name)
+                                    }
+                                    copiedItems.addAll(localCopied)
+                                    skippedItems.addAll(localSkipped)
+                                }
+                            }
+                        }
+                    }
+
+                    checkCancelled(isCancelled)
+
+                    val totalCopiedBytesFinal = copiedBytesSoFar.get()
                     onProgress(
                         MigrationProgress(
                             phase = MigrationPhase.VERIFYING,
                             processedFiles = plannedCopies.size,
                             totalFiles = plannedCopies.size,
-                            copiedBytes = copiedBytesSoFar,
+                            copiedBytes = totalCopiedBytesFinal,
                             totalBytes = totalCopyBytes,
                         ),
                     )
 
-                    for (item in copiedItems) {
-                        if (!item.destFile.exists() || !item.destFile.isFile || item.destFile.length() != item.sizeBytes) {
-                            throw IllegalStateException(
-                                "Verification failed for migrated file: ${item.destFile.absolutePath}",
-                            )
+                    val copiedCount = copiedItems.size
+                    if (copiedCount > 0) {
+                        val verifyIndex = AtomicInteger(0)
+                        coroutineScope {
+                            repeat(minOf(PARALLEL_WORKERS, copiedCount)) {
+                                launch(Dispatchers.IO) {
+                                    while (true) {
+                                        coroutineContext.ensureActive()
+                                        checkCancelled(isCancelled)
+                                        val idx = verifyIndex.getAndIncrement()
+                                        if (idx >= copiedCount) break
+                                        val item = copiedItems[idx]
+                                        if (!item.destFile.isFile || item.destFile.length() != item.sizeBytes) {
+                                            throw IllegalStateException(
+                                                "Verification failed for migrated file: ${item.destFile.absolutePath}",
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                    for (item in skippedItems) {
-                        if (!item.destFile.exists() || !item.destFile.isFile) {
-                            throw IllegalStateException(
-                                "Verification failed for preserved destination file: ${item.destFile.absolutePath}",
-                            )
+                    val skippedCount = skippedItems.size
+                    if (skippedCount > 0) {
+                        val skipVerifyIndex = AtomicInteger(0)
+                        coroutineScope {
+                            repeat(minOf(PARALLEL_WORKERS, skippedCount)) {
+                                launch(Dispatchers.IO) {
+                                    while (true) {
+                                        coroutineContext.ensureActive()
+                                        checkCancelled(isCancelled)
+                                        val idx = skipVerifyIndex.getAndIncrement()
+                                        if (idx >= skippedCount) break
+                                        val item = skippedItems[idx]
+                                        if (!item.destFile.isFile) {
+                                            throw IllegalStateException(
+                                                "Verification failed for preserved destination file: ${item.destFile.absolutePath}",
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
+
+                    checkCancelled(isCancelled)
 
                     onProgress(
                         MigrationProgress(
                             phase = MigrationPhase.UPDATING_DATABASE,
                             processedFiles = plannedCopies.size,
                             totalFiles = plannedCopies.size,
-                            copiedBytes = copiedBytesSoFar,
+                            copiedBytes = totalCopiedBytesFinal,
                             totalBytes = totalCopyBytes,
                         ),
                     )
@@ -372,41 +543,79 @@ class DataFolderMigrationManager(
 
                     NomediaManager.ensureAllProtectedNomedia(appContext, forceMediaScan = true)
 
-                    onProgress(
-                        MigrationProgress(
-                            phase = MigrationPhase.CLEANING_OLD,
-                            processedFiles = plannedCopies.size,
-                            totalFiles = plannedCopies.size,
-                            copiedBytes = copiedBytesSoFar,
-                            totalBytes = totalCopyBytes,
-                        ),
-                    )
-
-                    cleanupOldManagedDirectories(plan.sourceDirectories)
-                    NomediaManager.scanPaths(appContext, previousNomediaPaths)
+                    val cleanedInBackground =
+                        if (plannedCopies.size > SYNC_CLEANUP_FILE_LIMIT) {
+                            scheduleBackgroundCleanupOfOldManagedDirectories(
+                                oldManaged = plan.sourceDirectories,
+                                previousNomediaPaths = previousNomediaPaths,
+                            )
+                        } else {
+                            onProgress(
+                                MigrationProgress(
+                                    phase = MigrationPhase.CLEANING_OLD,
+                                    processedFiles = plannedCopies.size,
+                                    totalFiles = plannedCopies.size,
+                                    copiedBytes = totalCopiedBytesFinal,
+                                    totalBytes = totalCopyBytes,
+                                ),
+                            )
+                            cleanupOldManagedDirectories(plan.sourceDirectories, plannedCopies)
+                            NomediaManager.scanPaths(appContext, previousNomediaPaths)
+                            false
+                        }
 
                     MigrationResult.Success(
                         movedFilesCount = copiedItems.size,
-                        movedBytes = copiedBytesSoFar,
+                        movedBytes = totalCopiedBytesFinal,
                         skippedConflictsCount = skippedItems.size,
                         newCustomPath = plan.targetCustomPath,
+                        cleanedInBackground = cleanedInBackground,
                     )
+                } catch (_: MigrationCancelledException) {
+                    Timber.i("Data folder migration cancelled by user; rolling back partial destination changes")
+                    withContext(NonCancellable) {
+                        onProgress(
+                            MigrationProgress(
+                                phase = MigrationPhase.CANCELLING,
+                                processedFiles = copiedItems.size,
+                                totalFiles = copiedItems.size,
+                                copiedBytes = copiedBytesSoFar.get(),
+                                totalBytes = totalCopyBytes,
+                            ),
+                        )
+                        rollbackDestinationChanges(
+                            tempFilesCreated = tempFilesCreated,
+                            newDestFilesCreated = newDestFilesCreated,
+                            createdDirs = createdDirs,
+                            includeCreatedDestFiles = !dbRemapped,
+                        )
+                    }
+                    MigrationResult.Cancelled
                 } catch (t: Throwable) {
                     Timber.e(t, "Data folder migration failed; rolling back state")
-                    tempFilesCreated.forEach { runCatching { if (it.exists()) it.delete() } }
-                    if (prefCommitted) {
-                        runCatching { commitConfiguredPath(previousConfiguredPath) }
-                    }
-                    if (dbRemapped) {
-                        runCatching {
-                            remapDatabaseAndArchiveUris(
-                                oldManaged = plan.destinationDirectories,
-                                newManaged = plan.sourceDirectories,
-                                archiveRemapper = archiveRemapper?.let { remapper ->
-                                    { newMediaDir, oldMediaDir -> remapper(newMediaDir, oldMediaDir) }
-                                },
-                            )
+                    withContext(NonCancellable) {
+                        var rollbackSucceeded = true
+                        if (prefCommitted) {
+                            runCatching { commitConfiguredPath(previousConfiguredPath) }
+                                .onFailure { rollbackSucceeded = false }
                         }
+                        if (dbRemapped) {
+                            runCatching {
+                                remapDatabaseAndArchiveUris(
+                                    oldManaged = plan.destinationDirectories,
+                                    newManaged = plan.sourceDirectories,
+                                    archiveRemapper = archiveRemapper?.let { remapper ->
+                                        { newMediaDir, oldMediaDir -> remapper(newMediaDir, oldMediaDir) }
+                                    },
+                                )
+                            }.onFailure { rollbackSucceeded = false }
+                        }
+                        rollbackDestinationChanges(
+                            tempFilesCreated = tempFilesCreated,
+                            newDestFilesCreated = newDestFilesCreated,
+                            createdDirs = createdDirs,
+                            includeCreatedDestFiles = !dbRemapped || rollbackSucceeded,
+                        )
                     }
                     MigrationResult.Failure(
                         message = t.message ?: "Migration failed",
@@ -432,6 +641,7 @@ class DataFolderMigrationManager(
                         directoriesManager.resolveManagedDirectoriesForRoot(
                             targetCustomPath?.let { File(it) },
                         )
+                    DataFolderCleanupWork.awaitAndCleanOverlapping(appContext, destManaged)
                     destManaged.root?.let { root ->
                         if (!root.exists() && !root.mkdirs()) {
                             throw IllegalStateException("Unable to create target Data Folder: ${root.absolutePath}")
@@ -456,18 +666,27 @@ class DataFolderMigrationManager(
             }
         }
 
-    private fun buildPlan(
+    private suspend fun buildPlan(
         sourceManaged: DirectoriesManager.ManagedDataDirectories,
         destManaged: DirectoriesManager.ManagedDataDirectories,
         targetCustomPath: String?,
         usedAutoSubfolder: Boolean,
         spaceCheckPath: File,
         availableBytesOverride: Long? = null,
+        onScanProgress: (Int) -> Unit = {},
     ): PreflightResult {
-        val plannedCopies = collectPlannedCopies(sourceManaged, destManaged)
+        DataFolderCleanupWork.awaitAndCleanOverlapping(appContext, destManaged)
+        val collection = collectPlannedCopies(sourceManaged, destManaged, onScanProgress)
+        val plannedCopies = collection.copies
+        lastCachedScan =
+            CachedScan(
+                sourcePaths = sourceManaged.allDirs.map { it.path },
+                destPaths = destManaged.allDirs.map { it.path },
+                copies = plannedCopies,
+            )
         val totalBytes = plannedCopies.sumOf { it.sizeBytes }
         val conflictCount = plannedCopies.count { it.existsAtDestination }
-        val destExistingCount = countExistingManagedFiles(destManaged)
+        val destExistingCount = collection.destExistingCount
         val availableBytes = availableBytesOverride ?: queryAvailableBytes(spaceCheckPath)
 
         val spaceNeeded =
@@ -500,72 +719,250 @@ class DataFolderMigrationManager(
         )
     }
 
-    private fun collectPlannedCopies(
+    private data class ScannedManagedFile(
+        val file: File,
+        val relativePath: String,
+        val sizeBytes: Long,
+        val lastModifiedMs: Long,
+    )
+
+    private suspend fun collectPlannedCopies(
         sourceManaged: DirectoriesManager.ManagedDataDirectories,
         destManaged: DirectoriesManager.ManagedDataDirectories,
-    ): List<PlannedCopy> {
-        val destByName = destManaged.entries.toMap()
-        val items = mutableListOf<PlannedCopy>()
+        onScanProgress: (Int) -> Unit = {},
+    ): PlannedCollection =
+        coroutineScope {
+            val destByName = destManaged.entries.toMap()
+            val scannedCount = AtomicInteger(0)
+            val lastProgressMs = AtomicLong(0L)
 
-        sourceManaged.entries.forEach { (dirName, srcDir) ->
-            if (!srcDir.exists() || !srcDir.isDirectory) return@forEach
-            val destDir = destByName[dirName] ?: return@forEach
-
-            srcDir.walkTopDown()
-                .filter { it.isFile && !NomediaManager.isNomediaFile(it) && !it.name.endsWith(TEMP_SUFFIX) }
-                .forEach { srcFile ->
-                    val rel = srcFile.relativeTo(srcDir).path
-                    val dstFile = File(destDir, rel)
-                    items.add(
-                        PlannedCopy(
-                            sourceFile = srcFile,
-                            destFile = dstFile,
-                            sizeBytes = srcFile.length(),
-                            existsAtDestination = dstFile.exists() && dstFile.isFile,
-                        ),
-                    )
+            fun notifyScanned(force: Boolean = false) {
+                val count = scannedCount.get()
+                val now = SystemClock.elapsedRealtime()
+                if (force || now - lastProgressMs.get() >= PROGRESS_THROTTLE_MS) {
+                    lastProgressMs.set(now)
+                    onScanProgress(count)
                 }
-        }
-        return items
-    }
+            }
 
-    private fun countExistingManagedFiles(managed: DirectoriesManager.ManagedDataDirectories): Int {
-        return managed.allDirs.sumOf { dir ->
-            if (!dir.exists() || !dir.isDirectory) {
-                0
-            } else {
-                dir.walkTopDown().count { it.isFile && !NomediaManager.isNomediaFile(it) && !it.name.endsWith(TEMP_SUFFIX) }
+            val destIndexJobs =
+                destManaged.entries.map { (dirName, destDir) ->
+                    dirName to
+                        async(Dispatchers.IO) {
+                            coroutineContext.ensureActive()
+                            if (!destDir.exists() || !destDir.isDirectory) {
+                                emptySet<String>()
+                            } else {
+                                scanManagedFiles(destDir, scannedCount = null) { }
+                                    .mapTo(hashSetOf()) { it.relativePath }
+                            }
+                        }
+                }.toMap()
+
+            val sourceJobs =
+                sourceManaged.entries.map { (dirName, srcDir) ->
+                    async(Dispatchers.IO) {
+                        coroutineContext.ensureActive()
+                        if (!srcDir.exists() || !srcDir.isDirectory) return@async emptyList()
+                        val destDir = destByName[dirName] ?: return@async emptyList()
+                        val destExistingSet = destIndexJobs[dirName]?.await().orEmpty()
+                        val syncOnWrite =
+                            dirName == DirectoriesManager.DIR_SAVES ||
+                                dirName == DirectoriesManager.DIR_STATES
+                        val preserveModified =
+                            syncOnWrite || dirName == DirectoriesManager.DIR_SYSTEM
+                        val sourceFiles =
+                            scanManagedFiles(srcDir, scannedCount) {
+                                notifyScanned()
+                            }
+                        sourceFiles.map { entry ->
+                            PlannedCopy(
+                                sourceFile = entry.file,
+                                destFile = File(destDir, entry.relativePath),
+                                sizeBytes = entry.sizeBytes,
+                                lastModifiedMs = entry.lastModifiedMs,
+                                syncOnWrite = syncOnWrite,
+                                preserveModifiedTime = preserveModified,
+                                existsAtDestination = entry.relativePath in destExistingSet,
+                            )
+                        }
+                    }
+                }
+
+            val items = sourceJobs.awaitAll().flatten()
+            val destExistingTotal = destIndexJobs.values.sumOf { it.await().size }
+            notifyScanned(force = true)
+            PlannedCollection(copies = items, destExistingCount = destExistingTotal)
+        }
+
+    private suspend fun scanManagedFiles(
+        rootDir: File,
+        scannedCount: AtomicInteger?,
+        onProgressTick: () -> Unit,
+    ): List<ScannedManagedFile> {
+        val result = mutableListOf<ScannedManagedFile>()
+        val job = coroutineContext[kotlinx.coroutines.Job]
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val rootPath = rootDir.toPath()
+            runCatching {
+                Files.walkFileTree(
+                    rootPath,
+                    object : SimpleFileVisitor<Path>() {
+                        override fun visitFile(
+                            file: Path,
+                            attrs: BasicFileAttributes,
+                        ): FileVisitResult {
+                            if (job?.isActive == false) {
+                                return FileVisitResult.TERMINATE
+                            }
+                            if (attrs.isRegularFile) {
+                                val name = file.fileName?.toString().orEmpty()
+                                if (name != NomediaManager.NOMEDIA_FILE_NAME && !name.endsWith(TEMP_SUFFIX)) {
+                                    val rel = rootPath.relativize(file).toString().replace('\\', '/')
+                                    result.add(
+                                        ScannedManagedFile(
+                                            file = file.toFile(),
+                                            relativePath = rel,
+                                            sizeBytes = attrs.size(),
+                                            lastModifiedMs = attrs.lastModifiedTime().toMillis(),
+                                        ),
+                                    )
+                                    scannedCount?.incrementAndGet()
+                                    if (scannedCount != null && scannedCount.get() % SCAN_PROGRESS_BATCH == 0) {
+                                        onProgressTick()
+                                    }
+                                }
+                            }
+                            return FileVisitResult.CONTINUE
+                        }
+
+                        override fun visitFileFailed(
+                            file: Path,
+                            exc: java.io.IOException?,
+                        ): FileVisitResult = FileVisitResult.CONTINUE
+                    },
+                )
+            }
+            coroutineContext.ensureActive()
+        } else {
+            val stack = ArrayDeque<Pair<File, String>>()
+            stack.addLast(rootDir to "")
+            while (stack.isNotEmpty()) {
+                coroutineContext.ensureActive()
+                val (dir, relPrefix) = stack.removeLast()
+                val children = dir.listFiles() ?: continue
+                for (child in children) {
+                    val name = child.name
+                    val rel = if (relPrefix.isEmpty()) name else "$relPrefix/$name"
+                    if (child.isDirectory) {
+                        stack.addLast(child to rel)
+                    } else if (child.isFile && name != NomediaManager.NOMEDIA_FILE_NAME && !name.endsWith(TEMP_SUFFIX)) {
+                        result.add(
+                            ScannedManagedFile(
+                                file = child,
+                                relativePath = rel,
+                                sizeBytes = child.length(),
+                                lastModifiedMs = child.lastModified(),
+                            ),
+                        )
+                        scannedCount?.incrementAndGet()
+                        if (scannedCount != null && scannedCount.get() % SCAN_PROGRESS_BATCH == 0) {
+                            onProgressTick()
+                        }
+                    }
+                }
             }
         }
+        return result
+    }
+
+    private fun checkCancelled(isCancelled: () -> Boolean) {
+        if (isCancelled()) {
+            throw MigrationCancelledException()
+        }
+    }
+
+    private fun ensureParentDir(
+        parent: File,
+        ensuredDirs: MutableSet<String>,
+        createdDirs: MutableList<File>,
+    ) {
+        val path = parent.path
+        if (ensuredDirs.contains(path)) return
+        synchronized(createdDirs) {
+            if (ensuredDirs.contains(path)) return
+            mkdirsTracking(parent, createdDirs)
+            if (!parent.isDirectory) {
+                throw IllegalStateException("Cannot create directory ${parent.absolutePath}")
+            }
+            ensuredDirs.add(path)
+        }
+    }
+
+    private fun mkdirsTracking(
+        targetDir: File,
+        createdDirs: MutableList<File>,
+    ): Boolean {
+        if (targetDir.exists()) return targetDir.isDirectory
+        val missingChain = ArrayList<File>()
+        var current: File? = targetDir
+        while (current != null && !current.exists()) {
+            missingChain.add(current)
+            current = current.parentFile
+        }
+        val created = targetDir.mkdirs()
+        if (created || targetDir.isDirectory) {
+            for (i in missingChain.lastIndex downTo 0) {
+                val dir = missingChain[i]
+                if (dir.isDirectory) {
+                    createdDirs.add(dir)
+                }
+            }
+            return true
+        }
+        return false
     }
 
     private fun copyFileAtomically(
-        sourceFile: File,
-        destFile: File,
+        item: PlannedCopy,
         tempFilesCreated: MutableList<File>,
+        newDestFilesCreated: MutableList<File>,
+        ensuredDirs: MutableSet<String>,
+        createdDirs: MutableList<File>,
+        buffer: ByteArray,
+        isCancelled: () -> Boolean,
     ) {
+        checkCancelled(isCancelled)
+        val sourceFile = item.sourceFile
+        val destFile = item.destFile
         val parent = destFile.parentFile ?: throw IllegalStateException("Missing parent for ${destFile.path}")
-        if (!parent.exists() && !parent.mkdirs()) {
-            throw IllegalStateException("Cannot create directory ${parent.absolutePath}")
-        }
+        ensureParentDir(parent, ensuredDirs, createdDirs)
 
         val tmpFile = File(parent, "${destFile.name}$TEMP_SUFFIX")
         tempFilesCreated.add(tmpFile)
-        if (tmpFile.exists()) {
-            tmpFile.delete()
-        }
 
         FileInputStream(sourceFile).use { input ->
             FileOutputStream(tmpFile, false).use { output ->
-                val buffer = ByteArray(COPY_BUFFER_BYTES)
+                var chunk = 0
                 while (true) {
+                    if ((chunk++ and 7) == 0 && isCancelled()) {
+                        throw MigrationCancelledException()
+                    }
                     val read = input.read(buffer)
                     if (read <= 0) break
                     output.write(buffer, 0, read)
                 }
                 output.flush()
-                runCatching { output.fd.sync() }
+                if (item.syncOnWrite) {
+                    runCatching { output.fd.sync() }
+                }
             }
+        }
+
+        checkCancelled(isCancelled)
+
+        if (!item.existsAtDestination) {
+            newDestFilesCreated.add(destFile)
         }
 
         var renamed = tmpFile.renameTo(destFile)
@@ -579,19 +976,26 @@ class DataFolderMigrationManager(
         if (!renamed) {
             FileInputStream(tmpFile).use { input ->
                 FileOutputStream(destFile, false).use { output ->
-                    input.copyTo(output, COPY_BUFFER_BYTES)
+                    var chunk = 0
+                    while (true) {
+                        if ((chunk++ and 7) == 0 && isCancelled()) {
+                            throw MigrationCancelledException()
+                        }
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                    }
                     output.flush()
-                    runCatching { output.fd.sync() }
+                    if (item.syncOnWrite) {
+                        runCatching { output.fd.sync() }
+                    }
                 }
             }
             tmpFile.delete()
         }
 
-        runCatching {
-            val modified = sourceFile.lastModified()
-            if (modified > 0L) {
-                destFile.setLastModified(modified)
-            }
+        if (item.preserveModifiedTime && item.lastModifiedMs > 0L) {
+            runCatching { destFile.setLastModified(item.lastModifiedMs) }
         }
     }
 
@@ -602,6 +1006,8 @@ class DataFolderMigrationManager(
     ) {
         val gameDao = retrogradeDatabase.gameDao()
         val detailsDao = retrogradeDatabase.gameDetailsDao()
+        val mediaMapper = MediaUriRemapper.PrefixMapper(oldManaged.mediaDir, newManaged.mediaDir)
+        val customCoverMapper = MediaUriRemapper.PrefixMapper(oldManaged.customCoversDir, newManaged.customCoversDir)
 
         retrogradeDatabase.withTransaction {
             val gamesToUpdate =
@@ -613,6 +1019,8 @@ class DataFolderMigrationManager(
                             newMediaDir = newManaged.mediaDir,
                             oldCustomCoversDir = oldManaged.customCoversDir,
                             newCustomCoversDir = newManaged.customCoversDir,
+                            mediaMapper = mediaMapper,
+                            customCoverMapper = customCoverMapper,
                         )
                     updated.takeIf { it != game }
                 }
@@ -621,17 +1029,18 @@ class DataFolderMigrationManager(
             }
 
             val detailsToUpdate =
-                detailsDao.getAllDetails().mapNotNull { details ->
+                detailsDao.getDetailsWithUrls().mapNotNull { details ->
                     val updated =
                         MediaUriRemapper.remapGameDetailsUrls(
                             details = details,
                             oldMediaDir = oldManaged.mediaDir,
                             newMediaDir = newManaged.mediaDir,
+                            mediaMapper = mediaMapper,
                         )
                     updated.takeIf { it != details }
                 }
             if (detailsToUpdate.isNotEmpty()) {
-                detailsDao.insertOrUpdateAll(detailsToUpdate)
+                detailsDao.updateAll(detailsToUpdate)
             }
         }
 
@@ -654,21 +1063,153 @@ class DataFolderMigrationManager(
         }
     }
 
-    private fun cleanupOldManagedDirectories(oldManaged: DirectoriesManager.ManagedDataDirectories) {
-        oldManaged.allDirs.forEach { dir ->
-            if (dir.exists()) {
-                runCatching { dir.deleteRecursively() }
-                    .onFailure { Timber.w(it, "Failed cleaning old managed dir ${dir.absolutePath}") }
+    private suspend fun deleteFilesInParallel(
+        count: Int,
+        fileAt: (Int) -> File,
+    ) {
+        if (count <= 0) return
+        val index = AtomicInteger(0)
+        coroutineScope {
+            repeat(minOf(CLEANUP_WORKERS, count)) {
+                launch(Dispatchers.IO) {
+                    while (true) {
+                        val idx = index.getAndIncrement()
+                        if (idx >= count) break
+                        runCatching { fileAt(idx).delete() }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun rollbackDestinationChanges(
+        tempFilesCreated: List<File>,
+        newDestFilesCreated: List<File>,
+        createdDirs: List<File>,
+        includeCreatedDestFiles: Boolean,
+    ) {
+        deleteFilesInParallel(tempFilesCreated.size) { tempFilesCreated[it] }
+        if (includeCreatedDestFiles) {
+            deleteFilesInParallel(newDestFilesCreated.size) { newDestFilesCreated[it] }
+            val dirsByDepth =
+                createdDirs
+                    .distinctBy { it.path }
+                    .sortedByDescending { it.path.length }
+            dirsByDepth.forEach { dir ->
+                if (dir.isDirectory && dir.listFiles().isNullOrEmpty()) {
+                    runCatching { dir.delete() }
+                }
+            }
+        }
+    }
+
+    private fun scheduleBackgroundCleanupOfOldManagedDirectories(
+        oldManaged: DirectoriesManager.ManagedDataDirectories,
+        previousNomediaPaths: List<String>,
+    ): Boolean {
+        val dirsToDelete = mutableListOf<File>()
+        val emptyRootsToPrune = mutableListOf<File>()
+
+        if (oldManaged.root == null) {
+            val batchId = "batch_${System.currentTimeMillis()}_${System.nanoTime()}"
+            if (oldManaged.systemDir.exists()) {
+                val internalBatch = File(appContext.cacheDir, "$CLEANUP_STAGING_DIR_NAME/$batchId")
+                val stagedSystem = File(internalBatch, oldManaged.systemDir.name)
+                internalBatch.mkdirs()
+                NomediaManager.ensureNomediaInDirectory(internalBatch)
+                if (!stagedSystem.exists() && oldManaged.systemDir.renameTo(stagedSystem)) {
+                    dirsToDelete.add(stagedSystem)
+                    emptyRootsToPrune.add(internalBatch)
+                } else {
+                    DataFolderCleanupWork.pruneEmptyRootWithNomedia(internalBatch)
+                    dirsToDelete.add(oldManaged.systemDir)
+                }
+            }
+
+            val extBase = oldManaged.savesDir.parentFile
+            val extCache = appContext.externalCacheDir
+            val extManagedDirs =
+                listOf(
+                    oldManaged.savesDir,
+                    oldManaged.statesDir,
+                    oldManaged.statePreviewsDir,
+                    oldManaged.mediaDir,
+                    oldManaged.customCoversDir,
+                ).filter { it.exists() }
+            if (extManagedDirs.isNotEmpty()) {
+                val canStageExternal =
+                    extCache != null &&
+                        extBase != null &&
+                        extCache.parentFile?.path == extBase.parentFile?.path
+                val extBatch =
+                    if (canStageExternal) {
+                        File(extCache, "$CLEANUP_STAGING_DIR_NAME/$batchId").also {
+                            it.mkdirs()
+                            NomediaManager.ensureNomediaInDirectory(it)
+                        }
+                    } else {
+                        null
+                    }
+                var stagedAnyExt = false
+                extManagedDirs.forEach { dir ->
+                    val staged = extBatch?.let { File(it, dir.name) }
+                    if (staged != null && !staged.exists() && dir.renameTo(staged)) {
+                        dirsToDelete.add(staged)
+                        stagedAnyExt = true
+                    } else {
+                        dirsToDelete.add(dir)
+                    }
+                }
+                if (extBatch != null) {
+                    if (stagedAnyExt) {
+                        emptyRootsToPrune.add(extBatch)
+                    } else {
+                        DataFolderCleanupWork.pruneEmptyRootWithNomedia(extBatch)
+                    }
+                }
+            }
+        } else {
+            oldManaged.allDirs.forEach { dir ->
+                if (dir.exists()) {
+                    dirsToDelete.add(dir)
+                }
+            }
+            emptyRootsToPrune.add(oldManaged.root)
+        }
+
+        if (dirsToDelete.isEmpty() && emptyRootsToPrune.isEmpty()) {
+            NomediaManager.scanPaths(appContext, previousNomediaPaths)
+            return false
+        }
+
+        DataFolderCleanupWork.enqueueCleanup(
+            context = appContext,
+            targetDirs = dirsToDelete,
+            emptyRootsToPrune = emptyRootsToPrune,
+            nomediaScanPaths = previousNomediaPaths,
+        )
+        return true
+    }
+
+    private suspend fun cleanupOldManagedDirectories(
+        oldManaged: DirectoriesManager.ManagedDataDirectories,
+        migratedItems: List<PlannedCopy>,
+    ) {
+        deleteFilesInParallel(migratedItems.size) { migratedItems[it].sourceFile }
+
+        val existingDirs = oldManaged.allDirs.filter { it.exists() }
+        if (existingDirs.isNotEmpty()) {
+            coroutineScope {
+                existingDirs.forEach { dir ->
+                    launch(Dispatchers.IO) {
+                        runCatching { DataFolderCleanupWork.deleteDirectoryTreeFast(dir) }
+                            .onFailure { Timber.w(it, "Failed cleaning old managed dir ${dir.absolutePath}") }
+                    }
+                }
             }
         }
         oldManaged.root?.let { oldRoot ->
-            val nomedia = File(oldRoot, NomediaManager.NOMEDIA_FILE_NAME)
-            if (nomedia.exists()) {
-                runCatching { nomedia.delete() }
-            }
-            if (oldRoot.exists() && oldRoot.isDirectory && oldRoot.listFiles().isNullOrEmpty()) {
-                runCatching { oldRoot.delete() }
-            }
+            DataFolderCleanupWork.pruneEmptyRootWithNomedia(oldRoot)
         }
     }
 
@@ -782,8 +1323,14 @@ class DataFolderMigrationManager(
 
     companion object {
         private const val AUTO_SUBFOLDER_NAME = "AlphaLemuroid"
+        private const val CLEANUP_STAGING_DIR_NAME = "data_folder_cleanup"
         private const val TEMP_SUFFIX = ".migrating.tmp"
-        private const val COPY_BUFFER_BYTES = 64 * 1024
+        private const val COPY_BUFFER_BYTES = 128 * 1024
+        private const val PARALLEL_WORKERS = 4
+        private const val CLEANUP_WORKERS = 4
+        private const val SYNC_CLEANUP_FILE_LIMIT = 150
+        private const val PROGRESS_THROTTLE_MS = 80L
+        private const val SCAN_PROGRESS_BATCH = 50
         private const val SAFETY_BUFFER_BYTES = 32L * 1024L * 1024L
         private val migrationMutex = Mutex()
     }

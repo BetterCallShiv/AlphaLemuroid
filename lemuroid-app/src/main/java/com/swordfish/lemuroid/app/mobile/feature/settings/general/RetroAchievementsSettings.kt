@@ -79,6 +79,12 @@ fun RetroAchievementsSettings() {
             state = enabledState,
             title = { Text(text = stringResource(id = R.string.settings_title_retroachievements_enable)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_desc_retroachievements_enable)) },
+            onCheckedChange = { isEnabled ->
+                raPrefs.enabled = isEnabled
+                if (!isEnabled) {
+                    RetroAchievementsManager.shutdownSession()
+                }
+            },
         )
 
         if (enabledState.value) {
@@ -116,6 +122,9 @@ fun RetroAchievementsSettings() {
                 state = hardcoreState,
                 title = { Text(text = stringResource(id = R.string.settings_title_retroachievements_hardcore)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_desc_retroachievements_hardcore)) },
+                onCheckedChange = { isHardcore ->
+                    raPrefs.hardcore = isHardcore
+                },
             )
         }
     }

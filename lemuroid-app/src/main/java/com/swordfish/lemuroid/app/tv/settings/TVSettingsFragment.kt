@@ -7,13 +7,19 @@ import android.view.View
 import androidx.leanback.preference.LeanbackPreferenceFragmentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
+import androidx.preference.SeekBarPreference
+import androidx.preference.SwitchPreference
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
+import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.SaveSyncPreferences
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
+import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
 import com.swordfish.lemuroid.common.kotlin.NTuple2
@@ -98,6 +104,23 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
         preferenceManager.preferenceDataStore =
             SharedPreferencesHelper.getSharedPreferencesDataStore(requireContext())
         setPreferencesFromResource(R.xml.tv_settings, rootKey)
+
+        findPreference<SeekBarPreference>(getString(R.string.pref_key_hd_mode_quality))?.summaryProvider =
+            Preference.SummaryProvider<SeekBarPreference> { preference ->
+                val tierLabel = getString(HDModeQuality.parse(preference.value).labelResId())
+                "${getString(R.string.settings_description_hd_quality)} ($tierLabel)"
+            }
+
+        val isGles3 = requireContext().getGLSLVersion() >= 3
+        if (!isGles3) {
+            findPreference<SwitchPreference>(getString(R.string.pref_key_motion_blur_mix_frames))?.apply {
+                isEnabled = false
+                summary = getString(R.string.shader_filter_gles2_note)
+            }
+            findPreference<ListPreference>(getString(R.string.pref_key_shader_filter))?.let { pref ->
+                DisplayFilterCatalog.applyDeviceFilter(pref, false)
+            }
+        }
 
         getCoresSelectionScreen()?.let {
             coresSelectionPreferences.addCoresSelectionPreferences(it)

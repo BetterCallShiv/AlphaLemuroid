@@ -79,6 +79,35 @@ class GameViewModelRetroGameView(
     private val retroGameViewFlow = MutableStateFlow<GLRetroView?>(null)
     var retroGameView: GLRetroView? by MutableStateProperty(retroGameViewFlow)
 
+    data class DisplayFilterState(
+        val hdMode: Boolean = false,
+        val screenFilter: String = "auto",
+    )
+
+    private var activeHdMode: Boolean = false
+    private var activeHdModeQuality: HDModeQuality = HDModeQuality.HIGH
+    private var activeScreenFilter: String = "auto"
+    private var activeMotionBlur: Boolean = false
+
+    fun getDisplayFilterState(): DisplayFilterState =
+        DisplayFilterState(
+            hdMode = activeHdMode,
+            screenFilter = activeScreenFilter,
+        )
+
+    fun updateDisplayFilter(screenFilter: String) {
+        activeScreenFilter = screenFilter
+        retroGameView?.shader =
+            ShaderChooser.getShaderForSystem(
+                appContext,
+                activeHdMode,
+                activeHdModeQuality,
+                activeScreenFilter,
+                system,
+                activeMotionBlur,
+            )
+    }
+
     fun getRetroGameViewStateFlow(): StateFlow<GLRetroView?> = retroGameViewFlow.asStateFlow()
 
     fun getGameState(): Flow<GameState> {
@@ -97,8 +126,13 @@ class GameViewModelRetroGameView(
 
         val autoSaveEnabled = settingsManager.autoSave()
         val filter = settingsManager.screenFilter()
+        val motionBlur = settingsManager.motionBlurMixFrames()
         val hdMode = settingsManager.hdMode()
         val hdModeQuality = settingsManager.hdModeQuality()
+        activeHdMode = hdMode
+        activeHdModeQuality = hdModeQuality
+        activeScreenFilter = filter
+        activeMotionBlur = motionBlur
         val alignment = settingsManager.viewportAlignment()
         val lowLatencyAudio = settingsManager.lowLatencyAudio()
         val enableRumble = settingsManager.enableRumble()
@@ -148,6 +182,7 @@ class GameViewModelRetroGameView(
                                 hdMode,
                                 hdModeQuality,
                                 filter,
+                                motionBlur,
                                 alignment,
                                 lowLatencyAudio,
                                 enableRumble,
@@ -315,6 +350,7 @@ class GameViewModelRetroGameView(
         hdMode: Boolean,
         hdModeQuality: HDModeQuality,
         screenFilter: String,
+        motionBlur: Boolean,
         alignment: String,
         lowLatencyAudio: Boolean,
         requestRumble: Boolean,
@@ -346,6 +382,7 @@ class GameViewModelRetroGameView(
                     hdModeQuality,
                     screenFilter,
                     GameSystem.findById(gameData.game.systemId),
+                    motionBlur,
                 )
             viewportAlignment =
                 when (alignment) {

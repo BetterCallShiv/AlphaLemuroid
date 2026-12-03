@@ -83,8 +83,12 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.DisplayFilterSheet
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
+import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.rememberAllFilesAccessLauncher
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
@@ -107,6 +111,7 @@ import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
 import com.swordfish.lemuroid.lib.storage.DataFolderMigrationManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -194,7 +199,7 @@ fun SettingsScreen(
         )
         DataFolderSettings(
             state = state,
-            isBusy = anyOperationInProgress || dataFolderState.isMigrating,
+            isBusy = anyOperationInProgress || dataFolderState.isInspecting || dataFolderState.isMigrating,
             onChangeFolderClick = {
                 if (!state.hasAllFilesAccess) {
                     viewModel.requestAllFilesDialog()
@@ -208,7 +213,7 @@ fun SettingsScreen(
         )
         AppearanceSettings()
         GeneralSettings()
-        ScraperSettings()
+        ScraperSettings(customDataFolderPath = state.customDataFolderPath)
         RetroAchievementsSettings()
         InputSettings(navController = navController)
         MiscSettings(
@@ -233,6 +238,7 @@ fun SettingsScreen(
         onConfirmMove = { resolution -> viewModel.confirmPendingMigration(resolution) },
         onConfirmUnreachableSwitch = { viewModel.confirmUnreachableSwitch() },
         onCancelMove = { viewModel.cancelPendingMigration() },
+        onCancelRunningMigration = { viewModel.cancelRunningMigration() },
         onDismissError = { viewModel.dismissError() },
     )
 }
@@ -378,7 +384,7 @@ private fun InputSettings(navController: NavController) {
 }
 
 @Composable
-private fun ScraperSettings() {
+private fun ScraperSettings(customDataFolderPath: String?) {
     val context = LocalContext.current
     val prefs = remember { SharedPreferencesHelper.getSharedPreferences(context) }
     var username by remember {
@@ -402,11 +408,65 @@ private fun ScraperSettings() {
     val mediaStorageManager = remember { MediaStorageManager(context.applicationContext) }
     val coroutineScope = rememberCoroutineScope()
     var storageStats by remember { mutableStateOf(MediaStorageManager.MediaStorageStats()) }
+    var statsLoaded by remember { mutableStateOf(false) }
+    var isCalculatingStorage by remember { mutableStateOf(true) }
+    var isClearingMedia by remember { mutableStateOf(false) }
+    var hasMediaFiles by remember { mutableStateOf(false) }
+    var storageScanJob by remember { mutableStateOf<Job?>(null) }
 
-    LaunchedEffect(Unit) {
-        storageStats = withContext(Dispatchers.IO) {
-            mediaStorageManager.calculateStorageStats()
+    fun refreshStorageStats(force: Boolean = false) {
+        if (!force && storageScanJob?.isActive == true) return
+        if (force) {
+            storageScanJob?.cancel()
         }
+        isCalculatingStorage = true
+        storageScanJob =
+            coroutineScope.launch {
+                try {
+                    val quickHasMedia =
+                        withContext(Dispatchers.IO) {
+                            mediaStorageManager.hasAnyMedia()
+                        }
+                    hasMediaFiles = quickHasMedia
+                    if (!quickHasMedia) {
+                        storageStats = MediaStorageManager.MediaStorageStats()
+                        statsLoaded = true
+                        return@launch
+                    }
+                    val updatedStats = mediaStorageManager.calculateStorageStatsAsync()
+                    storageStats = updatedStats
+                    hasMediaFiles = updatedStats.fileCount > 0
+                    statsLoaded = true
+                } finally {
+                    if (storageScanJob == kotlin.coroutines.coroutineContext[Job]) {
+                        isCalculatingStorage = false
+                    }
+                }
+            }
+    }
+
+    fun clearMediaWithFeedback(action: suspend () -> Unit) {
+        if (isClearingMedia) return
+        isClearingMedia = true
+        coroutineScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    action()
+                }
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.toast_media_cleared),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                refreshStorageStats(force = true)
+            } finally {
+                isClearingMedia = false
+            }
+        }
+    }
+
+    LaunchedEffect(customDataFolderPath) {
+        refreshStorageStats(force = true)
     }
 
     LemuroidCardSettingsGroup(
@@ -516,23 +576,24 @@ private fun ScraperSettings() {
         LemuroidSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.settings_title_media_storage)) },
             subtitle = {
-                val formatted = if (storageStats.fileCount > 0) {
-                    stringResource(
-                        id = R.string.settings_media_storage_summary,
-                        Formatter.formatShortFileSize(context, storageStats.totalBytes),
-                        storageStats.fileCount,
-                    )
-                } else {
-                    stringResource(id = R.string.settings_media_storage_empty)
-                }
+                val formatted =
+                    when {
+                        isClearingMedia -> stringResource(id = R.string.settings_media_storage_clearing)
+                        isCalculatingStorage && !statsLoaded -> stringResource(id = R.string.settings_media_storage_calculating)
+                        storageStats.fileCount > 0 ->
+                            stringResource(
+                                id = R.string.settings_media_storage_summary,
+                                Formatter.formatShortFileSize(context, storageStats.totalBytes),
+                                storageStats.fileCount,
+                            )
+                        else -> stringResource(id = R.string.settings_media_storage_empty)
+                    }
                 Text(text = formatted)
             },
             onClick = {
-                coroutineScope.launch {
-                    storageStats = withContext(Dispatchers.IO) {
-                        mediaStorageManager.calculateStorageStats()
-                    }
-                    showMediaStorageDialog = true
+                showMediaStorageDialog = true
+                if (!isClearingMedia) {
+                    refreshStorageStats(force = false)
                 }
             },
         )
@@ -543,7 +604,11 @@ private fun ScraperSettings() {
         var expandedSystems by remember { mutableStateOf<Set<String>>(emptySet()) }
 
         AlertDialog(
-            onDismissRequest = { showMediaStorageDialog = false },
+            onDismissRequest = {
+                if (!isClearingMedia) {
+                    showMediaStorageDialog = false
+                }
+            },
             title = { Text(text = stringResource(R.string.settings_title_media_storage)) },
             text = {
                 Column(
@@ -551,19 +616,47 @@ private fun ScraperSettings() {
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    Text(
-                        text = if (storageStats.fileCount > 0) {
-                            stringResource(
-                                R.string.settings_media_storage_summary,
-                                totalFormatted,
-                                storageStats.fileCount,
+                    if (isClearingMedia) {
+                        Text(
+                            text = stringResource(R.string.settings_media_storage_clearing),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else if (isCalculatingStorage && !statsLoaded) {
+                        Text(
+                            text = stringResource(R.string.settings_media_storage_calculating),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else {
+                        if (isCalculatingStorage) {
+                            Text(
+                                text = stringResource(R.string.settings_media_storage_updating),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        } else {
-                            stringResource(R.string.settings_media_storage_empty)
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+                        Text(
+                            text = if (storageStats.fileCount > 0) {
+                                stringResource(
+                                    R.string.settings_media_storage_summary,
+                                    totalFormatted,
+                                    storageStats.fileCount,
+                                )
+                            } else {
+                                stringResource(R.string.settings_media_storage_empty)
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
 
                     if (storageStats.perSystemBytes.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(12.dp))
@@ -622,19 +715,12 @@ private fun ScraperSettings() {
                                         )
                                     }
                                     IconButton(
+                                        enabled = !isClearingMedia,
                                         onClick = {
-                                            coroutineScope.launch {
-                                                withContext(Dispatchers.IO) {
-                                                    mediaStorageManager.clearSystemMedia(systemId)
-                                                    context.imageLoader.memoryCache?.clear()
-                                                    storageStats = mediaStorageManager.calculateStorageStats()
-                                                }
-                                                expandedSystems = expandedSystems - systemId
-                                                Toast.makeText(
-                                                    context,
-                                                    context.getString(R.string.toast_media_cleared),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
+                                            expandedSystems = expandedSystems - systemId
+                                            clearMediaWithFeedback {
+                                                mediaStorageManager.clearSystemMedia(systemId)
+                                                context.imageLoader.memoryCache?.clear()
                                             }
                                         },
                                     ) {
@@ -672,18 +758,11 @@ private fun ScraperSettings() {
                                                     )
                                                 }
                                                 IconButton(
+                                                    enabled = !isClearingMedia,
                                                     onClick = {
-                                                        coroutineScope.launch {
-                                                            withContext(Dispatchers.IO) {
-                                                                mediaStorageManager.clearMediaType(systemId, type)
-                                                                context.imageLoader.memoryCache?.clear()
-                                                                storageStats = mediaStorageManager.calculateStorageStats()
-                                                            }
-                                                            Toast.makeText(
-                                                                context,
-                                                                context.getString(R.string.toast_media_cleared),
-                                                                Toast.LENGTH_SHORT,
-                                                            ).show()
+                                                        clearMediaWithFeedback {
+                                                            mediaStorageManager.clearMediaType(systemId, type)
+                                                            context.imageLoader.memoryCache?.clear()
                                                         }
                                                     },
                                                     modifier = Modifier.size(36.dp),
@@ -705,12 +784,15 @@ private fun ScraperSettings() {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showMediaStorageDialog = false }) {
+                TextButton(
+                    enabled = !isClearingMedia,
+                    onClick = { showMediaStorageDialog = false },
+                ) {
                     Text(stringResource(android.R.string.ok))
                 }
             },
             dismissButton = {
-                if (storageStats.fileCount > 0) {
+                if (!isClearingMedia && (storageStats.fileCount > 0 || hasMediaFiles)) {
                     TextButton(
                         onClick = {
                             showMediaStorageDialog = false
@@ -728,7 +810,12 @@ private fun ScraperSettings() {
     }
 
     if (showClearAllConfirmDialog) {
-        val totalFormatted = Formatter.formatShortFileSize(context, storageStats.totalBytes)
+        val totalFormatted =
+            if (statsLoaded && storageStats.fileCount > 0) {
+                Formatter.formatShortFileSize(context, storageStats.totalBytes)
+            } else {
+                stringResource(R.string.settings_media_storage_all_cached)
+            }
         AlertDialog(
             onDismissRequest = { showClearAllConfirmDialog = false },
             title = { Text(text = stringResource(R.string.settings_media_storage_clear_confirm_title)) },
@@ -744,18 +831,11 @@ private fun ScraperSettings() {
                 TextButton(
                     onClick = {
                         showClearAllConfirmDialog = false
-                        coroutineScope.launch {
-                            withContext(Dispatchers.IO) {
-                                mediaStorageManager.clearAllMedia()
-                                context.imageLoader.memoryCache?.clear()
-                                context.imageLoader.diskCache?.clear()
-                                storageStats = mediaStorageManager.calculateStorageStats()
-                            }
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.toast_media_cleared),
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                        showMediaStorageDialog = true
+                        clearMediaWithFeedback {
+                            mediaStorageManager.clearAllMediaAsync()
+                            context.imageLoader.memoryCache?.clear()
+                            context.imageLoader.diskCache?.clear()
                         }
                     },
                 ) {
@@ -1181,28 +1261,89 @@ private fun GeneralSettings() {
             title = { Text(text = stringResource(id = R.string.settings_title_hd_mode)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_hd_mode)) },
         )
+        val hdModeQualityState =
+            intPreferenceState(
+                key = stringResource(id = R.string.pref_key_hd_mode_quality),
+                default = 2,
+            )
+        val hdModeQualityLabel =
+            stringResource(id = HDModeQuality.parse(hdModeQualityState.value).labelResId())
         LemuroidSettingsSlider(
             enabled = hdMode.value,
-            state =
-                intPreferenceState(
-                    key = stringResource(id = R.string.pref_key_hd_mode_quality),
-                    default = 2,
-                ),
-            steps = 1,
-            valueRange = 0f..2f,
+            state = hdModeQualityState,
+            steps = 3,
+            valueRange = 0f..4f,
             title = { Text(text = stringResource(R.string.settings_title_hd_quality)) },
-            subtitle = { Text(text = stringResource(id = R.string.settings_description_hd_quality)) },
+            subtitle = {
+                Text(
+                    text = "${stringResource(id = R.string.settings_description_hd_quality)} ($hdModeQualityLabel)",
+                )
+            },
         )
-        LemuroidSettingsList(
+        val settingsContext = LocalContext.current
+        val isGles3 = remember(settingsContext) { settingsContext.getGLSLVersion() >= 3 }
+        val filterKeys = remember { DisplayFilterCatalog.options.map { it.key } }
+        val shaderFilterState =
+            indexPreferenceState(
+                R.string.pref_key_shader_filter,
+                "auto",
+                filterKeys,
+            )
+        val activeFilterOption =
+            DisplayFilterCatalog.resolveOption(
+                filterKeys.getOrElse(shaderFilterState.value) { "auto" },
+                isGles3,
+            )
+        var showDisplayFilterSheet by remember { mutableStateOf(false) }
+
+        LemuroidSettingsMenuLink(
             enabled = !hdMode.value,
-            state =
-                indexPreferenceState(
-                    R.string.pref_key_shader_filter,
-                    "auto",
-                    stringListResource(R.array.pref_key_shader_filter_values).toList(),
-                ),
             title = { Text(text = stringResource(id = R.string.display_filter)) },
-            items = stringListResource(R.array.pref_key_shader_filter_display_names),
+            subtitle = {
+                Text(
+                    text =
+                        if (hdMode.value) {
+                            stringResource(id = R.string.game_menu_display_filter_hd_disabled)
+                        } else {
+                            "${stringResource(id = activeFilterOption.labelRes)} " +
+                                "(${stringResource(id = activeFilterOption.category.titleRes)})"
+                        },
+                )
+            },
+            onClick = { showDisplayFilterSheet = true },
+        )
+
+        if (showDisplayFilterSheet) {
+            DisplayFilterSheet(
+                selectedKey = activeFilterOption.key,
+                isGles3 = isGles3,
+                onSelect = { selectedKey ->
+                    val newIndex = filterKeys.indexOf(selectedKey)
+                    if (newIndex >= 0) {
+                        shaderFilterState.value = newIndex
+                    }
+                },
+                onDismiss = { showDisplayFilterSheet = false },
+            )
+        }
+
+        LemuroidSettingsSwitch(
+            enabled = isGles3,
+            state = booleanPreferenceState(R.string.pref_key_motion_blur_mix_frames, false),
+            title = { Text(text = stringResource(id = R.string.settings_title_motion_blur)) },
+            subtitle = {
+                Text(
+                    text =
+                        stringResource(
+                            id =
+                                if (isGles3) {
+                                    R.string.settings_description_motion_blur
+                                } else {
+                                    R.string.shader_filter_gles2_note
+                                },
+                        ),
+                )
+            },
         )
         LemuroidSettingsList(
             state =
@@ -1531,6 +1672,7 @@ private fun DataFolderDialogs(
     onConfirmMove: (DataFolderMigrationManager.ConflictResolution) -> Unit,
     onConfirmUnreachableSwitch: () -> Unit,
     onCancelMove: () -> Unit,
+    onCancelRunningMigration: () -> Unit,
     onDismissError: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1680,25 +1822,66 @@ private fun DataFolderDialogs(
         )
     }
 
+    if (uiState.isInspecting) {
+        AlertDialog(
+            onDismissRequest = onCancelMove,
+            properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = false),
+            title = { Text(stringResource(R.string.data_folder_checking_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text =
+                            if (uiState.inspectingFileCount > 0) {
+                                stringResource(R.string.data_folder_checking_count, uiState.inspectingFileCount)
+                            } else {
+                                stringResource(R.string.data_folder_checking_message)
+                            },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = onCancelMove) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     if (uiState.isMigrating) {
         val progress = uiState.migrationProgress
+        val phase = progress?.phase
+        val canCancelPhase =
+            phase == null ||
+                phase == DataFolderMigrationManager.MigrationPhase.PREPARING ||
+                phase == DataFolderMigrationManager.MigrationPhase.COPYING ||
+                phase == DataFolderMigrationManager.MigrationPhase.VERIFYING
+        val isShowingCancelling =
+            phase == DataFolderMigrationManager.MigrationPhase.CANCELLING ||
+                (uiState.isCancellingMigration && canCancelPhase)
         val phaseLabel =
-            when (progress?.phase) {
-                DataFolderMigrationManager.MigrationPhase.PREPARING, null ->
+            when {
+                isShowingCancelling ->
+                    stringResource(R.string.data_folder_phase_cancelling)
+                phase == DataFolderMigrationManager.MigrationPhase.PREPARING || phase == null ->
                     stringResource(R.string.data_folder_phase_preparing)
-                DataFolderMigrationManager.MigrationPhase.COPYING ->
+                phase == DataFolderMigrationManager.MigrationPhase.COPYING ->
                     stringResource(
                         R.string.data_folder_phase_copying,
                         (progress.processedFiles + 1).coerceAtMost(progress.totalFiles.coerceAtLeast(1)),
                         progress.totalFiles.coerceAtLeast(1),
                         progress.currentFileName,
                     )
-                DataFolderMigrationManager.MigrationPhase.VERIFYING ->
+                phase == DataFolderMigrationManager.MigrationPhase.VERIFYING ->
                     stringResource(R.string.data_folder_phase_verifying)
-                DataFolderMigrationManager.MigrationPhase.UPDATING_DATABASE ->
+                phase == DataFolderMigrationManager.MigrationPhase.UPDATING_DATABASE ->
                     stringResource(R.string.data_folder_phase_updating_db)
-                DataFolderMigrationManager.MigrationPhase.CLEANING_OLD ->
+                phase == DataFolderMigrationManager.MigrationPhase.CLEANING_OLD ->
                     stringResource(R.string.data_folder_phase_cleaning)
+                else ->
+                    stringResource(R.string.data_folder_phase_preparing)
             }
 
         AlertDialog(
@@ -1711,7 +1894,7 @@ private fun DataFolderDialogs(
                         text = phaseLabel,
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    if (progress != null && progress.phase == DataFolderMigrationManager.MigrationPhase.COPYING && progress.totalBytes > 0L) {
+                    if (progress != null && !isShowingCancelling && phase == DataFolderMigrationManager.MigrationPhase.COPYING && progress.totalBytes > 0L) {
                         val fraction = (progress.copiedBytes.toFloat() / progress.totalBytes.toFloat()).coerceIn(0f, 1f)
                         LinearProgressIndicator(
                             progress = { fraction },
@@ -1728,6 +1911,23 @@ private fun DataFolderDialogs(
                 }
             },
             confirmButton = {},
+            dismissButton = {
+                if (canCancelPhase || isShowingCancelling) {
+                    TextButton(
+                        onClick = onCancelRunningMigration,
+                        enabled = !isShowingCancelling,
+                    ) {
+                        Text(
+                            text =
+                                if (isShowingCancelling) {
+                                    stringResource(R.string.data_folder_action_cancelling)
+                                } else {
+                                    stringResource(R.string.cancel)
+                                },
+                        )
+                    }
+                }
+            },
         )
     }
 

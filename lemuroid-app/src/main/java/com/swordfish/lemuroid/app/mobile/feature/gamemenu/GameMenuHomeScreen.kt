@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,8 +53,11 @@ import com.alorma.compose.settings.storage.memory.rememberMemoryBooleanSettingSt
 import com.alorma.compose.settings.storage.memory.rememberMemoryIntSettingState
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.tilt.TiltConfigurationMenuEntry
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.DisplayFilterSheet
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
+import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
@@ -75,8 +79,11 @@ fun GameMenuHomeScreen(
     onResult: KFunction1<Intent.() -> Unit, Unit>,
 ) {
     val context = LocalContext.current
+    val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
     var showSpeedDialog by remember { mutableStateOf(false) }
+    var showDisplayFilterSheet by remember { mutableStateOf(false) }
     var currentSpeed by remember { mutableIntStateOf(gameMenuRequest.fastForwardSpeed) }
+    var currentFilterKey by remember { mutableStateOf(gameMenuRequest.screenFilter) }
 
     val availablePatches by produceState<List<RomPatch>>(
         initialValue = emptyList(),
@@ -237,6 +244,30 @@ fun GameMenuHomeScreen(
             )
         }
 
+        val activeFilterOption = DisplayFilterCatalog.resolveOption(currentFilterKey, isGles3)
+        LemuroidSettingsMenuLink(
+            enabled = !gameMenuRequest.hdMode,
+            title = { Text(text = stringResource(id = R.string.game_menu_display_filter)) },
+            subtitle = {
+                Text(
+                    text =
+                        if (gameMenuRequest.hdMode) {
+                            stringResource(id = R.string.game_menu_display_filter_hd_disabled)
+                        } else {
+                            "${stringResource(id = activeFilterOption.labelRes)} " +
+                                "(${stringResource(id = activeFilterOption.category.titleRes)})"
+                        },
+                )
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.AutoAwesome,
+                    contentDescription = stringResource(id = R.string.game_menu_display_filter),
+                )
+            },
+            onClick = { showDisplayFilterSheet = true },
+        )
+
         LemuroidSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.game_menu_edit_touch_controls)) },
             icon = {
@@ -348,13 +379,30 @@ fun GameMenuHomeScreen(
         )
     }
 
-    if (showSpeedDialog) {
-        val speedOptions = listOf(
-            2 to stringResource(R.string.fast_forward_speed_2x),
-            3 to stringResource(R.string.fast_forward_speed_3x),
-            4 to stringResource(R.string.fast_forward_speed_4x),
-            5 to stringResource(R.string.fast_forward_speed_5x),
+    if (showDisplayFilterSheet) {
+        DisplayFilterSheet(
+            selectedKey = DisplayFilterCatalog.resolveOption(currentFilterKey, isGles3).key,
+            isGles3 = isGles3,
+            onSelect = { selectedKey ->
+                currentFilterKey = selectedKey
+                SharedPreferencesHelper.getSharedPreferences(context)
+                    .edit()
+                    .putString(context.getString(R.string.pref_key_shader_filter), selectedKey)
+                    .apply()
+                onResult { putExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER, selectedKey) }
+            },
+            onDismiss = { showDisplayFilterSheet = false },
         )
+    }
+
+    if (showSpeedDialog) {
+        val speedOptions =
+            listOf(
+                2 to stringResource(R.string.fast_forward_speed_2x),
+                3 to stringResource(R.string.fast_forward_speed_3x),
+                4 to stringResource(R.string.fast_forward_speed_4x),
+                5 to stringResource(R.string.fast_forward_speed_5x),
+            )
 
         AlertDialog(
             onDismissRequest = { showSpeedDialog = false },

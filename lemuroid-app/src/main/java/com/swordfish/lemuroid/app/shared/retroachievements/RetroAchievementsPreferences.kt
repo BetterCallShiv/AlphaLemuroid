@@ -19,7 +19,9 @@ class RetroAchievementsPreferences(context: Context) {
 
     var enabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
-        set(value) = prefs.edit().putBoolean(KEY_ENABLED, value).apply()
+        set(value) {
+            prefs.edit().putBoolean(KEY_ENABLED, value).commit()
+        }
 
     var username: String
         get() = prefs.getString(KEY_USERNAME, "") ?: ""
@@ -35,7 +37,9 @@ class RetroAchievementsPreferences(context: Context) {
 
     var hardcore: Boolean
         get() = prefs.getBoolean(KEY_HARDCORE, false)
-        set(value) = prefs.edit().putBoolean(KEY_HARDCORE, value).apply()
+        set(value) {
+            prefs.edit().putBoolean(KEY_HARDCORE, value).commit()
+        }
 
     fun getCachedGameId(vararg keys: String): Int? {
         for (k in keys) {

@@ -533,21 +533,22 @@ class LibraryGameArchiveManager(
         synchronized(lock) {
             val entries = readArchiveLocked()
             if (entries.isEmpty()) return
+            val mapper = MediaUriRemapper.PrefixMapper(oldMediaDir, newMediaDir)
             var changed = false
             val updated =
                 entries.map { entry ->
-                    val mappedCover = MediaUriRemapper.remapFileUriPrefix(entry.coverFrontUrl, oldMediaDir, newMediaDir)
+                    val mappedCover = mapper.remap(entry.coverFrontUrl)
                     val mappedDetails =
                         entry.details?.let { details ->
-                            val banner = MediaUriRemapper.remapFileUriPrefix(details.bannerUrl, oldMediaDir, newMediaDir)
-                            val logo = MediaUriRemapper.remapFileUriPrefix(details.logoUrl, oldMediaDir, newMediaDir)
-                            val boxFront = MediaUriRemapper.remapFileUriPrefix(details.boxArtFrontUrl, oldMediaDir, newMediaDir)
-                            val boxBack = MediaUriRemapper.remapFileUriPrefix(details.boxArtBackUrl, oldMediaDir, newMediaDir)
+                            val banner = mapper.remap(details.bannerUrl)
+                            val logo = mapper.remap(details.logoUrl)
+                            val boxFront = mapper.remap(details.boxArtFrontUrl)
+                            val boxBack = mapper.remap(details.boxArtBackUrl)
                             val shots =
                                 MediaUriRemapper.remapScreenshotsJson(details.screenshotUrlsJson) {
-                                    MediaUriRemapper.remapFileUriPrefix(it, oldMediaDir, newMediaDir)
+                                    mapper.remap(it)
                                 }
-                            val video = MediaUriRemapper.remapFileUriPrefix(details.videoUrl, oldMediaDir, newMediaDir)
+                            val video = mapper.remap(details.videoUrl)
                             if (
                                 banner == details.bannerUrl &&
                                 logo == details.logoUrl &&

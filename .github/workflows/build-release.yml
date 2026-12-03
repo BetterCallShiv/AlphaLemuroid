@@ -9,9 +9,9 @@ on:
         type: boolean
         default: true
       release_tag:
-        description: 'e.g alpha-1.0.0'
+        description: 'e.g 1.0.0'
         required: true
-        default: 'alpha-1.0.0'
+        default: '1.0.0'
       draft:
         description: 'Draft Release'
         required: true

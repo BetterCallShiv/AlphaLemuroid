@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="docs/logo.png" width="140" alt="AlphaLemuroid Logo" />
+
 # AlphaLemuroid 🚀
 
 [![Release](https://img.shields.io/github/v/release/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&logoColor=00C64E&label=Release&labelColor=000000&color=008F39)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
@@ -5,9 +9,11 @@
 [![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/AlphaLemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/AlphaLemuroid/commits)
 [![Stars](https://img.shields.io/github/stars/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/AlphaLemuroid/stargazers)
 
-**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Advanced Controls Editor, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, 14 Retro Display Shaders & 5-Step HD Upscaling, Advanced Controls Editor, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
 [![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
+
+</div>
 
 ---
 
@@ -209,6 +215,24 @@
 
 ---
 
+### ✨ 10. Retro Display Shaders, 5-Step HD Mode & Motion Blur
+
+* **5-Step HD Upscaling:** Expanded HD Mode from 3 steps to 5 steps: Low, Medium, High, Very High and Ultra.
+
+
+* **14 New Retro Display Filters:**
+    * **Classic:** Auto, Sharp, Smooth, CRT, LCD
+    * **Interpolation:** AANN, Pixel AA, Smuberstep, Pixellate, Sharp-Bilinear
+    * **CRT:** CRT-Geom, Fake-CRT-Geom, ZFastCRT
+    * **Handheld:** DOT, LCD-Grid-V2, Retro-V2
+    * **Smoothing:** SABR, SuperEagle
+
+* **Live In-Game Filter Switching:** Switch **Display filter** directly from in-game pause menu.
+
+* **Motion Blur (Mix-Frames):** Dedicated Mix-Frames toggle under **Settings → General**
+
+---
+
 ## 🕹️ Supported Systems & ROM Folders
 
 If you organize ROMs by folder, name each folder using the Folder column below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
@@ -312,5 +336,6 @@ Build the release APK:
 
 * **[Swordfish90](https://github.com/Swordfish90)** for the original [Lemuroid](https://github.com/Swordfish90/Lemuroid) and [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) projects.
 * **[RetroAchievements](https://retroachievements.org)** for their amazing [rcheevos](https://github.com/RetroAchievements/rcheevos) library.
+* **[libretro/glsl-shaders](https://github.com/libretro/glsl-shaders)** contributors for the open-source CRT, handheld, interpolation, vector-smoothing and temporal shader algorithms ported to mobile GLSL ES.
 * **[Libretro](https://www.libretro.com/)** and core maintainers for cross-platform emulation backends.
 * **[Hasheous](https://hasheous.org/)**, **[ScreenScraper](https://www.screenscraper.fr/)** and **[IGDB](https://www.igdb.com/)** for ROM identification, metadata and media assets.

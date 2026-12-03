@@ -305,6 +305,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 this.putExtra(GameMenuContract.EXTRA_CURRENT_TILT_CONFIG, currentTiltConfiguration)
                 // TODO PADS... Make sure to avoid passing this if a physical pad is connected.
                 this.putExtra(GameMenuContract.EXTRA_TILT_ALL_CONFIGS, tiltConfigurations.toTypedArray())
+                val displayFilterState = baseGameScreenViewModel.getDisplayFilterState()
+                this.putExtra(GameMenuContract.EXTRA_HD_MODE, displayFilterState.hdMode)
+                this.putExtra(GameMenuContract.EXTRA_SCREEN_FILTER, displayFilterState.screenFilter)
             }
         startActivityForResult(intent, DIALOG_REQUEST)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
@@ -573,6 +576,12 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_TILT_CONFIG) == true) {
                 val tiltConfig = data.serializable<TiltConfiguration>(GameMenuContract.RESULT_CHANGE_TILT_CONFIG)
                 baseGameScreenViewModel.changeTiltConfiguration(tiltConfig!!)
+            }
+            if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER) == true) {
+                val newFilter = data.getStringExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER)
+                if (newFilter != null) {
+                    baseGameScreenViewModel.updateDisplayFilter(screenFilter = newFilter)
+                }
             }
         }
     }

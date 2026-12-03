@@ -11,6 +11,8 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreference
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.graphics.GraphicsUtils
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.SaveStateSupportMode
@@ -38,6 +40,33 @@ object GameMenuHelper {
         val preference = screen.findPreference<SwitchPreference>(FAST_FORWARD)
         preference?.isChecked = fastForwardEnabled
         preference?.isVisible = fastForwardSupported
+    }
+
+    fun setupDisplayOptions(
+        activity: Activity?,
+        screen: PreferenceScreen,
+        hdMode: Boolean,
+        screenFilter: String,
+    ) {
+        val context = screen.context
+        val isGles3 = context.getGLSLVersion() >= 3
+
+        val filterPref = screen.findPreference<ListPreference>(context.getString(R.string.pref_key_shader_filter))
+        if (filterPref != null) {
+            filterPref.isEnabled = !hdMode
+            if (hdMode) {
+                filterPref.summary = context.getString(R.string.game_menu_display_filter_hd_disabled)
+            }
+            DisplayFilterCatalog.applyDeviceFilter(filterPref, isGles3, screenFilter)
+            filterPref.setOnPreferenceChangeListener { _, newValue ->
+                val resultIntent =
+                    Intent().apply {
+                        putExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER, newValue as String)
+                    }
+                setResultAndFinish(activity, resultIntent)
+                true
+            }
+        }
     }
 
     fun setupSaveOption(

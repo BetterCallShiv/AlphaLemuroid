@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.mobile.feature.gamedetails
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
@@ -25,7 +26,9 @@ import com.swordfish.lemuroid.lib.scraper.ScreenScraperSystemMapper
 import com.swordfish.lemuroid.metadata.libretrodb.db.LibretroDBManager
 import com.swordfish.lemuroid.app.shared.retroachievements.AchievementsUiState
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager
+import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsRepository
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -86,9 +89,21 @@ class GameDetailViewModel(
     )
 
     private val retroAchievementsRepository = RetroAchievementsRepository(appContext)
+    private val sharedPreferences = SharedPreferencesHelper.getSharedPreferences(appContext)
     private val _achievementsState = MutableStateFlow<AchievementsUiState>(AchievementsUiState.Disabled)
     val achievementsState: StateFlow<AchievementsUiState> = _achievementsState.asStateFlow()
     private var achievementsJob: Job? = null
+    private val raPreferenceListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (
+                key == RetroAchievementsPreferences.KEY_ENABLED ||
+                key == RetroAchievementsPreferences.KEY_USERNAME ||
+                key == RetroAchievementsPreferences.KEY_TOKEN ||
+                key == RetroAchievementsPreferences.KEY_HARDCORE
+            ) {
+                viewModelScope.launch { refreshAchievements() }
+            }
+        }
 
     private val libretroDbManager by lazy { LibretroDBManager(appContext) }
     private val isScrapingFlow = MutableStateFlow(false)
@@ -249,12 +264,18 @@ class GameDetailViewModel(
                 scrapeGame(gameWithDetails.game, force = false)
             }
         }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(raPreferenceListener)
         refreshAchievements()
         viewModelScope.launch {
             RetroAchievementsManager.unlockEvents.collect {
                 refreshAchievements()
             }
         }
+    }
+
+    override fun onCleared() {
+        sharedPreferences.unregisterOnSharedPreferenceChangeListener(raPreferenceListener)
+        super.onCleared()
     }
 
     fun refreshAchievements() {

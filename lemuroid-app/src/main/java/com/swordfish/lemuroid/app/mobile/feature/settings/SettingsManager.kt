@@ -51,6 +51,8 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
             context.resources.getStringArray(R.array.pref_key_shader_filter_values).first(),
         )
 
+    suspend fun motionBlurMixFrames() = booleanPreference(R.string.pref_key_motion_blur_mix_frames, false)
+
     suspend fun hdMode() = booleanPreference(R.string.pref_key_hd_mode, false)
 
     suspend fun viewportAlignment() = stringPreference(R.string.pref_key_viewport_alignment, "center")

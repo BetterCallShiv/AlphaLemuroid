@@ -33,6 +33,8 @@ class TVGameMenuFragment(
     private val audioEnabled: Boolean,
     private val fastForwardEnabled: Boolean,
     private val fastForwardSupported: Boolean,
+    private val hdMode: Boolean,
+    private val screenFilter: String,
 ) : LeanbackPreferenceFragmentCompat() {
     override fun onCreatePreferences(
         savedInstanceState: Bundle?,
@@ -51,6 +53,7 @@ class TVGameMenuFragment(
 
         GameMenuHelper.setupAudioOption(preferenceScreen, audioEnabled)
         GameMenuHelper.setupFastForwardOption(preferenceScreen, fastForwardEnabled, fastForwardSupported)
+        GameMenuHelper.setupDisplayOptions(activity, preferenceScreen, hdMode, screenFilter)
         GameMenuHelper.setupSaveOption(preferenceScreen, systemCoreConfig, statesSupported)
 
         if (numDisks > 1) {

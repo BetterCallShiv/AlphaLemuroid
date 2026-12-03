@@ -92,6 +92,8 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         val currentDisk: Int,
         val currentTiltConfiguration: TiltConfiguration,
         val allTiltConfigurations: List<TiltConfiguration>,
+        val hdMode: Boolean,
+        val screenFilter: String,
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -145,6 +147,8 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     intent.serializable<Array<TiltConfiguration>>(GameMenuContract.EXTRA_TILT_ALL_CONFIGS)
                         ?.toList()
                         ?: emptyList(),
+                hdMode = extras?.getBoolean(GameMenuContract.EXTRA_HD_MODE, false) ?: false,
+                screenFilter = extras?.getString(GameMenuContract.EXTRA_SCREEN_FILTER) ?: "auto",
             )
 
         setContent {
