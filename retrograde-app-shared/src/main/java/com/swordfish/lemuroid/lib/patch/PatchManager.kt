@@ -37,6 +37,7 @@ object PatchManager {
         SystemID.DOS.dbname,
         SystemID.DREAMCAST.dbname,
         SystemID.SATURN.dbname,
+        SystemID.THREE_DO.dbname,
     )
 
     fun getEnabledPatchIds(

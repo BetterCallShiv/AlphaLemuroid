@@ -25,6 +25,7 @@ import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
 import com.swordfish.touchinput.radial.layouts.Atari5200KeypadPanel
+import com.swordfish.touchinput.radial.layouts.AtariJaguarKeypadPanel
 import com.swordfish.touchinput.radial.layouts.ColecoKeypadPanel
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
@@ -79,6 +80,7 @@ object HudControlIds {
     const val BTN_KEYPAD_TOGGLE = "btn_keypad_toggle"
     const val COLECO_KEYPAD = "coleco_keypad"
     const val ATARI5200_KEYPAD = "atari5200_keypad"
+    const val JAGUAR_KEYPAD = "jaguar_keypad"
 
     val dpadChildIds = setOf(DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT)
     val secondaryDpadChildIds = setOf(ALT_DPAD_UP, ALT_DPAD_DOWN, ALT_DPAD_LEFT, ALT_DPAD_RIGHT)
@@ -86,6 +88,9 @@ object HudControlIds {
     fun faceButtonId(index: Int): String = "face_btn_$index"
 
     fun isFaceChildId(id: String): Boolean = id.startsWith("face_btn_")
+
+    fun isKeypadControlId(id: String): Boolean =
+        id == COLECO_KEYPAD || id == ATARI5200_KEYPAD || id == JAGUAR_KEYPAD
 }
 
 data class HudControlSpec(
@@ -174,7 +179,10 @@ fun getHudControlSpecs(
             TouchControllerID.COLECOVISION,
             TouchControllerID.ATARI5200,
             TouchControllerID.ATARI5200_ANALOG,
+            TouchControllerID.ATARI_JAGUAR,
             -> screenshotButtonSpec(defaultX = 0.0926f, defaultY = 0.5688f)
+
+            TouchControllerID.THREE_DO -> screenshotButtonSpec(defaultX = 0.70f, defaultY = 0.575f)
 
             else -> screenshotButtonSpec(defaultX = 0.74f, defaultY = 0.86f)
         }
@@ -438,6 +446,36 @@ private fun getBaseHudControlSpecs(
                     defaultY = 0.825f,
                     baseSizeDp = 170f,
                     items = abxyItems(),
+                ) +
+                listOf(
+                    lButtonSpec(defaultX = 0.10f, defaultY = 0.675f),
+                    rButtonSpec(defaultX = 0.90f, defaultY = 0.675f),
+                    iconButtonSpec(HudControlIds.BTN_SELECT, "Select", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_select, 0.10f, 0.575f),
+                    fastForwardButtonSpec(defaultX = 0.30f, defaultY = 0.575f),
+                    startButtonSpec(defaultX = 0.50f, defaultY = 0.575f),
+                    menuButtonSpec(defaultX = 0.90f, defaultY = 0.575f),
+                )
+
+        TouchControllerID.THREE_DO ->
+            dpadSpecs(
+                motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+                defaultX = 0.245f,
+                defaultY = 0.825f,
+                baseSizeDp = 170f,
+                ungrouped = settings.ungroupDpad,
+            ) +
+                faceSpecs(
+                    ungrouped = settings.ungroupFaceButtons,
+                    rotation = -30f,
+                    defaultX = 0.755f,
+                    defaultY = 0.825f,
+                    baseSizeDp = 170f,
+                    items =
+                        listOf(
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "C", buttonText = "C"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "B", buttonText = "B"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_Y, "A", buttonText = "A"),
+                        ),
                 ) +
                 listOf(
                     lButtonSpec(defaultX = 0.10f, defaultY = 0.675f),
@@ -824,6 +862,33 @@ private fun getBaseHudControlSpecs(
 
         TouchControllerID.ATARI5200_ANALOG ->
             atari5200Specs(useAnalogStick = true, settings = settings)
+
+        TouchControllerID.ATARI_JAGUAR ->
+            keypadConsoleSpecs(
+                primaryLeft =
+                    dpadSpecs(
+                        motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+                        defaultX = 0.1944f,
+                        defaultY = 0.8667f,
+                        baseSizeDp = 148f,
+                        ungrouped = settings.ungroupDpad,
+                    ),
+                faceItems =
+                    listOf(
+                        FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "A", buttonText = "A"),
+                        FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "B", buttonText = "B"),
+                        FaceButtonItem(KeyEvent.KEYCODE_BUTTON_Y, "C", buttonText = "C"),
+                    ),
+                ungroupFaceButtons = settings.ungroupFaceButtons,
+                selectLabel = "Pause",
+                selectText = "II",
+                selectDefaultX = 0.0926f,
+                selectDefaultY = 0.6605f,
+                startSpec = startButtonSpec(defaultX = 0.9074f, defaultY = 0.5688f),
+                keypadToggleId = ComposeTouchLayouts.VIRTUAL_KEY_JAGUAR_KEYPAD_TOGGLE,
+                keypadId = HudControlIds.JAGUAR_KEYPAD,
+                keypadContent = { AtariJaguarKeypadPanel(modifier = Modifier.fillMaxSize()) },
+            )
     }
 }
 
@@ -1314,6 +1379,9 @@ internal fun getGroupChildUnitOffsets(
                         -> 2 to -30f
                         TouchControllerID.LYNX -> 2 to -15f
                         TouchControllerID.GENESIS_3 -> 3 to -30f
+                        TouchControllerID.THREE_DO,
+                        TouchControllerID.ATARI_JAGUAR,
+                        -> 3 to -30f
                         TouchControllerID.N64 -> 3 to n64FaceRotationDegrees(rotation)
                         TouchControllerID.ATARI2600 -> 1 to 0f
                         TouchControllerID.VB -> 0 to 0f

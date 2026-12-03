@@ -133,7 +133,7 @@ fun PadKitScope.CustomHudOverlay(
                     )
 
                 val visibleForGameplay =
-                    if (spec.id == HudControlIds.COLECO_KEYPAD || spec.id == HudControlIds.ATARI5200_KEYPAD) {
+                    if (HudControlIds.isKeypadControlId(spec.id)) {
                         resolved.visible && shouldRenderKeypad
                     } else {
                         resolved.visible

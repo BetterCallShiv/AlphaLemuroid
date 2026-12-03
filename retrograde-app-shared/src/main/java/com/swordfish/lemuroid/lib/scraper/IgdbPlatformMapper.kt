@@ -40,6 +40,8 @@ object IgdbPlatformMapper {
             SystemID.SATURN -> 32
             SystemID.COLECOVISION -> 68
             SystemID.ATARI5200 -> 66
+            SystemID.THREE_DO -> 50
+            SystemID.ATARI_JAGUAR -> 62
         }
     }
 

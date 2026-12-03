@@ -89,6 +89,8 @@ object RetroAchievementsManager : RetroAchievementsListener {
     private val _statusMessages = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val statusMessages = _statusMessages.asSharedFlow()
 
+    private val JAGUAR_CD_EXTENSIONS = setOf("cue", "cdi", "chd")
+
     private var appContext: Context? = null
     private var activePreferences: RetroAchievementsPreferences? = null
     private var activeLoadJob: Job? = null
@@ -172,7 +174,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         _bannerState.value = null
 
         activeLoadJob = scope.launch(Dispatchers.IO) {
-            val consoleId = getConsoleId(systemId)
+            val consoleId = getConsoleId(systemId, gameFileName.ifEmpty { gamePath })
             if (consoleId == 0) {
                 Timber.w("No RetroAchievements console ID mapping for system: $systemId")
                 return@launch
@@ -295,7 +297,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         }
     }
 
-    fun getConsoleId(systemId: String): Int = when (systemId.lowercase()) {
+    fun getConsoleId(systemId: String, fileName: String? = null): Int = when (systemId.lowercase()) {
         "nes" -> 7
         "snes" -> 3
         "gb" -> 4
@@ -328,6 +330,11 @@ object RetroAchievementsManager : RetroAchievementsListener {
         "dreamcast" -> 40
         "saturn" -> 39
         "coleco", "colecovision" -> 44
+        "3do" -> 43
+        "atarijaguar", "jaguar" -> {
+            val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
+            if (ext in JAGUAR_CD_EXTENSIONS) 77 else 17
+        }
         else -> 0
     }
 

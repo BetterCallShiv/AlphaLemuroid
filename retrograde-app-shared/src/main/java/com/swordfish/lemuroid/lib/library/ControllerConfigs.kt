@@ -538,4 +538,34 @@ object ControllerConfigs {
                     TILT_CONFIGURATION_CROSS,
                 ),
         )
+
+    val THREE_DO =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.THREE_DO,
+            allowTouchRotation = true,
+            mergeDPADAndLeftStickEvents = true,
+            libretroDescriptor = "3DO Joypad",
+            libretroId = 1,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                ),
+        )
+
+    val ATARI_JAGUAR =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.ATARI_JAGUAR,
+            allowTouchRotation = true,
+            mergeDPADAndLeftStickEvents = false,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                ),
+        )
 }

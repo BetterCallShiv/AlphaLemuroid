@@ -1957,6 +1957,241 @@ data class GameSystem(
                             scanByPathAndSupportedExtensions = true,
                         ),
                 ),
+                GameSystem(
+                    SystemID.THREE_DO,
+                    "The 3DO Company - 3DO",
+                    R.string.game_system_title_3do,
+                    R.string.game_system_abbr_3do,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.OPERA,
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "opera_high_resolution",
+                                        R.string.setting_opera_high_resolution,
+                                    ),
+                                    ExposedSetting(
+                                        "opera_region",
+                                        R.string.setting_opera_region,
+                                        arrayListOf(
+                                            ExposedSetting.Value("ntsc", R.string.value_opera_region_ntsc),
+                                            ExposedSetting.Value("pal1", R.string.value_opera_region_pal1),
+                                            ExposedSetting.Value("pal2", R.string.value_opera_region_pal2),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "opera_cd_speed",
+                                        R.string.setting_opera_cd_speed,
+                                        arrayListOf(
+                                            ExposedSetting.Value("1x", R.string.value_opera_cd_1x),
+                                            ExposedSetting.Value("2x", R.string.value_opera_cd_2x),
+                                            ExposedSetting.Value("4x", R.string.value_opera_cd_4x),
+                                            ExposedSetting.Value("8x", R.string.value_opera_cd_8x),
+                                            ExposedSetting.Value("16x", R.string.value_opera_cd_16x),
+                                            ExposedSetting.Value("24x", R.string.value_opera_cd_24x),
+                                            ExposedSetting.Value("32x", R.string.value_opera_cd_32x),
+                                            ExposedSetting.Value("unbounded", R.string.value_opera_cd_unbounded),
+                                        ),
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "opera_cpu_overclock",
+                                        R.string.setting_opera_cpu_overclock,
+                                        arrayListOf(
+                                            ExposedSetting.Value("1.0x (12.50Mhz)", R.string.value_opera_cpu_1_0x),
+                                            ExposedSetting.Value("1.2x (15.00Mhz)", R.string.value_opera_cpu_1_2x),
+                                            ExposedSetting.Value("1.5x (18.75Mhz)", R.string.value_opera_cpu_1_5x),
+                                            ExposedSetting.Value("1.8x (22.50Mhz)", R.string.value_opera_cpu_1_8x),
+                                            ExposedSetting.Value("2.0x (25.00Mhz)", R.string.value_opera_cpu_2_0x),
+                                            ExposedSetting.Value("3.0x (37.50Mhz)", R.string.value_opera_cpu_3_0x),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "opera_cel_speed",
+                                        R.string.setting_opera_cel_speed,
+                                        arrayListOf(
+                                            ExposedSetting.Value("1x", R.string.value_opera_cel_1x),
+                                            ExposedSetting.Value("1.5x", R.string.value_opera_cel_1_5x),
+                                            ExposedSetting.Value("2x", R.string.value_opera_cel_2x),
+                                            ExposedSetting.Value("3x", R.string.value_opera_cel_3x),
+                                            ExposedSetting.Value("unlimited", R.string.value_opera_cel_unlimited),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "opera_madam_matrix_engine",
+                                        R.string.setting_opera_madam_matrix_engine,
+                                        arrayListOf(
+                                            ExposedSetting.Value("hardware", R.string.value_opera_madam_hardware),
+                                            ExposedSetting.Value("software", R.string.value_opera_madam_software),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "opera_swi_hle",
+                                        R.string.setting_opera_swi_hle,
+                                    ),
+                                    ExposedSetting(
+                                        "opera_dsp_threaded",
+                                        R.string.setting_opera_dsp_threaded,
+                                    ),
+                                ),
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("opera_nvram_storage", "per game"),
+                                ),
+                            controllerConfigs = multiPortConfigs(ControllerConfigs.THREE_DO),
+                            statesSupported = true,
+                            supportsLibretroVFS = true,
+                        ),
+                    ),
+                    uniqueExtensions = listOf(),
+                    supportedExtensions = listOf("chd", "iso", "cue", "bin"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = false,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                ),
+                GameSystem(
+                    SystemID.ATARI_JAGUAR,
+                    "Atari - Jaguar",
+                    R.string.game_system_title_atari_jaguar,
+                    R.string.game_system_abbr_atari_jaguar,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.VIRTUAL_JAGUAR,
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "virtualjaguar_internal_resolution",
+                                        R.string.setting_virtualjaguar_internal_resolution,
+                                        arrayListOf(
+                                            ExposedSetting.Value("1x", R.string.value_vj_res_1x),
+                                            ExposedSetting.Value("2x", R.string.value_vj_res_2x),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "virtualjaguar_true_color",
+                                        R.string.setting_virtualjaguar_true_color,
+                                    ),
+                                    ExposedSetting(
+                                        "virtualjaguar_usefastblitter",
+                                        R.string.setting_virtualjaguar_usefastblitter,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_vj_blitter_accurate),
+                                            ExposedSetting.Value("enabled", R.string.value_vj_blitter_fast),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "virtualjaguar_pal",
+                                        R.string.setting_virtualjaguar_pal,
+                                    ),
+                                    ExposedSetting(
+                                        "virtualjaguar_widescreen",
+                                        R.string.setting_virtualjaguar_widescreen,
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "virtualjaguar_risc_idle_skip",
+                                        R.string.setting_virtualjaguar_risc_idle_skip,
+                                    ),
+                                    ExposedSetting(
+                                        "virtualjaguar_frameskip",
+                                        R.string.setting_virtualjaguar_frameskip,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_vj_frameskip_disabled),
+                                            ExposedSetting.Value("auto", R.string.value_vj_frameskip_auto),
+                                            ExposedSetting.Value("auto_threshold_15", R.string.value_vj_frameskip_15),
+                                            ExposedSetting.Value("auto_threshold_30", R.string.value_vj_frameskip_30),
+                                            ExposedSetting.Value("auto_threshold_45", R.string.value_vj_frameskip_45),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "virtualjaguar_m68k_clock_scale",
+                                        R.string.setting_virtualjaguar_m68k_clock_scale,
+                                        arrayListOf(
+                                            ExposedSetting.Value("0.5x", R.string.value_vj_clock_0_5x),
+                                            ExposedSetting.Value("1x", R.string.value_vj_clock_1x),
+                                            ExposedSetting.Value("1.5x", R.string.value_vj_clock_1_5x),
+                                            ExposedSetting.Value("2x", R.string.value_vj_clock_2x),
+                                            ExposedSetting.Value("3x", R.string.value_vj_clock_3x),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "virtualjaguar_risc_clock_scale",
+                                        R.string.setting_virtualjaguar_risc_clock_scale,
+                                        arrayListOf(
+                                            ExposedSetting.Value("0.5x", R.string.value_vj_clock_0_5x),
+                                            ExposedSetting.Value("1x", R.string.value_vj_clock_1x),
+                                            ExposedSetting.Value("1.5x", R.string.value_vj_clock_1_5x),
+                                            ExposedSetting.Value("2x", R.string.value_vj_clock_2x),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "virtualjaguar_bios",
+                                        R.string.setting_virtualjaguar_bios,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_vj_bios_hle),
+                                            ExposedSetting.Value("enabled", R.string.value_vj_bios_real),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "virtualjaguar_bios_type",
+                                        R.string.setting_virtualjaguar_bios_type,
+                                        arrayListOf(
+                                            ExposedSetting.Value("k", R.string.value_vj_bios_type_k),
+                                            ExposedSetting.Value("m", R.string.value_vj_bios_type_m),
+                                            ExposedSetting.Value("custom", R.string.value_vj_bios_type_custom),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "virtualjaguar_cd_boot_mode",
+                                        R.string.setting_virtualjaguar_cd_boot_mode,
+                                        arrayListOf(
+                                            ExposedSetting.Value("hle", R.string.value_vj_cd_boot_hle),
+                                            ExposedSetting.Value("auto", R.string.value_vj_cd_boot_auto),
+                                            ExposedSetting.Value("bios", R.string.value_vj_cd_boot_bios),
+                                        ),
+                                    ),
+                                ),
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("virtualjaguar_alt_inputs", "enabled"),
+                                    CoreVariable("virtualjaguar_usefastblitter", "enabled"),
+                                    CoreVariable("virtualjaguar_enhancement_profile", "performance"),
+                                    CoreVariable("virtualjaguar_crash_detect", "disabled"),
+                                    CoreVariable("virtualjaguar_p1_retropad_analog_lu", "num_7"),
+                                    CoreVariable("virtualjaguar_p1_retropad_analog_ld", "num_8"),
+                                    CoreVariable("virtualjaguar_p1_retropad_analog_ll", "num_9"),
+                                    CoreVariable("virtualjaguar_p1_retropad_analog_lr", "star"),
+                                    CoreVariable("virtualjaguar_p1_retropad_analog_ru", "hash"),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.ATARI_JAGUAR),
+                                    1 to arrayListOf(ControllerConfigs.ATARI_JAGUAR),
+                                ),
+                            statesSupported = true,
+                            supportsLibretroVFS = false,
+                        ),
+                    ),
+                    uniqueExtensions = listOf("j64", "jag", "abs", "cof"),
+                    supportedExtensions = listOf("j64", "jag", "rom", "abs", "cof", "bin", "prg", "cue", "cdi", "chd"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                ),
             )
 
         private val byIdCache by lazy { mapOf(*SYSTEMS.map { it.id.dbname to it }.toTypedArray()) }
@@ -1975,6 +2210,8 @@ data class GameSystem(
                 ?: when (id) {
                     "colecovision" -> byIdCache.getValue(SystemID.COLECOVISION.dbname)
                     "a5200" -> byIdCache.getValue(SystemID.ATARI5200.dbname)
+                    "jaguar" -> byIdCache.getValue(SystemID.ATARI_JAGUAR.dbname)
+                    "opera" -> byIdCache.getValue(SystemID.THREE_DO.dbname)
                     else -> byIdCache.getValue(id)
                 }
 

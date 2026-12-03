@@ -329,4 +329,11 @@ object ComposeTouchLayouts {
     const val VIRTUAL_KEY_ATARI5200_8 = -1027
     const val VIRTUAL_KEY_ATARI5200_9 = -1028
     const val VIRTUAL_KEY_ATARI5200_KEYPAD_TOGGLE = -1029
+
+    const val VIRTUAL_KEY_JAGUAR_7 = -1030
+    const val VIRTUAL_KEY_JAGUAR_8 = -1031
+    const val VIRTUAL_KEY_JAGUAR_9 = -1032
+    const val VIRTUAL_KEY_JAGUAR_STAR = -1033
+    const val VIRTUAL_KEY_JAGUAR_HASH = -1034
+    const val VIRTUAL_KEY_JAGUAR_KEYPAD_TOGGLE = -1035
 }

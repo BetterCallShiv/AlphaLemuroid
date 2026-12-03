@@ -73,6 +73,8 @@ object ShaderChooser {
             SystemID.SATURN -> ShaderConfig.CRT
             SystemID.COLECOVISION -> ShaderConfig.CRT
             SystemID.ATARI5200 -> ShaderConfig.CRT
+            SystemID.THREE_DO -> ShaderConfig.CRT
+            SystemID.ATARI_JAGUAR -> ShaderConfig.CRT
         }
     }
 
@@ -310,6 +312,8 @@ object ShaderChooser {
             SystemID.SATURN -> upscale32Bits
             SystemID.COLECOVISION -> upscale8Bits
             SystemID.ATARI5200 -> upscale8Bits
+            SystemID.THREE_DO -> upscale32Bits
+            SystemID.ATARI_JAGUAR -> upscale32Bits
         }
     }
 }

@@ -42,6 +42,8 @@ object ScreenScraperSystemMapper {
             SystemID.SATURN -> 22
             SystemID.COLECOVISION -> 48
             SystemID.ATARI5200 -> 40
+            SystemID.THREE_DO -> 29
+            SystemID.ATARI_JAGUAR -> 27
         }
     }
 

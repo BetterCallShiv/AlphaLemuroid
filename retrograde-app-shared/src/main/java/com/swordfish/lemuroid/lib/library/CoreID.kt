@@ -172,6 +172,18 @@ enum class CoreID(
         "liba5200_libretro_android.so",
         "a5200_libretro_android.so.zip",
     ),
+    OPERA(
+        "opera",
+        "Opera",
+        "libopera_libretro_android.so",
+        "opera_libretro_android.so.zip",
+    ),
+    VIRTUAL_JAGUAR(
+        "virtualjaguar",
+        "Virtual Jaguar",
+        "libvirtualjaguar_libretro_android.so",
+        "virtualjaguar_libretro_android.so.zip",
+    ),
     ;
 
     companion object {

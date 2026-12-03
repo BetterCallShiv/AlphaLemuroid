@@ -36,4 +36,6 @@ enum class SystemID(val dbname: String) {
     SATURN("saturn"),
     COLECOVISION("coleco"),
     ATARI5200("atari5200"),
+    THREE_DO("3do"),
+    ATARI_JAGUAR("atarijaguar"),
 }

@@ -318,6 +318,19 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         private val ATARI5200_ANALOG_LANDSCAPE_DEFAULT_SETTINGS =
             keypadLandscapePreset(HudControlIds.LEFT_ANALOG, HudControlIds.ATARI5200_KEYPAD)
 
+        private val ATARI_JAGUAR_PORTRAIT_DEFAULT_SETTINGS =
+            keypadPortraitPreset(
+                HudControlIds.LEFT_DPAD,
+                HudControlIds.JAGUAR_KEYPAD,
+                showStartAndSelect = true,
+                keypadVisibleByDefault = false,
+                keypadY = 0.60f,
+                keypadScale = 1.2f,
+            )
+
+        private val ATARI_JAGUAR_LANDSCAPE_DEFAULT_SETTINGS =
+            keypadLandscapePreset(HudControlIds.LEFT_DPAD, HudControlIds.JAGUAR_KEYPAD)
+
         fun defaultPresetFor(
             controllerId: TouchControllerID,
             orientation: Orientation,
@@ -337,6 +350,11 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                     when (orientation) {
                         Orientation.PORTRAIT -> ATARI5200_ANALOG_PORTRAIT_DEFAULT_SETTINGS
                         Orientation.LANDSCAPE -> ATARI5200_ANALOG_LANDSCAPE_DEFAULT_SETTINGS
+                    }
+                TouchControllerID.ATARI_JAGUAR ->
+                    when (orientation) {
+                        Orientation.PORTRAIT -> ATARI_JAGUAR_PORTRAIT_DEFAULT_SETTINGS
+                        Orientation.LANDSCAPE -> ATARI_JAGUAR_LANDSCAPE_DEFAULT_SETTINGS
                     }
                 else -> null
             }

@@ -30,11 +30,22 @@ class CoreVariablesManager(
     ): Map<String, String> =
         withContext(Dispatchers.IO) {
             val baseDefaults = convertCoreVariablesToMap(systemCoreConfig.defaultSettings)
-            if (systemID == SystemID.ATARI5200 && "a5200_bios" !in baseDefaults) {
-                val hasOfficialBios = File(directoriesManager.getSystemDirectory(), "5200.rom").exists()
-                baseDefaults + ("a5200_bios" to if (hasOfficialBios) "official" else "internal")
-            } else {
-                baseDefaults
+            when {
+                systemID == SystemID.ATARI5200 && "a5200_bios" !in baseDefaults -> {
+                    val hasOfficialBios = File(directoriesManager.getSystemDirectory(), "5200.rom").exists()
+                    baseDefaults + ("a5200_bios" to if (hasOfficialBios) "official" else "internal")
+                }
+                systemID == SystemID.THREE_DO && "opera_bios" !in baseDefaults -> {
+                    val systemDir = directoriesManager.getSystemDirectory()
+                    val preferredBios =
+                        THREE_DO_BIOS_PRIORITY.firstOrNull { File(systemDir, it).exists() }
+                    if (preferredBios != null) {
+                        baseDefaults + ("opera_bios" to preferredBios)
+                    } else {
+                        baseDefaults
+                    }
+                }
+                else -> baseDefaults
             }
         }
 
@@ -72,6 +83,16 @@ class CoreVariablesManager(
 
     companion object {
         private const val RETRO_OPTION_PREFIX = "cv"
+        private val THREE_DO_BIOS_PRIORITY =
+            listOf(
+                "panafz1.bin",
+                "panafz10.bin",
+                "panafz10-norsa.bin",
+                "panafz10e-anvil.bin",
+                "goldstar.bin",
+                "panafz1j.bin",
+                "sanyotry.bin",
+            )
 
         fun computeSharedPreferenceKey(
             retroVariableName: String,

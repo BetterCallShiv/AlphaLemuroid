@@ -255,6 +255,8 @@ class LemuroidLibrary(
                     when (existingGame.systemId) {
                         "colecovision" -> SystemID.COLECOVISION.dbname
                         "a5200" -> SystemID.ATARI5200.dbname
+                        "jaguar" -> SystemID.ATARI_JAGUAR.dbname
+                        "opera" -> SystemID.THREE_DO.dbname
                         else -> existingGame.systemId
                     }
                 if (existingGame.coverFrontUrl == null && existingGame.customCoverUri == null) {

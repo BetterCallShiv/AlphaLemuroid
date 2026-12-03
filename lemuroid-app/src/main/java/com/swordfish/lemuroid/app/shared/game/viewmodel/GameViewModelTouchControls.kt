@@ -56,7 +56,7 @@ class GameViewModelTouchControls(
     private val virtualDirectionTracker = VirtualDirectionPadTracker()
     private var colecoKey9Pressed = false
     private var colecoKey0Pressed = false
-    private var atari5200ActiveNumpadKey: Int? = null
+    private val activeAnalogNumpadKeys = mutableMapOf<Int, Int>()
 
     private var loadingMenuJob: Job? = null
 
@@ -261,9 +261,12 @@ class GameViewModelTouchControls(
             colecoKey0Pressed = false
             retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_LEFT, 0f, 0f)
         }
-        if (atari5200ActiveNumpadKey != null) {
-            atari5200ActiveNumpadKey = null
-            retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f)
+        if (activeAnalogNumpadKeys.isNotEmpty()) {
+            val activeSources = activeAnalogNumpadKeys.keys.toList()
+            activeAnalogNumpadKeys.clear()
+            activeSources.forEach { source ->
+                retroGameView.retroGameView?.sendMotionEvent(source, 0f, 0f)
+            }
         }
     }
 
@@ -280,6 +283,7 @@ class GameViewModelTouchControls(
             ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT -> return
             ComposeTouchLayouts.VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE,
             ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_KEYPAD_TOGGLE,
+            ComposeTouchLayouts.VIRTUAL_KEY_JAGUAR_KEYPAD_TOGGLE,
             -> {
                 if (event.pressed) {
                     keypadVisible.value = !keypadVisible.value
@@ -297,13 +301,13 @@ class GameViewModelTouchControls(
                 return
             }
         }
-        ATARI5200_ANALOG_KEYPAD_DIRECTIONS[event.id]?.let { (xAxis, yAxis) ->
+        ANALOG_KEYPAD_BINDINGS[event.id]?.let { binding ->
             if (event.pressed) {
-                atari5200ActiveNumpadKey = event.id
-                retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, xAxis, yAxis)
-            } else if (atari5200ActiveNumpadKey == event.id) {
-                atari5200ActiveNumpadKey = null
-                retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f)
+                activeAnalogNumpadKeys[binding.motionSource] = event.id
+                retroGameView.retroGameView?.sendMotionEvent(binding.motionSource, binding.xAxis, binding.yAxis)
+            } else if (activeAnalogNumpadKeys[binding.motionSource] == event.id) {
+                activeAnalogNumpadKeys.remove(binding.motionSource)
+                retroGameView.retroGameView?.sendMotionEvent(binding.motionSource, 0f, 0f)
             }
             return
         }
@@ -365,15 +369,26 @@ class GameViewModelTouchControls(
         }
     }
 
+    private data class AnalogKeypadBinding(
+        val motionSource: Int,
+        val xAxis: Float,
+        val yAxis: Float,
+    )
+
     companion object {
         const val MENU_LOADING_ANIMATION_MILLIS = 500
-        private val ATARI5200_ANALOG_KEYPAD_DIRECTIONS =
+        private val ANALOG_KEYPAD_BINDINGS =
             mapOf(
-                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_2 to (0f to -1f),
-                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_4 to (-1f to 0f),
-                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_6 to (1f to 0f),
-                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_8 to (0f to 1f),
-                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_9 to (1f to 1f),
+                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_2 to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_RIGHT, 0f, -1f),
+                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_4 to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_RIGHT, -1f, 0f),
+                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_6 to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_RIGHT, 1f, 0f),
+                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_8 to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_RIGHT, 0f, 1f),
+                ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_9 to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_RIGHT, 1f, 1f),
+                ComposeTouchLayouts.VIRTUAL_KEY_JAGUAR_7 to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_LEFT, 0f, -1f),
+                ComposeTouchLayouts.VIRTUAL_KEY_JAGUAR_8 to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_LEFT, 0f, 1f),
+                ComposeTouchLayouts.VIRTUAL_KEY_JAGUAR_9 to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_LEFT, -1f, 0f),
+                ComposeTouchLayouts.VIRTUAL_KEY_JAGUAR_STAR to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_LEFT, 1f, 0f),
+                ComposeTouchLayouts.VIRTUAL_KEY_JAGUAR_HASH to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_RIGHT, 0f, -1f),
             )
     }
 }

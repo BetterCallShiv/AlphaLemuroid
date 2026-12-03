@@ -314,6 +314,8 @@ class BatchScraperManager(
                     MetaSystemID.SATURN -> "[SATURN]"
                     MetaSystemID.COLECOVISION -> "[COLECO]"
                     MetaSystemID.ATARI5200 -> "[A5200]"
+                    MetaSystemID.THREE_DO -> "[3DO]"
+                    MetaSystemID.ATARI_JAGUAR -> "[JAG]"
                     else -> "[${meta.name}]"
                 }
 

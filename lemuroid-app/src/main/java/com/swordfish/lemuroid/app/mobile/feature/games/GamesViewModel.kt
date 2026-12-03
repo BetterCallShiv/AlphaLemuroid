@@ -79,6 +79,8 @@ class GamesViewModel(
                     when (id) {
                         SystemID.COLECOVISION -> add("colecovision")
                         SystemID.ATARI5200 -> add("a5200")
+                        SystemID.THREE_DO -> add("opera")
+                        SystemID.ATARI_JAGUAR -> add("jaguar")
                         else -> Unit
                     }
                 }

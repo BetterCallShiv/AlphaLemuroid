@@ -11,6 +11,9 @@ import com.swordfish.touchinput.radial.layouts.Atari2600Right
 import com.swordfish.touchinput.radial.layouts.Atari5200Center
 import com.swordfish.touchinput.radial.layouts.Atari5200Left
 import com.swordfish.touchinput.radial.layouts.Atari5200Right
+import com.swordfish.touchinput.radial.layouts.AtariJaguarCenter
+import com.swordfish.touchinput.radial.layouts.AtariJaguarLeft
+import com.swordfish.touchinput.radial.layouts.AtariJaguarRight
 import com.swordfish.touchinput.radial.layouts.Atari7800Center
 import com.swordfish.touchinput.radial.layouts.Atari7800Left
 import com.swordfish.touchinput.radial.layouts.Atari7800Right
@@ -63,6 +66,9 @@ import com.swordfish.touchinput.radial.layouts.PSXLeft
 import com.swordfish.touchinput.radial.layouts.PSXRight
 import com.swordfish.touchinput.radial.layouts.PokeminiCenter
 import com.swordfish.touchinput.radial.layouts.PokeminiLeft
+import com.swordfish.touchinput.radial.layouts.ThreeDOCenter
+import com.swordfish.touchinput.radial.layouts.ThreeDOLeft
+import com.swordfish.touchinput.radial.layouts.ThreeDORight
 import com.swordfish.touchinput.radial.layouts.PokeminiRight
 import com.swordfish.touchinput.radial.layouts.SMSLeft
 import com.swordfish.touchinput.radial.layouts.SMSRight
@@ -118,6 +124,8 @@ enum class TouchControllerID {
     COLECOVISION,
     ATARI5200,
     ATARI5200_ANALOG,
+    THREE_DO,
+    ATARI_JAGUAR,
     ;
 
     class Config(
@@ -355,6 +363,20 @@ enum class TouchControllerID {
                         { modifier, settings -> Atari5200Left(modifier, settings, useAnalogStick = true) },
                         { modifier, settings -> Atari5200Right(modifier, settings) },
                         { modifier, settings -> Atari5200Center(modifier, settings) },
+                    )
+
+                THREE_DO ->
+                    Config(
+                        { modifier, settings -> ThreeDOLeft(modifier, settings) },
+                        { modifier, settings -> ThreeDORight(modifier, settings) },
+                        { modifier, settings -> ThreeDOCenter(modifier, settings) },
+                    )
+
+                ATARI_JAGUAR ->
+                    Config(
+                        { modifier, settings -> AtariJaguarLeft(modifier, settings) },
+                        { modifier, settings -> AtariJaguarRight(modifier, settings) },
+                        { modifier, settings -> AtariJaguarCenter(modifier, settings) },
                     )
             }
         }

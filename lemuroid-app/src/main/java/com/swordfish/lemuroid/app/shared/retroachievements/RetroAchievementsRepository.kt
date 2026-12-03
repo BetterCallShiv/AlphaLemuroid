@@ -108,6 +108,14 @@ class RetroAchievementsRepository(private val context: Context) {
         private const val STATS_CONFIG_URL = "https://api.alphalemuroid.indevs.in/ra/config"
         private const val KEY_CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000
         private const val STATS_CACHE_TTL_MS = 24L * 60 * 60 * 1000
+        private val ZIP_ROM_EXTENSIONS =
+            setOf(
+                "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "smd",
+                "gen", "bin", "pce", "sgx", "ngp", "ngc", "ws", "wsc",
+                "z64", "n64", "nds", "32x", "sg", "vb", "vboy", "min", "vec",
+                "j64", "jag", "abs", "cof", "prg", "rom",
+                "iso", "chd", "cdi",
+            )
     }
 
     private val prefs = RetroAchievementsPreferences(context)
@@ -592,7 +600,7 @@ class RetroAchievementsRepository(private val context: Context) {
     }
 
     private fun computeRomMd5Hashes(game: Game, uri: android.net.Uri): List<String> {
-        val consoleId = RetroAchievementsManager.getConsoleId(game.systemId)
+        val consoleId = RetroAchievementsManager.getConsoleId(game.systemId, game.fileName)
         if (consoleId <= 0) return emptyList()
 
         val isArcade = game.systemId.equals("fbneo", ignoreCase = true) ||
@@ -794,11 +802,7 @@ class RetroAchievementsRepository(private val context: Context) {
                     var exactTempFile: File? = null
                     var fallbackTempFile: File? = null
                     try {
-                        val romExtensions = setOf(
-                            "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "smd",
-                            "gen", "bin", "pce", "sgx", "ngp", "ngc", "ws", "wsc",
-                            "z64", "n64", "nds", "32x", "sg", "vb", "vboy", "min", "vec"
-                        )
+                        val romExtensions = ZIP_ROM_EXTENSIONS
                         ZipInputStream(pushback).use { zip ->
                             var entry = zip.nextEntry
                             while (entry != null) {
@@ -871,12 +875,7 @@ class RetroAchievementsRepository(private val context: Context) {
         result: MutableList<String>,
     ): Boolean {
         val romExtensions =
-            setOf(
-                "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "smd",
-                "gen", "bin", "pce", "sgx", "ngp", "ngc", "ws", "wsc",
-                "z64", "n64", "nds", "32x", "sg", "vb", "vboy", "min", "vec",
-                "chd", "cdi", "iso", "cso", "pbp",
-            )
+            ZIP_ROM_EXTENSIONS + setOf("cso", "pbp")
         var tempFile: File? = null
         return runCatching {
             val entries = LibretroDroidSevenZipBackend.listEntriesForUri(context, archiveUri).orEmpty()
@@ -952,12 +951,7 @@ class RetroAchievementsRepository(private val context: Context) {
         consoleId: Int,
         result: MutableList<String>,
     ): Boolean {
-        val romExtensions =
-            setOf(
-                "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "smd",
-                "gen", "bin", "pce", "sgx", "ngp", "ngc", "ws", "wsc",
-                "z64", "n64", "nds", "32x", "sg", "vb", "vboy", "min", "vec",
-            )
+        val romExtensions = ZIP_ROM_EXTENSIONS
         var tempFile: File? = null
         return runCatching {
             ZipFile(localZipFile).use { zip ->

@@ -53,6 +53,8 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 "dreamcast" to listOf("dreamcast", "dc", "sega dreamcast"),
                 "saturn" to listOf("saturn", "sega saturn", "ss"),
                 "coleco" to listOf("coleco", "colecovision", "coleco vision"),
+                "3do" to listOf("3do", "panasonic 3do", "3do interactive multiplayer"),
+                "atarijaguar" to listOf("atarijaguar", "atari jaguar", "jaguar", "jaguar cd", "atari jaguar cd"),
                 "fbneo" to listOf("fbneo", "finalburn neo", "final burn neo", "fba"),
                 "mame2003plus" to listOf("mame2003plus", "mame2003 plus", "mame 2003 plus", "mame2003"),
             )

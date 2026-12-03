@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/logo.png" width="140" alt="AlphaLemuroid Logo" />
+<img src="docs/logo.webp" width="150" alt="AlphaLemuroid Logo" />
 
 # AlphaLemuroid 🚀
 
@@ -195,6 +195,10 @@
   * Bind Space, Backspace, Tab, number keys and Shift / Ctrl / Alt on external keyboards.
   * Bind dedicated gamepad shortcuts for Quick Save, Quick Load and Fast-Forward alongside the in-game Menu shortcut.
 
+* **DS & 3DS Dual-Screen Layouts & Stylus Multitouch:**
+  * Switch between **Top-Bottom**, **Left-Right / Side-by-Side**, **Hybrid Top**, **Hybrid Bottom**, **Large/Small** and **Single Screen (Top / Bottom Only)** layouts for Nintendo DS and Nintendo 3DS.
+  * True multi-touch stylus support lets you use the touch screen while holding virtual buttons alongside dedicated DS Microphone and Close Screen controls.
+
 * **Playtime Tracking:**
   * Automatically records total playtime per game across sessions.
 
@@ -233,7 +237,7 @@
 
 ---
 
-## 🕹️ Supported Systems & ROM Folders
+## 🕹️ Supported Systems (37)
 
 If you organize ROMs by folder, name each folder using the Folder column below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
 
@@ -273,6 +277,8 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Pokémon mini** | `pokemini` | `.min`, `.zip`, `.7z` | [pokemini](https://docs.libretro.com/library/pokemini/) |
 | **Vectrex** | `vectrex` | `.vec`, `.bin`, `.zip`, `.7z` | [vecx](https://docs.libretro.com/library/vecx/) |
 | **ColecoVision** | `coleco` | `.col`, `.cv`, `.bin`, `.rom`, `.zip`, `.7z` | [gearcoleco](https://docs.libretro.com/library/gearcoleco/) |
+| **3DO Interactive Multiplayer** | `3do` | `.chd`, `.iso`, `.cue`, `.bin`, `.zip`, `.7z` | [opera](https://docs.libretro.com/library/opera/) |
+| **Atari Jaguar** | `atarijaguar` | `.j64`, `.jag`, `.abs`, `.cof`, `.rom`, `.bin`, `.prg`, `.cue`, `.cdi`, `.chd`, `.zip`, `.7z` | [virtualjaguar](https://docs.libretro.com/library/virtualjaguar/) |
 | **MS-DOS** | `dos` | `.dosz` | [dosbox_pure](https://docs.libretro.com/library/dosbox_pure/) |
 
 ---
@@ -286,6 +292,7 @@ You can check which BIOS files are active anytime under **Settings → BIOS**.
 | System | Status | File Names | CRC32 | MD5 | Notes |
 |---|---|---|---|---|---|
 | **Atari 5200** | Optional (Internal Altirra OS fallback) | `5200.rom` (or `atari5200.rom`, `atari5200.bin`, `5200.bin`) | `4248D3E3` | `281F20EA4320404EC820FB7EC0693B38` | Official BIOS recommended for best compatibility |
+| **3DO** | Optional (Built-in Opera Boot HLE) | `panafz1.bin` (also `panafz10.bin`, `panafz10-norsa.bin`, `panafz10e-anvil.bin`, `goldstar.bin`, `panafz1j.bin`, `sanyotry.bin`) | `C8C8FF89` | `F47264DD47FE30F73AB3C010015C155B` | Hash is for `panafz1.bin` |
 | **Atari Lynx** | Required | `lynxboot.img` | `0D973C9D` | `FCD403DB69F54290B51035D82F835E7B` | Lynx Boot Image |
 | **ColecoVision** | Required | `colecovision.rom` (or `coleco.rom`, `os7.u2`, `colecovision.bin`, `coleco.bin`) | `3AA93EF3` | `2C66F5911E5B42B8EBE113403548EEE7` | ColecoVision OS-7 BIOS |
 | **Sega CD** | Required (by ROM region) | `bios_CD_U.bin` | `C6D10268` | `2EFD74E3232FF260E371B99F84024F7F` | USA |

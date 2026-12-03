@@ -100,9 +100,10 @@ object DocumentFileParser {
 
     private val KNOWN_ROM_EXTENSIONS = setOf(
         "gb", "gbc", "gba", "nes", "sfc", "smc", "fig", "bs", "gen", "smd", "md",
-        "sms", "gg", "n64", "z64", "v64", "nds", "a26", "a78", "lnx",
+        "sms", "gg", "n64", "z64", "v64", "nds", "a26", "a52", "a78", "lnx",
         "pce", "ngp", "ngc", "npc", "ws", "wsc", "dosz", "3ds", "cci", "cxi", "iso", "cso",
-        "chd", "pbp", "32x", "sg", "sgx", "vb", "vboy", "min", "vec", "col", "cv", "cdi", "gdi", "cue"
+        "chd", "pbp", "32x", "sg", "sgx", "vb", "vboy", "min", "vec", "col", "cv", "cdi", "gdi", "cue",
+        "j64", "jag", "abs", "cof", "prg", "rom"
     )
 
     fun parseDocumentFile(
