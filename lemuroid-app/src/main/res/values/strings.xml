@@ -194,6 +194,13 @@
     <string name="game_toast_fast_forward_on">Fast-Forward: %1$dx</string>
     <string name="game_toast_fast_forward_off">Fast-Forward: Off</string>
     <string name="game_toast_fast_forward_speed_set">Fast-Forward speed set to %1$dx</string>
+    <string name="game_menu_rewind">Rewind</string>
+    <string name="game_menu_rewind_options_title">Rewind Options</string>
+    <string name="game_toast_rewind_empty">Nothing left to rewind</string>
+    <string name="game_toast_rewind_enabled">Rewind enabled</string>
+    <string name="game_toast_rewind_disabled">Rewind disabled</string>
+    <string name="game_toast_rewind_speed_set">Rewind speed set to %1$dx</string>
+    <string name="game_badge_rewinding">Rewinding %1$dx</string>
     <string name="game_menu_change_disk_disk">Disk %1$s</string>
     <string name="game_menu_tilt_sensor">Tilt Sensor</string>
     
@@ -598,6 +605,19 @@
     <string name="fast_forward_speed_3x">3x</string>
     <string name="fast_forward_speed_4x">4x</string>
     <string name="fast_forward_speed_5x">5x</string>
+    <string name="settings_title_enable_rewind">Enable rewind</string>
+    <string name="settings_description_enable_rewind">Hold or toggle Rewind during gameplay on supported 2D &amp; 32-bit systems</string>
+    <string name="settings_title_rewind_mode">Rewind button mode</string>
+    <string name="settings_rewind_mode_hold">Hold to rewind</string>
+    <string name="settings_rewind_mode_toggle">Tap to toggle</string>
+    <string name="settings_title_rewind_speed">Rewind speed</string>
+    <string name="rewind_speed_1x">1x</string>
+    <string name="rewind_speed_2x">2x</string>
+    <string name="rewind_speed_3x">3x</string>
+    <string name="settings_title_rewind_buffer">Rewind memory limit</string>
+    <string name="rewind_buffer_32mb">32 MB</string>
+    <string name="rewind_buffer_64mb">64 MB</string>
+    <string name="rewind_buffer_128mb">128 MB</string>
 
     <!-- ROM Patches -->
     <string name="game_menu_patches">Patches</string>
@@ -838,6 +858,7 @@
     <string name="updater_dialog_changelog_label">What\'s new</string>
     <string name="updater_dialog_changelog_empty">No release notes provided.</string>
     <string name="updater_action_update">Update</string>
+    <string name="updater_action_later">Later</string>
     <string name="updater_action_skip">Skip</string>
     <string name="updater_toast_up_to_date">You\'re on the latest version</string>
     <string name="updater_toast_no_releases">No updates available yet</string>

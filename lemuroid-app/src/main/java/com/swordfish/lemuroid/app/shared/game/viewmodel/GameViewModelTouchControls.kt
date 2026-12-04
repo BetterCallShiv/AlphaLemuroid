@@ -45,6 +45,7 @@ class GameViewModelTouchControls(
     private val tilt: GameViewModelTilt,
     private val sideEffects: GameViewModelSideEffects,
     private val scope: CoroutineScope,
+    private val isRewindToggleMode: () -> Boolean = { false },
 ) : DefaultLifecycleObserver {
     private val touchControlId = MutableStateFlow(TouchControllerID.GB)
     private val screenOrientation = MutableStateFlow(TouchControllerSettingsManager.Orientation.PORTRAIT)
@@ -150,6 +151,11 @@ class GameViewModelTouchControls(
             onFastForwardPressed((ffEvent as InputEvent.Button).pressed)
         }
 
+        val rewindEvent = events.firstOrNull { it is InputEvent.Button && it.id == KeyEvent.KEYCODE_MEDIA_REWIND }
+        if (rewindEvent != null) {
+            onRewindPressed((rewindEvent as InputEvent.Button).pressed)
+        }
+
         val screenshotEvent =
             events.firstOrNull {
                 it is InputEvent.Button && it.id == ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT
@@ -193,6 +199,8 @@ class GameViewModelTouchControls(
 
     private var fastForwardJob: Job? = null
     private var fastForwardLongPressTriggered = false
+    private var rewindLongPressJob: Job? = null
+    private var rewindLongPressTriggered = false
 
     private fun onFastForwardPressed(pressed: Boolean) {
         if (pressed) {
@@ -209,6 +217,33 @@ class GameViewModelTouchControls(
             fastForwardJob = null
             if (!fastForwardLongPressTriggered) {
                 sideEffects.toggleFastForward()
+            }
+        }
+    }
+
+    private fun onRewindPressed(pressed: Boolean) {
+        if (!isRewindToggleMode()) {
+            rewindLongPressJob?.cancel()
+            rewindLongPressJob = null
+            rewindLongPressTriggered = false
+            sideEffects.sendRewindInput(pressed)
+            return
+        }
+
+        if (pressed) {
+            rewindLongPressTriggered = false
+            rewindLongPressJob?.cancel()
+            rewindLongPressJob =
+                scope.launch {
+                    delay(MENU_LOADING_ANIMATION_MILLIS.toLong())
+                    rewindLongPressTriggered = true
+                    sideEffects.showRewindSpeedDialog()
+                }
+        } else {
+            rewindLongPressJob?.cancel()
+            rewindLongPressJob = null
+            if (!rewindLongPressTriggered) {
+                sideEffects.sendRewindInput(true)
             }
         }
     }
@@ -252,7 +287,19 @@ class GameViewModelTouchControls(
         resetVirtualDirections()
     }
 
+    private var rewindVirtualPressed = false
+
     private fun resetVirtualDirections() {
+        fastForwardJob?.cancel()
+        fastForwardJob = null
+        fastForwardLongPressTriggered = false
+        rewindLongPressJob?.cancel()
+        rewindLongPressJob = null
+        rewindLongPressTriggered = false
+        if (rewindVirtualPressed) {
+            rewindVirtualPressed = false
+            sideEffects.sendRewindInput(false)
+        }
         virtualDirectionTracker.resetAll().forEach { update ->
             handleVirtualInputDirection(update.motionSource, update.xAxis, update.yAxis)
         }
@@ -281,6 +328,10 @@ class GameViewModelTouchControls(
     private fun handleVirtualInputButton(event: InputEvent.Button) {
         when (event.id) {
             ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT -> return
+            KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                rewindVirtualPressed = event.pressed
+                return
+            }
             ComposeTouchLayouts.VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE,
             ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_KEYPAD_TOGGLE,
             ComposeTouchLayouts.VIRTUAL_KEY_JAGUAR_KEYPAD_TOGGLE,

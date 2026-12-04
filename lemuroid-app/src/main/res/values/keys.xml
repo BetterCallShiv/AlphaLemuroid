@@ -114,6 +114,41 @@
     <string translatable="false" name="pref_key_game_view_mode">pref_key_game_view_mode</string>
     <string translatable="false" name="pref_key_scraper_priority">pref_key_scraper_priority</string>
     <string translatable="false" name="pref_key_fast_forward_speed">pref_key_fast_forward_speed</string>
+    <string translatable="false" name="pref_key_rewind_enabled">pref_key_rewind_enabled</string>
+    <string translatable="false" name="pref_key_rewind_mode">pref_key_rewind_mode</string>
+    <string translatable="false" name="pref_key_rewind_speed">pref_key_rewind_speed</string>
+    <string translatable="false" name="pref_key_rewind_buffer_mb">pref_key_rewind_buffer_mb</string>
+
+    <string-array translatable="false" name="pref_key_rewind_mode_values">
+        <item>hold</item>
+        <item>toggle</item>
+    </string-array>
+    <string-array translatable="false" name="pref_key_rewind_mode_display_names">
+        <item>@string/settings_rewind_mode_hold</item>
+        <item>@string/settings_rewind_mode_toggle</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_rewind_speed_values">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array translatable="false" name="pref_key_rewind_speed_display_names">
+        <item>@string/rewind_speed_1x</item>
+        <item>@string/rewind_speed_2x</item>
+        <item>@string/rewind_speed_3x</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_rewind_buffer_values">
+        <item>32</item>
+        <item>64</item>
+        <item>128</item>
+    </string-array>
+    <string-array translatable="false" name="pref_key_rewind_buffer_display_names">
+        <item>@string/rewind_buffer_32mb</item>
+        <item>@string/rewind_buffer_64mb</item>
+        <item>@string/rewind_buffer_128mb</item>
+    </string-array>
     <string translatable="false" name="pref_key_recent_searches">pref_key_recent_searches</string>
     <string translatable="false" name="pref_key_hud_editor_show_grid">hud_editor_show_grid</string>
     <string translatable="false" name="pref_key_hud_editor_snap_to_grid">hud_editor_snap_to_grid</string>

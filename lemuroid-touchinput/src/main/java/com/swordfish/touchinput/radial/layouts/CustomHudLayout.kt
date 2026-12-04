@@ -1,5 +1,6 @@
 package com.swordfish.touchinput.radial.layouts
 
+import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,15 +17,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalRewindEnabled
+import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.HudControlSpec
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.getHudControlSpecs
+import com.swordfish.touchinput.radial.settings.trackHudBounds
 import gg.padkit.PadKitScope
+import gg.padkit.ids.Id
 import kotlin.math.roundToInt
 
 data class HudControlPixelBounds(
@@ -116,6 +122,7 @@ fun PadKitScope.CustomHudOverlay(
     val keypadToggleHidden =
         settings.controlOverrides[HudControlIds.BTN_KEYPAD_TOGGLE]?.visible == false
     val shouldRenderKeypad = isEditorMode || keypadToggleHidden || isKeypadVisible
+    val isRewindEnabled = LocalRewindEnabled.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -133,10 +140,10 @@ fun PadKitScope.CustomHudOverlay(
                     )
 
                 val visibleForGameplay =
-                    if (HudControlIds.isKeypadControlId(spec.id)) {
-                        resolved.visible && shouldRenderKeypad
-                    } else {
-                        resolved.visible
+                    when {
+                        HudControlIds.isKeypadControlId(spec.id) -> resolved.visible && shouldRenderKeypad
+                        spec.id == HudControlIds.BTN_REWIND -> resolved.visible && isRewindEnabled
+                        else -> resolved.visible
                     }
 
                 if (visibleForGameplay || (isEditorMode && showHiddenInEditor)) {
@@ -170,4 +177,17 @@ fun PadKitScope.CustomHudOverlay(
             }
         }
     }
+}
+
+@Composable
+fun PadKitScope.RewindHudButton(
+    modifier: Modifier = Modifier,
+    active: Boolean,
+) {
+    LemuroidControlButton(
+        modifier = modifier.trackHudBounds(HudControlIds.BTN_REWIND),
+        id = Id.Key(KeyEvent.KEYCODE_MEDIA_REWIND),
+        icon = R.drawable.button_rewind,
+        active = active,
+    )
 }

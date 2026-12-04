@@ -105,7 +105,11 @@ class RetroAchievementsRepository(private val context: Context) {
 
     companion object {
         private const val MAX_BUFFER_HASH_BYTES = 16L * 1024L * 1024L
-        private const val STATS_CONFIG_URL = "https://api.alphalemuroid.indevs.in/ra/config"
+        private val STATS_CONFIG_URLS =
+            listOf(
+                "https://api.alphalemuroid.workers.dev/ra/config",
+                "https://api.alphalemuroid.indevs.in/ra/config",
+            )
         private const val KEY_CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000
         private const val STATS_CACHE_TTL_MS = 24L * 60 * 60 * 1000
         private val ZIP_ROM_EXTENSIONS =
@@ -1042,24 +1046,32 @@ class RetroAchievementsRepository(private val context: Context) {
                 return cached
             }
         }
-        return runCatching {
-            val req = Request.Builder()
-                .url(STATS_CONFIG_URL)
-                .header("User-Agent", "AlphaLemuroid")
-                .get()
-                .build()
-            statsClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return null
-                val body = resp.body?.string() ?: return null
-                val obj = JSONObject(body)
-                val key = obj.optString("v").ifBlank { obj.optString("key") }
-                if (key.isNotBlank()) {
-                    prefs.cachedSyncValue = key
-                    prefs.cachedSyncStamp = now
-                    key
-                } else null
+        for (configUrl in STATS_CONFIG_URLS) {
+            val resolvedKey =
+                runCatching {
+                    val req =
+                        Request.Builder()
+                            .url(configUrl)
+                            .header("User-Agent", "AlphaLemuroid")
+                            .get()
+                            .build()
+                    statsClient.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) return@use null
+                        val body = resp.body?.string() ?: return@use null
+                        val obj = JSONObject(body)
+                        obj.optString("v")
+                            .ifBlank { obj.optString("key") }
+                            .trim()
+                            .takeIf { it.isNotEmpty() }
+                    }
+                }.getOrNull()
+            if (resolvedKey != null) {
+                prefs.cachedSyncValue = resolvedKey
+                prefs.cachedSyncStamp = now
+                return resolvedKey
             }
-        }.getOrNull()
+        }
+        return null
     }
 
     private fun fetchGameStats(gameId: Int): AchievementStatsSnapshot? {

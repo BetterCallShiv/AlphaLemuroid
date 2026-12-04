@@ -88,6 +88,10 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         val fastForwardSupported: Boolean,
         val fastForwardEnabled: Boolean,
         val fastForwardSpeed: Int,
+        val rewindSupported: Boolean,
+        val rewindEnabled: Boolean,
+        val rewindSpeed: Int,
+        val rewindMode: String,
         val numDisks: Int,
         val currentDisk: Int,
         val currentTiltConfiguration: TiltConfiguration,
@@ -136,6 +140,14 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     extras?.getBoolean(GameMenuContract.EXTRA_FAST_FORWARD, false) ?: false,
                 fastForwardSpeed =
                     extras?.getInt(GameMenuContract.EXTRA_FAST_FORWARD_SPEED, 2) ?: 2,
+                rewindSupported =
+                    extras?.getBoolean(GameMenuContract.EXTRA_REWIND_SUPPORTED, false) ?: false,
+                rewindEnabled =
+                    extras?.getBoolean(GameMenuContract.EXTRA_REWIND_ENABLED, false) ?: false,
+                rewindSpeed =
+                    extras?.getInt(GameMenuContract.EXTRA_REWIND_SPEED, 1) ?: 1,
+                rewindMode =
+                    extras?.getString(GameMenuContract.EXTRA_REWIND_MODE) ?: "hold",
                 numDisks =
                     extras?.getInt(GameMenuContract.EXTRA_DISKS, 0) ?: 0,
                 currentDisk =

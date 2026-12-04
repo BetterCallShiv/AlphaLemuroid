@@ -33,6 +33,10 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
 
         data object ShowFastForwardSpeedDialog : UiEffect
 
+        data object ShowRewindSpeedDialog : UiEffect
+
+        data class RewindInput(val pressed: Boolean) : UiEffect
+
         data object CaptureScreenshot : UiEffect
     }
 
@@ -111,6 +115,22 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         scope.launch {
             withContext(Dispatchers.Main) {
                 uiEffects.emit(UiEffect.ShowFastForwardSpeedDialog)
+            }
+        }
+    }
+
+    fun showRewindSpeedDialog() {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.emit(UiEffect.ShowRewindSpeedDialog)
+            }
+        }
+    }
+
+    fun sendRewindInput(pressed: Boolean) {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.emit(UiEffect.RewindInput(pressed))
             }
         }
     }

@@ -253,6 +253,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             return
         }
 
+        baseGameScreenViewModel.setRewindActive(false)
         val coreOptions = getCoreOptions()
 
         val options =
@@ -302,6 +303,22 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     GameMenuContract.EXTRA_FAST_FORWARD_SPEED,
                     baseGameScreenViewModel.getFastForwardSpeed(),
                 )
+                this.putExtra(
+                    GameMenuContract.EXTRA_REWIND_SUPPORTED,
+                    baseGameScreenViewModel.isRewindSupported(),
+                )
+                this.putExtra(
+                    GameMenuContract.EXTRA_REWIND_ENABLED,
+                    baseGameScreenViewModel.isRewindFeatureEnabled.value,
+                )
+                this.putExtra(
+                    GameMenuContract.EXTRA_REWIND_SPEED,
+                    baseGameScreenViewModel.getRewindSpeed(),
+                )
+                this.putExtra(
+                    GameMenuContract.EXTRA_REWIND_MODE,
+                    baseGameScreenViewModel.getRewindMode(),
+                )
                 this.putExtra(GameMenuContract.EXTRA_CURRENT_TILT_CONFIG, currentTiltConfiguration)
                 // TODO PADS... Make sure to avoid passing this if a physical pad is connected.
                 this.putExtra(GameMenuContract.EXTRA_TILT_ALL_CONFIGS, tiltConfigurations.toTypedArray())
@@ -344,6 +361,12 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     is GameViewModelSideEffects.UiEffect.ToggleFastForward -> performToggleFastForward()
                     is GameViewModelSideEffects.UiEffect.ShowFastForwardSpeedDialog -> {
                         baseGameScreenViewModel.showFastForwardSpeedDialog.value = true
+                    }
+                    is GameViewModelSideEffects.UiEffect.ShowRewindSpeedDialog -> {
+                        baseGameScreenViewModel.showRewindSpeedDialog.value = true
+                    }
+                    is GameViewModelSideEffects.UiEffect.RewindInput -> {
+                        baseGameScreenViewModel.onRewindInput(it.pressed)
                     }
                     is GameViewModelSideEffects.UiEffect.CaptureScreenshot -> {
                         baseGameScreenViewModel.captureScreenshot()
@@ -564,11 +587,30 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                         GameMenuContract.RESULT_ENABLE_FAST_FORWARD,
                         false,
                     )
+                if (fastForwardEnabled) {
+                    baseGameScreenViewModel.setRewindActive(false)
+                }
                 baseGameScreenViewModel.isFastForwardEnabled.value = fastForwardEnabled
                 baseGameScreenViewModel.retroGameView.retroGameView?.apply {
                     val speed = baseGameScreenViewModel.getFastForwardSpeed()
                     this.frameSpeed = if (fastForwardEnabled) speed else 1
                 }
+            }
+            if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_REWIND_SPEED) == true) {
+                val newRewindSpeed = data.getIntExtra(GameMenuContract.RESULT_CHANGE_REWIND_SPEED, 1)
+                baseGameScreenViewModel.setRewindSpeedFromMenu(newRewindSpeed)
+            }
+            if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_REWIND_MODE) == true) {
+                val newRewindMode = data.getStringExtra(GameMenuContract.RESULT_CHANGE_REWIND_MODE) ?: "hold"
+                baseGameScreenViewModel.setRewindModeFromMenu(newRewindMode)
+            }
+            if (data?.hasExtra(GameMenuContract.RESULT_ENABLE_REWIND) == true) {
+                val rewindEnabled =
+                    data.getBooleanExtra(
+                        GameMenuContract.RESULT_ENABLE_REWIND,
+                        false,
+                    )
+                baseGameScreenViewModel.setRewindEnabledFromMenu(rewindEnabled)
             }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, false) == true) {
                 baseGameScreenViewModel.showEditControls(true)

@@ -64,7 +64,7 @@ class BaseGameScreenViewModel(
     inputDeviceManager: InputDeviceManager,
     controllerConfigsManager: ControllerConfigsManager,
     system: GameSystem,
-    systemCoreConfig: SystemCoreConfig,
+    private val systemCoreConfig: SystemCoreConfig,
     sharedPreferences: SharedPreferences,
     savesManager: SavesManager,
     statesManager: StatesManager,
@@ -143,9 +143,11 @@ class BaseGameScreenViewModel(
             tilt,
             sideEffects,
             viewModelScope,
+            isRewindToggleMode = { cachedRewindMode == "toggle" },
         )
     private var currentCheats: List<Cheat> = emptyList()
     private var periodicSramFlushJob: Job? = null
+    private var rewindEventsJob: Job? = null
     @Volatile
     private var isFinishRequested = false
     @Volatile
@@ -265,6 +267,7 @@ class BaseGameScreenViewModel(
             try {
                 retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
                 hasRenderedFrame = true
+                refreshRewindConfiguration()
                 if (!isHardcore) {
                     CheatManager.applyCheats(result, game.systemId, currentCheats, force = true)
                 }
@@ -272,6 +275,18 @@ class BaseGameScreenViewModel(
                 Timber.e(e, "Error applying initial cheats")
             }
         }
+        rewindEventsJob?.cancel()
+        rewindEventsJob =
+            viewModelScope.launch {
+                result.getGLRetroEvents().collect { event ->
+                    if (event is GLRetroView.GLRetroEvents.FrameRendered &&
+                        isRewindActive.value &&
+                        !result.isRewinding()
+                    ) {
+                        isRewindActive.value = false
+                    }
+                }
+            }
         viewModelScope.launch {
             try {
                 retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
@@ -354,6 +369,7 @@ class BaseGameScreenViewModel(
     }
 
     fun openGameMenu() {
+        setRewindActive(false)
         sideEffects.showMenu(tilt, inputs)
     }
 
@@ -396,7 +412,12 @@ class BaseGameScreenViewModel(
     }
 
     val showFastForwardSpeedDialog = MutableStateFlow(false)
+    val showRewindSpeedDialog = MutableStateFlow(false)
     val isFastForwardEnabled = MutableStateFlow(false)
+    val isRewindFeatureEnabled = MutableStateFlow(false)
+    val isRewindActive = MutableStateFlow(false)
+    val rewindSpeedState = MutableStateFlow(1)
+    private var cachedRewindMode: String = "hold"
     private var captureScreenshotJob: Job? = null
 
     fun captureScreenshot() {
@@ -441,10 +462,116 @@ class BaseGameScreenViewModel(
             }
     }
 
+    fun isRewindSupported(): Boolean = systemCoreConfig.rewindSupported
+
+    fun getRewindMode(): String = cachedRewindMode
+
+    fun getRewindSpeed(): Int = rewindSpeedState.value
+
+    fun refreshRewindConfiguration() {
+        viewModelScope.launch {
+            val hardcore = isHardcoreActive()
+            val prefEnabled = settingsManager.rewindEnabled()
+            val speed = settingsManager.rewindSpeed()
+            val bufferMb = settingsManager.rewindBufferMb()
+            cachedRewindMode = settingsManager.rewindMode()
+            rewindSpeedState.value = speed
+
+            val effectiveEnabled = systemCoreConfig.rewindSupported && prefEnabled && !hardcore
+            isRewindFeatureEnabled.value = effectiveEnabled
+            if (!effectiveEnabled) {
+                isRewindActive.value = false
+            }
+            retroGameView.retroGameView?.configureRewind(
+                enabled = effectiveEnabled,
+                maxMemoryMB = bufferMb,
+                intervalFrames = 1,
+                maxSingleStateMB = 16,
+                useEmulationThread = true,
+            )
+        }
+    }
+
+    fun setRewindEnabledFromMenu(enabled: Boolean) {
+        if (enabled && isHardcoreActive()) {
+            sideEffects.showToast(appContext.getString(R.string.game_menu_disabled_in_hardcore))
+            return
+        }
+        settingsManager.setRewindEnabled(enabled)
+        refreshRewindConfiguration()
+        val msgRes = if (enabled) R.string.game_toast_rewind_enabled else R.string.game_toast_rewind_disabled
+        sideEffects.showToast(appContext.getString(msgRes))
+    }
+
+    fun setRewindSpeedFromMenu(speed: Int) {
+        val clamped = speed.coerceIn(1, 3)
+        settingsManager.setRewindSpeed(clamped)
+        rewindSpeedState.value = clamped
+        if (isRewindActive.value) {
+            retroGameView.retroGameView?.setRewinding(true, clamped)
+        }
+    }
+
+    fun setRewindModeFromMenu(mode: String) {
+        cachedRewindMode = mode
+        settingsManager.setRewindMode(mode)
+        setRewindActive(false)
+    }
+
+    fun onRewindInput(pressed: Boolean) {
+        if (loadingState.value) return
+        if (!systemCoreConfig.rewindSupported) return
+        if (isHardcoreActive()) {
+            if (pressed) {
+                sideEffects.showToast(appContext.getString(R.string.game_menu_disabled_in_hardcore))
+            }
+            return
+        }
+        if (!isRewindFeatureEnabled.value) {
+            if (isRewindActive.value) setRewindActive(false)
+            return
+        }
+        if (cachedRewindMode == "toggle") {
+            if (pressed) {
+                setRewindActive(!isRewindActive.value)
+            }
+        } else {
+            setRewindActive(pressed)
+        }
+    }
+
+    fun setRewindActive(active: Boolean) {
+        val gameView = retroGameView.retroGameView
+        if (!active || gameView == null) {
+            gameView?.setRewinding(false, rewindSpeedState.value)
+            isRewindActive.value = false
+            return
+        }
+        if (!isRewindFeatureEnabled.value || isHardcoreActive()) {
+            gameView.setRewinding(false, rewindSpeedState.value)
+            isRewindActive.value = false
+            return
+        }
+        if (!gameView.canRewind()) {
+            isRewindActive.value = false
+            sideEffects.showToast(appContext.getString(R.string.game_toast_rewind_empty))
+            return
+        }
+        if (gameView.frameSpeed > 1) {
+            gameView.frameSpeed = 1
+            isFastForwardEnabled.value = false
+        }
+        gameView.setRewinding(true, rewindSpeedState.value)
+        isRewindActive.value = true
+    }
+
     fun toggleFastForward() {
         val speed = getFastForwardSpeed()
         retroGameView.retroGameView?.apply {
             val isNowFf = frameSpeed == 1
+            if (isNowFf && isRewindActive.value) {
+                setRewindActive(false)
+            }
             frameSpeed = if (isNowFf) speed else 1
             isFastForwardEnabled.value = isNowFf
             val msg = if (isNowFf) {
@@ -464,6 +591,17 @@ class BaseGameScreenViewModel(
         showFastForwardSpeedDialog.value = false
         val msg = appContext.getString(R.string.game_toast_fast_forward_speed_set, speed)
         sideEffects.showToast(msg)
+    }
+
+    fun updateRewindSpeed(speed: Int) {
+        val clamped = speed.coerceIn(1, 3)
+        settingsManager.setRewindSpeed(clamped)
+        rewindSpeedState.value = clamped
+        if (isRewindActive.value) {
+            retroGameView.retroGameView?.setRewinding(true, clamped)
+        }
+        showRewindSpeedDialog.value = false
+        sideEffects.showToast(appContext.getString(R.string.game_toast_rewind_speed_set, clamped))
     }
 
     fun getDisplayFilterState(): GameViewModelRetroGameView.DisplayFilterState {
@@ -560,6 +698,7 @@ class BaseGameScreenViewModel(
         viewModelScope.launch {
             saves.refreshAutoSavePreference()
         }
+        refreshRewindConfiguration()
         periodicSramFlushJob?.cancel()
         periodicSramFlushJob =
             viewModelScope.launch {
@@ -573,6 +712,7 @@ class BaseGameScreenViewModel(
     }
 
     override fun onPause(owner: LifecycleOwner) {
+        setRewindActive(false)
         periodicSramFlushJob?.cancel()
         periodicSramFlushJob = null
         super.onPause(owner)

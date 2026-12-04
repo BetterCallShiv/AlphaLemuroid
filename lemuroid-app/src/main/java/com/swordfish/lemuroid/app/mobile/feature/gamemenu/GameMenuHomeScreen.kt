@@ -81,8 +81,11 @@ fun GameMenuHomeScreen(
     val context = LocalContext.current
     val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
     var showSpeedDialog by remember { mutableStateOf(false) }
+    var showRewindOptionsDialog by remember { mutableStateOf(false) }
     var showDisplayFilterSheet by remember { mutableStateOf(false) }
     var currentSpeed by remember { mutableIntStateOf(gameMenuRequest.fastForwardSpeed) }
+    var currentRewindSpeed by remember { mutableIntStateOf(gameMenuRequest.rewindSpeed) }
+    var currentRewindMode by remember { mutableStateOf(gameMenuRequest.rewindMode) }
     var currentFilterKey by remember { mutableStateOf(gameMenuRequest.screenFilter) }
 
     val availablePatches by produceState<List<RomPatch>>(
@@ -221,6 +224,49 @@ fun GameMenuHomeScreen(
                         },
                         onLongClick = {
                             showSpeedDialog = true
+                        },
+                    ),
+            )
+        }
+
+        if (gameMenuRequest.rewindSupported) {
+            var isRewindEnabled by remember { mutableStateOf(gameMenuRequest.rewindEnabled) }
+
+            ListItem(
+                headlineContent = {
+                    Text(text = stringResource(id = R.string.game_menu_rewind))
+                },
+                supportingContent =
+                    if (isHardcore) {
+                        { Text(text = stringResource(id = R.string.game_menu_disabled_in_hardcore)) }
+                    } else {
+                        null
+                    },
+                leadingContent = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_menu_rewind),
+                        contentDescription = stringResource(id = R.string.game_menu_rewind),
+                    )
+                },
+                trailingContent = {
+                    Switch(
+                        checked = isRewindEnabled && !isHardcore,
+                        enabled = !isHardcore,
+                        onCheckedChange = null,
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        enabled = !isHardcore,
+                        role = Role.Switch,
+                        onClick = {
+                            val next = !isRewindEnabled
+                            isRewindEnabled = next
+                            onResult { putExtra(GameMenuContract.RESULT_ENABLE_REWIND, next) }
+                        },
+                        onLongClick = {
+                            showRewindOptionsDialog = true
                         },
                     ),
             )
@@ -447,6 +493,114 @@ fun GameMenuHomeScreen(
             dismissButton = {
                 TextButton(onClick = { showSpeedDialog = false }) {
                     Text(text = stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showRewindOptionsDialog) {
+        val rewindSpeeds =
+            listOf(
+                1 to stringResource(R.string.rewind_speed_1x),
+                2 to stringResource(R.string.rewind_speed_2x),
+                3 to stringResource(R.string.rewind_speed_3x),
+            )
+        val rewindModes =
+            listOf(
+                "hold" to stringResource(R.string.settings_rewind_mode_hold),
+                "toggle" to stringResource(R.string.settings_rewind_mode_toggle),
+            )
+
+        AlertDialog(
+            onDismissRequest = { showRewindOptionsDialog = false },
+            title = { Text(text = stringResource(R.string.game_menu_rewind_options_title)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = stringResource(R.string.settings_title_rewind_mode),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                    rewindModes.forEach { (modeValue, label) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = currentRewindMode == modeValue,
+                                    onClick = {
+                                        currentRewindMode = modeValue
+                                        val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+                                        prefs.edit()
+                                            .putString(context.getString(R.string.pref_key_rewind_mode), modeValue)
+                                            .apply()
+                                    },
+                                    role = Role.RadioButton,
+                                )
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                        ) {
+                            RadioButton(
+                                selected = currentRewindMode == modeValue,
+                                onClick = null,
+                            )
+                            Text(
+                                text = label,
+                                modifier = Modifier.padding(start = 16.dp),
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.settings_title_rewind_speed),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                    )
+                    rewindSpeeds.forEach { (speedValue, label) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = currentRewindSpeed == speedValue,
+                                    onClick = {
+                                        currentRewindSpeed = speedValue
+                                        val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+                                        prefs.edit()
+                                            .putString(
+                                                context.getString(R.string.pref_key_rewind_speed),
+                                                speedValue.toString(),
+                                            )
+                                            .apply()
+                                    },
+                                    role = Role.RadioButton,
+                                )
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                        ) {
+                            RadioButton(
+                                selected = currentRewindSpeed == speedValue,
+                                onClick = null,
+                            )
+                            Text(
+                                text = label,
+                                modifier = Modifier.padding(start = 16.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRewindOptionsDialog = false
+                        onResult {
+                            putExtra(GameMenuContract.RESULT_CHANGE_REWIND_MODE, currentRewindMode)
+                            putExtra(GameMenuContract.RESULT_CHANGE_REWIND_SPEED, currentRewindSpeed)
+                        }
+                    },
+                ) {
+                    Text(text = stringResource(R.string.ok))
                 }
             },
         )

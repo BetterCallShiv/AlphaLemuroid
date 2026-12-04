@@ -1241,6 +1241,45 @@ private fun GeneralSettings() {
             title = { Text(text = stringResource(id = R.string.settings_title_enable_autosave)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_enable_autosave)) },
         )
+        val rewindEnabled = booleanPreferenceState(R.string.pref_key_rewind_enabled, false)
+        LemuroidSettingsSwitch(
+            state = rewindEnabled,
+            title = { Text(text = stringResource(id = R.string.settings_title_enable_rewind)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_enable_rewind)) },
+        )
+        LemuroidSettingsList(
+            enabled = rewindEnabled.value,
+            state =
+                indexPreferenceState(
+                    R.string.pref_key_rewind_mode,
+                    "hold",
+                    stringListResource(R.array.pref_key_rewind_mode_values),
+                ),
+            title = { Text(text = stringResource(id = R.string.settings_title_rewind_mode)) },
+            items = stringListResource(R.array.pref_key_rewind_mode_display_names),
+        )
+        LemuroidSettingsList(
+            enabled = rewindEnabled.value,
+            state =
+                indexPreferenceState(
+                    R.string.pref_key_rewind_speed,
+                    "1",
+                    stringListResource(R.array.pref_key_rewind_speed_values),
+                ),
+            title = { Text(text = stringResource(id = R.string.settings_title_rewind_speed)) },
+            items = stringListResource(R.array.pref_key_rewind_speed_display_names),
+        )
+        LemuroidSettingsList(
+            enabled = rewindEnabled.value,
+            state =
+                indexPreferenceState(
+                    R.string.pref_key_rewind_buffer_mb,
+                    "64",
+                    stringListResource(R.array.pref_key_rewind_buffer_values),
+                ),
+            title = { Text(text = stringResource(id = R.string.settings_title_rewind_buffer)) },
+            items = stringListResource(R.array.pref_key_rewind_buffer_display_names),
+        )
         LemuroidSettingsSwitch(
             state = booleanPreferenceState(R.string.pref_key_direct_play_on_tap, false),
             title = { Text(text = stringResource(id = R.string.settings_title_direct_play_on_tap)) },

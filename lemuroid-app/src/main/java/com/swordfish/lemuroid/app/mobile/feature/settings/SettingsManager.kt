@@ -84,6 +84,46 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
             (asStr?.toIntOrNull() ?: 2).coerceIn(2, 5)
         }
 
+    suspend fun rewindEnabled(): Boolean = booleanPreference(R.string.pref_key_rewind_enabled, false)
+
+    fun rewindEnabledFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_rewind_enabled), false).asFlow()
+
+    fun setRewindEnabled(enabled: Boolean) {
+        sharedPreferences.getBoolean(getString(R.string.pref_key_rewind_enabled), false).set(enabled)
+    }
+
+    suspend fun rewindMode(): String = stringPreference(R.string.pref_key_rewind_mode, "hold")
+
+    fun setRewindMode(mode: String) {
+        sharedPreferences.getString(getString(R.string.pref_key_rewind_mode), "hold").set(mode)
+    }
+
+    suspend fun rewindSpeed(): Int =
+        withContext(Dispatchers.IO) {
+            val key = getString(R.string.pref_key_rewind_speed)
+            val asStr = runCatching { sharedPreferences.getString(key, "1").get() }.getOrNull()
+            val strVal = asStr?.toIntOrNull()
+            if (strVal != null) return@withContext strVal.coerceIn(1, 3)
+            val asInt = runCatching { sharedPreferences.getInt(key, 1).get() }.getOrNull()
+            (asInt ?: 1).coerceIn(1, 3)
+        }
+
+    fun setRewindSpeed(speed: Int) {
+        sharedPreferences.getString(getString(R.string.pref_key_rewind_speed), "1")
+            .set(speed.coerceIn(1, 3).toString())
+    }
+
+    suspend fun rewindBufferMb(): Int =
+        withContext(Dispatchers.IO) {
+            val key = getString(R.string.pref_key_rewind_buffer_mb)
+            val asStr = runCatching { sharedPreferences.getString(key, "64").get() }.getOrNull()
+            val strVal = asStr?.toIntOrNull()
+            if (strVal != null) return@withContext strVal.coerceIn(32, 128)
+            val asInt = runCatching { sharedPreferences.getInt(key, 64).get() }.getOrNull()
+            (asInt ?: 64).coerceIn(32, 128)
+        }
+
     suspend fun hdModeQuality() = HDModeQuality.parse(intPreference(R.string.pref_key_hd_mode_quality, 2))
 
     suspend fun tiltSensitivity() = floatPreference(R.string.pref_key_tilt_sensitivity_index, 10, 6)

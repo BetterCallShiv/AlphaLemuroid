@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalKeypadVisible
+import com.swordfish.touchinput.radial.LocalRewindActive
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
@@ -73,6 +74,7 @@ object HudControlIds {
     const val BTN_SELECT = "btn_select"
     const val BTN_MENU = "btn_menu"
     const val BTN_FAST_FORWARD = "btn_fast_forward"
+    const val BTN_REWIND = "btn_rewind"
     const val BTN_SCREENSHOT = "btn_screenshot"
     const val BTN_MIC = "btn_mic"
     const val BTN_CLOSE_SCREEN = "btn_close_screen"
@@ -186,7 +188,7 @@ fun getHudControlSpecs(
 
             else -> screenshotButtonSpec(defaultX = 0.74f, defaultY = 0.86f)
         }
-    return getBaseHudControlSpecs(controllerId, settings) + screenshotSpec
+    return getBaseHudControlSpecs(controllerId, settings) + screenshotSpec + rewindButtonSpec()
 }
 
 private fun getBaseHudControlSpecs(
@@ -1539,6 +1541,24 @@ private fun fastForwardButtonSpec(
         id = Id.Key(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD),
         icon = R.drawable.button_fast_forward,
         active = LocalFastForwardEnabled.current,
+    )
+}
+
+private fun rewindButtonSpec(
+    defaultX: Float = 0.50f,
+    defaultY: Float = 0.86f,
+) = HudControlSpec(
+    id = HudControlIds.BTN_REWIND,
+    label = "Rewind",
+    baseSizeDp = 56f,
+    defaultXFraction = defaultX,
+    defaultYFraction = defaultY,
+) {
+    LemuroidControlButton(
+        modifier = Modifier.fillMaxSize(),
+        id = Id.Key(KeyEvent.KEYCODE_MEDIA_REWIND),
+        icon = R.drawable.button_rewind,
+        active = LocalRewindActive.current,
     )
 }
 

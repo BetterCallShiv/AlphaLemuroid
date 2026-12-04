@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Height
@@ -41,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.Role
@@ -71,6 +74,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.constraintlayout.compose.ConstraintLayout
@@ -85,7 +89,10 @@ import com.swordfish.touchinput.radial.LemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalRewindActive
+import com.swordfish.touchinput.radial.LocalRewindEnabled
 import com.swordfish.touchinput.radial.layouts.CustomHudOverlay
+import com.swordfish.touchinput.radial.layouts.RewindHudButton
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.LocalHudControlBoundsRecorder
 import com.swordfish.touchinput.radial.settings.TouchControllerID
@@ -345,6 +352,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
                 if (isVisible) {
                     val isFfEnabled = viewModel.isFastForwardEnabled.collectAsState().value
+                    val isRewindFeatureEnabled = viewModel.isRewindFeatureEnabled.collectAsState().value
+                    val isRewindActive = viewModel.isRewindActive.collectAsState().value
                     val isKeypadVisible = viewModel.isKeypadVisible().collectAsState(false).value
                     val padOpacity =
                         effectiveSettings.opacity.coerceIn(
@@ -359,6 +368,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     CompositionLocalProvider(
                         LocalLemuroidPadTheme provides padTheme,
                         LocalFastForwardEnabled provides isFfEnabled,
+                        LocalRewindEnabled provides isRewindFeatureEnabled,
+                        LocalRewindActive provides isRewindActive,
                         LocalKeypadVisible provides isKeypadVisible,
                     ) {
                         if (isCustomHudActive) {
@@ -391,6 +402,72 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                     Modifier.layoutId(GameScreenLayout.CONSTRAINTS_CENTER_PAD),
                                     appliedSettings,
                                 )
+                                if (isRewindFeatureEnabled) {
+                                    val dialScale =
+                                        lerp(
+                                            TouchControllerSettingsManager.MIN_SCALE,
+                                            TouchControllerSettingsManager.MAX_SCALE,
+                                            appliedSettings.scale,
+                                        )
+                                    val defaultDialScale =
+                                        lerp(
+                                            TouchControllerSettingsManager.MIN_SCALE,
+                                            TouchControllerSettingsManager.MAX_SCALE,
+                                            TouchControllerSettingsManager.DEFAULT_SCALE,
+                                        )
+                                    val normScale = dialScale / defaultDialScale
+                                    val baseButtonDp = if (!isLandscape) 60f else 56f
+                                    val rewindButtonSize = (baseButtonDp * normScale).coerceAtLeast(36f).dp
+                                    val marginBottom =
+                                        if (isLandscape) {
+                                            TouchControllerSettingsManager.MAX_MARGINS.dp * appliedSettings.marginY * 0.5f
+                                        } else {
+                                            TouchControllerSettingsManager.MAX_MARGINS.dp * appliedSettings.marginY
+                                        }
+                                    val bottomPadding = marginBottom + 12.dp * normScale
+                                    val controllerId = currentControllerConfig.touchControllerID
+                                    val (offsetX, offsetY) =
+                                        when {
+                                            isLandscape && (
+                                                controllerId == TouchControllerID.PSX_DUALSHOCK ||
+                                                    controllerId == TouchControllerID.LYNX ||
+                                                    controllerId == TouchControllerID.POKEMINI ||
+                                                    controllerId == TouchControllerID.VB
+                                                ) -> -(rewindButtonSize + 12.dp * normScale) to 0.dp
+                                            isLandscape && (
+                                                controllerId == TouchControllerID.COLECOVISION ||
+                                                    controllerId == TouchControllerID.ATARI5200 ||
+                                                    controllerId == TouchControllerID.ATARI5200_ANALOG ||
+                                                    controllerId == TouchControllerID.ATARI_JAGUAR
+                                                ) -> -(rewindButtonSize * 1.5f + 18.dp * normScale) to 0.dp
+                                            !isLandscape && (
+                                                controllerId == TouchControllerID.COLECOVISION ||
+                                                    controllerId == TouchControllerID.ATARI5200 ||
+                                                    controllerId == TouchControllerID.ATARI5200_ANALOG ||
+                                                    controllerId == TouchControllerID.ATARI_JAGUAR
+                                                ) -> 0.dp to -(rewindButtonSize + 10.dp * normScale)
+                                            else -> 0.dp to 0.dp
+                                        }
+
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .windowInsetsPadding(
+                                                    WindowInsets.displayCutout.only(WindowInsetsSides.Bottom),
+                                                )
+                                                .padding(bottom = bottomPadding),
+                                        contentAlignment = Alignment.BottomCenter,
+                                    ) {
+                                        RewindHudButton(
+                                            modifier =
+                                                Modifier
+                                                    .offset(x = offsetX, y = offsetY)
+                                                    .size(rewindButtonSize),
+                                            active = isRewindActive,
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -545,56 +622,112 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         }
 
+        val isRewindingNow = viewModel.isRewindActive.collectAsState().value
+        val activeRewindSpeed = viewModel.rewindSpeedState.collectAsState().value
+        if (isRewindingNow) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
+                tonalElevation = 4.dp,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
+                        .padding(top = 12.dp),
+            ) {
+                Text(
+                    text =
+                        stringResource(
+                            id = com.swordfish.lemuroid.R.string.game_badge_rewinding,
+                            activeRewindSpeed,
+                        ),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                )
+            }
+        }
+
         val showSpeedDialog = viewModel.showFastForwardSpeedDialog.collectAsState().value
         if (showSpeedDialog) {
-            val currentSpeed = viewModel.getFastForwardSpeed()
-            val speeds = listOf(2, 3, 4, 5)
-            AlertDialog(
-                onDismissRequest = { viewModel.showFastForwardSpeedDialog.value = false },
-                title = { Text(stringResource(com.swordfish.lemuroid.R.string.settings_title_fast_forward_speed)) },
-                text = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectableGroup(),
-                    ) {
-                        speeds.forEach { speed ->
-                            val isSelected = (currentSpeed == speed)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                                    .selectable(
-                                        role = Role.RadioButton,
-                                        selected = isSelected,
-                                        onClick = {
-                                            viewModel.updateFastForwardSpeed(speed)
-                                            viewModel.showFastForwardSpeedDialog.value = false
-                                        },
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(
-                                    selected = isSelected,
-                                    onClick = null,
-                                )
-                                Text(
-                                    text = "${speed}x",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    modifier = Modifier.padding(start = 16.dp),
-                                )
-                            }
-                        }
-                    }
+            SpeedSelectorDialog(
+                title = stringResource(com.swordfish.lemuroid.R.string.settings_title_fast_forward_speed),
+                speeds = listOf(2, 3, 4, 5),
+                selectedSpeed = viewModel.getFastForwardSpeed(),
+                onSelectSpeed = { speed ->
+                    viewModel.updateFastForwardSpeed(speed)
+                    viewModel.showFastForwardSpeedDialog.value = false
                 },
-                confirmButton = {},
-                dismissButton = {},
+                onDismiss = { viewModel.showFastForwardSpeedDialog.value = false },
+            )
+        }
+
+        val showRewindSpeedDialog = viewModel.showRewindSpeedDialog.collectAsState().value
+        if (showRewindSpeedDialog) {
+            val currentRewindSpeed = viewModel.rewindSpeedState.collectAsState().value
+            SpeedSelectorDialog(
+                title = stringResource(com.swordfish.lemuroid.R.string.settings_title_rewind_speed),
+                speeds = listOf(1, 2, 3),
+                selectedSpeed = currentRewindSpeed,
+                onSelectSpeed = { speed ->
+                    viewModel.updateRewindSpeed(speed)
+                },
+                onDismiss = { viewModel.showRewindSpeedDialog.value = false },
             )
         }
 
         com.swordfish.lemuroid.app.shared.retroachievements.AchievementPopupOverlay()
     }
+}
+
+@Composable
+private fun SpeedSelectorDialog(
+    title: String,
+    speeds: List<Int>,
+    selectedSpeed: Int,
+    onSelectSpeed: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+            ) {
+                speeds.forEach { speed ->
+                    val isSelected = (selectedSpeed == speed)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .selectable(
+                                role = Role.RadioButton,
+                                selected = isSelected,
+                                onClick = { onSelectSpeed(speed) },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = null,
+                        )
+                        Text(
+                            text = "${speed}x",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {},
+    )
 }
 
 @Composable

@@ -175,7 +175,7 @@ class AppUpdateChecker(
         val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
         if (apks.isEmpty()) return null
         for (abi in Build.SUPPORTED_ABIS) {
-            val match = apks.firstOrNull { it.name.contains(abi, ignoreCase = true) }
+            val match = apks.firstOrNull { matchesAbiAsset(it.name, abi) }
             if (match != null) return match
         }
         return apks.firstOrNull { it.name.contains("universal", ignoreCase = true) } ?: apks.first()
@@ -194,7 +194,18 @@ class AppUpdateChecker(
         const val PREF_KEY_ETAG = "pref_update_etag"
         const val PREF_KEY_CACHED_JSON = "pref_update_cached_json"
         const val PREF_KEY_SKIPPED_TAG = "pref_update_skipped_tag"
-        private const val AUTO_CHECK_COOLDOWN_MS = 2L * 60L * 60L * 1000L
+        private const val AUTO_CHECK_COOLDOWN_MS = 20L * 60L * 1000L
         private const val HTTP_TIMEOUT_SECONDS = 10L
+
+        internal fun matchesAbiAsset(
+            assetName: String,
+            abi: String,
+        ): Boolean {
+            if (abi.equals("x86", ignoreCase = true)) {
+                return assetName.replace("x86_64", "", ignoreCase = true)
+                    .contains("x86", ignoreCase = true)
+            }
+            return assetName.contains(abi, ignoreCase = true)
+        }
     }
 }

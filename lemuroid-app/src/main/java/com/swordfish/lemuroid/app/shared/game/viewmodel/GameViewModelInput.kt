@@ -90,6 +90,7 @@ class GameViewModelInput(
     private val inputStateLock = Any()
     private val hardwarePressedKeys = mutableSetOf<Int>()
     private val motionPressedKeys = mutableSetOf<Int>()
+    private var activeHoldShortcut: GameShortcut? = null
 
     @Volatile
     private var enabledDeviceIds: Set<Int>? = null
@@ -357,9 +358,15 @@ class GameViewModelInput(
     }
 
     private fun clearPort0PressedKeys() {
+        val shouldReleaseRewind: Boolean
         synchronized(inputStateLock) {
             hardwarePressedKeys.clear()
             motionPressedKeys.clear()
+            shouldReleaseRewind = activeHoldShortcut?.type == GameShortcutType.REWIND
+            activeHoldShortcut = null
+        }
+        if (shouldReleaseRewind) {
+            sideEffects.sendRewindInput(false)
         }
     }
 
@@ -369,6 +376,7 @@ class GameViewModelInput(
             GameShortcutType.QUICK_LOAD -> sideEffects.loadQuickSave()
             GameShortcutType.QUICK_SAVE -> sideEffects.saveQuickSave()
             GameShortcutType.TOGGLE_FAST_FORWARD -> sideEffects.toggleFastForward()
+            GameShortcutType.REWIND -> sideEffects.sendRewindInput(true)
         }
     }
 
@@ -381,7 +389,8 @@ class GameViewModelInput(
         device: InputDevice?,
         shortcuts: Map<InputDevice, List<GameShortcut>>,
     ) {
-        var shortcutToTrigger: GameShortcutType? = null
+        var shortcutToTrigger: GameShortcut? = null
+        var releaseRewindShortcut = false
         var showMenu = false
         var shouldForwardKey = false
 
@@ -406,13 +415,21 @@ class GameViewModelInput(
                                 shortcut.keys.isNotEmpty() &&
                                     rawKeyCode in shortcut.keys &&
                                     combinedPressed.containsAll(shortcut.keys)
-                            }?.type
+                            }
+                        if (shortcutToTrigger?.type == GameShortcutType.REWIND) {
+                            activeHoldShortcut = shortcutToTrigger
+                        }
                         shouldForwardKey = forwardToRetroView && shortcutToTrigger == null
                     }
                 }
             } else if (action == KeyEvent.ACTION_UP) {
                 sourceSet.remove(rawKeyCode)
                 val stillActive = rawKeyCode in otherSet
+                val heldRewind = activeHoldShortcut
+                if (!stillActive && heldRewind != null && rawKeyCode in heldRewind.keys) {
+                    activeHoldShortcut = null
+                    releaseRewindShortcut = true
+                }
                 shouldForwardKey = forwardToRetroView && !stillActive && boundKeyCode != KeyEvent.KEYCODE_BUTTON_MODE
             }
         }
@@ -421,8 +438,12 @@ class GameViewModelInput(
             sideEffects.showMenu(tilt, this)
             return
         }
+        if (releaseRewindShortcut) {
+            sideEffects.sendRewindInput(false)
+            return
+        }
         if (shortcutToTrigger != null) {
-            triggerShortcut(shortcutToTrigger!!)
+            triggerShortcut(shortcutToTrigger!!.type)
             return
         }
         if (shouldForwardKey) {

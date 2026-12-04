@@ -2,14 +2,14 @@
 
 <img src="docs/logo.webp" width="150" alt="AlphaLemuroid Logo" />
 
-# AlphaLemuroid 🚀
+# AlphaLemuroid
 
 [![Release](https://img.shields.io/github/v/release/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&logoColor=00C64E&label=Release&labelColor=000000&color=008F39)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/BetterCallShiv/AlphaLemuroid/total?style=flat-square&label=Downloads&labelColor=000000&color=111827)](https://github.com/BetterCallShiv/AlphaLemuroid/releases)
 [![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/AlphaLemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/AlphaLemuroid/commits)
 [![Stars](https://img.shields.io/github/stars/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/AlphaLemuroid/stargazers)
 
-**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, 14 Retro Display Shaders & 5-Step HD Upscaling, Advanced Controls Editor, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Live Gameplay Rewind, 14 Retro Display Shaders & 5-Step HD Upscaling, Advanced Controls Editor, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
 [![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
 
@@ -161,7 +161,11 @@
 
 ---
 
-### ⚡ 8. Cheats, IPS Patching, Save States & Gameplay Tweaks
+### ⚡ 8. Cheats, IPS Patching, Rewind, Unlimited Save States & Gameplay Tweaks
+
+* **Live Gameplay Rewind:**
+  * Dedicated on-screen HUD Rewind button and gamepad shortcut to reverse gameplay in real time across 30 supported systems.
+  * Choose between 1x / 2x / 3x rewind speeds and 32 MB / 64 MB / 128 MB rewind memory limit under **Settings → General**.
 
 * **In-Game HUD Fast-Forward Button:**
   * Dedicated on-screen HUD button (`⏩`) for instant fast-forward toggling.
@@ -193,7 +197,7 @@
 
 * **Expanded Keyboard & Controller Shortcuts:**
   * Bind Space, Backspace, Tab, number keys and Shift / Ctrl / Alt on external keyboards.
-  * Bind dedicated gamepad shortcuts for Quick Save, Quick Load and Fast-Forward alongside the in-game Menu shortcut.
+  * Bind dedicated gamepad shortcuts for Quick Save, Quick Load, Fast-Forward and Rewind alongside the in-game Menu shortcut.
 
 * **DS & 3DS Dual-Screen Layouts & Stylus Multitouch:**
   * Switch between **Top-Bottom**, **Left-Right / Side-by-Side**, **Hybrid Top**, **Hybrid Bottom**, **Large/Small** and **Single Screen (Top / Bottom Only)** layouts for Nintendo DS and Nintendo 3DS.
@@ -243,43 +247,44 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 
 > **Tip:** For faster loading of big size ROMS like Dreamcast, Saturn, PSX, PSP and Sega CD games, keep ROMs in uncompressed formats (.chd, .iso, .pbp, .cue/.bin, .gdi) rather than .zip or .7z archives to skip extraction and also save cache space.
 
-| System | Folder | Extensions | Core |
-|---|---|---|---|
-| **Nintendo Entertainment System (NES)** | `nes` | `.nes`, `.zip`, `.7z` | [fceumm](https://docs.libretro.com/library/fceumm/) |
-| **Super Nintendo (SNES)** | `snes` | `.sfc`, `.smc`, `.fig`, `.bs`, `.zip`, `.7z` | [snes9x](https://docs.libretro.com/library/snes9x/) |
-| **Game Boy (GB)** | `gb` | `.gb`, `.zip`, `.7z` | [gambatte](https://docs.libretro.com/library/gambatte/) |
-| **Game Boy Color (GBC)** | `gbc` | `.gbc`, `.zip`, `.7z` | [gambatte](https://docs.libretro.com/library/gambatte/) |
-| **Game Boy Advance (GBA)** | `gba` | `.gba`, `.zip`, `.7z` | [mgba](https://docs.libretro.com/library/mgba/) |
-| **Nintendo 64 (N64)** | `n64` | `.n64`, `.z64`, `.zip`, `.7z` | [mupen64plus](https://docs.libretro.com/library/mupen64plus/) |
-| **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip`, `.7z` | [desmume](https://docs.libretro.com/library/desmume/) / [melonDS](https://docs.libretro.com/library/melonds/) |
-| **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.cci`, `.cxi`, `.zip`, `.7z` | [citra](https://docs.libretro.com/library/citra/) |
-| **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
-| **Sega 32X** | `32x` | `.32x`, `.bin`, `.md`, `.zip`, `.7z` | [picodrive](https://docs.libretro.com/library/picodrive/) |
-| **Sega Master System (SMS)** | `sms` | `.sms`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
-| **Sega SG-1000** | `sg1000` | `.sg`, `.bin`, `.rom`, `.zip`, `.7z` | [gearsystem](https://docs.libretro.com/library/gearsystem/) |
-| **Sega Game Gear (GG)** | `gg` | `.gg`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
-| **Sega CD (SCD)** | `scd` | `.cue`, `.iso`, `.chd`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) |
-| **Sega Saturn** | `saturn` | `.chd`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [yabasanshiro](https://docs.libretro.com/library/yabasanshiro/) |
-| **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u`, `.zip`, `.7z` | [flycast](https://docs.libretro.com/library/flycast/) |
-| **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) |
-| **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.zip`, `.7z` | [ppsspp](https://docs.libretro.com/library/ppsspp/) |
-| **Arcade (FBNeo)** | `fbneo` | `.zip` | [fbneo](https://github.com/libretro/FBNeo/) |
-| **Arcade (MAME 2003-Plus)** | `mame2003plus` | `.zip` | [mame2003_plus](https://docs.libretro.com/library/mame2003_plus/) |
-| **Atari 2600** | `atari2600` | `.a26`, `.zip`, `.7z` | [stella](https://docs.libretro.com/library/stella/) |
-| **Atari 5200** | `atari5200` | `.a52`, `.bin`, `.zip`, `.7z` | [a5200](https://docs.libretro.com/library/a5200/) |
-| **Atari 7800** | `atari7800` | `.a78`, `.bin`, `.zip`, `.7z` | [prosystem](https://docs.libretro.com/library/prosystem/) |
-| **Atari Lynx** | `lynx` | `.lnx`, `.zip`, `.7z` | [handy](https://docs.libretro.com/library/handy/) |
-| **PC Engine / TurboGrafx-16** | `pce` | `.pce`, `.bin`, `.zip`, `.7z` | [beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/) |
-| **PC Engine SuperGrafx** | `sgx` | `.sgx`, `.pce`, `.zip`, `.7z` | [beetle_supergrafx](https://docs.libretro.com/library/beetle_supergrafx/) |
-| **Neo Geo Pocket / Color** | `ngp` / `ngc` | `.ngp`, `.ngc`, `.npc`, `.zip`, `.7z` | [mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/) |
-| **WonderSwan / Color** | `ws` / `wsc` | `.ws`, `.wsc`, `.zip`, `.7z` | [beetle_cygne](https://docs.libretro.com/library/beetle_cygne/) |
-| **Virtual Boy** | `vb` | `.vb`, `.vboy`, `.bin`, `.zip`, `.7z` | [beetle_vb](https://docs.libretro.com/library/beetle_vb/) |
-| **Pokémon mini** | `pokemini` | `.min`, `.zip`, `.7z` | [pokemini](https://docs.libretro.com/library/pokemini/) |
-| **Vectrex** | `vectrex` | `.vec`, `.bin`, `.zip`, `.7z` | [vecx](https://docs.libretro.com/library/vecx/) |
-| **ColecoVision** | `coleco` | `.col`, `.cv`, `.bin`, `.rom`, `.zip`, `.7z` | [gearcoleco](https://docs.libretro.com/library/gearcoleco/) |
-| **3DO Interactive Multiplayer** | `3do` | `.chd`, `.iso`, `.cue`, `.bin`, `.zip`, `.7z` | [opera](https://docs.libretro.com/library/opera/) |
-| **Atari Jaguar** | `atarijaguar` | `.j64`, `.jag`, `.abs`, `.cof`, `.rom`, `.bin`, `.prg`, `.cue`, `.cdi`, `.chd`, `.zip`, `.7z` | [virtualjaguar](https://docs.libretro.com/library/virtualjaguar/) |
-| **MS-DOS** | `dos` | `.dosz` | [dosbox_pure](https://docs.libretro.com/library/dosbox_pure/) |
+
+| System | Folder | Extensions | Core | Rewind |
+|---|---|---|---|---|
+| **Nintendo Entertainment System (NES)** | `nes` | `.nes`, `.zip`, `.7z` | [fceumm](https://docs.libretro.com/library/fceumm/) | ✅ |
+| **Super Nintendo (SNES)** | `snes` | `.sfc`, `.smc`, `.fig`, `.bs`, `.zip`, `.7z` | [snes9x](https://docs.libretro.com/library/snes9x/) | ✅ |
+| **Game Boy (GB)** | `gb` | `.gb`, `.zip`, `.7z` | [gambatte](https://docs.libretro.com/library/gambatte/) | ✅ |
+| **Game Boy Color (GBC)** | `gbc` | `.gbc`, `.zip`, `.7z` | [gambatte](https://docs.libretro.com/library/gambatte/) | ✅ |
+| **Game Boy Advance (GBA)** | `gba` | `.gba`, `.zip`, `.7z` | [mgba](https://docs.libretro.com/library/mgba/) | ✅ |
+| **Nintendo 64 (N64)** | `n64` | `.n64`, `.z64`, `.zip`, `.7z` | [mupen64plus](https://docs.libretro.com/library/mupen64plus/) | ❌ |
+| **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip`, `.7z` | [desmume](https://docs.libretro.com/library/desmume/) / [melonDS](https://docs.libretro.com/library/melonds/) | ❌ |
+| **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.cci`, `.cxi`, `.zip`, `.7z` | [citra](https://docs.libretro.com/library/citra/) | ❌ |
+| **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ |
+| **Sega 32X** | `32x` | `.32x`, `.bin`, `.md`, `.zip`, `.7z` | [picodrive](https://docs.libretro.com/library/picodrive/) | ✅ |
+| **Sega Master System (SMS)** | `sms` | `.sms`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ |
+| **Sega SG-1000** | `sg1000` | `.sg`, `.bin`, `.rom`, `.zip`, `.7z` | [gearsystem](https://docs.libretro.com/library/gearsystem/) | ✅ |
+| **Sega Game Gear (GG)** | `gg` | `.gg`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ |
+| **Sega CD (SCD)** | `scd` | `.cue`, `.iso`, `.chd`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ |
+| **Sega Saturn** | `saturn` | `.chd`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [yabasanshiro](https://docs.libretro.com/library/yabasanshiro/) | ✅ |
+| **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u`, `.zip`, `.7z` | [flycast](https://docs.libretro.com/library/flycast/) | ❌ |
+| **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) | ✅ |
+| **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.zip`, `.7z` | [ppsspp](https://docs.libretro.com/library/ppsspp/) | ❌ |
+| **Arcade (FBNeo)** | `fbneo` | `.zip` | [fbneo](https://github.com/libretro/FBNeo/) | ✅ |
+| **Arcade (MAME 2003-Plus)** | `mame2003plus` | `.zip` | [mame2003_plus](https://docs.libretro.com/library/mame2003_plus/) | ❌ |
+| **Atari 2600** | `atari2600` | `.a26`, `.zip`, `.7z` | [stella](https://docs.libretro.com/library/stella/) | ✅ |
+| **Atari 5200** | `atari5200` | `.a52`, `.bin`, `.zip`, `.7z` | [a5200](https://docs.libretro.com/library/a5200/) | ✅ |
+| **Atari 7800** | `atari7800` | `.a78`, `.bin`, `.zip`, `.7z` | [prosystem](https://docs.libretro.com/library/prosystem/) | ✅ |
+| **Atari Lynx** | `lynx` | `.lnx`, `.zip`, `.7z` | [handy](https://docs.libretro.com/library/handy/) | ✅ |
+| **PC Engine / TurboGrafx-16** | `pce` | `.pce`, `.bin`, `.zip`, `.7z` | [beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/) | ✅ |
+| **PC Engine SuperGrafx** | `sgx` | `.sgx`, `.pce`, `.zip`, `.7z` | [beetle_supergrafx](https://docs.libretro.com/library/beetle_supergrafx/) | ✅ |
+| **Neo Geo Pocket / Color** | `ngp` / `ngc` | `.ngp`, `.ngc`, `.npc`, `.zip`, `.7z` | [mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/) | ✅ |
+| **WonderSwan / Color** | `ws` / `wsc` | `.ws`, `.wsc`, `.zip`, `.7z` | [beetle_cygne](https://docs.libretro.com/library/beetle_cygne/) | ✅ |
+| **Virtual Boy** | `vb` | `.vb`, `.vboy`, `.bin`, `.zip`, `.7z` | [beetle_vb](https://docs.libretro.com/library/beetle_vb/) | ✅ |
+| **Pokémon mini** | `pokemini` | `.min`, `.zip`, `.7z` | [pokemini](https://docs.libretro.com/library/pokemini/) | ✅ |
+| **Vectrex** | `vectrex` | `.vec`, `.bin`, `.zip`, `.7z` | [vecx](https://docs.libretro.com/library/vecx/) | ✅ |
+| **ColecoVision** | `coleco` | `.col`, `.cv`, `.bin`, `.rom`, `.zip`, `.7z` | [gearcoleco](https://docs.libretro.com/library/gearcoleco/) | ✅ |
+| **3DO Interactive Multiplayer** | `3do` | `.chd`, `.iso`, `.cue`, `.bin`, `.zip`, `.7z` | [opera](https://docs.libretro.com/library/opera/) | ✅ |
+| **Atari Jaguar** | `atarijaguar` | `.j64`, `.jag`, `.abs`, `.cof`, `.rom`, `.bin`, `.prg`, `.cue`, `.cdi`, `.chd`, `.zip`, `.7z` | [virtualjaguar](https://docs.libretro.com/library/virtualjaguar/) | ✅ |
+| **MS-DOS** | `dos` | `.dosz` | [dosbox_pure](https://docs.libretro.com/library/dosbox_pure/) | ❌ |
 
 ---
 
@@ -289,27 +294,27 @@ Place BIOS files directly in any configured **ROM folder** (for example inside `
 
 You can check which BIOS files are active anytime under **Settings → BIOS**.
 
-| System | Status | File Names | CRC32 | MD5 | Notes |
-|---|---|---|---|---|---|
-| **Atari 5200** | Optional (Internal Altirra OS fallback) | `5200.rom` (or `atari5200.rom`, `atari5200.bin`, `5200.bin`) | `4248D3E3` | `281F20EA4320404EC820FB7EC0693B38` | Official BIOS recommended for best compatibility |
-| **3DO** | Optional (Built-in Opera Boot HLE) | `panafz1.bin` (also `panafz10.bin`, `panafz10-norsa.bin`, `panafz10e-anvil.bin`, `goldstar.bin`, `panafz1j.bin`, `sanyotry.bin`) | `C8C8FF89` | `F47264DD47FE30F73AB3C010015C155B` | Hash is for `panafz1.bin` |
-| **Atari Lynx** | Required | `lynxboot.img` | `0D973C9D` | `FCD403DB69F54290B51035D82F835E7B` | Lynx Boot Image |
-| **ColecoVision** | Required | `colecovision.rom` (or `coleco.rom`, `os7.u2`, `colecovision.bin`, `coleco.bin`) | `3AA93EF3` | `2C66F5911E5B42B8EBE113403548EEE7` | ColecoVision OS-7 BIOS |
-| **Sega CD** | Required (by ROM region) | `bios_CD_U.bin` | `C6D10268` | `2EFD74E3232FF260E371B99F84024F7F` | USA |
-| **Sega CD** | Required (by ROM region) | `bios_CD_E.bin` | `529AC15A` | `E66FA1DC5820D254611FDCDBA0662372` | Europe |
-| **Sega CD** | Required (by ROM region) | `bios_CD_J.bin` | `9D2DA8F2` | `278A9397D192149E84E820AC621A8EDD` | Japan |
-| **Sega Saturn** | Any 1 of 3 (or HLE) | `mpr-17933.bin` | `4AFCF0FA` | `3240872C70984B6CBFDA1586CAB68DBE` | USA / Europe |
-| **Sega Saturn** | Any 1 of 3 (or HLE) | `sega_101.bin` | `224B752C` | `85EC9CA47D8F6807718151CBCCA8B964` | Japan |
-| **Sega Saturn** | Any 1 of 3 (or HLE) | `saturn_bios.bin` | `2ABA43C2` | `AF5828FDFF51384F99B3C4926BE27762` | Sega Saturn BIOS |
-| **Sega Dreamcast** | Optional (Recommended) | `dc_boot.bin` | `89F2B1A1` | `E10C53C2F8B90BAB96EAD2D368858623` | Imported to `dc/dc_boot.bin` |
-| **Sega Dreamcast** | Optional (Recommended) | `dc_flash.bin` | `C611B498` | `0A93F7940C455905BEA6E392DFDE92A4` | Imported to `dc/dc_flash.bin` |
-| **Nintendo DS** | Optional | `bios7.bin` | `1280F0D5` | `DF692A80A5B1BC90728BC3DFC76CD948` | Nintendo DS ARM7 |
-| **Nintendo DS** | Optional | `bios9.bin` | `2AB23573` | `A392174EB3E572FED6447E956BDE4B25` | Nintendo DS ARM9 |
-| **Nintendo DS** | Optional | `nds_firmware.bin` (or `firmware.bin`, `firmware.rom`) | `945F9DC9` | `E45033D9B0FA6B0DE071292BBA7C9D13` | Imported as `firmware.bin` |
-| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph101.bin` | `171BDCEC` | `6E3735FF4C7DC899EE98981385F6F3D0` | PS One 4.5 NTSC-U/C |
-| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph7001.bin` | `502224B6` | `1E68C231D0896B7EADCAD1D7D8E76129` | PS Original 4.1 NTSC-U/C |
-| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5501.bin` | `8D8CB7E4` | `490F666E1AFB15B7362B406ED1CEA246` | PS Original 3.0 NTSC-U/C |
-| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph1001.bin` | `37157331` | `924E392ED05558FFDB115408C263DCCF` | PS Original 2.2 NTSC-U/C |
+| System | Status | File Names | CRC32 | MD5 |
+|---|---|---|---|---|
+| **Atari 5200** | Optional (Internal Altirra OS fallback) | `5200.rom` (or `atari5200.rom`, `atari5200.bin`, `5200.bin`) | `4248D3E3` | `281F20EA4320404EC820FB7EC0693B38` |
+| **3DO** | Optional (Built-in Opera Boot HLE) | `panafz1.bin` (also `panafz10.bin`, `panafz10-norsa.bin`, `panafz10e-anvil.bin`, `goldstar.bin`, `panafz1j.bin`, `sanyotry.bin`) | `C8C8FF89` | `F47264DD47FE30F73AB3C010015C155B` |
+| **Atari Lynx** | Required | `lynxboot.img` | `0D973C9D` | `FCD403DB69F54290B51035D82F835E7B` |
+| **ColecoVision** | Required | `colecovision.rom` (or `coleco.rom`, `os7.u2`, `colecovision.bin`, `coleco.bin`) | `3AA93EF3` | `2C66F5911E5B42B8EBE113403548EEE7` |
+| **Sega CD** | Required (by ROM region) | `bios_CD_U.bin` | `C6D10268` | `2EFD74E3232FF260E371B99F84024F7F` |
+| **Sega CD** | Required (by ROM region) | `bios_CD_E.bin` | `529AC15A` | `E66FA1DC5820D254611FDCDBA0662372` |
+| **Sega CD** | Required (by ROM region) | `bios_CD_J.bin` | `9D2DA8F2` | `278A9397D192149E84E820AC621A8EDD` |
+| **Sega Saturn** | Any 1 of 3 (or HLE) | `mpr-17933.bin` | `4AFCF0FA` | `3240872C70984B6CBFDA1586CAB68DBE` |
+| **Sega Saturn** | Any 1 of 3 (or HLE) | `sega_101.bin` | `224B752C` | `85EC9CA47D8F6807718151CBCCA8B964` |
+| **Sega Saturn** | Any 1 of 3 (or HLE) | `saturn_bios.bin` | `2ABA43C2` | `AF5828FDFF51384F99B3C4926BE27762` |
+| **Sega Dreamcast** | Optional (Recommended) | `dc_boot.bin` | `89F2B1A1` | `E10C53C2F8B90BAB96EAD2D368858623` |
+| **Sega Dreamcast** | Optional (Recommended) | `dc_flash.bin` | `C611B498` | `0A93F7940C455905BEA6E392DFDE92A4` |
+| **Nintendo DS** | Optional | `bios7.bin` | `1280F0D5` | `DF692A80A5B1BC90728BC3DFC76CD948` |
+| **Nintendo DS** | Optional | `bios9.bin` | `2AB23573` | `A392174EB3E572FED6447E956BDE4B25` |
+| **Nintendo DS** | Optional | `nds_firmware.bin` (or `firmware.bin`, `firmware.rom`) | `945F9DC9` | `E45033D9B0FA6B0DE071292BBA7C9D13` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph101.bin` | `171BDCEC` | `6E3735FF4C7DC899EE98981385F6F3D0` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph7001.bin` | `502224B6` | `1E68C231D0896B7EADCAD1D7D8E76129` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5501.bin` | `8D8CB7E4` | `490F666E1AFB15B7362B406ED1CEA246` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph1001.bin` | `37157331` | `924E392ED05558FFDB115408C263DCCF` |
 
 ---
 

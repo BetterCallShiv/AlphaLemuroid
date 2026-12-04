@@ -60,8 +60,8 @@ android {
         create("alpha") {
             dimension = "brand"
             applicationId = "com.bettercallshiv.alphalemuroid"
-            versionCode = 100
-            versionName = "1.0.0"
+            versionCode = 110
+            versionName = "1.1.0"
         }
 
         create("official") {
