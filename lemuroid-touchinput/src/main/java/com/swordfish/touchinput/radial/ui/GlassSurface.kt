@@ -5,6 +5,7 @@ import android.util.LruCache
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -82,6 +83,47 @@ fun GlassSurface(
     borderWidth: Dp = 0.dp,
     specularTint: Color = Color.Transparent,
     content: @Composable BoxWithConstraintsScope.() -> Unit = { },
+) {
+    key(
+        cornerRadius,
+        fillColor,
+        fillGradient,
+        shadowColor,
+        shadowWidth,
+        borderColor,
+        borderGradient,
+        borderWidth,
+        specularTint,
+    ) {
+        GlassSurfaceContent(
+            modifier = modifier,
+            cornerRadius = cornerRadius,
+            fillColor = fillColor,
+            fillGradient = fillGradient,
+            shadowColor = shadowColor,
+            shadowWidth = shadowWidth,
+            borderColor = borderColor,
+            borderGradient = borderGradient,
+            borderWidth = borderWidth,
+            specularTint = specularTint,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun GlassSurfaceContent(
+    modifier: Modifier,
+    cornerRadius: Dp,
+    fillColor: Color,
+    fillGradient: List<Pair<Float, Color>>?,
+    shadowColor: Color,
+    shadowWidth: Dp,
+    borderColor: Color,
+    borderGradient: List<Pair<Float, Color>>?,
+    borderWidth: Dp,
+    specularTint: Color,
+    content: @Composable BoxWithConstraintsScope.() -> Unit,
 ) {
     BoxWithConstraints(
         contentAlignment = Alignment.Center,

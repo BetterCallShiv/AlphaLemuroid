@@ -26,17 +26,18 @@ fun LemuroidButtonForeground(
     icon: (@Composable BoxWithConstraintsScope.() -> Unit),
 ) {
     val theme = LocalLemuroidPadTheme.current
+    val isPressed = pressed.value
 
     GlassSurface(
         modifier = modifier.fillMaxSize().padding(theme.foregroundPadding),
-        fillColor = theme.foregroundFill(pressed.value),
-        fillGradient = theme.foregroundFillGradient(pressed.value),
+        fillColor = theme.foregroundFill(isPressed),
+        fillGradient = theme.foregroundFillGradient(isPressed),
         shadowColor = theme.level3Shadow,
         shadowWidth = theme.level3ShadowWidth,
-        borderColor = theme.foregroundBorder(pressed.value),
-        borderGradient = theme.foregroundBorderGradient(pressed.value),
+        borderColor = theme.foregroundBorder(isPressed),
+        borderGradient = theme.foregroundBorderGradient(isPressed),
         borderWidth = theme.level3BorderWidth,
-        specularTint = theme.foregroundSpecularTint(pressed.value),
+        specularTint = theme.foregroundSpecularTint(isPressed),
         content = {
             icon()
             label()
@@ -98,13 +99,30 @@ private fun BoxWithConstraintsScope.LemuroidButtonForegroundLabel(
     pressedState: State<Boolean>,
 ) {
     if (label == null) return
-    val fontSize = minOf(maxHeight * 0.5f * scale, maxWidth / label.length * scale)
+    val lines = label.split('\n')
+    val maxLineLen = lines.maxOf { it.length }.coerceAtLeast(1)
+    val fontSize =
+        if (lines.size > 1) {
+            minOf(
+                maxHeight * 0.30f * scale,
+                maxWidth * 0.72f / (maxLineLen * 0.66f) * scale,
+            )
+        } else {
+            minOf(
+                maxHeight * 0.5f * scale,
+                maxWidth * 0.80f / (maxLineLen * 0.66f) * scale,
+            )
+        }
+    val fontSizeSp = fontSize.textUnit()
     Text(
         modifier = Modifier.wrapContentSize(),
         textAlign = TextAlign.Center,
         fontWeight = FontWeight.Bold,
         text = label,
         color = LocalLemuroidPadTheme.current.icons(pressedState.value),
-        fontSize = fontSize.textUnit(),
+        fontSize = fontSizeSp,
+        lineHeight = fontSizeSp * 1.05f,
+        maxLines = lines.size,
+        softWrap = false,
     )
 }

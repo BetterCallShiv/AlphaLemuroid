@@ -89,6 +89,8 @@ import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.LemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalActiveComboIds
+import com.swordfish.touchinput.radial.LocalComboPressedKeys
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
@@ -358,6 +360,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     val isRewindFeatureEnabled = viewModel.isRewindFeatureEnabled.collectAsState().value
                     val isRewindActive = viewModel.isRewindActive.collectAsState().value
                     val isKeypadVisible = viewModel.isKeypadVisible().collectAsState(false).value
+                    val activeComboIds = viewModel.getActiveComboIds().collectAsState(emptySet()).value
+                    val comboPressedKeys = viewModel.getComboPressedKeys().collectAsState(emptySet()).value
                     val padOpacity =
                         effectiveSettings.opacity.coerceIn(
                             TouchControllerSettingsManager.MIN_OPACITY,
@@ -374,6 +378,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         LocalRewindEnabled provides isRewindFeatureEnabled,
                         LocalRewindActive provides isRewindActive,
                         LocalKeypadVisible provides isKeypadVisible,
+                        LocalActiveComboIds provides activeComboIds,
+                        LocalComboPressedKeys provides comboPressedKeys,
                     ) {
                         if (isCustomHudActive) {
                             CustomHudOverlay(
@@ -576,11 +582,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 gameAspectRatio = gameAspectRatio,
                 draft = activeDraft,
                 baseline = activeBaseline,
-                globalHudStyle = globalHudStyle,
                 showHiddenInEditor = showHiddenInEditor,
                 onToggleShowHidden = { showHiddenInEditor = !showHiddenInEditor },
                 onDraftChange = { editorDraft = it },
-                onSetGlobalHudStyle = { viewModel.updateGlobalTouchHudStyle(it) },
                 onResetAll = {
                     viewModel.resetTouchControls()
                     editorDraft = null

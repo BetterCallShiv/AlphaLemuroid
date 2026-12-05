@@ -2,10 +2,10 @@ package com.swordfish.touchinput.radial.controls
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.swordfish.touchinput.radial.LocalComboPressedKeys
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidControlBackground
@@ -24,11 +24,13 @@ fun LemuroidControlButton(
     active: Boolean = false,
 ) {
     val theme = LocalLemuroidPadTheme.current
+    val comboPressedKeys = LocalComboPressedKeys.current
     ControlButton(
         modifier = modifier.padding(theme.padding),
         id = id,
         foreground = { pressState ->
-            val isPressed = remember(active, pressState) { derivedStateOf { pressState.value || active } }
+            val pressedNow = pressState.value || active || id in comboPressedKeys
+            val isPressed = rememberUpdatedState(pressedNow)
             LemuroidButtonForeground(
                 pressed = isPressed,
                 icon = icon,

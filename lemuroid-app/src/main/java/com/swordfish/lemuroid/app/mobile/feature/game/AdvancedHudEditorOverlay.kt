@@ -45,11 +45,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Grid4x4
 import androidx.compose.material.icons.filled.GridOff
 import androidx.compose.material.icons.filled.GridOn
@@ -71,6 +74,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -92,10 +96,12 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -105,22 +111,36 @@ import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.layouts.resolveHudControlBounds
+import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
+import com.swordfish.touchinput.radial.settings.HudBindableButton
+import com.swordfish.touchinput.radial.settings.HudBindableCategory
 import com.swordfish.touchinput.radial.settings.HudControlGroupKind
+import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.HudControlSpec
 import com.swordfish.touchinput.radial.settings.HudLayoutImportError
 import com.swordfish.touchinput.radial.settings.HudLayoutParseResult
+import com.swordfish.touchinput.radial.settings.MAX_COMBO_CUSTOM_LABEL_LENGTH
+import com.swordfish.touchinput.radial.settings.MAX_COMBO_MEMBER_KEYS
+import com.swordfish.touchinput.radial.settings.MIN_COMBO_MEMBER_KEYS
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.applyHudLayoutImport
 import com.swordfish.touchinput.radial.settings.buildHudLayoutExportPayload
 import com.swordfish.touchinput.radial.settings.controlGroupForId
+import com.swordfish.touchinput.radial.settings.defaultComboSpawnPosition
 import com.swordfish.touchinput.radial.settings.encodeHudLayoutExportJson
+import com.swordfish.touchinput.radial.settings.formatComboAutoLabel
+import com.swordfish.touchinput.radial.settings.getBindableButtonsForController
 import com.swordfish.touchinput.radial.settings.getHudControlSpecs
 import com.swordfish.touchinput.radial.settings.groupedControlIdFor
 import com.swordfish.touchinput.radial.settings.isGroupUngrouped
+import com.swordfish.touchinput.radial.settings.minMemberKeysForCombo
+import com.swordfish.touchinput.radial.settings.nextAvailableComboId
 import com.swordfish.touchinput.radial.settings.parseHudLayoutImport
+import com.swordfish.touchinput.radial.settings.sanitizeComboLabel
 import com.swordfish.touchinput.radial.settings.supportsControlGroup
 import com.swordfish.touchinput.radial.settings.toggleHudControlGroup
+import com.swordfish.touchinput.radial.settings.turboRateHz
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -135,6 +155,12 @@ private sealed interface HudSelection {
     data class Control(val spec: HudControlSpec) : HudSelection
 
     data object GameScreen : HudSelection
+}
+
+private sealed interface HudComboEditorTarget {
+    data object Create : HudComboEditorTarget
+
+    data class Edit(val config: TouchControllerSettingsManager.HudComboButtonConfig) : HudComboEditorTarget
 }
 
 private sealed interface HudDragTarget {
@@ -305,6 +331,7 @@ fun finalizeHudEditorSettings(
     controllerId: TouchControllerID? = null,
 ): TouchControllerSettingsManager.Settings {
     val anyUngrouped = draft.ungroupDpad || draft.ungroupFaceButtons || draft.ungroupSecondaryDpad
+    val hasComboButtons = draft.comboButtons.isNotEmpty()
     val activeIds = controllerId?.let { id -> getHudControlSpecs(id, draft).map { it.id }.toSet() }
     val draftOverridesForCheck =
         if (activeIds != null) draft.controlOverrides.filterKeys { it in activeIds } else draft.controlOverrides
@@ -313,6 +340,7 @@ fun finalizeHudEditorSettings(
     val buttonsCustomized =
         initialSettings.customHudEnabled ||
             anyUngrouped ||
+            hasComboButtons ||
             !areHudControlOverridesEqual(draftOverridesForCheck, baselineOverridesForCheck)
 
     return if (buttonsCustomized) {
@@ -325,6 +353,7 @@ fun finalizeHudEditorSettings(
             customHudEnabled = false,
             customViewport = draft.customViewport,
             controlOverrides = emptyMap(),
+            comboButtons = emptyList(),
         )
     }
 }
@@ -338,11 +367,9 @@ fun AdvancedHudEditorOverlay(
     gameAspectRatio: Float? = null,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
-    globalHudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
     showHiddenInEditor: Boolean,
     onToggleShowHidden: () -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
-    onSetGlobalHudStyle: (HudVisualStyle) -> Unit = {},
     onResetAll: () -> Unit,
     onCancel: () -> Unit,
     onSave: () -> Unit,
@@ -363,6 +390,7 @@ fun AdvancedHudEditorOverlay(
             draft.ungroupDpad,
             draft.ungroupFaceButtons,
             draft.ungroupSecondaryDpad,
+            draft.comboButtons,
         ) {
             getHudControlSpecs(controllerId, draft)
         }
@@ -381,6 +409,7 @@ fun AdvancedHudEditorOverlay(
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
     var pendingMismatchImport by remember { mutableStateOf<HudLayoutParseResult.Success?>(null) }
+    var comboEditorTarget by remember { mutableStateOf<HudComboEditorTarget?>(null) }
     var activeDragControlCenterPx by remember { mutableStateOf<Offset?>(null) }
 
     val latestDraft by rememberUpdatedState(draft)
@@ -394,7 +423,14 @@ fun AdvancedHudEditorOverlay(
     val density = LocalDensity.current
     val gridAccentColor = MaterialTheme.colorScheme.primary
 
-    val activeSelection = selection
+    val activeSelection =
+        when (val current = selection) {
+            is HudSelection.Control -> {
+                specs.firstOrNull { it.id == current.spec.id }?.let { HudSelection.Control(it) }
+            }
+            is HudSelection.GameScreen -> HudSelection.GameScreen
+            null -> null
+        }
     val selectedControlSpec = (activeSelection as? HudSelection.Control)?.spec
     val selectedCenterY =
         when (activeSelection) {
@@ -780,7 +816,6 @@ fun AdvancedHudEditorOverlay(
                 selection = activeSelection,
                 draft = draft,
                 baseline = baseline,
-                globalHudStyle = globalHudStyle,
                 canvasAspectRatio = widthPx / heightPx,
                 gameAspectRatio = gameAspectRatio,
                 lockGameScreenAspect = lockGameScreenAspect,
@@ -801,8 +836,77 @@ fun AdvancedHudEditorOverlay(
                 },
                 onToggleShowHidden = onToggleShowHidden,
                 onToggleGroup = toggleGroup,
+                onAddCombo = { comboEditorTarget = HudComboEditorTarget.Create },
+                onEditCombo = { comboId ->
+                    draft.comboButtons.firstOrNull { it.id == comboId }?.let { combo ->
+                        comboEditorTarget = HudComboEditorTarget.Edit(combo)
+                    }
+                },
+                onToggleComboHoldMode = { comboId ->
+                    val updatedCombos =
+                        draft.comboButtons.map { combo ->
+                            if (combo.id == comboId) {
+                                val nextMode =
+                                    if (combo.effectiveTriggerMode == TouchControllerSettingsManager.HudComboHoldMode.TOGGLE) {
+                                        TouchControllerSettingsManager.HudComboHoldMode.HOLD
+                                    } else {
+                                        TouchControllerSettingsManager.HudComboHoldMode.TOGGLE
+                                    }
+                                combo.copy(
+                                    holdMode = nextMode,
+                                    turboEnabled = combo.isTurboEnabled,
+                                )
+                            } else {
+                                combo
+                            }
+                        }
+                    onDraftChange(draft.copy(comboButtons = updatedCombos))
+                },
+                onToggleComboTurbo = { comboId ->
+                    val updatedCombos =
+                        draft.comboButtons.map { combo ->
+                            if (combo.id == comboId) {
+                                val nextTurbo = !combo.isTurboEnabled
+                                if (!nextTurbo && combo.memberKeys.size < MIN_COMBO_MEMBER_KEYS) {
+                                    combo
+                                } else {
+                                    combo.copy(
+                                        holdMode = combo.effectiveTriggerMode,
+                                        turboEnabled = nextTurbo,
+                                    )
+                                }
+                            } else {
+                                combo
+                            }
+                        }
+                    onDraftChange(draft.copy(comboButtons = updatedCombos))
+                },
+                onUpdateComboTurboSpeed = { comboId, newSpeed ->
+                    val quantized = TouchControllerSettingsManager.quantizeTurboSpeed(newSpeed)
+                    val updatedCombos =
+                        draft.comboButtons.map { combo ->
+                            if (combo.id == comboId) {
+                                combo.copy(turboSpeed = quantized)
+                            } else {
+                                combo
+                            }
+                        }
+                    onDraftChange(draft.copy(comboButtons = updatedCombos))
+                },
+                onDeleteCombo = { comboId ->
+                    val updatedCombos = draft.comboButtons.filterNot { it.id == comboId }
+                    val updatedOverrides = draft.controlOverrides.toMutableMap().apply { remove(comboId) }
+                    onDraftChange(
+                        draft.copy(
+                            comboButtons = updatedCombos,
+                            controlOverrides = updatedOverrides,
+                        ),
+                    )
+                    if ((selection as? HudSelection.Control)?.spec?.id == comboId) {
+                        selection = null
+                    }
+                },
                 onDraftChange = onDraftChange,
-                onSetGlobalHudStyle = onSetGlobalHudStyle,
                 onOpenImport = { showImportDialog = true },
                 onOpenExport = { showExportDialog = true },
                 onRequestResetAll = { showResetConfirm = true },
@@ -963,6 +1067,77 @@ fun AdvancedHudEditorOverlay(
             )
         }
     }
+
+    val activeComboTarget = comboEditorTarget
+    if (activeComboTarget != null) {
+        val editingConfig = (activeComboTarget as? HudComboEditorTarget.Edit)?.config
+        HudComboEditorDialog(
+            controllerId = controllerId,
+            initialConfig = editingConfig,
+            onDismiss = { comboEditorTarget = null },
+            onConfirm = { memberKeys, customLabel, holdMode, turboEnabled, turboSpeed ->
+                val quantizedSpeed = TouchControllerSettingsManager.quantizeTurboSpeed(turboSpeed)
+                if (editingConfig != null) {
+                    val updatedConfig =
+                        editingConfig.copy(
+                            memberKeys = memberKeys,
+                            customLabel = sanitizeComboLabel(customLabel),
+                            holdMode = holdMode,
+                            turboEnabled = turboEnabled,
+                            turboSpeed = quantizedSpeed,
+                        )
+                    val updatedCombos =
+                        draft.comboButtons.map { existing ->
+                            if (existing.id == editingConfig.id) updatedConfig else existing
+                        }
+                    val updatedDraft = draft.copy(comboButtons = updatedCombos)
+                    onDraftChange(updatedDraft)
+                    val updatedSpec =
+                        getHudControlSpecs(controllerId, updatedDraft)
+                            .firstOrNull { it.id == editingConfig.id }
+                    if (updatedSpec != null) {
+                        selection = HudSelection.Control(updatedSpec)
+                    }
+                } else {
+                    val newId = nextAvailableComboId(draft.comboButtons)
+                    val slotIndex = newId?.let(HudControlIds::comboSlotIndex)
+                    if (newId != null && slotIndex != null) {
+                        val newConfig =
+                            TouchControllerSettingsManager.HudComboButtonConfig(
+                                id = newId,
+                                memberKeys = memberKeys,
+                                customLabel = sanitizeComboLabel(customLabel),
+                                holdMode = holdMode,
+                                turboEnabled = turboEnabled,
+                                turboSpeed = quantizedSpeed,
+                            )
+                        val (spawnX, spawnY) = defaultComboSpawnPosition(slotIndex)
+                        val updatedOverrides = draft.controlOverrides.toMutableMap()
+                        updatedOverrides[newId] =
+                            TouchControllerSettingsManager.HudControlOverride(
+                                xFraction = spawnX,
+                                yFraction = spawnY,
+                                scale = 1.0f,
+                                visible = true,
+                            )
+                        val updatedDraft =
+                            draft.copy(
+                                comboButtons = draft.comboButtons + newConfig,
+                                controlOverrides = updatedOverrides,
+                            )
+                        onDraftChange(updatedDraft)
+                        val newSpec =
+                            getHudControlSpecs(controllerId, updatedDraft)
+                                .firstOrNull { it.id == newId }
+                        if (newSpec != null) {
+                            selection = HudSelection.Control(newSpec)
+                        }
+                    }
+                }
+                comboEditorTarget = null
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -972,7 +1147,6 @@ private fun HudInspectorBar(
     selection: HudSelection?,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
-    globalHudStyle: HudVisualStyle,
     canvasAspectRatio: Float,
     gameAspectRatio: Float?,
     lockGameScreenAspect: Boolean,
@@ -985,8 +1159,13 @@ private fun HudInspectorBar(
     onToggleSnapToGrid: () -> Unit,
     onToggleShowHidden: () -> Unit,
     onToggleGroup: (HudControlGroupKind) -> Unit,
+    onAddCombo: () -> Unit,
+    onEditCombo: (String) -> Unit,
+    onToggleComboHoldMode: (String) -> Unit,
+    onToggleComboTurbo: (String) -> Unit,
+    onUpdateComboTurboSpeed: (String, Float) -> Unit,
+    onDeleteCombo: (String) -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
-    onSetGlobalHudStyle: (HudVisualStyle) -> Unit,
     onOpenImport: () -> Unit,
     onOpenExport: () -> Unit,
     onRequestResetAll: () -> Unit,
@@ -1122,22 +1301,17 @@ private fun HudInspectorBar(
             }
 
             if (selection == null) {
-                HudStyleSelectorRow(
-                    selectedOverride = draft.hudStyle,
-                    globalStyle = globalHudStyle,
-                    onSelectStyle = { newOverride ->
-                        onDraftChange(draft.copy(hudStyle = newOverride))
-                    },
-                    onSetAsGlobal = { style ->
-                        onSetGlobalHudStyle(style)
-                        onDraftChange(draft.copy(hudStyle = null))
-                    },
-                )
                 val availableGroups =
                     remember(controllerId) {
                         HudControlGroupKind.entries.filter { supportsControlGroup(controllerId, it) }
                     }
-                if (availableGroups.isNotEmpty()) {
+                val supportsCombo =
+                    remember(controllerId) {
+                        getBindableButtonsForController(controllerId).size >= MIN_COMBO_MEMBER_KEYS
+                    }
+                val canAddCombo =
+                    supportsCombo && draft.comboButtons.size < ComposeTouchLayouts.MAX_COMBO_BUTTONS
+                if (availableGroups.isNotEmpty() || supportsCombo) {
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1149,6 +1323,22 @@ private fun HudInspectorBar(
                                 label = groupToggleLabel(controllerId, kind, isUngrouped),
                                 isUngrouped = isUngrouped,
                                 onClick = { onToggleGroup(kind) },
+                            )
+                        }
+                        if (supportsCombo) {
+                            val comboCount = draft.comboButtons.size
+                            val comboLabel =
+                                if (comboCount > 0) {
+                                    "${stringResource(R.string.touch_hud_editor_add_combo)} ($comboCount/${ComposeTouchLayouts.MAX_COMBO_BUTTONS})"
+                                } else {
+                                    stringResource(R.string.touch_hud_editor_add_combo)
+                                }
+                            HudInspectorActionChip(
+                                label = comboLabel,
+                                icon = Icons.Default.Add,
+                                highlighted = comboCount > 0,
+                                enabled = canAddCombo,
+                                onClick = onAddCombo,
                             )
                         }
                     }
@@ -1320,6 +1510,73 @@ private fun HudInspectorBar(
                             isUngrouped = isUngrouped,
                             onClick = { onToggleGroup(selectedGroupKind) },
                         )
+                    }
+                } else if (HudControlIds.isComboControlId(spec.id)) {
+                    val comboConfig = draft.comboButtons.firstOrNull { it.id == spec.id }
+                    if (comboConfig != null) {
+                        val isToggleMode =
+                            comboConfig.effectiveTriggerMode == TouchControllerSettingsManager.HudComboHoldMode.TOGGLE
+                        val modeLabelRes =
+                            if (isToggleMode) {
+                                R.string.touch_hud_editor_combo_mode_toggle
+                            } else {
+                                R.string.touch_hud_editor_combo_mode_hold
+                            }
+                        val isTurbo = comboConfig.isTurboEnabled
+                        val canToggleTurbo =
+                            !isTurbo || comboConfig.memberKeys.size >= MIN_COMBO_MEMBER_KEYS
+                        if (isTurbo) {
+                            val currentSpeed =
+                                TouchControllerSettingsManager.quantizeTurboSpeed(comboConfig.turboSpeed)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = "${stringResource(R.string.touch_hud_editor_combo_turbo_speed)} ${turboSpeedHeadingLabel(currentSpeed)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Slider(
+                                    value = currentSpeed,
+                                    onValueChange = { onUpdateComboTurboSpeed(spec.id, it) },
+                                    valueRange =
+                                        TouchControllerSettingsManager.TURBO_SPEED_MIN..
+                                            TouchControllerSettingsManager.TURBO_SPEED_MAX,
+                                    steps = 3,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            HudInspectorActionChip(
+                                label = stringResource(R.string.touch_hud_editor_combo_edit),
+                                icon = Icons.Default.Edit,
+                                onClick = { onEditCombo(spec.id) },
+                            )
+                            HudInspectorActionChip(
+                                label = stringResource(modeLabelRes),
+                                highlighted = isToggleMode,
+                                onClick = { onToggleComboHoldMode(spec.id) },
+                            )
+                            HudInspectorActionChip(
+                                label = stringResource(R.string.touch_hud_editor_combo_mode_turbo),
+                                highlighted = isTurbo,
+                                enabled = canToggleTurbo,
+                                onClick = { onToggleComboTurbo(spec.id) },
+                            )
+                            HudInspectorActionChip(
+                                label = stringResource(R.string.touch_hud_editor_combo_delete),
+                                icon = Icons.Default.DeleteOutline,
+                                destructive = true,
+                                onClick = { onDeleteCombo(spec.id) },
+                            )
+                        }
                     }
                 }
             }
@@ -1959,6 +2216,491 @@ private fun HudStyleChip(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HudInspectorActionChip(
+    label: String,
+    icon: ImageVector? = null,
+    highlighted: Boolean = false,
+    destructive: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val containerColor =
+        when {
+            !enabled -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
+            destructive -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f)
+            highlighted -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceContainerHighest
+        }
+    val contentColor =
+        when {
+            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+            destructive -> MaterialTheme.colorScheme.onErrorContainer
+            highlighted -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    val borderColor =
+        when {
+            !enabled -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            destructive -> MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
+            highlighted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        }
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        contentColor = contentColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier =
+            Modifier
+                .height(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun turboSpeedLabel(speed: Float): String {
+    return stringResource(R.string.touch_hud_editor_combo_turbo_rate_hz, turboRateHz(speed))
+}
+
+@Composable
+private fun turboSpeedHeadingLabel(speed: Float): String {
+    return stringResource(R.string.touch_hud_editor_combo_turbo_rate_taps_per_sec, turboRateHz(speed))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HudComboEditorDialog(
+    controllerId: TouchControllerID,
+    initialConfig: TouchControllerSettingsManager.HudComboButtonConfig?,
+    onDismiss: () -> Unit,
+    onConfirm: (
+        memberKeys: List<Int>,
+        customLabel: String?,
+        holdMode: TouchControllerSettingsManager.HudComboHoldMode,
+        turboEnabled: Boolean,
+        turboSpeed: Float,
+    ) -> Unit,
+) {
+    val allButtons = remember(controllerId) { getBindableButtonsForController(controllerId) }
+    val primaryButtons =
+        remember(allButtons) {
+            allButtons.filter { it.category == HudBindableCategory.PRIMARY }
+        }
+    val secondaryButtons =
+        remember(allButtons) {
+            allButtons.filter { it.category == HudBindableCategory.DIRECTIONAL_AND_SYSTEM }
+        }
+
+    var selectedKeys by remember(initialConfig, controllerId) {
+        val defaultKeys =
+            initialConfig?.memberKeys?.distinct()
+                ?: primaryButtons.take(MIN_COMBO_MEMBER_KEYS).map { it.keyCode }
+        mutableStateOf(defaultKeys)
+    }
+    var customLabel by remember(initialConfig) {
+        mutableStateOf(initialConfig?.customLabel.orEmpty())
+    }
+    var holdMode by remember(initialConfig) {
+        mutableStateOf(
+            initialConfig?.effectiveTriggerMode ?: TouchControllerSettingsManager.HudComboHoldMode.HOLD,
+        )
+    }
+    var turboEnabled by remember(initialConfig) {
+        mutableStateOf(initialConfig?.isTurboEnabled ?: false)
+    }
+    var turboSpeed by remember(initialConfig) {
+        mutableStateOf(
+            TouchControllerSettingsManager.quantizeTurboSpeed(
+                initialConfig?.turboSpeed ?: TouchControllerSettingsManager.DEFAULT_TURBO_SPEED,
+            ),
+        )
+    }
+    var showMoreSection by remember(initialConfig, secondaryButtons) {
+        val secondaryKeySet = secondaryButtons.mapTo(mutableSetOf()) { it.keyCode }
+        mutableStateOf(initialConfig?.memberKeys?.any { it in secondaryKeySet } == true)
+    }
+
+    val minRequiredKeys = minMemberKeysForCombo(turboEnabled)
+    val autoLabel =
+        remember(controllerId, selectedKeys, turboEnabled) {
+            val base = formatComboAutoLabel(controllerId, selectedKeys)
+            if (turboEnabled &&
+                selectedKeys.size == 1 &&
+                base.isNotEmpty()
+            ) {
+                "T·$base"
+            } else {
+                base
+            }
+        }
+    val previewLabel = sanitizeComboLabel(customLabel) ?: autoLabel.ifEmpty { "+" }
+    val canConfirm = selectedKeys.size in minRequiredKeys..MAX_COMBO_MEMBER_KEYS
+
+    val toggleKey: (Int) -> Unit = { keyCode ->
+        selectedKeys =
+            if (keyCode in selectedKeys) {
+                selectedKeys.filterNot { it == keyCode }
+            } else if (selectedKeys.size < MAX_COMBO_MEMBER_KEYS) {
+                selectedKeys + keyCode
+            } else {
+                selectedKeys
+            }
+    }
+
+    LemuroidAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = previewLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text =
+                            stringResource(
+                                if (initialConfig != null) {
+                                    R.string.touch_hud_editor_combo_edit_title
+                                } else {
+                                    R.string.touch_hud_editor_combo_create_title
+                                },
+                            ),
+                    )
+                    Text(
+                        text =
+                            stringResource(
+                                if (turboEnabled) {
+                                    R.string.touch_hud_editor_combo_turbo_buttons_hint
+                                } else {
+                                    R.string.touch_hud_editor_combo_buttons_hint
+                                },
+                            ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (primaryButtons.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.touch_hud_editor_combo_primary_section),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        primaryButtons.forEach { button ->
+                            val isSelected = button.keyCode in selectedKeys
+                            val canSelect = isSelected || selectedKeys.size < MAX_COMBO_MEMBER_KEYS
+                            HudComboBindableChip(
+                                button = button,
+                                selected = isSelected,
+                                enabled = canSelect,
+                                onClick = { toggleKey(button.keyCode) },
+                            )
+                        }
+                    }
+                }
+
+                if (secondaryButtons.isNotEmpty()) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { showMoreSection = !showMoreSection }
+                                .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.touch_hud_editor_combo_more_section),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = if (showMoreSection) "−" else "+",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (showMoreSection) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            secondaryButtons.forEach { button ->
+                                val isSelected = button.keyCode in selectedKeys
+                                val canSelect = isSelected || selectedKeys.size < MAX_COMBO_MEMBER_KEYS
+                                HudComboBindableChip(
+                                    button = button,
+                                    selected = isSelected,
+                                    enabled = canSelect,
+                                    onClick = { toggleKey(button.keyCode) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.touch_hud_editor_combo_trigger_mode),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HudInspectorActionChip(
+                            label = stringResource(R.string.touch_hud_editor_combo_mode_hold),
+                            highlighted = holdMode == TouchControllerSettingsManager.HudComboHoldMode.HOLD,
+                            onClick = { holdMode = TouchControllerSettingsManager.HudComboHoldMode.HOLD },
+                        )
+                        HudInspectorActionChip(
+                            label = stringResource(R.string.touch_hud_editor_combo_mode_toggle),
+                            highlighted = holdMode == TouchControllerSettingsManager.HudComboHoldMode.TOGGLE,
+                            onClick = { holdMode = TouchControllerSettingsManager.HudComboHoldMode.TOGGLE },
+                        )
+                    }
+                }
+
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { turboEnabled = !turboEnabled }
+                            .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.touch_hud_editor_combo_turbo_rapid_fire),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Switch(
+                        checked = turboEnabled,
+                        onCheckedChange = { turboEnabled = it },
+                    )
+                }
+
+                if (turboEnabled) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.touch_hud_editor_combo_turbo_speed),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = turboSpeedHeadingLabel(turboSpeed),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Slider(
+                            value = turboSpeed,
+                            onValueChange = {
+                                turboSpeed = TouchControllerSettingsManager.quantizeTurboSpeed(it)
+                            },
+                            valueRange =
+                                TouchControllerSettingsManager.TURBO_SPEED_MIN..
+                                    TouchControllerSettingsManager.TURBO_SPEED_MAX,
+                            steps = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            listOf(0.0f, 0.25f, 0.5f, 0.75f, 1.0f).forEach { stop ->
+                                val isCurrent = turboSpeed == stop
+                                Text(
+                                    text = turboSpeedLabel(stop),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                                    color =
+                                        if (isCurrent) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = customLabel,
+                    onValueChange = { updated ->
+                        customLabel = updated.replace("\n", "").take(MAX_COMBO_CUSTOM_LABEL_LENGTH)
+                    },
+                    label = { Text(stringResource(R.string.touch_hud_editor_combo_custom_label)) },
+                    placeholder = {
+                        if (autoLabel.isNotEmpty()) {
+                            Text(autoLabel)
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = canConfirm,
+                onClick = { onConfirm(selectedKeys, customLabel, holdMode, turboEnabled, turboSpeed) },
+            ) {
+                Text(
+                    text =
+                        stringResource(
+                            if (initialConfig != null) {
+                                R.string.touch_hud_editor_save
+                            } else {
+                                R.string.touch_hud_editor_combo_add_action
+                            },
+                        ),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.touch_hud_editor_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun HudComboBindableChip(
+    button: HudBindableButton,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color =
+            when {
+                selected -> MaterialTheme.colorScheme.primaryContainer
+                !enabled -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
+                else -> MaterialTheme.colorScheme.surfaceContainerHighest
+            },
+        contentColor =
+            when {
+                selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                else -> MaterialTheme.colorScheme.onSurface
+            },
+        border =
+            BorderStroke(
+                width = if (selected) 1.5.dp else 1.dp,
+                color =
+                    if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    },
+            ),
+        modifier =
+            Modifier
+                .height(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            val iconRes = button.iconRes
+            if (iconRes != null) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = button.displayLabel,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(
+                text = button.displayLabel,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             )
         }
     }

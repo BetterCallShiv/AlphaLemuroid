@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.DefaultShadowColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import gg.padkit.ids.Id
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -268,3 +269,7 @@ val LocalRewindEnabled = compositionLocalOf { false }
 val LocalRewindActive = compositionLocalOf { false }
 
 val LocalKeypadVisible = compositionLocalOf { false }
+
+val LocalActiveComboIds = compositionLocalOf<Set<String>> { emptySet() }
+
+val LocalComboPressedKeys = compositionLocalOf<Set<Id.Key>> { emptySet() }

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.swordfish.touchinput.controller.R
+import com.swordfish.touchinput.radial.LocalActiveComboIds
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalRewindActive
@@ -93,6 +94,18 @@ object HudControlIds {
 
     fun isKeypadControlId(id: String): Boolean =
         id == COLECO_KEYPAD || id == ATARI5200_KEYPAD || id == JAGUAR_KEYPAD
+
+    private const val COMBO_ID_PREFIX = "combo_"
+
+    fun comboButtonId(slotIndex: Int): String = "$COMBO_ID_PREFIX${slotIndex + 1}"
+
+    fun isComboControlId(id: String): Boolean = id.startsWith(COMBO_ID_PREFIX)
+
+    fun comboSlotIndex(id: String): Int? {
+        if (!id.startsWith(COMBO_ID_PREFIX)) return null
+        val number = id.removePrefix(COMBO_ID_PREFIX).toIntOrNull() ?: return null
+        return (number - 1).takeIf { it in 0 until ComposeTouchLayouts.MAX_COMBO_BUTTONS }
+    }
 }
 
 data class HudControlSpec(
@@ -188,7 +201,60 @@ fun getHudControlSpecs(
 
             else -> screenshotButtonSpec(defaultX = 0.74f, defaultY = 0.86f)
         }
-    return getBaseHudControlSpecs(controllerId, settings) + screenshotSpec + rewindButtonSpec()
+    return getBaseHudControlSpecs(controllerId, settings) +
+        screenshotSpec +
+        rewindButtonSpec() +
+        comboButtonSpecs(controllerId, settings)
+}
+
+private fun formatComboButtonFaceText(
+    controllerId: TouchControllerID,
+    config: TouchControllerSettingsManager.HudComboButtonConfig,
+): String {
+    val custom = sanitizeComboLabel(config.customLabel)
+    if (custom != null) return custom
+    val byKey = getBindableButtonsForController(controllerId).associateBy { it.keyCode }
+    val glyphs = config.memberKeys.distinct().mapNotNull { byKey[it]?.compactGlyph }
+    if (config.isTurboEnabled && glyphs.size == 1) {
+        return "T·${glyphs.first()}"
+    }
+    val joined = glyphs.joinToString("+")
+    if (joined.length <= 5 || glyphs.size < 3) return joined
+    val splitAt = (glyphs.size + 1) / 2
+    val firstLine = glyphs.take(splitAt).joinToString("+")
+    val secondLine = glyphs.drop(splitAt).joinToString("+")
+    return "$firstLine\n$secondLine"
+}
+
+private fun comboButtonSpecs(
+    controllerId: TouchControllerID,
+    settings: TouchControllerSettingsManager.Settings,
+): List<HudControlSpec> {
+    val sanitized = sanitizeComboButtons(controllerId, settings.comboButtons)
+    if (sanitized.isEmpty()) return emptyList()
+    return sanitized.mapNotNull { combo ->
+        val slotIndex = HudControlIds.comboSlotIndex(combo.id) ?: return@mapNotNull null
+        val (defaultX, defaultY) = defaultComboSpawnPosition(slotIndex)
+        val faceText = formatComboButtonFaceText(controllerId, combo)
+        val editorTitle = formatComboEditorTitle(controllerId, combo)
+        val virtualKey = ComposeTouchLayouts.comboVirtualKey(slotIndex)
+        HudControlSpec(
+            id = combo.id,
+            label = editorTitle,
+            baseSizeDp = 58f,
+            defaultXFraction = defaultX,
+            defaultYFraction = defaultY,
+            canHide = true,
+        ) {
+            val activeIds = LocalActiveComboIds.current
+            LemuroidControlButton(
+                modifier = Modifier.fillMaxSize(),
+                id = Id.Key(virtualKey),
+                label = faceText,
+                active = combo.id in activeIds,
+            )
+        }
+    }
 }
 
 private fun getBaseHudControlSpecs(

@@ -45,6 +45,7 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
+import gg.padkit.ids.Id
 import gg.padkit.inputevents.InputEvent
 import gg.padkit.inputstate.InputState
 import kotlinx.coroutines.Dispatchers
@@ -247,6 +248,14 @@ class BaseGameScreenViewModel(
 
     fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> {
         return touchControls.getTouchHapticFeedbackMode()
+    }
+
+    fun getActiveComboIds(): Flow<Set<String>> {
+        return touchControls.getActiveComboIds()
+    }
+
+    fun getComboPressedKeys(): Flow<Set<Id.Key>> {
+        return touchControls.getComboPressedKeys()
     }
 
     fun createRetroView(

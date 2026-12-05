@@ -9,7 +9,7 @@
 [![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/AlphaLemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/AlphaLemuroid/commits)
 [![Stars](https://img.shields.io/github/stars/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/AlphaLemuroid/stargazers)
 
-**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Live Gameplay Rewind, 14 Retro Display Shaders & 5-Step HD Upscaling, Advanced Controls Editor, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Live Gameplay Rewind, 14 Retro Display Shaders, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
 [![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
 
@@ -151,12 +151,14 @@
 
 ### 🎛️ 7. Advanced HUD & Touch Controls Editor
 
-* **HUD Visual Styles (Classic, Outline & Glass):** Switch between Classic, Outline and Glass button styles under Settings → Input → HUD style.
-* **Move, Resize & Hide Buttons:** Drag individual buttons and sticks anywhere on screen, resize them (`0.5x`–`2.2x`) or hide ones you don't need.
-* **Custom HUD Opacity:** Adjust overall button transparency (`5%`–`100%`) per console and orientation from edit controls dialog or from the Advanced HUD Editor.
+* **HUD Visual Styles (Classic, Outline & Glass):** Switch between Classic, Outline and Glass button styles under Settings → Input → HUD style or from the Edit Controls dialog.
+* **Custom Combo & Macro Buttons:** Combine 2–4 inputs (like A+B or L+R) into a single custom on-screen button — up to 8 per layout, with optional custom labels.
+* **Turbo (Rapid-Fire) & Trigger Modes:** Configure **Hold** or **Toggle** trigger modes alongside a **Turbo (Rapid-fire)** toggle for any buttons with 5 customizable rapid-fire speeds (`5`, `10`, `15`, `20`, `30 taps/sec`).
+* **Move, Resize & Hide Buttons:** Drag individual buttons and sticks anywhere on screen, split D-Pad/face button groups, resize controls (`0.5x`–`2.2x`) or hide ones you don't need.
+* **Custom HUD Opacity:** Adjust overall or per-control button transparency (`5%`–`100%`) per console and orientation from the Edit Controls dialog or Advanced HUD Editor.
 * **Movable & Resizable Game Screen:** Move the game screen anywhere you want and resize it by dragging the corner or using the Width/Height sliders.
 * **Alignment Grid & Snap / Free Move:** Turn on the grid to line controls up evenly across the center line and toggle between Snap and Free move right from the toolbar.
-* **Export & Import Layouts (JSON):** Export your HUD setup in one tap to share with friends or import a friend's layout with a live edit preview.
+* **Export & Import Layouts (JSON):** Export your full HUD setup (including custom combo and turbo buttons) in one tap to share with friends or import a layout with a live edit preview.
 * **Easy Reset & Backups:** Reset a single control or the whole layout anytime with full Backup & Restore support.
 
 ---

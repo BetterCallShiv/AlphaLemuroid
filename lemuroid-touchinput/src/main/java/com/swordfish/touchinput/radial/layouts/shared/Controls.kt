@@ -336,4 +336,14 @@ object ComposeTouchLayouts {
     const val VIRTUAL_KEY_JAGUAR_STAR = -1033
     const val VIRTUAL_KEY_JAGUAR_HASH = -1034
     const val VIRTUAL_KEY_JAGUAR_KEYPAD_TOGGLE = -1035
+
+    const val VIRTUAL_KEY_COMBO_BASE = -1100
+    const val MAX_COMBO_BUTTONS = 8
+
+    fun comboVirtualKey(slotIndex: Int): Int = VIRTUAL_KEY_COMBO_BASE - slotIndex
+
+    fun comboSlotIndexFromVirtualKey(keyCode: Int): Int? {
+        val index = VIRTUAL_KEY_COMBO_BASE - keyCode
+        return index.takeIf { it in 0 until MAX_COMBO_BUTTONS }
+    }
 }

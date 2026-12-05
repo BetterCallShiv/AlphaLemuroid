@@ -114,6 +114,7 @@ fun PadKitScope.CustomHudOverlay(
             settings.ungroupDpad,
             settings.ungroupFaceButtons,
             settings.ungroupSecondaryDpad,
+            settings.comboButtons,
         ) {
             getHudControlSpecs(controllerId, settings)
         }

@@ -43,6 +43,34 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
     )
 
     @Serializable
+    enum class HudComboHoldMode {
+        HOLD,
+        TOGGLE,
+        TURBO,
+    }
+
+    @Serializable
+    data class HudComboButtonConfig(
+        val id: String,
+        val memberKeys: List<Int>,
+        val customLabel: String? = null,
+        val holdMode: HudComboHoldMode = HudComboHoldMode.HOLD,
+        val turboEnabled: Boolean = false,
+        val turboSpeed: Float = DEFAULT_TURBO_SPEED,
+    ) {
+        val isTurboEnabled: Boolean
+            get() = turboEnabled || holdMode == HudComboHoldMode.TURBO
+
+        val effectiveTriggerMode: HudComboHoldMode
+            get() =
+                if (holdMode == HudComboHoldMode.TOGGLE) {
+                    HudComboHoldMode.TOGGLE
+                } else {
+                    HudComboHoldMode.HOLD
+                }
+    }
+
+    @Serializable
     data class Settings(
         val scale: Float = DEFAULT_SCALE,
         val rotation: Float = DEFAULT_ROTATION,
@@ -56,6 +84,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val ungroupSecondaryDpad: Boolean = false,
         val customViewport: HudViewportRect? = null,
         val controlOverrides: Map<String, HudControlOverride> = emptyMap(),
+        val comboButtons: List<HudComboButtonConfig> = emptyList(),
     )
 
     private val json = Json {
@@ -163,6 +192,15 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         const val DEFAULT_OPACITY = 1.0f
         const val MIN_OPACITY = 0.05f
         const val MAX_OPACITY = 1.0f
+        const val TURBO_SPEED_MIN = 0.0f
+        const val TURBO_SPEED_MAX = 1.0f
+        const val DEFAULT_TURBO_SPEED = 0.5f
+
+        fun quantizeTurboSpeed(value: Float): Float {
+            if (!value.isFinite()) return DEFAULT_TURBO_SPEED
+            val step = (value.coerceIn(TURBO_SPEED_MIN, TURBO_SPEED_MAX) * 4f).roundToInt()
+            return step / 4f
+        }
 
         fun quantizeOpacity(value: Float): Float {
             if (!value.isFinite()) return DEFAULT_OPACITY

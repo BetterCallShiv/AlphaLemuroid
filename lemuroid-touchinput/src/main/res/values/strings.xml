@@ -59,4 +59,23 @@
     <string name="touch_hud_editor_style_outline">Outline</string>
     <string name="touch_hud_editor_style_glass">Glass</string>
     <string name="touch_hud_editor_set_global">Set as Global</string>
+    <string name="touch_hud_editor_add_combo">Combo</string>
+    <string name="touch_hud_editor_combo_create_title">Add Combo Button</string>
+    <string name="touch_hud_editor_combo_edit_title">Edit Combo Button</string>
+    <string name="touch_hud_editor_combo_edit">Edit</string>
+    <string name="touch_hud_editor_combo_delete">Delete</string>
+    <string name="touch_hud_editor_combo_mode_hold">Hold</string>
+    <string name="touch_hud_editor_combo_mode_toggle">Toggle</string>
+    <string name="touch_hud_editor_combo_mode_turbo">Turbo</string>
+    <string name="touch_hud_editor_combo_turbo_rapid_fire">Turbo (Rapid-fire)</string>
+    <string name="touch_hud_editor_combo_buttons_hint">Select 2–4 buttons to press simultaneously</string>
+    <string name="touch_hud_editor_combo_turbo_buttons_hint">Select 1–4 buttons for rapid-fire</string>
+    <string name="touch_hud_editor_combo_turbo_speed">Speed</string>
+    <string name="touch_hud_editor_combo_turbo_rate_hz">%1$d</string>
+    <string name="touch_hud_editor_combo_turbo_rate_taps_per_sec">%1$d taps/sec</string>
+    <string name="touch_hud_editor_combo_primary_section">Buttons</string>
+    <string name="touch_hud_editor_combo_more_section">D-Pad &amp; System</string>
+    <string name="touch_hud_editor_combo_trigger_mode">Trigger mode</string>
+    <string name="touch_hud_editor_combo_custom_label">Custom label (optional)</string>
+    <string name="touch_hud_editor_combo_add_action">Add</string>
 </resources>

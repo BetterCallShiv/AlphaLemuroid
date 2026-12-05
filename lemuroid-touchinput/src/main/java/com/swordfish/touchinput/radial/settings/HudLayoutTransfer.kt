@@ -7,7 +7,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 const val HUD_LAYOUT_FORMAT_ID = "alphalemuroid_hud_layout"
-const val HUD_LAYOUT_FORMAT_VERSION = 1
+const val HUD_LAYOUT_FORMAT_VERSION = 2
 
 private val hudTransferExportJson =
     Json {
@@ -41,6 +41,16 @@ data class HudLayoutExportControl(
 )
 
 @Serializable
+data class HudLayoutExportComboButton(
+    val id: String,
+    val memberKeys: List<String>,
+    val customLabel: String? = null,
+    val holdMode: String = "hold",
+    val turboEnabled: Boolean? = null,
+    val turboSpeed: Float? = null,
+)
+
+@Serializable
 data class HudLayoutExportPayload(
     val format: String = HUD_LAYOUT_FORMAT_ID,
     val version: Int = HUD_LAYOUT_FORMAT_VERSION,
@@ -59,6 +69,7 @@ data class HudLayoutExportPayload(
     val ungroupSecondaryDpad: Boolean = false,
     val viewport: HudLayoutExportViewport? = null,
     val controls: Map<String, HudLayoutExportControl> = emptyMap(),
+    val comboButtons: List<HudLayoutExportComboButton> = emptyList(),
 )
 
 sealed interface HudLayoutImportError {
@@ -148,9 +159,32 @@ fun buildHudLayoutExportPayload(
             )
     }
 
+    val sanitizedCombos = sanitizeComboButtons(controllerId, draft.comboButtons)
+    val exportedCombos =
+        sanitizedCombos.map { combo ->
+            val isTurbo = combo.isTurboEnabled
+            HudLayoutExportComboButton(
+                id = combo.id,
+                memberKeys = combo.memberKeys.map(::keyCodeToPortableName),
+                customLabel = combo.customLabel,
+                holdMode =
+                    when (combo.effectiveTriggerMode) {
+                        TouchControllerSettingsManager.HudComboHoldMode.TOGGLE -> "toggle"
+                        else -> "hold"
+                    },
+                turboEnabled = if (isTurbo) true else null,
+                turboSpeed =
+                    if (isTurbo) {
+                        TouchControllerSettingsManager.quantizeTurboSpeed(combo.turboSpeed)
+                    } else {
+                        null
+                    },
+            )
+        }
+
     return HudLayoutExportPayload(
         format = HUD_LAYOUT_FORMAT_ID,
-        version = HUD_LAYOUT_FORMAT_VERSION,
+        version = if (exportedCombos.isEmpty()) 1 else HUD_LAYOUT_FORMAT_VERSION,
         controllerId = controllerId.name,
         orientation = orientation.name,
         screenWidthDp = screenWidthDp?.takeIf { it > 0 },
@@ -175,6 +209,7 @@ fun buildHudLayoutExportPayload(
             draft.ungroupSecondaryDpad && supportsControlGroup(controllerId, HudControlGroupKind.SECONDARY_DPAD),
         viewport = effectiveViewport,
         controls = exportedControls,
+        comboButtons = exportedCombos,
     )
 }
 
@@ -333,6 +368,37 @@ private fun parseOptionalHudStyle(raw: String?): HudVisualStyle? {
     }
 }
 
+private fun parseComboHoldMode(raw: String?): TouchControllerSettingsManager.HudComboHoldMode {
+    return when (raw?.trim()?.lowercase(Locale.ROOT)) {
+        "toggle" -> TouchControllerSettingsManager.HudComboHoldMode.TOGGLE
+        else -> TouchControllerSettingsManager.HudComboHoldMode.HOLD
+    }
+}
+
+private fun resolveImportedComboButtons(
+    payload: HudLayoutExportPayload,
+    targetControllerId: TouchControllerID,
+): List<TouchControllerSettingsManager.HudComboButtonConfig> {
+    if (payload.comboButtons.isEmpty()) return emptyList()
+    val rawConfigs =
+        payload.comboButtons.map { entry ->
+            val isLegacyTurbo = entry.holdMode.trim().equals("turbo", ignoreCase = true)
+            val turboEnabled = entry.turboEnabled ?: isLegacyTurbo
+            TouchControllerSettingsManager.HudComboButtonConfig(
+                id = entry.id.trim().lowercase(Locale.ROOT),
+                memberKeys = entry.memberKeys.mapNotNull(::portableNameToKeyCode),
+                customLabel = entry.customLabel,
+                holdMode = parseComboHoldMode(entry.holdMode),
+                turboEnabled = turboEnabled,
+                turboSpeed =
+                    TouchControllerSettingsManager.quantizeTurboSpeed(
+                        entry.turboSpeed ?: TouchControllerSettingsManager.DEFAULT_TURBO_SPEED,
+                    ),
+            )
+        }
+    return sanitizeComboButtons(targetControllerId, rawConfigs)
+}
+
 private fun normalizeImportedGroupSettings(
     payload: HudLayoutExportPayload,
     targetControllerId: TouchControllerID,
@@ -346,5 +412,6 @@ private fun normalizeImportedGroupSettings(
         ungroupSecondaryDpad =
             payload.ungroupSecondaryDpad &&
                 supportsControlGroup(targetControllerId, HudControlGroupKind.SECONDARY_DPAD),
+        comboButtons = resolveImportedComboButtons(payload, targetControllerId),
     )
 }

@@ -3,7 +3,11 @@ package com.swordfish.touchinput.radial.controls
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import com.swordfish.touchinput.radial.LocalComboPressedKeys
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.ui.LemuroidCompositeForeground
 import com.swordfish.touchinput.radial.ui.LemuroidControlBackground
@@ -28,6 +32,7 @@ fun LemuroidControlFaceButtons(
     idsForegrounds: PersistentMap<Id.Key, @Composable (State<Boolean>) -> Unit>,
 ) {
     val theme = LocalLemuroidPadTheme.current
+    val comboPressedKeysState = rememberUpdatedState(LocalComboPressedKeys.current)
     ControlFaceButtons(
         modifier =
             modifier
@@ -36,7 +41,13 @@ fun LemuroidControlFaceButtons(
         ids = ids,
         trackPointers = trackPointers,
         rotationInDegrees = rotationInDegrees,
-        foreground = { id, pressed -> (idsForegrounds[id]!!)(pressed) },
+        foreground = { id, pressed ->
+            val combinedPressed =
+                remember(id, pressed) {
+                    derivedStateOf { pressed.value || id in comboPressedKeysState.value }
+                }
+            (idsForegrounds[id]!!)(combinedPressed)
+        },
         background = background,
         foregroundComposite = { LemuroidCompositeForeground(it) },
     )
@@ -53,6 +64,7 @@ fun LemuroidControlFaceButtons(
     idsForegrounds: PersistentMap<Id.Key, @Composable (State<Boolean>) -> Unit>,
 ) {
     val theme = LocalLemuroidPadTheme.current
+    val comboPressedKeysState = rememberUpdatedState(LocalComboPressedKeys.current)
     ControlFaceButtons(
         modifier =
             modifier
@@ -60,7 +72,13 @@ fun LemuroidControlFaceButtons(
         primaryAnchors = primaryAnchors,
         compositeAnchors = persistentListOf(),
         trackPointers = trackPointers,
-        foreground = { id, pressed -> (idsForegrounds[id]!!)(pressed) },
+        foreground = { id, pressed ->
+            val combinedPressed =
+                remember(id, pressed) {
+                    derivedStateOf { pressed.value || id in comboPressedKeysState.value }
+                }
+            (idsForegrounds[id]!!)(combinedPressed)
+        },
         background = background,
         foregroundComposite = { LemuroidCompositeForeground(it) },
     )

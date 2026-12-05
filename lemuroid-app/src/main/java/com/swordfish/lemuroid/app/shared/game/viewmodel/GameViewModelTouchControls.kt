@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.shared.game.viewmodel
 
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.Density
@@ -18,14 +19,19 @@ import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.VirtualDirectionPadTracker
+import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
+import com.swordfish.touchinput.radial.settings.sanitizeComboButtons
+import com.swordfish.touchinput.radial.settings.turboHalfPeriodMillis
+import gg.padkit.ids.Id
 import gg.padkit.inputevents.InputEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -33,6 +39,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -53,11 +60,18 @@ class GameViewModelTouchControls(
     private val showEditControls = MutableStateFlow(false)
     private val showAdvancedHudEditor = MutableStateFlow(false)
     private val keypadVisible = MutableStateFlow(false)
+    private val activeComboIds = MutableStateFlow<Set<String>>(emptySet())
+    private val comboPressedKeys = MutableStateFlow<Set<Id.Key>>(emptySet())
     private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
     private val virtualDirectionTracker = VirtualDirectionPadTracker()
+    private val activeSourcesByLeafKey = mutableMapOf<Int, MutableSet<Int>>()
+    private val turboJobsByVirtualKey = mutableMapOf<Int, Job>()
     private var colecoKey9Pressed = false
     private var colecoKey0Pressed = false
     private val activeAnalogNumpadKeys = mutableMapOf<Int, Int>()
+
+    @Volatile
+    private var activeCombosByVirtualKey: Map<Int, TouchControllerSettingsManager.HudComboButtonConfig> = emptyMap()
 
     private var loadingMenuJob: Job? = null
 
@@ -84,7 +98,45 @@ class GameViewModelTouchControls(
         ) { touchControlId, orientation -> touchControlId to orientation }
             .flatMapLatest { (touchControlId, orientation) ->
                 touchControllerSettingsManager.observeSettings(touchControlId, orientation, density, insets)
+                    .onEach { settings -> syncActiveCombos(touchControlId, settings) }
             }
+    }
+
+    fun getActiveComboIds(): Flow<Set<String>> {
+        return activeComboIds
+    }
+
+    fun getComboPressedKeys(): Flow<Set<Id.Key>> {
+        return comboPressedKeys
+    }
+
+    private fun syncActiveCombos(
+        controllerId: TouchControllerID,
+        settings: TouchControllerSettingsManager.Settings?,
+    ) {
+        val nextMap =
+            if (settings != null && settings.customHudEnabled && settings.comboButtons.isNotEmpty()) {
+                sanitizeComboButtons(controllerId, settings.comboButtons).mapNotNull { combo ->
+                    val slotIndex = HudControlIds.comboSlotIndex(combo.id) ?: return@mapNotNull null
+                    ComposeTouchLayouts.comboVirtualKey(slotIndex) to combo
+                }.toMap()
+            } else {
+                emptyMap()
+            }
+        val previousMap = activeCombosByVirtualKey
+        if (previousMap != nextMap) {
+            previousMap.forEach { (virtualKey, prevCombo) ->
+                val updated = nextMap[virtualKey]
+                if (updated == null || updated != prevCombo) {
+                    stopTurboJob(virtualKey)
+                    releaseLeafSource(virtualKey)
+                    if (prevCombo.id in activeComboIds.value) {
+                        activeComboIds.value = activeComboIds.value - prevCombo.id
+                    }
+                }
+            }
+            activeCombosByVirtualKey = nextMap
+        }
     }
 
     fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> {
@@ -102,6 +154,7 @@ class GameViewModelTouchControls(
     fun updateTouchControllerSettings(touchControllerSettings: TouchControllerSettingsManager.Settings) {
         val controller = touchControlId.value
         val orientation = screenOrientation.value
+        syncActiveCombos(controller, touchControllerSettings)
         touchControllerSettingsManager.updateCachedSettings(controller, orientation, touchControllerSettings)
         scope.launch {
             touchControllerSettingsManager.storeSettings(
@@ -115,6 +168,7 @@ class GameViewModelTouchControls(
     fun resetTouchControls() {
         val controller = touchControlId.value
         val orientation = screenOrientation.value
+        syncActiveCombos(controller, null)
         touchControllerSettingsManager.updateCachedSettings(controller, orientation, null)
         scope.launch {
             touchControllerSettingsManager.resetSettings(
@@ -125,7 +179,10 @@ class GameViewModelTouchControls(
     }
 
     fun updateScreenOrientation(orientation: TouchControllerSettingsManager.Orientation) {
-        screenOrientation.value = orientation
+        if (screenOrientation.value != orientation) {
+            resetVirtualDirections()
+            screenOrientation.value = orientation
+        }
     }
 
     fun isTouchControllerVisible(): Flow<Boolean> {
@@ -164,11 +221,14 @@ class GameViewModelTouchControls(
             onScreenshotPressed((screenshotEvent as InputEvent.Button).pressed)
         }
 
+        val buttonPresses = events.filterIsInstance<InputEvent.Button>().filter { it.pressed }
+        val buttonReleases = events.filterIsInstance<InputEvent.Button>().filter { !it.pressed }
+        buttonPresses.forEach { handleVirtualInputButton(it) }
+        buttonReleases.forEach { handleVirtualInputButton(it) }
+
         events.forEach { event ->
             when (event) {
-                is InputEvent.Button -> {
-                    handleVirtualInputButton(event)
-                }
+                is InputEvent.Button -> Unit
 
                 is InputEvent.DiscreteDirection -> {
                     handleVirtualInputDirection(event.id, event.direction.x, -event.direction.y)
@@ -300,6 +360,7 @@ class GameViewModelTouchControls(
             rewindVirtualPressed = false
             sideEffects.sendRewindInput(false)
         }
+        releaseAllVirtualKeys()
         virtualDirectionTracker.resetAll().forEach { update ->
             handleVirtualInputDirection(update.motionSource, update.xAxis, update.yAxis)
         }
@@ -325,9 +386,120 @@ class GameViewModelTouchControls(
         )
     }
 
+    private fun updateComboPressedKeysState() {
+        val nextKeys =
+            activeSourcesByLeafKey.entries
+                .filter { (_, sources) ->
+                    sources.any { ComposeTouchLayouts.comboSlotIndexFromVirtualKey(it) != null }
+                }
+                .map { (leafKey, _) -> Id.Key(leafKey) }
+                .toSet()
+        if (comboPressedKeys.value != nextKeys) {
+            comboPressedKeys.value = nextKeys
+        }
+    }
+
+    private fun acquireLeafKeys(
+        sourceId: Int,
+        targetKeys: List<Int>,
+    ) {
+        targetKeys.forEach { targetKey ->
+            val sources = activeSourcesByLeafKey.getOrPut(targetKey) { mutableSetOf() }
+            val wasEmpty = sources.isEmpty()
+            sources.add(sourceId)
+            if (wasEmpty) {
+                dispatchLeafKeyEvent(targetKey, true)
+            }
+        }
+        if (ComposeTouchLayouts.comboSlotIndexFromVirtualKey(sourceId) != null) {
+            updateComboPressedKeysState()
+        }
+    }
+
+    private fun releaseLeafSource(sourceId: Int) {
+        val iterator = activeSourcesByLeafKey.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (entry.value.remove(sourceId) && entry.value.isEmpty()) {
+                val targetKey = entry.key
+                iterator.remove()
+                dispatchLeafKeyEvent(targetKey, false)
+            }
+        }
+        if (ComposeTouchLayouts.comboSlotIndexFromVirtualKey(sourceId) != null) {
+            updateComboPressedKeysState()
+        }
+    }
+
+    private fun stopTurboJob(virtualKey: Int) {
+        turboJobsByVirtualKey.remove(virtualKey)?.cancel()
+    }
+
+    private fun stopAllTurboJobs() {
+        if (turboJobsByVirtualKey.isNotEmpty()) {
+            val jobs = turboJobsByVirtualKey.values.toList()
+            turboJobsByVirtualKey.clear()
+            jobs.forEach { it.cancel() }
+        }
+    }
+
+    private fun startTurboJob(
+        virtualKey: Int,
+        combo: TouchControllerSettingsManager.HudComboButtonConfig,
+    ) {
+        stopTurboJob(virtualKey)
+        val halfPeriodMs = turboHalfPeriodMillis(combo.turboSpeed)
+        val memberKeys = combo.memberKeys
+        turboJobsByVirtualKey[virtualKey] =
+            scope.launch(Dispatchers.Main.immediate) {
+                var nextEdgeMs = SystemClock.uptimeMillis()
+                var pressed = false
+                try {
+                    while (isActive) {
+                        pressed = !pressed
+                        if (pressed) {
+                            acquireLeafKeys(virtualKey, memberKeys)
+                        } else {
+                            releaseLeafSource(virtualKey)
+                        }
+                        nextEdgeMs += halfPeriodMs
+                        val sleepMs = nextEdgeMs - SystemClock.uptimeMillis()
+                        if (sleepMs > 0L) {
+                            delay(sleepMs)
+                        } else {
+                            nextEdgeMs = SystemClock.uptimeMillis()
+                            delay(1L)
+                        }
+                    }
+                } finally {
+                    releaseLeafSource(virtualKey)
+                }
+            }
+    }
+
+    private fun releaseAllVirtualKeys() {
+        stopAllTurboJobs()
+        if (activeSourcesByLeafKey.isNotEmpty()) {
+            val activeKeys = activeSourcesByLeafKey.keys.toList()
+            activeSourcesByLeafKey.clear()
+            activeKeys.forEach { targetKey ->
+                dispatchLeafKeyEvent(targetKey, false)
+            }
+        }
+        if (activeComboIds.value.isNotEmpty()) {
+            activeComboIds.value = emptySet()
+        }
+        if (comboPressedKeys.value.isNotEmpty()) {
+            comboPressedKeys.value = emptySet()
+        }
+    }
+
     private fun handleVirtualInputButton(event: InputEvent.Button) {
         when (event.id) {
-            ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT -> return
+            KeyEvent.KEYCODE_BUTTON_MODE,
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+            ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT,
+            -> return
             KeyEvent.KEYCODE_MEDIA_REWIND -> {
                 rewindVirtualPressed = event.pressed
                 return
@@ -341,28 +513,89 @@ class GameViewModelTouchControls(
                 }
                 return
             }
+        }
+
+        if (ComposeTouchLayouts.comboSlotIndexFromVirtualKey(event.id) != null) {
+            val combo = activeCombosByVirtualKey[event.id]
+            if (combo == null) {
+                if (!event.pressed) {
+                    stopTurboJob(event.id)
+                    releaseLeafSource(event.id)
+                }
+                return
+            }
+            when (combo.effectiveTriggerMode) {
+                TouchControllerSettingsManager.HudComboHoldMode.HOLD -> {
+                    if (combo.isTurboEnabled) {
+                        if (event.pressed) {
+                            startTurboJob(event.id, combo)
+                        } else {
+                            stopTurboJob(event.id)
+                            releaseLeafSource(event.id)
+                        }
+                    } else {
+                        if (event.pressed) {
+                            acquireLeafKeys(event.id, combo.memberKeys)
+                        } else {
+                            releaseLeafSource(event.id)
+                        }
+                    }
+                }
+                TouchControllerSettingsManager.HudComboHoldMode.TOGGLE -> {
+                    if (event.pressed) {
+                        if (combo.id in activeComboIds.value) {
+                            activeComboIds.value = activeComboIds.value - combo.id
+                            stopTurboJob(event.id)
+                            releaseLeafSource(event.id)
+                        } else {
+                            activeComboIds.value = activeComboIds.value + combo.id
+                            if (combo.isTurboEnabled) {
+                                startTurboJob(event.id, combo)
+                            } else {
+                                acquireLeafKeys(event.id, combo.memberKeys)
+                            }
+                        }
+                    }
+                }
+                TouchControllerSettingsManager.HudComboHoldMode.TURBO -> Unit
+            }
+            return
+        }
+
+        if (event.pressed) {
+            acquireLeafKeys(event.id, listOf(event.id))
+        } else {
+            releaseLeafSource(event.id)
+        }
+    }
+
+    private fun dispatchLeafKeyEvent(
+        keyCode: Int,
+        pressed: Boolean,
+    ) {
+        when (keyCode) {
             ComposeTouchLayouts.VIRTUAL_KEY_COLECO_9 -> {
-                colecoKey9Pressed = event.pressed
+                colecoKey9Pressed = pressed
                 updateColecoAnalogKeypad()
                 return
             }
             ComposeTouchLayouts.VIRTUAL_KEY_COLECO_0 -> {
-                colecoKey0Pressed = event.pressed
+                colecoKey0Pressed = pressed
                 updateColecoAnalogKeypad()
                 return
             }
         }
-        ANALOG_KEYPAD_BINDINGS[event.id]?.let { binding ->
-            if (event.pressed) {
-                activeAnalogNumpadKeys[binding.motionSource] = event.id
+        ANALOG_KEYPAD_BINDINGS[keyCode]?.let { binding ->
+            if (pressed) {
+                activeAnalogNumpadKeys[binding.motionSource] = keyCode
                 retroGameView.retroGameView?.sendMotionEvent(binding.motionSource, binding.xAxis, binding.yAxis)
-            } else if (activeAnalogNumpadKeys[binding.motionSource] == event.id) {
+            } else if (activeAnalogNumpadKeys[binding.motionSource] == keyCode) {
                 activeAnalogNumpadKeys.remove(binding.motionSource)
                 retroGameView.retroGameView?.sendMotionEvent(binding.motionSource, 0f, 0f)
             }
             return
         }
-        val directionUpdate = virtualDirectionTracker.onKeyEvent(event.id, event.pressed)
+        val directionUpdate = virtualDirectionTracker.onKeyEvent(keyCode, pressed)
         if (directionUpdate != null) {
             handleVirtualInputDirection(
                 directionUpdate.motionSource,
@@ -371,8 +604,8 @@ class GameViewModelTouchControls(
             )
             return
         }
-        val action = if (event.pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
-        retroGameView.retroGameView?.sendKeyEvent(action, event.id)
+        val action = if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
+        retroGameView.retroGameView?.sendKeyEvent(action, keyCode)
     }
 
     private fun handleVirtualInputDirection(
