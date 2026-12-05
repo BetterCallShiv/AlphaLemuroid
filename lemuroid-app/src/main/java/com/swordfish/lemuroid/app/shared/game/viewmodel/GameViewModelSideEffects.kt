@@ -3,9 +3,10 @@ package com.swordfish.lemuroid.app.shared.game.viewmodel
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -40,16 +41,16 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         data object CaptureScreenshot : UiEffect
     }
 
-    private val uiEffects = MutableSharedFlow<UiEffect>()
+    private val uiEffects = Channel<UiEffect>(Channel.BUFFERED)
 
     fun getUiEffects(): Flow<UiEffect> {
-        return uiEffects
+        return uiEffects.receiveAsFlow()
     }
 
     fun showToast(message: String) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.ShowToast(message))
+                uiEffects.send(UiEffect.ShowToast(message))
             }
         }
     }
@@ -63,7 +64,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
             val tiltConfigurations = inputs.getAllTiltConfigurations()
 
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.ShowMenu(currentTiltConfiguration, tiltConfigurations))
+                uiEffects.send(UiEffect.ShowMenu(currentTiltConfiguration, tiltConfigurations))
             }
         }
     }
@@ -71,7 +72,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     fun loadQuickSave() {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.LoadQuickSave)
+                uiEffects.send(UiEffect.LoadQuickSave)
             }
         }
     }
@@ -79,7 +80,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     fun requestSuccessfulFinish() {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.SuccessfulFinish)
+                uiEffects.send(UiEffect.SuccessfulFinish)
             }
         }
     }
@@ -90,7 +91,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     ) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.FailureFinish(message, isMissingBios))
+                uiEffects.send(UiEffect.FailureFinish(message, isMissingBios))
             }
         }
     }
@@ -98,7 +99,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     fun saveQuickSave() {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.SaveQuickSave)
+                uiEffects.send(UiEffect.SaveQuickSave)
             }
         }
     }
@@ -106,7 +107,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     fun toggleFastForward() {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.ToggleFastForward)
+                uiEffects.send(UiEffect.ToggleFastForward)
             }
         }
     }
@@ -114,7 +115,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     fun showFastForwardSpeedDialog() {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.ShowFastForwardSpeedDialog)
+                uiEffects.send(UiEffect.ShowFastForwardSpeedDialog)
             }
         }
     }
@@ -122,7 +123,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     fun showRewindSpeedDialog() {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.ShowRewindSpeedDialog)
+                uiEffects.send(UiEffect.ShowRewindSpeedDialog)
             }
         }
     }
@@ -130,7 +131,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     fun sendRewindInput(pressed: Boolean) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.RewindInput(pressed))
+                uiEffects.send(UiEffect.RewindInput(pressed))
             }
         }
     }
@@ -138,7 +139,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     fun captureScreenshot() {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.CaptureScreenshot)
+                uiEffects.send(UiEffect.CaptureScreenshot)
             }
         }
     }

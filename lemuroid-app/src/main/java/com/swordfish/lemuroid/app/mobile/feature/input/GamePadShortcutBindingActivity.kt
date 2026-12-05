@@ -1,12 +1,13 @@
 package com.swordfish.lemuroid.app.mobile.feature.input
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.focusable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -14,8 +15,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.applyImmersiveSystemBarsToWindow
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
 import com.swordfish.lemuroid.lib.android.RetrogradeActivity
@@ -31,35 +37,49 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val isLandscapeNow =
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+                resources.configuration.screenWidthDp > resources.configuration.screenHeightDp
+        if (UiFullscreenMode.isActiveForContext(applicationContext, isLandscapeNow)) {
+            applyImmersiveSystemBarsToWindow(window)
+        }
+
         shortcutBindingUpdater = ShortcutBindingUpdater(inputDeviceManager, intent)
 
         setContent {
-            AppTheme {
-                val focusRequester = remember { FocusRequester() }
+            val configuration = LocalConfiguration.current
+            val isLandscape =
+                configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+                    configuration.screenWidthDp > configuration.screenHeightDp
+            val isFullscreen = UiFullscreenMode.isActiveForContext(applicationContext, isLandscape)
 
-                AlertDialog(
-                    modifier =
-                        Modifier
-                            .focusRequester(focusRequester)
-                            .focusable()
-                            .onKeyEvent { handleKeyEvent(it.nativeKeyEvent) }
-                            .onGloballyPositioned { focusRequester.requestFocus() },
-                    title = { Text(text = shortcutBindingUpdater.getTitle(applicationContext)) },
-                    text = {
-                        val rootView = LocalView.current.rootView
-                        DisposableEffect(rootView) {
-                            rootView.setOnGenericMotionListener { _, event ->
-                                handleMotionEvent(event)
+            AppTheme {
+                CompositionLocalProvider(LocalImmersiveUi provides isFullscreen) {
+                    val focusRequester = remember { FocusRequester() }
+
+                    LemuroidAlertDialog(
+                        modifier =
+                            Modifier
+                                .focusRequester(focusRequester)
+                                .focusable()
+                                .onKeyEvent { handleKeyEvent(it.nativeKeyEvent) }
+                                .onGloballyPositioned { focusRequester.requestFocus() },
+                        title = { Text(text = shortcutBindingUpdater.getTitle(applicationContext)) },
+                        text = {
+                            val rootView = LocalView.current.rootView
+                            DisposableEffect(rootView) {
+                                rootView.setOnGenericMotionListener { _, event ->
+                                    handleMotionEvent(event)
+                                }
+                                onDispose {
+                                    rootView.setOnGenericMotionListener(null)
+                                }
                             }
-                            onDispose {
-                                rootView.setOnGenericMotionListener(null)
-                            }
-                        }
-                        Text(text = shortcutBindingUpdater.getMessage(applicationContext))
-                    },
-                    onDismissRequest = { finish() },
-                    confirmButton = {},
-                )
+                            Text(text = shortcutBindingUpdater.getMessage(applicationContext))
+                        },
+                        onDismissRequest = { finish() },
+                    )
+                }
             }
         }
     }

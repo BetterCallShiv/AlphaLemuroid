@@ -4,21 +4,33 @@ package com.swordfish.lemuroid.app.mobile.feature.gamemenu
 
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -31,12 +43,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -51,6 +69,8 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.GameMenuCo
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.states.GameMenuStatesScreen
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.states.GameMenuStatesViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
@@ -107,6 +127,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
             SystemBarStyle.dark(Color.TRANSPARENT),
             SystemBarStyle.dark(Color.TRANSPARENT),
         )
+        hideSystemUI()
 
         val extras = intent.extras
 
@@ -168,10 +189,33 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            hideSystemUI()
+        }
+    }
+
+    private fun hideSystemUI() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes =
+                window.attributes.apply {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+        }
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun GameMenuScreen(gameMenuRequest: GameMenuRequest) {
         AppTheme {
+            CompositionLocalProvider(LocalImmersiveUi provides true) {
             val navController = rememberNavController()
             val navBackStackEntry = navController.currentBackStackEntryAsState()
             val currentDestination = navBackStackEntry.value?.destination
@@ -187,35 +231,60 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     factory = GameMenuCheatsViewModel.Factory(applicationContext, gameMenuRequest, retrogradeDb.cheatDao()),
                 )
 
-            SideMenu {
-                TopAppBar(
-                    title = { Text(stringResource(currentRoute.titleId)) },
-                    windowInsets = WindowInsets(0.dp),
-                    navigationIcon = {
-                        AnimatedContent(targetState = currentRoute.canGoBack(), label = "Back") { canGoBack ->
-                            if (canGoBack) {
-                                IconButton(onClick = { navController.popBackStack() }) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
-                                        stringResource(R.string.back),
-                                    )
-                                }
-                            } else {
-                                IconButton(onClick = { onResult { } }) {
-                                    Icon(
-                                        Icons.Filled.Close,
-                                        stringResource(R.string.close),
-                                    )
-                                }
+            SideMenu(onDismiss = { onResult { } }) { isCompactHeight ->
+                val navIcon: @Composable () -> Unit = {
+                    AnimatedContent(targetState = currentRoute.canGoBack(), label = "Back") { canGoBack ->
+                        if (canGoBack) {
+                            IconButton(onClick = { navController.popBackStack() }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    stringResource(R.string.back),
+                                )
+                            }
+                        } else {
+                            IconButton(onClick = { onResult { } }) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    stringResource(R.string.close),
+                                )
                             }
                         }
-                    },
-                    actions = {
-                        if (currentRoute == GameMenuRoute.CHEATS) {
-                            CheatsOverflowMenu(viewModel = cheatsViewModel)
-                        }
-                    },
-                )
+                    }
+                }
+                val actionContent: @Composable () -> Unit = {
+                    if (currentRoute == GameMenuRoute.CHEATS) {
+                        CheatsOverflowMenu(viewModel = cheatsViewModel)
+                    }
+                }
+
+                if (isCompactHeight) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        navIcon()
+                        Text(
+                            text = stringResource(currentRoute.titleId),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        actionContent()
+                    }
+                } else {
+                    TopAppBar(
+                        title = { Text(stringResource(currentRoute.titleId)) },
+                        windowInsets = WindowInsets(0.dp),
+                        navigationIcon = navIcon,
+                        actions = { actionContent() },
+                    )
+                }
                 Divider(modifier = Modifier.fillMaxWidth())
 
                 NavHost(
@@ -301,30 +370,64 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     }
                 }
             }
+            }
         }
     }
 
     @Composable
-    private fun SideMenu(content: @Composable () -> Unit) {
+    private fun SideMenu(
+        onDismiss: () -> Unit,
+        content: @Composable (isCompactHeight: Boolean) -> Unit,
+    ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.CenterEnd,
         ) {
+            val isCompactHeight = maxHeight < 500.dp
+            val isLandscape = maxWidth > maxHeight
             val panelWidth =
-                remember(maxWidth) {
-                    minOf(maxWidth * 0.8f, 400f.dp)
+                remember(maxWidth, isLandscape) {
+                    minOf(maxWidth * 0.85f, if (isLandscape) 380.dp else 400.dp)
                 }
+            val drawerShape =
+                RoundedCornerShape(
+                    topStart = 20.dp,
+                    bottomStart = 20.dp,
+                    topEnd = 0.dp,
+                    bottomEnd = 0.dp,
+                )
+
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismiss,
+                        ),
+            )
 
             Surface(
                 modifier =
                     Modifier
-                        .padding()
                         .fillMaxHeight()
                         .width(panelWidth)
-                        .clip(MaterialTheme.shapes.large),
+                        .clip(drawerShape),
+                shape = drawerShape,
+                border = amoledOverlayBorder(),
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    content()
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(
+                                WindowInsets.displayCutout.only(
+                                    WindowInsetsSides.End + WindowInsetsSides.Vertical,
+                                ),
+                            ),
+                ) {
+                    content(isCompactHeight)
                 }
             }
         }

@@ -38,7 +38,6 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
@@ -82,7 +81,9 @@ import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
+import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.DisplayFilterSheet
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
@@ -103,6 +104,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.intIndexPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.intPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.stringsSetPreferenceState
 import com.swordfish.lemuroid.app.utils.android.stringListResource
+import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
 import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -603,7 +605,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
         val totalFormatted = Formatter.formatShortFileSize(context, storageStats.totalBytes)
         var expandedSystems by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = {
                 if (!isClearingMedia) {
                     showMediaStorageDialog = false
@@ -816,7 +818,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
             } else {
                 stringResource(R.string.settings_media_storage_all_cached)
             }
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { showClearAllConfirmDialog = false },
             title = { Text(text = stringResource(R.string.settings_media_storage_clear_confirm_title)) },
             text = {
@@ -864,7 +866,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
         val isThreadsValid = parsedThreads != null &&
             parsedThreads in ScreenScraperClient.MIN_USER_API_THREADS..ScreenScraperClient.MAX_USER_API_THREADS
 
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { if (!isVerifying) showDialog = false },
             title = { Text(text = stringResource(R.string.settings_title_screenscraper_account)) },
             text = {
@@ -1095,6 +1097,40 @@ private fun AppearanceSettings() {
             title = { Text(text = stringResource(id = R.string.settings_title_amoled_black)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_amoled_black)) },
         )
+        LemuroidSettingsList(
+            state =
+                indexPreferenceState(
+                    R.string.pref_key_handheld_compact_mode,
+                    "auto",
+                    stringListResource(R.array.pref_key_handheld_compact_mode_values),
+                ),
+            title = { Text(text = stringResource(id = R.string.settings_title_handheld_compact_mode)) },
+            items = stringListResource(R.array.pref_key_handheld_compact_mode_display_names),
+        )
+        val defaultFullscreenMode =
+            remember(prefs) {
+                val modeKey = context.getString(R.string.pref_key_ui_fullscreen_orientation)
+                val legacyKey = context.getString(R.string.pref_key_ui_fullscreen_mode)
+                if (!prefs.contains(modeKey) && prefs.safeGetBoolean(legacyKey, false)) {
+                    prefs.edit().putString(modeKey, UiFullscreenMode.LANDSCAPE).apply()
+                }
+                UiFullscreenMode.OFF
+            }
+        LemuroidSettingsList(
+            state =
+                indexPreferenceState(
+                    R.string.pref_key_ui_fullscreen_orientation,
+                    defaultFullscreenMode,
+                    stringListResource(R.array.pref_key_ui_fullscreen_orientation_values),
+                ),
+            title = { Text(text = stringResource(id = R.string.settings_title_ui_fullscreen_mode)) },
+            items = stringListResource(R.array.pref_key_ui_fullscreen_orientation_display_names),
+        )
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_hide_top_bar_on_scroll, true),
+            title = { Text(text = stringResource(id = R.string.settings_title_hide_top_bar_on_scroll)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_hide_top_bar_on_scroll)) },
+        )
     }
 
     if (showThemeDialog) {
@@ -1121,17 +1157,18 @@ private fun ThemePickerDialog(
     val options = remember { AppThemeOption.availableOptions() }
     val scrollState = rememberScrollState()
 
-    AlertDialog(
+    LemuroidAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(id = R.string.theme_dialog_title)) },
         text = {
+            val isCompactHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
             Column(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .verticalScroll(scrollState)
                         .selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 2.dp else 4.dp),
             ) {
                 options.forEach { option ->
                     val optionScheme =
@@ -1149,7 +1186,7 @@ private fun ThemePickerDialog(
                                     onClick = { onSelect(option) },
                                     role = Role.RadioButton,
                                 )
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                                .padding(horizontal = 8.dp, vertical = if (isCompactHeight) 6.dp else 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ThemePreviewSwatch(
@@ -1604,7 +1641,7 @@ private fun RomsSettings(
     }
 
     folderToRemove?.let { (uri, name) ->
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { folderToRemove = null },
             title = { Text(text = stringResource(id = R.string.remove_rom_folder_title)) },
             text = {
@@ -1717,7 +1754,7 @@ private fun DataFolderDialogs(
     val context = LocalContext.current
 
     if (uiState.showAllFilesRequiredDialog) {
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = onDismissAllFilesDialog,
             title = { Text(stringResource(R.string.data_folder_all_files_required_title)) },
             text = { Text(stringResource(R.string.data_folder_all_files_required_message)) },
@@ -1737,7 +1774,7 @@ private fun DataFolderDialogs(
     uiState.pendingUnreachableSwitch?.let { unreachable ->
         val targetDisplay =
             unreachable.targetCustomPath ?: stringResource(R.string.settings_data_folder_default)
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = onCancelMove,
             title = { Text(stringResource(R.string.data_folder_unreachable_source_title)) },
             text = {
@@ -1780,7 +1817,7 @@ private fun DataFolderDialogs(
                 freeStr,
             )
 
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = onCancelMove,
             title = {
                 Text(
@@ -1862,7 +1899,7 @@ private fun DataFolderDialogs(
     }
 
     if (uiState.isInspecting) {
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = onCancelMove,
             properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = false),
             title = { Text(stringResource(R.string.data_folder_checking_title)) },
@@ -1880,7 +1917,6 @@ private fun DataFolderDialogs(
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             },
-            confirmButton = {},
             dismissButton = {
                 TextButton(onClick = onCancelMove) {
                     Text(stringResource(R.string.cancel))
@@ -1923,7 +1959,7 @@ private fun DataFolderDialogs(
                     stringResource(R.string.data_folder_phase_preparing)
             }
 
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = {},
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
             title = { Text(stringResource(R.string.data_folder_moving_title)) },
@@ -1949,7 +1985,6 @@ private fun DataFolderDialogs(
                     }
                 }
             },
-            confirmButton = {},
             dismissButton = {
                 if (canCancelPhase || isShowingCancelling) {
                     TextButton(
@@ -1971,7 +2006,7 @@ private fun DataFolderDialogs(
     }
 
     uiState.errorMessage?.let { message ->
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = onDismissError,
             title = { Text(stringResource(R.string.data_folder_error_title)) },
             text = { Text(message) },

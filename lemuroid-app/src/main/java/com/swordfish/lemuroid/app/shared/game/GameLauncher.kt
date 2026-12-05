@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.shared.game
 import android.app.Activity
 import androidx.appcompat.app.AlertDialog
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.showImmersiveIfNeeded
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.core.CoresSelection
@@ -113,6 +114,6 @@ class GameLauncher(
             builder.setPositiveButton(R.string.ok, null)
         }
 
-        builder.show()
+        builder.create().showImmersiveIfNeeded(activity)
     }
 }

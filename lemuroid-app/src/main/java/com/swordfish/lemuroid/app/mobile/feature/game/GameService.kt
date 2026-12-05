@@ -8,16 +8,13 @@ import androidx.core.app.ServiceCompat
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import dagger.android.DaggerService
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicLong
@@ -55,7 +52,21 @@ class GameService : DaggerService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        flushBeforeTaskRemoval()
+        val handler = onTaskRemovedFlush
+        onTaskRemovedFlush = null
+        if (handler != null) {
+            if (isRunning) {
+                schedule(handler)
+            } else {
+                serviceScope.launch {
+                    runCatching { handler() }
+                        .onFailure { Timber.e(it, "Task removal flush failed") }
+                    withContext(Dispatchers.Main) {
+                        stopSelf()
+                    }
+                }
+            }
+        }
         super.onTaskRemoved(rootIntent)
     }
 
@@ -86,18 +97,15 @@ class GameService : DaggerService() {
 
     companion object {
         private const val EXTRA_GAME_ACTIVITY_INTENT = "EXTRA_GAME_ACTIVITY_INTENT"
-        private const val TASK_REMOVAL_FLUSH_TIMEOUT_MS = 2500L
-
         private data class GameProcessTask(
             val task: suspend () -> Unit = {},
-            val barrier: CompletableDeferred<Unit>? = null,
             val terminate: Boolean = false,
         )
 
         private val sessionCounter = AtomicLong(0L)
         private val activeSessions = Collections.synchronizedSet(mutableSetOf<Long>())
 
-        private val tasks = Channel<GameProcessTask>(capacity = Channel.BUFFERED)
+        private val tasks = Channel<GameProcessTask>(capacity = Channel.UNLIMITED)
 
         @Volatile
         private var isRunning = false
@@ -134,7 +142,11 @@ class GameService : DaggerService() {
 
         fun schedule(task: suspend () -> Unit) {
             val result = tasks.trySend(GameProcessTask(task = task))
-            Timber.i("GameService.schedule sent=%s", result.isSuccess)
+            if (!result.isSuccess) {
+                Timber.w("GameService.schedule failed to enqueue task: %s", result)
+            } else {
+                Timber.i("GameService.schedule sent=true")
+            }
         }
 
         fun requestTermination(sessionId: Long? = null) {
@@ -150,33 +162,10 @@ class GameService : DaggerService() {
                 return
             }
             val result = tasks.trySend(GameProcessTask(terminate = true))
-            Timber.i("GameService.requestTermination sent=%s", result.isSuccess)
-        }
-
-        private fun flushBeforeTaskRemoval() {
-            val handler = onTaskRemovedFlush
-            if (isRunning) {
-                if (handler != null) {
-                    schedule(handler)
-                }
-                val barrier = CompletableDeferred<Unit>()
-                if (tasks.trySend(GameProcessTask(barrier = barrier)).isSuccess) {
-                    runBlocking {
-                        withTimeoutOrNull(TASK_REMOVAL_FLUSH_TIMEOUT_MS) {
-                            barrier.await()
-                        }
-                    }
-                    return
-                }
-            }
-
-            if (handler != null) {
-                runBlocking(Dispatchers.IO) {
-                    withTimeoutOrNull(TASK_REMOVAL_FLUSH_TIMEOUT_MS) {
-                        runCatching { handler() }
-                            .onFailure { Timber.e(it, "Fallback task removal flush failed") }
-                    }
-                }
+            if (!result.isSuccess) {
+                Timber.w("GameService.requestTermination failed to enqueue: %s", result)
+            } else {
+                Timber.i("GameService.requestTermination sent=true")
             }
         }
 
@@ -185,7 +174,6 @@ class GameService : DaggerService() {
                 for (task in tasks) {
                     runCatching { task.task() }
                         .onFailure { Timber.e(it, "GameService task failed") }
-                    task.barrier?.complete(Unit)
 
                     if (task.terminate && activeSessions.isEmpty()) {
                         return
@@ -193,10 +181,6 @@ class GameService : DaggerService() {
                 }
             } finally {
                 isRunning = false
-                while (true) {
-                    val remaining = tasks.tryReceive().getOrNull() ?: break
-                    remaining.barrier?.complete(Unit)
-                }
             }
         }
     }

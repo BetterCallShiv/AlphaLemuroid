@@ -35,6 +35,7 @@ object GameCacheUtils {
     private val DISC_COMPANION_SBI_EXTENSIONS = setOf("chd", "pbp", "iso", "bin", "img")
     internal const val EXTRACTED_MARKER_NAME = ".extracted_complete"
     private const val CACHE_FREE_SPACE_MARGIN_BYTES = 64L * 1024L * 1024L
+    private const val MAX_PATCHABLE_ROM_BYTES = 64L * 1024L * 1024L
 
     init {
         LibretroDroidSevenZipBackend.ensureRegistered()
@@ -276,33 +277,40 @@ object GameCacheUtils {
         openZipStream: () -> ZipInputStream,
     ): File {
         if (!isDiscDescriptorFile(game.fileName)) {
-            val cacheFile = getCacheFileForGame(folderName, context, game)
-            if (!cacheFile.exists()) {
-                val extractedWithZipFile =
-                    zipSourceFile?.takeIf { it.exists() && it.isFile }?.let { file ->
-                        runCatching {
-                            ZipFile(file).use { zip ->
-                                val ok = zip.extractEntryToFile(game.fileName, cacheFile)
-                                if (ok && FileUtils.extractExtension(game.fileName) in DISC_COMPANION_SBI_EXTENSIONS) {
-                                    findCompanionSbiEntryName(zip.entries().toList().map { it.name }, game.fileName)
-                                        ?.let { sbiEntry ->
-                                            val sbiDest = resolveCompanionSbiFile(cacheFile, game.fileName)
-                                            zip.extractEntryToFile(sbiEntry, sbiDest)
-                                        }
-                                }
-                                ok
-                            }
-                        }.getOrDefault(false)
-                    } ?: false
-                if (!extractedWithZipFile) {
-                    openZipStream().extractEntryToFile(game.fileName, cacheFile)
-                    extractCompanionSbiFromZipStream(game.fileName, cacheFile, openZipStream)
-                }
-            } else {
-                extractCompanionSbiFromZipFile(zipSourceFile, game.fileName, cacheFile)
-                touchFiles(cacheFile)
+            val scopedFile = getScopedArchiveCacheFileForGame(folderName, context, game)
+            if (scopedFile.exists() && scopedFile.length() > 0L) {
+                extractCompanionSbiFromZipFile(zipSourceFile, game.fileName, scopedFile)
+                touchFiles(scopedFile)
+                return scopedFile
             }
-            return cacheFile
+            val legacyFile = getCacheFileForGame(folderName, context, game)
+            if (legacyFile.exists() && legacyFile.length() > 0L) {
+                extractCompanionSbiFromZipFile(zipSourceFile, game.fileName, legacyFile)
+                touchFiles(legacyFile)
+                return legacyFile
+            }
+
+            val extractedWithZipFile =
+                zipSourceFile?.takeIf { it.exists() && it.isFile }?.let { file ->
+                    runCatching {
+                        ZipFile(file).use { zip ->
+                            val ok = zip.extractEntryToFile(game.fileName, scopedFile)
+                            if (ok && FileUtils.extractExtension(game.fileName) in DISC_COMPANION_SBI_EXTENSIONS) {
+                                findCompanionSbiEntryName(zip.entries().toList().map { it.name }, game.fileName)
+                                    ?.let { sbiEntry ->
+                                        val sbiDest = resolveCompanionSbiFile(scopedFile, game.fileName)
+                                        zip.extractEntryToFile(sbiEntry, sbiDest)
+                                    }
+                            }
+                            ok
+                        }
+                    }.getOrDefault(false)
+                } ?: false
+            if (!extractedWithZipFile) {
+                openZipStream().extractEntryToFile(game.fileName, scopedFile)
+                extractCompanionSbiFromZipStream(game.fileName, scopedFile, openZipStream)
+            }
+            return scopedFile
         }
 
         val paths = resolveDiscArchivePaths(folderName, context, game)
@@ -355,6 +363,10 @@ object GameCacheUtils {
         dataFileResolver: (DataFile) -> File,
         fallbackResolver: () -> RomFiles,
     ): RomFiles {
+        if (dataFiles.isNotEmpty() || isDiscDescriptorFile(game.fileName)) {
+            return fallbackResolver()
+        }
+
         val patchesKey =
             activePatches.map { it.id }.sorted().joinToString(",").hashCode().let {
                 Integer.toHexString(it)
@@ -363,8 +375,9 @@ object GameCacheUtils {
         val cacheFile = getCacheFileForGame(cacheFolder, context, game)
 
         if (!cacheFile.exists()) {
-            val romBytes = readRomBytesForPatching(context, game, fileUri, isZipped)
-                ?: return fallbackResolver()
+            val romBytes =
+                readRomBytesForPatching(context, game, fileUri, isZipped)
+                    ?: return fallbackResolver()
 
             var currentBytes = romBytes
             for (patch in activePatches) {
@@ -403,13 +416,17 @@ object GameCacheUtils {
         isZipped: Boolean,
     ): ByteArray? {
         if (!isZipped) {
-            return context.openUriInputStream(fileUri)?.use { it.readBytes() }
+            return context.openUriInputStream(fileUri)?.use { readBytesUpToLimit(it, MAX_PATCHABLE_ROM_BYTES) }
         }
         if (ExternalStorageHelper.getArchiveFormat(context, fileUri, game.fileName) == ArchiveFormat.SEVEN_ZIP) {
             val tempFile = File.createTempFile("patch_sz_", ".rom", context.cacheDir)
             return try {
                 val ok = LibretroDroidSevenZipBackend.extractEntryForUri(context, fileUri, game.fileName, tempFile)
-                if (ok && tempFile.exists()) tempFile.readBytes() else null
+                if (ok && tempFile.exists() && tempFile.length() <= MAX_PATCHABLE_ROM_BYTES) {
+                    tempFile.readBytes()
+                } else {
+                    null
+                }
             } finally {
                 runCatching { tempFile.delete() }
             }
@@ -422,7 +439,11 @@ object GameCacheUtils {
                     runCatching {
                         ZipFile(localFile).use { zip ->
                             zip.getEntry(game.fileName)?.let { entry ->
-                                zip.getInputStream(entry).use { it.readBytes() }
+                                if (entry.size > MAX_PATCHABLE_ROM_BYTES) {
+                                    null
+                                } else {
+                                    zip.getInputStream(entry).use { readBytesUpToLimit(it, MAX_PATCHABLE_ROM_BYTES) }
+                                }
                             }
                         }
                     }.getOrNull()
@@ -436,13 +457,37 @@ object GameCacheUtils {
                 var entry = zip.nextEntry
                 while (entry != null) {
                     if (entry.name == game.fileName) {
-                        return@use zip.readBytes()
+                        return@use if (entry.size > MAX_PATCHABLE_ROM_BYTES) {
+                            null
+                        } else {
+                            readBytesUpToLimit(zip, MAX_PATCHABLE_ROM_BYTES)
+                        }
                     }
                     entry = zip.nextEntry
                 }
                 null
             }
         }
+    }
+
+    private fun readBytesUpToLimit(
+        input: java.io.InputStream,
+        maxBytes: Long,
+    ): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) {
+                Timber.w("Skipping in-memory patching for ROM exceeding $maxBytes bytes")
+                return null
+            }
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
     }
 
     private fun resolveDiscArchivePaths(

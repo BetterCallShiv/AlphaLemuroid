@@ -3,8 +3,10 @@ package com.swordfish.lemuroid.app.mobile.feature.main
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -20,22 +22,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,6 +51,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -90,6 +97,8 @@ import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsScreen
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.app.shared.GameInteractor
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
@@ -171,6 +180,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     lateinit var lemuroidLibrary: LemuroidLibrary
 
     private val reviewManager = ReviewManager()
+    private var isUiFullscreenEnabled: Boolean = false
 
     private val mainViewModel: MainViewModel by viewModels {
         MainViewModel.Factory(applicationContext, saveSyncManager, appUpdateChecker, settingsManager)
@@ -190,6 +200,35 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         setContent {
             val navController = rememberNavController()
             MainScreen(navController)
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && isUiFullscreenEnabled) {
+            applySystemBarsVisibility(true)
+        }
+    }
+
+    private fun applySystemBarsVisibility(fullscreen: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes =
+                window.attributes.apply {
+                    layoutInDisplayCutoutMode =
+                        if (fullscreen) {
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                        } else {
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                        }
+                }
+        }
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (fullscreen) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 
@@ -295,6 +334,38 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 .collectAsState(initial = "LIST")
             val isGridView = gameViewMode.equals("GRID", ignoreCase = true)
 
+            val handheldCompactMode by settingsManager.handheldCompactModeFlow()
+                .collectAsState(initial = HandheldCompactMode.AUTO)
+            val initialFullscreenMode = remember { UiFullscreenMode.readMode(applicationContext) }
+            val uiFullscreenMode by settingsManager.uiFullscreenModeFlow()
+                .collectAsState(initial = initialFullscreenMode)
+            val layoutConfig = rememberMainLayoutConfig(handheldCompactMode, uiFullscreenMode)
+
+            LaunchedEffect(layoutConfig.isFullscreen) {
+                isUiFullscreenEnabled = layoutConfig.isFullscreen
+                applySystemBarsVisibility(layoutConfig.isFullscreen)
+            }
+            val showTopNavigationTabs = layoutConfig.useTopBarNavigation && currentRoute.showBottomNavigation
+            val hideTopBarOnScroll by settingsManager.hideTopBarOnScrollFlow()
+                .collectAsState(initial = true)
+            val canCollapseTopBar =
+                hideTopBarOnScroll &&
+                    currentRoute.showBottomNavigation &&
+                    currentRoute != MainRoute.SEARCH &&
+                    !isSystemSearchActive &&
+                    !isFavoritesSearchActive
+            val topBarState = rememberTopAppBarState()
+            val topBarScrollBehavior =
+                if (canCollapseTopBar) {
+                    TopAppBarDefaults.enterAlwaysScrollBehavior(topBarState)
+                } else {
+                    null
+                }
+
+            LaunchedEffect(currentRoute, canCollapseTopBar) {
+                topBarState.heightOffset = 0f
+            }
+
             LaunchedEffect(currentRoute) {
                 if (currentRoute != MainRoute.SEARCH && currentRoute != MainRoute.GAME_DETAILS) {
                     mainViewModel.changeQueryString("")
@@ -369,7 +440,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
-            Scaffold(
+            CompositionLocalProvider(
+                LocalMainLayoutConfig provides layoutConfig,
+                LocalImmersiveUi provides layoutConfig.isFullscreen,
+            ) {
+            MainAdaptiveScaffold(
+                layoutConfig = layoutConfig,
+                currentRoute = currentRoute,
+                topBarScrollBehavior = topBarScrollBehavior,
                 topBar = {
                     if (currentRoute.showTopBar) {
                         MainTopBar(
@@ -401,11 +479,24 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             onToggleViewMode = {
                                 settingsManager.setGameViewMode(if (isGridView) "LIST" else "GRID")
                             },
+                            scrollBehavior = topBarScrollBehavior,
+                            showTopNavigationTabs = showTopNavigationTabs,
+                            compactMode = layoutConfig.useCompactTopBar,
+                            isCompactCoverGrid = layoutConfig.compactCoverOnlyGrid,
+                            onToggleCompactCoverGrid = {
+                                val nextMode =
+                                    if (layoutConfig.compactCoverOnlyGrid) {
+                                        HandheldCompactMode.OFF
+                                    } else {
+                                        HandheldCompactMode.ALWAYS
+                                    }
+                                settingsManager.setHandheldCompactMode(nextMode)
+                            },
                         )
                     }
                 },
                 bottomBar = {
-                    if (currentRoute.showBottomNavigation) {
+                    if (!layoutConfig.useTopBarNavigation && currentRoute.showBottomNavigation) {
                         MainNavigationBar(currentRoute, navController)
                     }
                 },
@@ -772,7 +863,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             if (showBatchScrapeDialog && metaSystemForScrape != null) {
                 val meta = metaSystemForScrape!!
                 val systemTitle = stringResource(id = meta.titleResId)
-                AlertDialog(
+                LemuroidAlertDialog(
                     onDismissRequest = { showBatchScrapeDialog = false },
                     title = {
                         Text(text = stringResource(R.string.dialog_scrape_platform_title, systemTitle))
@@ -834,7 +925,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             }
 
             if (showBatchScrapeAllDialog) {
-                AlertDialog(
+                LemuroidAlertDialog(
                     onDismissRequest = { showBatchScrapeAllDialog = false },
                     title = {
                         Text(text = stringResource(R.string.scrape_all_platforms))
@@ -895,7 +986,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             }
 
             if (showSortDialog) {
-                AlertDialog(
+                val optionMinHeight = if (layoutConfig.isCompactHeight) 36.dp else 42.dp
+                LemuroidAlertDialog(
                     onDismissRequest = { showSortDialog = false },
                     title = { Text(text = stringResource(R.string.menu_sort_by)) },
                     text = {
@@ -909,6 +1001,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = optionMinHeight)
                                         .selectable(
                                             selected = selected,
                                             role = Role.RadioButton,
@@ -917,7 +1010,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                                 showSortDialog = false
                                             },
                                         )
-                                        .padding(vertical = 10.dp),
+                                        .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     RadioButton(
@@ -951,7 +1044,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 var showInlineCreate by remember { mutableStateOf(false) }
                 var newCollectionName by remember { mutableStateOf("") }
 
-                AlertDialog(
+                val collectionRowMinHeight = if (layoutConfig.isCompactHeight) 36.dp else 42.dp
+                LemuroidAlertDialog(
                     onDismissRequest = { gameForCollectionDialog = null },
                     title = {
                         Text(text = stringResource(R.string.game_context_menu_add_to_collection))
@@ -974,6 +1068,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .heightIn(min = collectionRowMinHeight)
                                             .toggleable(
                                                 value = isInCollection,
                                                 role = Role.Checkbox,
@@ -995,7 +1090,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                                     }
                                                 },
                                             )
-                                            .padding(vertical = 8.dp),
+                                            .padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Checkbox(
@@ -1078,6 +1173,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     onUpdateClick = { mainViewModel.dismissAvailableUpdate() },
                     onSkipClick = { mainViewModel.skipAvailableUpdate() },
                 )
+            }
             }
         }
     }

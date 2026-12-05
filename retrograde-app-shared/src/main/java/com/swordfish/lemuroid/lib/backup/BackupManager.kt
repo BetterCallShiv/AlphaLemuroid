@@ -19,6 +19,7 @@ import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.MediaUriRemapper
 import com.swordfish.lemuroid.lib.storage.NomediaManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
@@ -592,7 +593,7 @@ class BackupManager(
                         name.startsWith("state-previews/") -> {
                             val rel = name.removePrefix("state-previews/")
                             val dest = resolveSafeZipTarget(previewsDir, rel)
-                            if (dest != null) {
+                            if (dest != null && (overwriteSaves || !dest.exists())) {
                                 extractEntryToFile(zipIn, dest)
                             }
                         }
@@ -804,33 +805,58 @@ class BackupManager(
                 if (exportedCheats.isNotEmpty()) {
                     val exportIdToNewId = mutableMapOf<Long, Long>()
                     val pendingMasterLinks = mutableListOf<Pair<Cheat, Long>>()
+                    val existingCheatsByGame = mutableMapOf<Int, MutableList<Cheat>>()
 
                     for (item in exportedCheats) {
-                        val match = gameLookup.find(
-                            fileName = item.fileName,
-                            systemId = item.systemId,
-                            allowNormalized = true,
-                        )
-                        if (match != null) {
-                            val cheat = Cheat(
-                                gameId = match.id,
-                                title = item.title,
-                                description = item.description,
+                        val match =
+                            gameLookup.find(
+                                fileName = item.fileName,
                                 systemId = item.systemId,
-                                code = item.code,
-                                cheatType = item.cheatType,
-                                enabled = item.enabled,
-                                isMasterCode = item.isMasterCode,
-                                orderIndex = item.orderIndex,
+                                allowNormalized = true,
                             )
-                            val newId = retrogradeDatabase.cheatDao().insertCheat(cheat)
-                            if (item.exportId != null) {
-                                exportIdToNewId[item.exportId] = newId
+                        if (match != null) {
+                            val existingForGame =
+                                existingCheatsByGame.getOrPut(match.id) {
+                                    retrogradeDatabase.cheatDao().getCheatsForGameSync(match.id).toMutableList()
+                                }
+                            val duplicate =
+                                existingForGame.firstOrNull { existing ->
+                                    existing.code.trim() == item.code.trim() &&
+                                        existing.title.trim() == item.title.trim() &&
+                                        existing.cheatType == item.cheatType &&
+                                        existing.isMasterCode == item.isMasterCode
+                                }
+                            if (duplicate != null) {
+                                if (item.exportId != null) {
+                                    exportIdToNewId[item.exportId] = duplicate.id
+                                }
+                                if (item.masterCodeExportId != null && duplicate.masterCodeId == null) {
+                                    pendingMasterLinks.add(duplicate to item.masterCodeExportId)
+                                }
+                            } else {
+                                val cheat =
+                                    Cheat(
+                                        gameId = match.id,
+                                        title = item.title,
+                                        description = item.description,
+                                        systemId = item.systemId,
+                                        code = item.code,
+                                        cheatType = item.cheatType,
+                                        enabled = item.enabled,
+                                        isMasterCode = item.isMasterCode,
+                                        orderIndex = item.orderIndex,
+                                    )
+                                val newId = retrogradeDatabase.cheatDao().insertCheat(cheat)
+                                val insertedCheat = cheat.copy(id = newId)
+                                existingForGame.add(insertedCheat)
+                                if (item.exportId != null) {
+                                    exportIdToNewId[item.exportId] = newId
+                                }
+                                if (item.masterCodeExportId != null) {
+                                    pendingMasterLinks.add(insertedCheat to item.masterCodeExportId)
+                                }
+                                cheatsRestored++
                             }
-                            if (item.masterCodeExportId != null) {
-                                pendingMasterLinks.add(cheat.copy(id = newId) to item.masterCodeExportId)
-                            }
-                            cheatsRestored++
                         }
                     }
 
@@ -861,6 +887,8 @@ class BackupManager(
                 mediaRestored = mediaRestored,
                 settingsRestored = settingsRestored,
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "Error during restoreBackup")
             RestoreResult(
@@ -1003,57 +1031,26 @@ class BackupManager(
         }
     }
 
-    private fun prefsToJsonObject(
+    private fun prefsToJsonObjects(
         prefs: SharedPreferences,
         includeCredentials: Boolean,
-    ): JsonObject {
-        return buildJsonObject {
-            prefs.all.forEach { (key, value) ->
-                if (value == null || isNeverBackedUpKey(key) || (!includeCredentials && isCredentialKey(key))) {
-                    return@forEach
-                }
-                when (value) {
-                    is Boolean -> put(key, value)
-                    is Int -> put(key, value)
-                    is Long -> put(key, value)
-                    is Float -> put(key, value.toDouble())
-                    is String -> put(key, value)
-                    is Set<*> -> {
-                        put(key, JsonArray(value.map { JsonPrimitive(it.toString()) }))
-                    }
-                }
-            }
-        }
-    }
+    ): Pair<JsonObject, JsonObject> =
+        encodePrefsMap(prefs.all, includeCredentials)
 
     private fun applyJsonObjectToEditor(
         jsonObject: JsonObject,
+        typesObject: JsonObject?,
         editor: SharedPreferences.Editor,
     ) {
-        jsonObject.forEach { (key, element) ->
-            putJsonEntry(editor, key, element)
-        }
-    }
-
-    private fun putJsonEntry(
-        editor: SharedPreferences.Editor,
-        key: String,
-        element: kotlinx.serialization.json.JsonElement,
-    ) {
-        if (isNeverBackedUpKey(key)) return
-        if (element is JsonPrimitive) {
-            if (element.isString) {
-                editor.putString(key, element.content)
-            } else {
-                element.booleanOrNull?.let { editor.putBoolean(key, it) }
-                    ?: element.intOrNull?.let { editor.putInt(key, it) }
-                    ?: element.longOrNull?.let { editor.putLong(key, it) }
-                    ?: element.floatOrNull?.let { editor.putFloat(key, it) }
-                    ?: editor.putString(key, element.content)
+        decodePrefsJsonObject(jsonObject, typesObject).forEach { (key, decoded) ->
+            when (decoded) {
+                is Boolean -> editor.putBoolean(key, decoded)
+                is Int -> editor.putInt(key, decoded)
+                is Long -> editor.putLong(key, decoded)
+                is Float -> editor.putFloat(key, decoded)
+                is String -> editor.putString(key, decoded)
+                is Set<*> -> editor.putStringSet(key, decoded.map { it.toString() }.toSet())
             }
-        } else if (element is JsonArray) {
-            val set = element.mapNotNull { (it as? JsonPrimitive)?.content }.toSet()
-            editor.putStringSet(key, set)
         }
     }
 
@@ -1061,9 +1058,14 @@ class BackupManager(
         val harmonyPrefs = SharedPreferencesHelper.getSharedPreferences(appContext)
         val legacyPrefs = SharedPreferencesHelper.getLegacySharedPreferences(appContext)
 
+        val (harmonyValues, harmonyTypes) = prefsToJsonObjects(harmonyPrefs, includeCredentials)
+        val (legacyValues, legacyTypes) = prefsToJsonObjects(legacyPrefs, includeCredentials)
+
         val root = buildJsonObject {
-            put(HARMONY_PREFS_SECTION, prefsToJsonObject(harmonyPrefs, includeCredentials))
-            put(LEGACY_PREFS_SECTION, prefsToJsonObject(legacyPrefs, includeCredentials))
+            put(HARMONY_PREFS_SECTION, harmonyValues)
+            put(LEGACY_PREFS_SECTION, legacyValues)
+            put(HARMONY_TYPES_SECTION, harmonyTypes)
+            put(LEGACY_TYPES_SECTION, legacyTypes)
         }
         return json.encodeToString(JsonObject.serializer(), root)
     }
@@ -1076,13 +1078,19 @@ class BackupManager(
 
             val harmonySection = jsonObject[HARMONY_PREFS_SECTION] as? JsonObject
             val legacySection = jsonObject[LEGACY_PREFS_SECTION] as? JsonObject
+            val harmonyTypes = jsonObject[HARMONY_TYPES_SECTION] as? JsonObject
+            val legacyTypes = jsonObject[LEGACY_TYPES_SECTION] as? JsonObject
 
             if (harmonySection != null || legacySection != null) {
                 harmonySection?.let {
-                    harmonyPrefs.edit().also { editor -> applyJsonObjectToEditor(it, editor) }.apply()
+                    harmonyPrefs.edit().also { editor ->
+                        applyJsonObjectToEditor(it, harmonyTypes, editor)
+                    }.apply()
                 }
                 legacySection?.let {
-                    legacyPrefs.edit().also { editor -> applyJsonObjectToEditor(it, editor) }.apply()
+                    legacyPrefs.edit().also { editor ->
+                        applyJsonObjectToEditor(it, legacyTypes, editor)
+                    }.apply()
                 }
             } else {
                 val legacyKeys = setOf(
@@ -1091,9 +1099,16 @@ class BackupManager(
                 )
                 val harmonyEditor = harmonyPrefs.edit()
                 val legacyEditor = legacyPrefs.edit()
-                jsonObject.forEach { (key, element) ->
-                    val targetEditor = if (key in legacyKeys) legacyEditor else harmonyEditor
-                    putJsonEntry(targetEditor, key, element)
+                decodePrefsJsonObject(jsonObject, null).forEach { (key, decoded) ->
+                    val editor = if (key in legacyKeys) legacyEditor else harmonyEditor
+                    when (decoded) {
+                        is Boolean -> editor.putBoolean(key, decoded)
+                        is Int -> editor.putInt(key, decoded)
+                        is Long -> editor.putLong(key, decoded)
+                        is Float -> editor.putFloat(key, decoded)
+                        is String -> editor.putString(key, decoded)
+                        is Set<*> -> editor.putStringSet(key, decoded.map { it.toString() }.toSet())
+                    }
                 }
                 harmonyEditor.apply()
                 legacyEditor.apply()
@@ -1109,6 +1124,14 @@ class BackupManager(
 
         private const val HARMONY_PREFS_SECTION = "__harmony__"
         private const val LEGACY_PREFS_SECTION = "__legacy__"
+        private const val HARMONY_TYPES_SECTION = "__harmony_types__"
+        private const val LEGACY_TYPES_SECTION = "__legacy_types__"
+        private const val TYPE_BOOLEAN = "boolean"
+        private const val TYPE_INT = "int"
+        private const val TYPE_LONG = "long"
+        private const val TYPE_FLOAT = "float"
+        private const val TYPE_STRING = "string"
+        private const val TYPE_STRING_SET = "string_set"
         private val NEVER_BACKED_UP_PREF_KEYS = setOf(
             "cfg_x9k4m2_v1",
             "cfg_p7r3q8_ts",
@@ -1118,14 +1141,97 @@ class BackupManager(
             com.swordfish.lemuroid.lib.updater.AppUpdateChecker.PREF_KEY_CACHED_JSON,
             com.swordfish.lemuroid.lib.updater.AppUpdateChecker.PREF_KEY_SKIPPED_TAG,
         )
-    }
 
-    private fun isNeverBackedUpKey(key: String): Boolean = key in NEVER_BACKED_UP_PREF_KEYS
+        internal fun encodePrefsMap(
+            allPrefs: Map<String, Any?>,
+            includeCredentials: Boolean,
+        ): Pair<JsonObject, JsonObject> {
+            val valuesMap = mutableMapOf<String, kotlinx.serialization.json.JsonElement>()
+            val typesMap = mutableMapOf<String, kotlinx.serialization.json.JsonElement>()
+            allPrefs.forEach { (key, value) ->
+                if (value == null || isNeverBackedUpKey(key) || (!includeCredentials && isCredentialKey(key))) {
+                    return@forEach
+                }
+                when (value) {
+                    is Boolean -> {
+                        valuesMap[key] = JsonPrimitive(value)
+                        typesMap[key] = JsonPrimitive(TYPE_BOOLEAN)
+                    }
+                    is Int -> {
+                        valuesMap[key] = JsonPrimitive(value)
+                        typesMap[key] = JsonPrimitive(TYPE_INT)
+                    }
+                    is Long -> {
+                        valuesMap[key] = JsonPrimitive(value)
+                        typesMap[key] = JsonPrimitive(TYPE_LONG)
+                    }
+                    is Float -> {
+                        valuesMap[key] = JsonPrimitive(value)
+                        typesMap[key] = JsonPrimitive(TYPE_FLOAT)
+                    }
+                    is String -> {
+                        valuesMap[key] = JsonPrimitive(value)
+                        typesMap[key] = JsonPrimitive(TYPE_STRING)
+                    }
+                    is Set<*> -> {
+                        valuesMap[key] = JsonArray(value.map { JsonPrimitive(it.toString()) })
+                        typesMap[key] = JsonPrimitive(TYPE_STRING_SET)
+                    }
+                }
+            }
+            return JsonObject(valuesMap) to JsonObject(typesMap)
+        }
 
-    private fun isCredentialKey(key: String): Boolean {
-        return key.contains("password", ignoreCase = true) ||
-            key == "pref_retroachievements_token" ||
-            key == "screenscraper_password" ||
-            key == "screenscraper_devpassword"
+        internal fun decodePrefsJsonObject(
+            jsonObject: JsonObject,
+            typesObject: JsonObject?,
+        ): Map<String, Any> {
+            val result = LinkedHashMap<String, Any>()
+            jsonObject.forEach { (key, element) ->
+                if (isNeverBackedUpKey(key)) return@forEach
+                val declaredType = (typesObject?.get(key) as? JsonPrimitive)?.content
+                val decoded: Any? =
+                    when (declaredType) {
+                        TYPE_BOOLEAN -> (element as? JsonPrimitive)?.booleanOrNull
+                        TYPE_INT -> (element as? JsonPrimitive)?.intOrNull
+                        TYPE_LONG -> (element as? JsonPrimitive)?.longOrNull
+                        TYPE_FLOAT -> (element as? JsonPrimitive)?.floatOrNull
+                        TYPE_STRING -> (element as? JsonPrimitive)?.content
+                        TYPE_STRING_SET -> (element as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }?.toSet()
+                        else -> decodeUntypedJsonElement(element)
+                    }
+                if (decoded != null) {
+                    result[key] = decoded
+                }
+            }
+            return result
+        }
+
+        private fun decodeUntypedJsonElement(element: kotlinx.serialization.json.JsonElement): Any? {
+            return if (element is JsonPrimitive) {
+                if (element.isString) {
+                    element.content
+                } else {
+                    element.booleanOrNull
+                        ?: element.intOrNull
+                        ?: element.longOrNull
+                        ?: element.floatOrNull
+                        ?: element.content
+                }
+            } else if (element is JsonArray) {
+                element.mapNotNull { (it as? JsonPrimitive)?.content }.toSet()
+            } else {
+                null
+            }
+        }
+
+        private fun isNeverBackedUpKey(key: String): Boolean = key in NEVER_BACKED_UP_PREF_KEYS
+
+        private fun isCredentialKey(key: String): Boolean {
+            return key.contains("password", ignoreCase = true) ||
+                key == "pref_retroachievements_token" ||
+                key == "screenscraper_password" ||
+                key == "screenscraper_devpassword"
+        }
     }
 }

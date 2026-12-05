@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -54,6 +54,7 @@ import com.alorma.compose.settings.storage.memory.rememberMemoryIntSettingState
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.tilt.TiltConfigurationMenuEntry
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.DisplayFilterSheet
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
@@ -450,16 +451,17 @@ fun GameMenuHomeScreen(
                 5 to stringResource(R.string.fast_forward_speed_5x),
             )
 
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { showSpeedDialog = false },
             title = { Text(text = stringResource(R.string.settings_title_fast_forward_speed)) },
             text = {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     speedOptions.forEach { (speedValue, label) ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 38.dp)
                                 .selectable(
                                     selected = currentSpeed == speedValue,
                                     onClick = {
@@ -475,7 +477,7 @@ fun GameMenuHomeScreen(
                                     },
                                     role = Role.RadioButton,
                                 )
-                                .padding(vertical = 12.dp, horizontal = 4.dp),
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
                         ) {
                             RadioButton(
                                 selected = currentSpeed == speedValue,
@@ -489,7 +491,6 @@ fun GameMenuHomeScreen(
                     }
                 }
             },
-            confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showSpeedDialog = false }) {
                     Text(text = stringResource(android.R.string.cancel))
@@ -511,7 +512,7 @@ fun GameMenuHomeScreen(
                 "toggle" to stringResource(R.string.settings_rewind_mode_toggle),
             )
 
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { showRewindOptionsDialog = false },
             title = { Text(text = stringResource(R.string.game_menu_rewind_options_title)) },
             text = {
@@ -527,6 +528,7 @@ fun GameMenuHomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 36.dp)
                                 .selectable(
                                     selected = currentRewindMode == modeValue,
                                     onClick = {
@@ -538,7 +540,7 @@ fun GameMenuHomeScreen(
                                     },
                                     role = Role.RadioButton,
                                 )
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
                         ) {
                             RadioButton(
                                 selected = currentRewindMode == modeValue,
@@ -555,13 +557,14 @@ fun GameMenuHomeScreen(
                         text = stringResource(R.string.settings_title_rewind_speed),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
                     )
                     rewindSpeeds.forEach { (speedValue, label) ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 36.dp)
                                 .selectable(
                                     selected = currentRewindSpeed == speedValue,
                                     onClick = {
@@ -576,7 +579,7 @@ fun GameMenuHomeScreen(
                                     },
                                     role = Role.RadioButton,
                                 )
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
                         ) {
                             RadioButton(
                                 selected = currentRewindSpeed == speedValue,
@@ -607,7 +610,7 @@ fun GameMenuHomeScreen(
     }
 
     if (showPatchesDialog) {
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { showPatchesDialog = false },
             title = { Text(text = stringResource(id = R.string.game_menu_patches_title)) },
             text = {

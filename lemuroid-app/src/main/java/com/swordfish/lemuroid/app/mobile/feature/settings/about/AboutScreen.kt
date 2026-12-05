@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -51,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.lib.library.GameSystem
 import de.charlex.compose.material3.HtmlText
 
@@ -141,7 +141,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                     .replace("\$SYSTEMS", systemFolders)
             }
 
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { showHelpDialog = false },
             title = { Text(text = stringResource(id = R.string.about_help_title)) },
             text = {

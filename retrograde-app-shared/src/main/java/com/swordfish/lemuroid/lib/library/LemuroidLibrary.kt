@@ -37,6 +37,7 @@ import com.swordfish.lemuroid.lib.storage.StorageProvider
 import com.swordfish.lemuroid.lib.storage.StorageProviderRegistry
 import com.swordfish.lemuroid.lib.storage.local.DocumentFileParser
 import dagger.Lazy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -78,12 +79,14 @@ class LemuroidLibrary(
         try {
             indexProviders(startedAtMs, newlyInsertedGameIds, systemSizes, knownNoCoverSignatures)
             completedCleanly = true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Timber.e(e, "Library indexing stopped due to exception")
         } finally {
             saveKnownNoCoverSignatures(knownNoCoverSignatures)
-            cleanUp(startedAtMs, newlyInsertedGameIds)
             if (completedCleanly) {
+                cleanUp(startedAtMs, newlyInsertedGameIds)
                 val snapshot = synchronized(systemSizes) { HashMap(systemSizes) }
                 SystemRomSizeCache.saveSizes(appContext, snapshot)
             }

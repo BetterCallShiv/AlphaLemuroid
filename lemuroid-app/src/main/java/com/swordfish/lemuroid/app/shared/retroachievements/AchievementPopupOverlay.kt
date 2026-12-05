@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -66,7 +66,6 @@ import kotlin.math.roundToInt
 
 @Composable
 fun AchievementPopupOverlay(modifier: Modifier = Modifier) {
-    val bannerEvent by RetroAchievementsManager.bannerFlow.collectAsState()
     var currentBanner by remember { mutableStateOf<AchievementBannerNotification?>(null) }
     var isVisible by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
@@ -77,9 +76,25 @@ fun AchievementPopupOverlay(modifier: Modifier = Modifier) {
     val offsetY = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val bannerChannel = remember { Channel<AchievementBannerNotification>(Channel.UNLIMITED) }
 
-    LaunchedEffect(bannerEvent) {
-        bannerEvent?.let { banner ->
+    LaunchedEffect(Unit) {
+        var seededInitial: AchievementBannerNotification? = null
+        RetroAchievementsManager.bannerFlow.value?.let { initial ->
+            seededInitial = initial
+            bannerChannel.trySend(initial)
+        }
+        launch {
+            RetroAchievementsManager.bannerEvents.collect { banner ->
+                if (seededInitial != null && seededInitial == banner) {
+                    seededInitial = null
+                } else {
+                    seededInitial = null
+                    bannerChannel.trySend(banner)
+                }
+            }
+        }
+        for (banner in bannerChannel) {
             offsetX.snapTo(0f)
             offsetY.snapTo(0f)
             isDragging = false
@@ -96,8 +111,10 @@ fun AchievementPopupOverlay(modifier: Modifier = Modifier) {
             }
             if (!isDismissing && isVisible) {
                 isVisible = false
-                RetroAchievementsManager.dismissBanner(banner)
             }
+            RetroAchievementsManager.dismissBanner(banner)
+            delay(220L)
+            currentBanner = null
         }
     }
 

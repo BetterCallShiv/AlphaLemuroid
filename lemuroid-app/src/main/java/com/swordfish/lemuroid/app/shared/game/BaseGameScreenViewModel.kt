@@ -207,8 +207,11 @@ class BaseGameScreenViewModel(
 
     private inline fun withLoading(block: () -> Unit) {
         loadingState.value = true
-        block()
-        loadingState.value = false
+        try {
+            block()
+        } finally {
+            loadingState.value = false
+        }
     }
 
     fun getGameState(): Flow<GameViewModelRetroGameView.GameState> {
@@ -646,9 +649,17 @@ class BaseGameScreenViewModel(
         GameService.setOnTaskRemovedFlush(null)
         viewModelScope.launch {
             withLoading {
-                val snapshot = saves.captureSaveSnapshot(true)
-                if (snapshot != null) {
-                    saves.writeSaveSnapshot(snapshot, force = true)
+                val savedSuccessfully =
+                    runCatching {
+                        val snapshot = saves.captureSaveSnapshot(true)
+                        if (snapshot != null) {
+                            saves.writeSaveSnapshot(snapshot, force = true)
+                        }
+                    }.onFailure {
+                        Timber.e(it, "Error saving snapshot on finish")
+                    }.isSuccess
+                if (!savedSuccessfully) {
+                    sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
                 }
                 sideEffects.requestSuccessfulFinish()
             }
@@ -724,8 +735,8 @@ class BaseGameScreenViewModel(
         if (isFinishRequested) {
             GameService.setOnTaskRemovedFlush(null)
         }
-        super.onDestroy(owner)
         CheatManager.clearCheats(retroGameView.retroGameView)
+        super.onDestroy(owner)
         com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager.shutdownSession()
     }
 

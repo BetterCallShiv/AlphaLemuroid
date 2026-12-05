@@ -35,6 +35,7 @@ import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RI
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onCompletion
@@ -90,6 +92,8 @@ class GameViewModelInput(
     private val inputStateLock = Any()
     private val hardwarePressedKeys = mutableSetOf<Int>()
     private val motionPressedKeys = mutableSetOf<Int>()
+    private val activePort0BoundKeys = mutableMapOf<Int, Int>()
+    private val motionResetGeneration = MutableStateFlow(0)
     private var activeHoldShortcut: GameShortcut? = null
 
     @Volatile
@@ -359,12 +363,19 @@ class GameViewModelInput(
 
     private fun clearPort0PressedKeys() {
         val shouldReleaseRewind: Boolean
+        val keysToRelease: List<Int>
         synchronized(inputStateLock) {
             hardwarePressedKeys.clear()
             motionPressedKeys.clear()
+            keysToRelease = activePort0BoundKeys.values.distinct()
+            activePort0BoundKeys.clear()
             shouldReleaseRewind = activeHoldShortcut?.type == GameShortcutType.REWIND
             activeHoldShortcut = null
         }
+        keysToRelease.forEach { boundKeyCode ->
+            retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_UP, boundKeyCode, 0)
+        }
+        motionResetGeneration.value += 1
         if (shouldReleaseRewind) {
             sideEffects.sendRewindInput(false)
         }
@@ -420,6 +431,9 @@ class GameViewModelInput(
                             activeHoldShortcut = shortcutToTrigger
                         }
                         shouldForwardKey = forwardToRetroView && shortcutToTrigger == null
+                        if (shouldForwardKey) {
+                            activePort0BoundKeys[rawKeyCode] = boundKeyCode
+                        }
                     }
                 }
             } else if (action == KeyEvent.ACTION_UP) {
@@ -431,6 +445,9 @@ class GameViewModelInput(
                     releaseRewindShortcut = true
                 }
                 shouldForwardKey = forwardToRetroView && !stillActive && boundKeyCode != KeyEvent.KEYCODE_BUTTON_MODE
+                if (!stillActive) {
+                    activePort0BoundKeys.remove(rawKeyCode)
+                }
             }
         }
 
@@ -455,10 +472,12 @@ class GameViewModelInput(
         retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
         combine(
             controllerConfigsState,
-            getEnabledInputDevices().map { it.size }.distinctUntilChanged(),
+            getEnabledInputDevices()
+                .map { devices -> devices.map { it.id to it.descriptor } }
+                .distinctUntilChanged(),
             ::Pair,
-        ).safeCollect { (controllers, connectedDeviceCount) ->
-            updateControllers(controllers, connectedDeviceCount)
+        ).safeCollect { (controllers, deviceKeys) ->
+            updateControllers(controllers, deviceKeys.size)
         }
     }
 
@@ -487,7 +506,6 @@ class GameViewModelInput(
                 .filterNotNull()
                 .filter { it.repeatCount == 0 }
                 .map { Triple(it.device, it.action, it.keyCode) }
-                .distinctUntilChanged()
 
         val combinedObservable =
             combine(
@@ -528,6 +546,7 @@ class GameViewModelInput(
             }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun initializeVirtualGamePadMotionsFlow() {
         val events =
             combine(
@@ -538,70 +557,73 @@ class GameViewModelInput(
                 ::NTuple4,
             )
 
-        events
-            .mapNotNull { (ports, bindings, shortcuts, event) ->
-                ports(event.device)?.let { NTuple4(it, bindings(event.device), shortcuts, event) }
-            }
-            .map { (port, deviceBindings, shortcuts, event) ->
-                val triggerStates =
-                    event.device.getInputClass().getAxesMap().entries
-                        .groupBy({ it.value }, { it.key })
-                        .map { (rawKeyCode, axes) ->
-                            val pressed = axes.any { event.getAxisValue(it) > AXIS_PRESS_THRESHOLD }
-                            val action = if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
-                            val boundKeyCode =
-                                deviceBindings[InputKey(rawKeyCode)]?.keyCode
-                                    ?.takeUnless { it == KeyEvent.KEYCODE_UNKNOWN }
-                                    ?: rawKeyCode
-                            SingleAxisEvent(rawKeyCode, action, boundKeyCode, port)
-                        }
-
-                val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
-                val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-                val hatStates =
-                    listOf(
-                        KeyEvent.KEYCODE_DPAD_LEFT to (hatX < -AXIS_PRESS_THRESHOLD),
-                        KeyEvent.KEYCODE_DPAD_RIGHT to (hatX > AXIS_PRESS_THRESHOLD),
-                        KeyEvent.KEYCODE_DPAD_UP to (hatY < -AXIS_PRESS_THRESHOLD),
-                        KeyEvent.KEYCODE_DPAD_DOWN to (hatY > AXIS_PRESS_THRESHOLD),
-                    ).mapNotNull { (dpadKey, isPressed) ->
-                        val action = if (isPressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
-                        val bound = deviceBindings[InputKey(dpadKey)]?.keyCode
-                        val isOverridden = bound != null && bound != KeyEvent.KEYCODE_UNKNOWN && bound != dpadKey
-                        when {
-                            isOverridden ->
-                                SingleAxisEvent(dpadKey, action, bound!!, port, forwardToRetroView = true)
-                            port == 0 ->
-                                SingleAxisEvent(dpadKey, action, dpadKey, port, forwardToRetroView = false)
-                            else -> null
-                        }
+        motionResetGeneration
+            .flatMapLatest {
+                events
+                    .mapNotNull { (ports, bindings, shortcuts, event) ->
+                        ports(event.device)?.let { NTuple4(it, bindings(event.device), shortcuts, event) }
                     }
+                    .map { (port, deviceBindings, shortcuts, event) ->
+                        val triggerStates =
+                            event.device.getInputClass().getAxesMap().entries
+                                .groupBy({ it.value }, { it.key })
+                                .map { (rawKeyCode, axes) ->
+                                    val pressed = axes.any { event.getAxisValue(it) > AXIS_PRESS_THRESHOLD }
+                                    val action = if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
+                                    val boundKeyCode =
+                                        deviceBindings[InputKey(rawKeyCode)]?.keyCode
+                                            ?.takeUnless { it == KeyEvent.KEYCODE_UNKNOWN }
+                                            ?: rawKeyCode
+                                    SingleAxisEvent(rawKeyCode, action, boundKeyCode, port)
+                                }
 
-                MotionBatch(
-                    device = event.device,
-                    shortcuts = shortcuts,
-                    port = port,
-                    events = (triggerStates + hatStates).toSet(),
-                )
-            }
-            .scan(emptyMap<Int, Set<SingleAxisEvent>>()) { prevByPort, batch ->
-                val prevForPort = prevByPort[batch.port].orEmpty()
-                batch.events.minus(prevForPort).forEach {
-                    if (it.port == 0) {
-                        dispatchPort0PhysicalInput(
-                            rawKeyCode = it.axis,
-                            boundKeyCode = it.keyCode,
-                            action = it.action,
-                            isMotionSource = true,
-                            forwardToRetroView = it.forwardToRetroView,
-                            device = batch.device,
-                            shortcuts = batch.shortcuts,
+                        val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+                        val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+                        val hatStates =
+                            listOf(
+                                KeyEvent.KEYCODE_DPAD_LEFT to (hatX < -AXIS_PRESS_THRESHOLD),
+                                KeyEvent.KEYCODE_DPAD_RIGHT to (hatX > AXIS_PRESS_THRESHOLD),
+                                KeyEvent.KEYCODE_DPAD_UP to (hatY < -AXIS_PRESS_THRESHOLD),
+                                KeyEvent.KEYCODE_DPAD_DOWN to (hatY > AXIS_PRESS_THRESHOLD),
+                            ).mapNotNull { (dpadKey, isPressed) ->
+                                val action = if (isPressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
+                                val bound = deviceBindings[InputKey(dpadKey)]?.keyCode
+                                val isOverridden = bound != null && bound != KeyEvent.KEYCODE_UNKNOWN && bound != dpadKey
+                                when {
+                                    isOverridden ->
+                                        SingleAxisEvent(dpadKey, action, bound!!, port, forwardToRetroView = true)
+                                    port == 0 ->
+                                        SingleAxisEvent(dpadKey, action, dpadKey, port, forwardToRetroView = false)
+                                    else -> null
+                                }
+                            }
+
+                        MotionBatch(
+                            device = event.device,
+                            shortcuts = shortcuts,
+                            port = port,
+                            events = (triggerStates + hatStates).toSet(),
                         )
-                    } else if (it.forwardToRetroView) {
-                        retroGameView.retroGameView?.sendKeyEvent(it.action, it.keyCode, it.port)
                     }
-                }
-                prevByPort + (batch.port to batch.events)
+                    .scan(emptyMap<Int, Set<SingleAxisEvent>>()) { prevByPort, batch ->
+                        val prevForPort = prevByPort[batch.port].orEmpty()
+                        batch.events.minus(prevForPort).forEach {
+                            if (it.port == 0) {
+                                dispatchPort0PhysicalInput(
+                                    rawKeyCode = it.axis,
+                                    boundKeyCode = it.keyCode,
+                                    action = it.action,
+                                    isMotionSource = true,
+                                    forwardToRetroView = it.forwardToRetroView,
+                                    device = batch.device,
+                                    shortcuts = batch.shortcuts,
+                                )
+                            } else if (it.forwardToRetroView) {
+                                retroGameView.retroGameView?.sendKeyEvent(it.action, it.keyCode, it.port)
+                            }
+                        }
+                        prevByPort + (batch.port to batch.events)
+                    }
             }
             .safeCollect { }
     }

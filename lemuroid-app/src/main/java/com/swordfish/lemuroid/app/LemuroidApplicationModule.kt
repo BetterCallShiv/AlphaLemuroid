@@ -156,6 +156,7 @@ abstract class LemuroidApplicationModule {
                     Migrations.VERSION_10_11,
                 )
                 .fallbackToDestructiveMigration()
+                .enableMultiInstanceInvalidation()
                 .build()
 
         @Provides

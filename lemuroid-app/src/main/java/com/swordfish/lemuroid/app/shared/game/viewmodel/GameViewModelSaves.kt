@@ -77,7 +77,13 @@ class GameViewModelSaves(
         }
         val state = runCatching { getCurrentSaveState() }.getOrNull()
         if (state != null) {
-            statesManager.setSlotSave(game, state, systemCoreConfig.coreID, index)
+            runCatching {
+                statesManager.setSlotSave(game, state, systemCoreConfig.coreID, index)
+            }.onFailure {
+                Timber.e(it, "Error saving slot $index")
+                sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
+                return
+            }
             runCatching {
                 takeScreenshotPreview(index)
             }
@@ -155,9 +161,27 @@ class GameViewModelSaves(
         if (!isGameInitializedForSaving) return null
         cachedAutoSaveEnabled = isAutoSaveEnabled()
         val retroGameView = retroGameView.retroGameView ?: return null
-        val sramState = retroGameView.serializeSRAM(useEmulationThread)
-        val rtcState = runCatching { retroGameView.serializeRTC(useEmulationThread) }.getOrNull()?.takeIf { it.isNotEmpty() }
-        val autoSaveState = if (cachedAutoSaveEnabled) getCurrentSaveState(useEmulationThread) else null
+        val sramState =
+            runCatching {
+                retroGameView.serializeSRAM(useEmulationThread)
+            }.onFailure {
+                Timber.e(it, "Error serializing SRAM")
+            }.getOrNull() ?: return null
+        val rtcState =
+            runCatching { retroGameView.serializeRTC(useEmulationThread) }
+                .getOrNull()
+                ?.takeIf { it.isNotEmpty() }
+        val includeAutoSave = cachedAutoSaveEnabled && systemCoreConfig.autoSaveSupported && !isHardcoreActive()
+        val autoSaveState =
+            if (includeAutoSave) {
+                runCatching { getCurrentSaveState(useEmulationThread) }
+                    .onFailure {
+                        Timber.e(it, "Error serializing auto save state")
+                    }
+                    .getOrNull()
+            } else {
+                null
+            }
         return SaveSnapshot(sramState, autoSaveState, rtcState)
     }
 

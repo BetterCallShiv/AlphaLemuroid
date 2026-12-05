@@ -88,7 +88,7 @@ class GameDetailViewModel(
         val manualState: ManualUiState = ManualUiState(),
     )
 
-    private val retroAchievementsRepository = RetroAchievementsRepository(appContext)
+    private val retroAchievementsRepository = RetroAchievementsRepository(appContext, retrogradeDb.dataFileDao())
     private val sharedPreferences = SharedPreferencesHelper.getSharedPreferences(appContext)
     private val _achievementsState = MutableStateFlow<AchievementsUiState>(AchievementsUiState.Disabled)
     val achievementsState: StateFlow<AchievementsUiState> = _achievementsState.asStateFlow()
@@ -99,7 +99,8 @@ class GameDetailViewModel(
                 key == RetroAchievementsPreferences.KEY_ENABLED ||
                 key == RetroAchievementsPreferences.KEY_USERNAME ||
                 key == RetroAchievementsPreferences.KEY_TOKEN ||
-                key == RetroAchievementsPreferences.KEY_HARDCORE
+                key == RetroAchievementsPreferences.KEY_HARDCORE ||
+                key == RetroAchievementsPreferences.KEY_LAST_UNLOCK_SYNC_MS
             ) {
                 viewModelScope.launch { refreshAchievements() }
             }

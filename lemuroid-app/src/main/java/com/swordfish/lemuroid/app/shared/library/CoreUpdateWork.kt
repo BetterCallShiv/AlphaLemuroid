@@ -15,6 +15,7 @@ import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import dagger.Binds
 import dagger.android.AndroidInjector
 import dagger.multibindings.IntoMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
@@ -47,7 +48,7 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
 
         setForegroundAsync(foregroundInfo)
 
-        try {
+        return try {
             val cores =
                 retrogradeDatabase.gameDao().selectSystems()
                     .asFlow()
@@ -57,11 +58,13 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
                     .toList()
 
             coreUpdater.downloadCores(applicationContext, cores)
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Timber.e(e, "Core update work failed with exception: ${e.message}")
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
-
-        return Result.success()
     }
 
     @dagger.Module(subcomponents = [Subcomponent::class])

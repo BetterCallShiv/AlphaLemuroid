@@ -20,14 +20,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -38,9 +43,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +78,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperManualEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -127,7 +133,7 @@ fun ManualLanguagePickerDialog(
     onSelect: (ScreenScraperManualEntry) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    LemuroidAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(R.string.game_details_manual_choose_language)) },
         text = {
@@ -140,7 +146,7 @@ fun ManualLanguagePickerDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { onSelect(entry) }
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -359,12 +365,13 @@ fun ManualPdfViewerDialog(
                     }
                 }
 
+                val isImmersive = LocalImmersiveUi.current
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = Color.Black.copy(alpha = 0.65f),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
+                        .then(if (isImmersive) Modifier else Modifier.navigationBarsPadding())
                         .padding(bottom = 18.dp),
                 ) {
                     Text(
@@ -386,10 +393,19 @@ fun ManualPdfViewerDialog(
                 )
             }
 
+            val isImmersiveBar = LocalImmersiveUi.current
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
+                    .then(
+                        if (isImmersiveBar) {
+                            Modifier.windowInsetsPadding(
+                                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                            )
+                        } else {
+                            Modifier.statusBarsPadding()
+                        },
+                    )
                     .background(Color.Black.copy(alpha = 0.7f))
                     .padding(horizontal = 8.dp, vertical = 6.dp)
                     .align(Alignment.TopCenter),
@@ -438,7 +454,7 @@ fun ManualPdfViewerDialog(
                                 tint = Color.White,
                             )
                         }
-                        DropdownMenu(
+                        LemuroidDropdownMenu(
                             expanded = showLanguageMenu,
                             onDismissRequest = { showLanguageMenu = false },
                         ) {

@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
+import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.common.math.Fraction
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
@@ -218,6 +221,26 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     fun setGameViewMode(viewMode: String) {
         sharedPreferences.getString(getString(R.string.pref_key_game_view_mode), "LIST").set(viewMode)
     }
+
+    fun handheldCompactModeFlow(): Flow<String> =
+        sharedPreferences.getString(getString(R.string.pref_key_handheld_compact_mode), "auto").asFlow()
+
+    fun setHandheldCompactMode(mode: String) {
+        sharedPreferences.getString(getString(R.string.pref_key_handheld_compact_mode), "auto").set(mode)
+    }
+
+    fun uiFullscreenModeFlow(): Flow<String> {
+        val rawPrefs = SharedPreferencesHelper.getSharedPreferences(context)
+        val modeKey = getString(R.string.pref_key_ui_fullscreen_orientation)
+        val legacyKey = getString(R.string.pref_key_ui_fullscreen_mode)
+        if (!rawPrefs.contains(modeKey) && rawPrefs.safeGetBoolean(legacyKey, false)) {
+            rawPrefs.edit().putString(modeKey, UiFullscreenMode.LANDSCAPE).apply()
+        }
+        return sharedPreferences.getString(modeKey, UiFullscreenMode.OFF).asFlow()
+    }
+
+    fun hideTopBarOnScrollFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_hide_top_bar_on_scroll), true).asFlow()
 
     fun recentSearchesFlow(): Flow<List<String>> =
         sharedPreferences.getString(getString(R.string.pref_key_recent_searches), "[]")

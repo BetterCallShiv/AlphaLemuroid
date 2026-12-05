@@ -137,31 +137,7 @@ class MediaStorageManager(
     }
 
     fun deleteMediaForGame(systemId: String, romBasename: String) {
-        val cleanSystem = sanitizeFilename(systemId.lowercase())
-        val systemDir = File(rootMediaDir, cleanSystem)
-        if (!systemDir.exists()) return
-        val cleanRom = sanitizeFilename(romBasename)
-
-        MediaType.values().forEach { type ->
-            val categoryDir = File(systemDir, type.folderName)
-            if (!categoryDir.exists()) return@forEach
-
-            when (type) {
-                MediaType.SCREENSHOTS, MediaType.TITLES -> {
-                    val romDir = File(categoryDir, cleanRom)
-                    if (romDir.exists()) {
-                        romDir.deleteRecursively()
-                    }
-                }
-                else -> {
-                    categoryDir.listFiles()?.forEach { file ->
-                        if (file.isFile && (file.name == cleanRom || file.name.startsWith("$cleanRom.") || file.name.startsWith("${cleanRom}_"))) {
-                            file.delete()
-                        }
-                    }
-                }
-            }
-        }
+        deleteMediaFilesForGame(rootMediaDir, systemId, romBasename)
     }
 
     fun getTargetFile(
@@ -413,11 +389,7 @@ class MediaStorageManager(
         }
     }
 
-    fun sanitizeFilename(name: String): String {
-        return name.replace(Regex("[^a-zA-Z0-9._\\-()]"), "_")
-            .replace(Regex("_+"), "_")
-            .trim('_')
-    }
+    fun sanitizeFilename(name: String): String = Companion.sanitizeFilename(name)
 
     private data class SystemScanResult(
         val systemName: String,
@@ -666,5 +638,61 @@ class MediaStorageManager(
         val cleanSystem = sanitizeFilename(systemId.lowercase())
         val systemDir = File(rootMediaDir, cleanSystem)
         return !systemDir.exists() || systemDir.deleteRecursively()
+    }
+
+    companion object {
+        internal fun sanitizeFilename(name: String): String {
+            return name.replace(Regex("[^a-zA-Z0-9._\\-()]"), "_")
+                .replace(Regex("_+"), "_")
+                .trim('_')
+        }
+
+        internal fun deleteMediaFilesForGame(
+            rootMediaDir: File,
+            systemId: String,
+            romBasename: String,
+        ) {
+            val cleanSystem = sanitizeFilename(systemId.lowercase())
+            val systemDir = File(rootMediaDir, cleanSystem)
+            if (!systemDir.exists()) return
+            val cleanRom = sanitizeFilename(romBasename)
+
+            MediaType.values().forEach { type ->
+                val categoryDir = File(systemDir, type.folderName)
+                if (!categoryDir.exists()) return@forEach
+
+                when (type) {
+                    MediaType.SCREENSHOTS, MediaType.TITLES -> {
+                        val romDir = File(categoryDir, cleanRom)
+                        if (romDir.exists()) {
+                            romDir.deleteRecursively()
+                        }
+                    }
+                    MediaType.MANUALS -> {
+                        val manualPrefix = "${cleanRom}_"
+                        categoryDir.listFiles()?.forEach { file ->
+                            val regionSuffix =
+                                if (file.name.startsWith(manualPrefix) && file.name.endsWith(".pdf", ignoreCase = true)) {
+                                    file.name.substring(manualPrefix.length, file.name.length - 4)
+                                } else {
+                                    null
+                                }
+                            val matchesManual = !regionSuffix.isNullOrEmpty() && !regionSuffix.contains('_')
+                            val matchesExact = file.name == cleanRom || file.name.startsWith("$cleanRom.")
+                            if (file.isFile && (matchesExact || matchesManual)) {
+                                file.delete()
+                            }
+                        }
+                    }
+                    else -> {
+                        categoryDir.listFiles()?.forEach { file ->
+                            if (file.isFile && (file.name == cleanRom || file.name.startsWith("$cleanRom."))) {
+                                file.delete()
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -46,9 +46,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
@@ -96,6 +94,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameCard
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
@@ -210,13 +211,18 @@ private fun HomeScreenContent(
     var showLibraryStatsDialog by remember { mutableStateOf(false) }
     var collectionToRename by remember { mutableStateOf<GameCollection?>(null) }
     var collectionToDelete by remember { mutableStateOf<GameCollection?>(null) }
+    val layoutConfig = LocalMainLayoutConfig.current
+    val sectionSpacing = if (layoutConfig.compactSpacing) 8.dp else 12.dp
 
     Column(
         modifier =
             modifier
                 .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(
+                    top = if (layoutConfig.compactSpacing) 6.dp else 8.dp,
+                    bottom = if (layoutConfig.compactSpacing) 10.dp else 16.dp,
+                ),
+        verticalArrangement = Arrangement.spacedBy(sectionSpacing),
     ) {
         AnimatedVisibility(state.showNoNotificationPermissionCard) {
             HomeNotification(
@@ -426,7 +432,7 @@ private fun HomeScreenContent(
     }
 
     collectionToDelete?.let { collection ->
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { collectionToDelete = null },
             title = { Text(text = stringResource(R.string.collection_delete_title)) },
             text = { Text(text = stringResource(R.string.collection_delete_message, collection.name)) },
@@ -906,7 +912,7 @@ private fun CollectionShelf(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                DropdownMenu(
+                LemuroidDropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
                 ) {
@@ -968,17 +974,22 @@ private fun CollectionShelf(
                 ) { index ->
                     val game = collectionWithGames.games[index]
                     LemuroidGameCard(
-                        modifier = Modifier
-                            .widthIn(0.dp, 136.dp)
-                            .animateItem(),
+                        modifier =
+                            Modifier
+                                .widthIn(0.dp, 136.dp)
+                                .animateItem(),
                         game = game,
                         rating = ratingsByGameId[game.id],
+                        showTitle = !LocalMainLayoutConfig.current.compactCoverOnlyGrid,
                         onClick = { onGameClicked(game) },
                         onLongClick = { onGameLongClick(game) },
                         onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
-                        onQuickPlayClick = if (showQuickPlayButton) {
-                            { onGamePlay(game) }
-                        } else null,
+                        onQuickPlayClick =
+                            if (showQuickPlayButton) {
+                                { onGamePlay(game) }
+                            } else {
+                                null
+                            },
                     )
                 }
             }
@@ -1056,12 +1067,16 @@ private fun HomeRow(
                             .animateItem(),
                     game = game,
                     rating = ratingsByGameId[game.id],
+                    showTitle = !LocalMainLayoutConfig.current.compactCoverOnlyGrid,
                     onClick = { onGameClicked(game) },
                     onLongClick = { onGameLongClick(game) },
                     onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
-                    onQuickPlayClick = if (showQuickPlayButton) {
-                        { onGamePlay(game) }
-                    } else null,
+                    onQuickPlayClick =
+                        if (showQuickPlayButton) {
+                            { onGamePlay(game) }
+                        } else {
+                            null
+                        },
                 )
             }
         }
@@ -1078,7 +1093,7 @@ private fun CollectionNameDialog(
 ) {
     var name by remember { mutableStateOf(initialName) }
 
-    AlertDialog(
+    LemuroidAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = title) },
         text = {
@@ -1259,7 +1274,7 @@ private fun LibraryStatsDialog(
     }
     val maxSystemCount = (stats.systemBreakdown.maxOfOrNull { it.count } ?: 1).coerceAtLeast(1)
 
-    AlertDialog(
+    LemuroidAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(

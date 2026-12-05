@@ -20,8 +20,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -140,7 +140,7 @@ fun GameMenuStatesScreen(
                         )
                     }
 
-                    DropdownMenu(
+                    LemuroidDropdownMenu(
                         expanded = menuExpandedSlotIndex == entry.slotIndex,
                         onDismissRequest = { menuExpandedSlotIndex = null },
                     ) {
@@ -204,7 +204,7 @@ fun GameMenuStatesScreen(
 
     if (renameTarget != null) {
         val entry = renameTarget!!
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { renameTarget = null },
             title = { Text(stringResource(R.string.game_menu_state_rename_title)) },
             text = {
@@ -236,7 +236,7 @@ fun GameMenuStatesScreen(
 
     if (deleteTarget != null) {
         val entry = deleteTarget!!
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text(stringResource(R.string.game_menu_state_delete_title)) },
             text = {
@@ -265,7 +265,7 @@ fun GameMenuStatesScreen(
 
     if (overwriteTarget != null) {
         val entry = overwriteTarget!!
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { overwriteTarget = null },
             title = { Text(stringResource(R.string.game_menu_state_overwrite_title)) },
             text = {

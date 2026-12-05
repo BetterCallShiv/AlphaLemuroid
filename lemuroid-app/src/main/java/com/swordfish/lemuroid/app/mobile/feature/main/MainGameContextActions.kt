@@ -40,14 +40,12 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
@@ -73,7 +71,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameTexts
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidModalBottomSheet
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSmallGameImage
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import timber.log.Timber
@@ -109,7 +110,7 @@ fun MainGameContextActions(
     }
 
     if (selectedGame != null) {
-        ModalBottomSheet(
+        LemuroidModalBottomSheet(
             sheetState = modalSheetState,
             onDismissRequest = { selectedGameState.value = null },
         ) {
@@ -177,12 +178,19 @@ private fun ContextActionContent(
             }
         }
 
+    val isImmersive = LocalImmersiveUi.current
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Bottom)),
+                .then(
+                    if (isImmersive) {
+                        Modifier.padding(bottom = 8.dp)
+                    } else {
+                        Modifier.windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Bottom))
+                    },
+                ),
     ) {
         ContextActionHeader(game = selectedGame)
         HorizontalDivider()
@@ -297,7 +305,7 @@ private fun ContextActionContent(
         var nameInput by remember(selectedGame.id, selectedGame.customName) {
             mutableStateOf(selectedGame.customName ?: selectedGame.title)
         }
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { showCustomizeDialog = false },
             title = { Text(text = stringResource(id = R.string.dialog_customize_game_title)) },
             text = {
@@ -414,7 +422,7 @@ private fun ContextActionContent(
         val actualFileName = remember(selectedGame.fileUri, selectedGame.fileName) {
             resolveActualFileName(context, selectedGame.fileUri, selectedGame.fileName)
         }
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
             title = { Text(text = stringResource(id = R.string.dialog_delete_rom_title)) },
             text = {

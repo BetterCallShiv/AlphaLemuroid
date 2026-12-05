@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.cheats.CheatValidator
 import com.swordfish.lemuroid.lib.cheats.ValidationResult
@@ -238,9 +239,10 @@ fun GameMenuEditCheatScreen(
                             .fillMaxWidth()
                             .menuAnchor(),
                 )
-                ExposedDropdownMenu(
+                LemuroidDropdownMenu(
                     expanded = masterCodeDropdownExpanded,
                     onDismissRequest = { masterCodeDropdownExpanded = false },
+                    modifier = Modifier.exposedDropdownSize(),
                 ) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.cheat_master_code_none)) },

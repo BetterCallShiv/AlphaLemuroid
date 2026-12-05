@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -15,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
@@ -58,16 +57,25 @@ fun RetroAchievementsSettings() {
     var tempPassword by remember { mutableStateOf("") }
     var isLoggingIn by remember { mutableStateOf(false) }
 
-    val statusMessage by RetroAchievementsManager.statusMessages.collectAsState(initial = null)
-
-    LaunchedEffect(statusMessage) {
-        statusMessage?.let { msg ->
-            isLoggingIn = false
-            currentUsername = raPrefs.username
-            currentToken = raPrefs.token
+    LaunchedEffect(Unit) {
+        RetroAchievementsManager.statusMessages.collect { msg ->
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-            if (msg.startsWith("Logged in as")) {
-                showLoginDialog = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        RetroAchievementsManager.loginEvents.collect { event ->
+            isLoggingIn = false
+            when (event) {
+                is RetroAchievementsManager.LoginResult.Success -> {
+                    currentUsername = raPrefs.username.ifEmpty { event.username }
+                    currentToken = raPrefs.token
+                    showLoginDialog = false
+                }
+                is RetroAchievementsManager.LoginResult.Failure -> {
+                    currentUsername = raPrefs.username
+                    currentToken = raPrefs.token
+                }
             }
         }
     }
@@ -130,7 +138,7 @@ fun RetroAchievementsSettings() {
     }
 
     if (showLoginDialog) {
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { if (!isLoggingIn) showLoginDialog = false },
             title = { Text(text = stringResource(id = R.string.ra_dialog_login_title)) },
             text = {

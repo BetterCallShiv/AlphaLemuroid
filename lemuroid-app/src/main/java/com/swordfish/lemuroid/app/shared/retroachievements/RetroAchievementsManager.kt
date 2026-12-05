@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicLong
 
 data class AchievementUnlockNotification(
     val id: Int,
@@ -89,11 +91,20 @@ object RetroAchievementsManager : RetroAchievementsListener {
     private val _statusMessages = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val statusMessages = _statusMessages.asSharedFlow()
 
+    sealed interface LoginResult {
+        data class Success(val username: String) : LoginResult
+        data class Failure(val error: String) : LoginResult
+    }
+
+    private val _loginEvents = MutableSharedFlow<LoginResult>(extraBufferCapacity = 8)
+    val loginEvents = _loginEvents.asSharedFlow()
+
     private val JAGUAR_CD_EXTENSIONS = setOf("cue", "cdi", "chd")
 
     private var appContext: Context? = null
     private var activePreferences: RetroAchievementsPreferences? = null
     private var activeLoadJob: Job? = null
+    private val sessionGeneration = AtomicLong(0L)
     private var currentGameKeys = listOf<String>()
     private var currentGameHashKeys = listOf<String>()
     private var currentGameHash: String = ""
@@ -106,6 +117,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
     }
 
     fun shutdownSession() {
+        sessionGeneration.incrementAndGet()
         activeLoadJob?.cancel()
         activeLoadJob = null
         currentGameKeys = emptyList()
@@ -166,8 +178,15 @@ object RetroAchievementsManager : RetroAchievementsListener {
         }
 
         activeLoadJob?.cancel()
+        val loadGeneration = sessionGeneration.incrementAndGet()
         currentGameKeys = listOf(gameFileName, gameTitle, gamePath).filter { it.isNotEmpty() }.distinct()
-        currentGameHashKeys = listOf(gameFileName, gamePath, gameUri).filter { it.isNotEmpty() }.distinct()
+        currentGameHashKeys =
+            listOfNotNull(
+                gameUri.takeIf { it.isNotEmpty() }?.let { "$systemId|$it" },
+                gamePath.takeIf { it.isNotEmpty() && !it.startsWith("/virtual/") }?.let { "$systemId|$it" },
+                gameUri.takeIf { it.isNotEmpty() },
+                gamePath.takeIf { it.isNotEmpty() && !it.startsWith("/virtual/") },
+            ).distinct()
         currentGameHash = ""
         cachedBannerShown = false
         cachedSummary = null
@@ -180,23 +199,30 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 return@launch
             }
 
-            var resolvedHash = prefs.getCachedGameHash(gameFileName)
-                ?: prefs.getCachedGameHash(gamePath)
-                ?: prefs.getCachedGameHash(gameUri)
-                ?: ""
+            var resolvedHash =
+                currentGameHashKeys.firstNotNullOfOrNull { key ->
+                    prefs.getCachedGameHash(key)
+                } ?: ""
 
             val isArcade = systemId.equals("fbneo", ignoreCase = true) ||
                 systemId.equals("mame2003plus", ignoreCase = true) ||
                 systemId.equals("arcade", ignoreCase = true)
 
             if (resolvedHash.isEmpty() && gamePath.isNotEmpty()) {
-                val localFile = java.io.File(gamePath)
-                if (localFile.exists() && localFile.isFile && (isArcade || (!gamePath.endsWith(".zip", ignoreCase = true) && !gamePath.endsWith(".7z", ignoreCase = true)))) {
-                    resolvedHash = runCatching {
-                        LibretroDroid.generateRetroAchievementsHash(consoleId, gamePath, null)
-                    }.onFailure {
-                        Timber.w(it, "RetroAchievements: Failed to hash gamePath: $gamePath")
-                    }.getOrNull().orEmpty()
+                val isVirtualPath = gamePath.startsWith("/virtual/")
+                val localFile = if (isVirtualPath) null else java.io.File(gamePath)
+                val isNonArchiveOrArcade =
+                    isArcade ||
+                        (!gamePath.endsWith(".zip", ignoreCase = true) && !gamePath.endsWith(".7z", ignoreCase = true))
+                if ((isVirtualPath || (localFile != null && localFile.exists() && localFile.isFile)) &&
+                    isNonArchiveOrArcade
+                ) {
+                    resolvedHash =
+                        runCatching {
+                            LibretroDroid.generateRetroAchievementsHash(consoleId, gamePath, null)
+                        }.onFailure {
+                            Timber.w(it, "RetroAchievements: Failed to hash gamePath: $gamePath")
+                        }.getOrNull().orEmpty()
                 }
             }
 
@@ -218,6 +244,12 @@ object RetroAchievementsManager : RetroAchievementsListener {
                     )
                 }
             }
+            ensureActive()
+            if (sessionGeneration.get() != loadGeneration) {
+                Timber.i("RetroAchievements session superseded before core load; aborting init.")
+                return@launch
+            }
+
             val latestPrefs = RetroAchievementsPreferences(context.applicationContext).also { activePreferences = it }
             if (!latestPrefs.enabled || latestPrefs.username.isBlank() || latestPrefs.token.isBlank()) {
                 Timber.i("RetroAchievements disabled before core load; aborting init.")
@@ -348,12 +380,14 @@ object RetroAchievementsManager : RetroAchievementsListener {
             }
         }
         val msg = appContext?.getString(R.string.ra_toast_logged_in_as, username) ?: "Logged in as $username"
+        _loginEvents.tryEmit(LoginResult.Success(username))
         _statusMessages.tryEmit(msg)
     }
 
     override fun onLoginFailure(error: String) {
         Timber.e("RetroAchievements login failed: $error")
         val msg = appContext?.getString(R.string.ra_toast_login_failed, error) ?: "RA Login Failed: $error"
+        _loginEvents.tryEmit(LoginResult.Failure(error))
         _statusMessages.tryEmit(msg)
     }
 
@@ -446,6 +480,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 badgeLabel = "$unlockedAchievements/$totalAchievements",
             )
             showBanner(banner)
+            cachedBannerShown = true
         }
     }
 
@@ -496,6 +531,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 )
             }
         }
+        activePreferences?.markUnlockUpdated()
 
         val banner = AchievementBannerNotification(
             category = "ACHIEVEMENT UNLOCKED",

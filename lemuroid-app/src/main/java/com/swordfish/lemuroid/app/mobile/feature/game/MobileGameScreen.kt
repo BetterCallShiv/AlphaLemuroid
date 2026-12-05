@@ -35,8 +35,8 @@ import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,9 +76,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchControls.Companion.MENU_LOADING_ANIMATION_MILLIS
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
@@ -689,13 +692,14 @@ private fun SpeedSelectorDialog(
     onSelectSpeed: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    LemuroidAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .selectableGroup(),
             ) {
                 speeds.forEach { speed ->
@@ -703,12 +707,13 @@ private fun SpeedSelectorDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .heightIn(min = 38.dp)
                             .selectable(
                                 role = Role.RadioButton,
                                 selected = isSelected,
                                 onClick = { onSelectSpeed(speed) },
-                            ),
+                            )
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
@@ -725,8 +730,6 @@ private fun SpeedSelectorDialog(
                 }
             }
         },
-        confirmButton = {},
-        dismissButton = {},
     )
 }
 
@@ -774,12 +777,23 @@ private fun MenuEditTouchControls(
     if (!showEditControls.value) return
 
     val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.90f).dp
-    Dialog(onDismissRequest = { viewModel.showEditControls(false) }) {
+    val isAmoled = LocalAmoledBlack.current
+    LemuroidDialog(onDismissRequest = { viewModel.showEditControls(false) }) {
         Card(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = maxDialogHeight),
+            colors =
+                CardDefaults.cardColors(
+                    containerColor =
+                        if (isAmoled) {
+                            androidx.compose.ui.graphics.Color.Black
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                ),
+            border = amoledOverlayBorder(),
         ) {
             val isCustomActive = touchControllerSettings.customHudEnabled
             Column(

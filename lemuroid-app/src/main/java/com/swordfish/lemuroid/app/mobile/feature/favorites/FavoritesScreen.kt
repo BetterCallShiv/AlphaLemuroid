@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -30,10 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.games.GameGridCard
 import com.swordfish.lemuroid.app.mobile.feature.games.GameSortOrder
+import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -129,117 +132,199 @@ fun FavoritesScreen(
     }
 
     if (allFavorites.isEmpty()) {
-        LemuroidEmptyView()
+        LemuroidEmptyView(modifier = modifier)
         return
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        if (availableGenres.isNotEmpty() || hasTopStaffFavorites || selectedTopStaff) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item(key = "fav_genre_all") {
-                    FilterChip(
-                        selected = selectedGenres.isEmpty() && !selectedTopStaff,
-                        onClick = {
-                            selectedGenres = emptySet()
-                            selectedTopStaff = false
-                        },
-                        label = { Text(text = stringResource(id = R.string.filter_genre_all)) },
+    val layoutConfig = LocalMainLayoutConfig.current
+    val hasFilterRow = availableGenres.isNotEmpty() || hasTopStaffFavorites || selectedTopStaff
+
+    if (filteredGames.isEmpty()) {
+        Column(modifier = modifier.fillMaxSize()) {
+            if (hasFilterRow) {
+                FavoritesFilterChipsRow(
+                    horizontalPadding = 12.dp,
+                    availableGenres = availableGenres,
+                    hasTopStaffFavorites = hasTopStaffFavorites,
+                    selectedGenres = selectedGenres,
+                    onSelectedGenresChange = { selectedGenres = it },
+                    selectedTopStaff = selectedTopStaff,
+                    onSelectedTopStaffChange = { selectedTopStaff = it },
+                )
+            }
+            LemuroidEmptyView(modifier = Modifier.weight(1f))
+        }
+    } else if (isGridView) {
+        val gridPad = if (layoutConfig.compactSpacing) 8.dp else 12.dp
+        val gridSpacing = if (layoutConfig.compactSpacing) 8.dp else 10.dp
+        val minCellSize =
+            when {
+                layoutConfig.compactCoverOnlyGrid && layoutConfig.isLandscape -> 124.dp
+                layoutConfig.compactCoverOnlyGrid -> 104.dp
+                else -> 112.dp
+            }
+        val showCardTitle = !layoutConfig.compactCoverOnlyGrid
+        val coverAspect =
+            if (layoutConfig.compactCoverOnlyGrid && layoutConfig.isLandscape) {
+                0.92f
+            } else {
+                0.8f
+            }
+
+        LazyVerticalGrid(
+            state = gridState,
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(gridPad),
+            columns = GridCells.Adaptive(minCellSize),
+            horizontalArrangement = Arrangement.spacedBy(gridSpacing),
+            verticalArrangement = Arrangement.spacedBy(gridSpacing),
+        ) {
+            if (hasFilterRow) {
+                item(
+                    key = "favorites_filter_row",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "filter_row",
+                ) {
+                    FavoritesFilterChipsRow(
+                        horizontalPadding = 0.dp,
+                        availableGenres = availableGenres,
+                        hasTopStaffFavorites = hasTopStaffFavorites,
+                        selectedGenres = selectedGenres,
+                        onSelectedGenresChange = { selectedGenres = it },
+                        selectedTopStaff = selectedTopStaff,
+                        onSelectedTopStaffChange = { selectedTopStaff = it },
                     )
                 }
-                if (hasTopStaffFavorites || selectedTopStaff) {
-                    item(key = "fav_top_staff") {
-                        FilterChip(
-                            selected = selectedTopStaff,
-                            onClick = { selectedTopStaff = !selectedTopStaff },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.WorkspacePremium,
-                                    contentDescription = null,
-                                    tint = Color(0xFFFFB300),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                            label = { Text(text = stringResource(id = R.string.game_details_best_by_staff)) },
-                        )
-                    }
-                }
-                items(
-                    items = availableGenres,
-                    key = { "fav_genre_$it" },
-                ) { genre ->
-                    val isSelected = selectedGenres.any { it.equals(genre, ignoreCase = true) }
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = {
-                            selectedGenres = if (isSelected) {
-                                selectedGenres.filterNot { it.equals(genre, ignoreCase = true) }.toSet()
-                            } else {
-                                selectedGenres + genre
-                            }
+            }
+            gridItems(
+                items = filteredGames,
+                key = { it.game.id },
+                contentType = { "favorite_grid_card" },
+            ) { item ->
+                val game = item.game
+                GameGridCard(
+                    modifier = Modifier.animateItem(),
+                    game = game,
+                    rating = item.rating,
+                    showTitle = showCardTitle,
+                    coverAspectRatio = coverAspect,
+                    onClick = { onGameClick(game) },
+                    onLongClick = { onGameLongClick(game) },
+                    onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
+                    onQuickPlayClick =
+                        if (showQuickPlayButton && onGameQuickPlay != null) {
+                            { onGameQuickPlay(game) }
+                        } else {
+                            null
                         },
-                        label = { Text(text = genre) },
-                    )
-                }
+                )
             }
         }
+    } else {
+        LazyColumn(
+            state = listState,
+            modifier = modifier.fillMaxSize(),
+        ) {
+            if (hasFilterRow) {
+                item(
+                    key = "favorites_filter_row",
+                    contentType = "filter_row",
+                ) {
+                    FavoritesFilterChipsRow(
+                        horizontalPadding = 12.dp,
+                        availableGenres = availableGenres,
+                        hasTopStaffFavorites = hasTopStaffFavorites,
+                        selectedGenres = selectedGenres,
+                        onSelectedGenresChange = { selectedGenres = it },
+                        selectedTopStaff = selectedTopStaff,
+                        onSelectedTopStaffChange = { selectedTopStaff = it },
+                    )
+                }
+            }
+            items(
+                items = filteredGames,
+                key = { it.game.id },
+                contentType = { "favorite_list_row" },
+            ) { item ->
+                val game = item.game
+                LemuroidGameListRow(
+                    game = game,
+                    rating = item.rating,
+                    onClick = { onGameClick(game) },
+                    onLongClick = { onGameLongClick(game) },
+                    onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
+                    onQuickPlayClick =
+                        if (showQuickPlayButton && onGameQuickPlay != null) {
+                            { onGameQuickPlay(game) }
+                        } else {
+                            null
+                        },
+                )
+            }
+        }
+    }
+}
 
-        if (filteredGames.isEmpty()) {
-            LemuroidEmptyView()
-        } else if (isGridView) {
-            LazyVerticalGrid(
-                state = gridState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(12.dp),
-                columns = GridCells.Adaptive(112.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                gridItems(
-                    items = filteredGames,
-                    key = { it.game.id },
-                    contentType = { "favorite_grid_card" },
-                ) { item ->
-                    val game = item.game
-                    GameGridCard(
-                        modifier = Modifier.animateItem(),
-                        game = game,
-                        rating = item.rating,
-                        onClick = { onGameClick(game) },
-                        onLongClick = { onGameLongClick(game) },
-                        onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
-                        onQuickPlayClick = if (showQuickPlayButton && onGameQuickPlay != null) {
-                            { onGameQuickPlay(game) }
-                        } else null,
-                    )
-                }
+@Composable
+private fun FavoritesFilterChipsRow(
+    horizontalPadding: Dp,
+    availableGenres: List<String>,
+    hasTopStaffFavorites: Boolean,
+    selectedGenres: Set<String>,
+    onSelectedGenresChange: (Set<String>) -> Unit,
+    selectedTopStaff: Boolean,
+    onSelectedTopStaffChange: (Boolean) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "fav_genre_all") {
+            FilterChip(
+                selected = selectedGenres.isEmpty() && !selectedTopStaff,
+                onClick = {
+                    onSelectedGenresChange(emptySet())
+                    onSelectedTopStaffChange(false)
+                },
+                label = { Text(text = stringResource(id = R.string.filter_genre_all)) },
+            )
+        }
+        if (hasTopStaffFavorites || selectedTopStaff) {
+            item(key = "fav_top_staff") {
+                FilterChip(
+                    selected = selectedTopStaff,
+                    onClick = { onSelectedTopStaffChange(!selectedTopStaff) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.WorkspacePremium,
+                            contentDescription = null,
+                            tint = Color(0xFFFFB300),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    label = { Text(text = stringResource(id = R.string.game_details_best_by_staff)) },
+                )
             }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
-                items(
-                    items = filteredGames,
-                    key = { it.game.id },
-                    contentType = { "favorite_list_row" },
-                ) { item ->
-                    val game = item.game
-                    LemuroidGameListRow(
-                        game = game,
-                        rating = item.rating,
-                        onClick = { onGameClick(game) },
-                        onLongClick = { onGameLongClick(game) },
-                        onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
-                        onQuickPlayClick = if (showQuickPlayButton && onGameQuickPlay != null) {
-                            { onGameQuickPlay(game) }
-                        } else null,
-                    )
-                }
-            }
+        }
+        items(
+            items = availableGenres,
+            key = { "fav_genre_$it" },
+        ) { genre ->
+            val isSelected = selectedGenres.any { it.equals(genre, ignoreCase = true) }
+            FilterChip(
+                selected = isSelected,
+                onClick = {
+                    val updated =
+                        if (isSelected) {
+                            selectedGenres.filterNot { it.equals(genre, ignoreCase = true) }.toSet()
+                        } else {
+                            selectedGenres + genre
+                        }
+                    onSelectedGenresChange(updated)
+                },
+                label = { Text(text = genre) },
+            )
         }
     }
 }

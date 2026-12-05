@@ -29,10 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.alorma.compose.settings.storage.base.SettingValueState
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 
 @Composable
 fun LemuroidSettingsListMultiSelect(
@@ -78,28 +81,43 @@ fun LemuroidSettingsListMultiSelect(
         state.value = mutable
     }
 
-    Dialog(onDismissRequest = { showDialog = false }) {
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 500
+    val isAmoled = LocalAmoledBlack.current
+    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.90f).dp
+    val rowMinHeight = if (isCompactHeight) 36.dp else 40.dp
+
+    LemuroidDialog(onDismissRequest = { showDialog = false }) {
         Surface(
             shape = AlertDialogDefaults.shape,
             color = AlertDialogDefaults.containerColor,
-            tonalElevation = AlertDialogDefaults.TonalElevation,
-            modifier = Modifier.fillMaxWidth(),
+            tonalElevation = if (isAmoled) 0.dp else AlertDialogDefaults.TonalElevation,
+            border = amoledOverlayBorder(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = maxDialogHeight),
         ) {
             Column(
                 modifier = Modifier.padding(
-                    start = 24.dp,
-                    top = 20.dp,
-                    end = 20.dp,
-                    bottom = 10.dp,
+                    start = if (isCompactHeight) 20.dp else 24.dp,
+                    top = if (isCompactHeight) 16.dp else 20.dp,
+                    end = if (isCompactHeight) 18.dp else 20.dp,
+                    bottom = if (isCompactHeight) 8.dp else 10.dp,
                 ),
             ) {
                 CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.titleContentColor) {
-                    ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                    ProvideTextStyle(
+                        if (isCompactHeight) {
+                            MaterialTheme.typography.titleLarge
+                        } else {
+                            MaterialTheme.typography.headlineSmall
+                        },
+                    ) {
                         title()
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(if (isCompactHeight) 8.dp else 10.dp))
 
                 Column(
                     modifier = Modifier
@@ -118,7 +136,7 @@ fun LemuroidSettingsListMultiSelect(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 40.dp)
+                                    .heightIn(min = rowMinHeight)
                                     .toggleable(
                                         role = Role.Checkbox,
                                         value = isSelected,

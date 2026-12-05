@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -22,6 +23,7 @@ import com.swordfish.lemuroid.app.mobile.feature.game.GameActivity
 import com.swordfish.lemuroid.app.mobile.feature.game.GameService
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.ImmersiveActivity
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
@@ -165,11 +167,15 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         setContent {
             AppTheme {
-                BaseGameScreen(viewModel = baseGameScreenViewModel) {
-                    GameScreen(viewModel)
+                CompositionLocalProvider(LocalImmersiveUi provides true) {
+                    BaseGameScreen(viewModel = baseGameScreenViewModel) {
+                        GameScreen(viewModel)
+                    }
                 }
             }
         }
+
+        initialiseFlows()
 
         maybeRequestMicPermissionAndLoad(requestLoadSave)
 
@@ -181,8 +187,6 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 }
             },
         )
-
-        initialiseFlows()
     }
 
     private fun maybeRequestMicPermissionAndLoad(requestLoadSave: Boolean) {

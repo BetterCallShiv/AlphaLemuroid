@@ -33,9 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.lib.cheats.cht.OnlineCheatEntry
 
 @Composable
@@ -49,7 +51,8 @@ fun OnlineCheatSearchDialog(
 ) {
     val busy = state.isLoadingIndex || state.isDownloading
 
-    Dialog(
+    val isAmoled = LocalAmoledBlack.current
+    LemuroidDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
@@ -60,7 +63,8 @@ fun OnlineCheatSearchDialog(
                     .heightIn(max = 560.dp),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = if (isAmoled) 0.dp else 6.dp,
+            border = amoledOverlayBorder(),
         ) {
             Column(
                 modifier =

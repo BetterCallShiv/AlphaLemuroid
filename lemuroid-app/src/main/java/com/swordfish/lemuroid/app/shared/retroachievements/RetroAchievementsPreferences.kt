@@ -136,11 +136,22 @@ class RetroAchievementsPreferences(context: Context) {
         prefs.edit().remove(KEY_SYNC_VALUE).remove(KEY_SYNC_STAMP).apply()
     }
 
+    var lastUnlockSyncMs: Long
+        get() = prefs.getLong(KEY_LAST_UNLOCK_SYNC_MS, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_LAST_UNLOCK_SYNC_MS, value).apply()
+        }
+
+    fun markUnlockUpdated() {
+        lastUnlockSyncMs = System.currentTimeMillis()
+    }
+
     companion object {
         const val KEY_ENABLED = "pref_retroachievements_enabled"
         const val KEY_USERNAME = "pref_retroachievements_username"
         const val KEY_TOKEN = "pref_retroachievements_token"
         const val KEY_HARDCORE = "pref_retroachievements_hardcore"
+        const val KEY_LAST_UNLOCK_SYNC_MS = "ra_last_unlock_sync_ms"
         private const val KEY_CACHE_SUMMARY_PREFIX = "ra_cache_summary_"
         private const val KEY_CACHE_GAME_ID_PREFIX = "ra_cache_game_id_"
         private const val KEY_CACHE_HASH_PREFIX = "ra_cache_hash_"

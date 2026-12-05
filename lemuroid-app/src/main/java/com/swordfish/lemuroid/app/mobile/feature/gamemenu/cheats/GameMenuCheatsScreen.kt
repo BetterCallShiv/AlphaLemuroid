@@ -38,12 +38,10 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -72,6 +70,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.cheats.cht.ChtExportManager
@@ -358,7 +358,7 @@ fun GameMenuCheatsScreen(
 
         cheatToDelete?.let { cheat ->
             val hasDependents = cheat.isMasterCode && cheats.any { it.masterCodeId == cheat.id }
-            AlertDialog(
+            LemuroidAlertDialog(
                 onDismissRequest = { cheatToDelete = null },
                 title = { Text(stringResource(R.string.cheat_delete_confirmation_title)) },
                 text = {
@@ -393,7 +393,7 @@ fun GameMenuCheatsScreen(
         }
 
         if (showClearAllConfirmation) {
-            AlertDialog(
+            LemuroidAlertDialog(
                 onDismissRequest = { showClearAllConfirmation = false },
                 title = { Text(stringResource(R.string.cheat_clear_all_title)) },
                 text = { Text(stringResource(R.string.cheat_clear_all_message, cheats.size)) },
@@ -453,7 +453,7 @@ fun CheatsOverflowMenu(
             )
         }
 
-        DropdownMenu(
+        LemuroidDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {

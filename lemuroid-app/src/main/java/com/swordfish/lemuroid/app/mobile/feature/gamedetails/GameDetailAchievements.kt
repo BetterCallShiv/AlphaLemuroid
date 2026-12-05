@@ -43,7 +43,6 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -56,7 +55,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -87,10 +85,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidModalBottomSheet
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.retroachievements.AchievementDetail
 import com.swordfish.lemuroid.app.shared.retroachievements.AchievementsUiState
 import com.swordfish.lemuroid.app.shared.retroachievements.GameAchievementsData
@@ -570,11 +571,13 @@ fun AchievementDetailDialog(
         if (achievement.badgeUrl.endsWith(".png")) achievement.badgeUrl.replace(".png", "_lock.png") else achievement.badgeUrl
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    val isAmoled = LocalAmoledBlack.current
+    LemuroidDialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = if (isAmoled) 0.dp else 6.dp,
+            border = amoledOverlayBorder(),
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         ) {
             Column(
@@ -977,7 +980,7 @@ fun AchievementsListBottomSheet(
         listState.scrollToItem(0)
     }
 
-    ModalBottomSheet(
+    LemuroidModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = {

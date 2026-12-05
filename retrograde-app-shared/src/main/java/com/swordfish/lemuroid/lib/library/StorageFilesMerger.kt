@@ -72,16 +72,12 @@ object StorageFilesMerger {
 
         allFiles.keys
             .asSequence()
-            .filter { it.extension == "m3u" }
+            .filter { it.extension.equals("m3u", ignoreCase = true) }
             .forEach { m3uFile ->
-                val m3uFiles: List<String> =
-                    runCatching {
-                        storageProvider.getInputStream(m3uFile.uri)?.readLines()
-                    }.getOrNull() ?: listOf()
+                val m3uFiles = extractM3UFiles(storageProvider, m3uFile.uri)
+                val filesNames = allFiles[m3uFile]?.map { it.name.lowercase() }?.toSet() ?: emptySet()
 
-                val filesNames = allFiles[m3uFile]?.map { it.name } ?: listOf()
-
-                if (!filesNames.containsAll(m3uFiles)) {
+                if (m3uFiles.isEmpty() || !filesNames.containsAll(m3uFiles.map { it.lowercase() })) {
                     toBeRemoved.add(m3uFile)
                 }
             }
@@ -97,14 +93,11 @@ object StorageFilesMerger {
 
         allFiles.keys
             .asSequence()
-            .filter { it.extension == "m3u" }
+            .filter { it.extension.equals("m3u", ignoreCase = true) }
             .forEach { m3uFile ->
-                val m3uFiles =
-                    runCatching {
-                        storageProvider.getInputStream(m3uFile.uri)?.readLines()
-                    }.getOrNull() ?: listOf()
+                val m3uFiles = extractM3UFiles(storageProvider, m3uFile.uri).map { it.lowercase() }.toSet()
 
-                val dataFiles = allFiles.filter { it.key.name in m3uFiles }
+                val dataFiles = allFiles.filter { it.key.name.lowercase() in m3uFiles }
 
                 allFiles[m3uFile] = allFiles[m3uFile]!! +
                     dataFiles.flatMap {
@@ -127,8 +120,8 @@ object StorageFilesMerger {
             .asSequence()
             .filter { it.extension.equals(descriptorExtension, ignoreCase = true) }
             .forEach {
-                val requestedFileNames = extractTracks(it.uri).toSet()
-                val givenFileNames = allFiles[it]?.map { file -> file.name }?.toSet() ?: setOf()
+                val requestedFileNames = extractTracks(it.uri).map { name -> name.lowercase() }.toSet()
+                val givenFileNames = allFiles[it]?.map { file -> file.name.lowercase() }?.toSet() ?: setOf()
 
                 if (requestedFileNames.isEmpty() || requestedFileNames != givenFileNames) {
                     toBeRemoved.add(it)
@@ -149,11 +142,11 @@ object StorageFilesMerger {
             .asSequence()
             .filter { it.extension.equals(descriptorExtension, ignoreCase = true) }
             .forEach { descriptorFile ->
-                val requestedTrackFiles = extractTracks(descriptorFile.uri)
+                val requestedTrackFiles = extractTracks(descriptorFile.uri).map { it.lowercase() }.toSet()
 
                 val trackFiles =
                     allFiles
-                        .filter { it.key.name in requestedTrackFiles }
+                        .filter { it.key.name.lowercase() in requestedTrackFiles }
 
                 allFiles[descriptorFile] = (allFiles[descriptorFile] ?: listOf()) +
                     trackFiles.flatMap {
@@ -165,15 +158,43 @@ object StorageFilesMerger {
         toBeRemoved.forEach { allFiles.remove(it) }
     }
 
+    private fun extractM3UFiles(
+        storageProvider: StorageProvider,
+        uri: Uri,
+    ): List<String> {
+        return runCatching {
+            storageProvider.getInputStream(uri)?.readLines()?.let { parseM3ULines(it) } ?: listOf()
+        }.getOrDefault(listOf())
+    }
+
+    internal fun parseM3ULines(lines: List<String>): List<String> {
+        return lines.mapNotNull { rawLine ->
+            val trimmed = rawLine.removePrefix("\uFEFF").trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                null
+            } else {
+                trimmed.substringAfterLast('/').substringAfterLast('\\').takeIf { it.isNotEmpty() }
+            }
+        }
+    }
+
     private fun extractBinFiles(
         storageProvider: StorageProvider,
         uri: Uri,
     ): List<String> {
         return runCatching {
-            storageProvider.getInputStream(uri)?.readLines()
-                ?.mapNotNull { Regex("FILE \"(.*)\"").find(it)?.groupValues?.get(1) }
-                ?: listOf()
+            storageProvider.getInputStream(uri)?.readLines()?.let { parseCueFileLines(it) } ?: listOf()
         }.getOrDefault(listOf())
+    }
+
+    internal fun parseCueFileLines(lines: List<String>): List<String> {
+        val regex = Regex("""^\s*FILE\s+(?:"([^"]+)"|(\S+))""", RegexOption.IGNORE_CASE)
+        return lines.mapNotNull { line ->
+            val cleaned = line.removePrefix("\uFEFF")
+            val match = regex.find(cleaned) ?: return@mapNotNull null
+            val raw = match.groupValues[1].ifEmpty { match.groupValues[2] }.trim()
+            raw.substringAfterLast('/').substringAfterLast('\\').takeIf { it.isNotEmpty() }
+        }
     }
 
     private fun extractGdiTrackFiles(

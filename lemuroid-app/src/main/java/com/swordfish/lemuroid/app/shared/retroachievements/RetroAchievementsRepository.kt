@@ -10,7 +10,10 @@ import com.swordfish.lemuroid.common.kotlin.matchesEntryName
 import com.swordfish.lemuroid.common.kotlin.openUriInputStream
 import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.common.kotlin.writeToFile
+import com.swordfish.lemuroid.lib.library.db.dao.DataFileDao
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.libretrodroid.DetachedVirtualFile
+import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.lib.storage.local.GameCacheUtils
 import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
@@ -101,7 +104,10 @@ private sealed interface HashResolutionOutcome {
     object NotFound : HashResolutionOutcome
 }
 
-class RetroAchievementsRepository(private val context: Context) {
+class RetroAchievementsRepository(
+    private val context: Context,
+    private val dataFileDao: DataFileDao? = null,
+) {
 
     companion object {
         private const val MAX_BUFFER_HASH_BYTES = 16L * 1024L * 1024L
@@ -176,7 +182,8 @@ class RetroAchievementsRepository(private val context: Context) {
             }
         }
 
-        val cachedHash = prefs.getCachedGameHash(game.fileName)
+        val scopedHashKey = "${game.systemId}|${game.fileUri}"
+        val cachedHash = prefs.getCachedGameHash(scopedHashKey)
             ?: prefs.getCachedGameHash(game.fileUri)
         var unsupportedOutcome: AchievementsUiState.UnsupportedVersion? = null
         if (!cachedHash.isNullOrEmpty()) {
@@ -307,7 +314,7 @@ class RetroAchievementsRepository(private val context: Context) {
                         val parsed = parseAchievementsJson(resolvedId, body, unlockedMap, hardcoreSet, cachedStats)
                         if (parsed != null && parsed.totalCount > 0) {
                             prefs.setCachedGameId(keys, resolvedId)
-                            prefs.setCachedGameHash(game.fileName, hash)
+                            prefs.setCachedGameHash("${game.systemId}|${game.fileUri}", hash)
                             prefs.setCachedGameHash(game.fileUri, hash)
                             saveToDiskCache(resolvedId, body, unlockedMap, hardcoreSet, cachedStats)
                             return HashResolutionOutcome.Supported(
@@ -668,6 +675,17 @@ class RetroAchievementsRepository(private val context: Context) {
                         RetroAchievementsManager.hasZipMagicHeader(context, uri)
                 )
             val isZippedDisc = isZipFile && GameCacheUtils.isDiscDescriptorFile(game.fileName)
+            val dao = dataFileDao
+            if (!isZipFile && !isSevenZipFile && GameCacheUtils.isDiscDescriptorFile(game.fileName) && dao != null) {
+                val dataFiles = runCatching { dao.selectDataFilesForGame(game.id) }.getOrDefault(emptyList())
+                if (dataFiles.isNotEmpty()) {
+                    val vfsHash = generateHashFromDiscWithDataFiles(consoleId, uri, game.fileName, dataFiles)
+                    if (!vfsHash.isNullOrEmpty()) {
+                        Timber.d("RetroAchievements: Native VFS hash generated for multi-file disc: $vfsHash")
+                        return listOf(vfsHash)
+                    }
+                }
+            }
             if ((!isZipFile && !isSevenZipFile) || isZippedDisc) {
                 val (fdOpened, fdHash) =
                     RetroAchievementsManager.generateHashFromUriWithStatus(
@@ -870,6 +888,39 @@ class RetroAchievementsRepository(private val context: Context) {
         }
 
         return result.distinct()
+    }
+
+    private fun generateHashFromDiscWithDataFiles(
+        consoleId: Int,
+        primaryUri: android.net.Uri,
+        primaryFileName: String,
+        dataFiles: List<com.swordfish.lemuroid.lib.library.db.entity.DataFile>,
+    ): String? {
+        val openedDescriptors = mutableListOf<Pair<String, android.os.ParcelFileDescriptor>>()
+        return try {
+            val primaryPfd = context.contentResolver.openFileDescriptor(primaryUri, "r") ?: return null
+            openedDescriptors.add("${StorageAccessFrameworkProvider.VIRTUAL_FILE_PATH}/$primaryFileName" to primaryPfd)
+
+            for (dataFile in dataFiles) {
+                val companionUri = android.net.Uri.parse(dataFile.fileUri)
+                val companionPfd = context.contentResolver.openFileDescriptor(companionUri, "r") ?: continue
+                openedDescriptors.add("${StorageAccessFrameworkProvider.VIRTUAL_FILE_PATH}/${dataFile.fileName}" to companionPfd)
+            }
+
+            val detached =
+                openedDescriptors.map { (path, pfd) ->
+                    DetachedVirtualFile(path, pfd.detachFd())
+                }
+            openedDescriptors.clear()
+
+            LibretroDroid.generateRetroAchievementsHashFromVirtualFiles(consoleId, detached)
+                ?.takeIf { it.isNotEmpty() }
+        } catch (t: Throwable) {
+            Timber.w(t, "RetroAchievements: Failed to hash multi-file SAF disc: $primaryFileName")
+            null
+        } finally {
+            openedDescriptors.forEach { (_, pfd) -> runCatching { pfd.close() } }
+        }
     }
 
     private fun hashSingleRomFromSevenZip(

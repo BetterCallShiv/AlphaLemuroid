@@ -63,7 +63,6 @@ import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -127,6 +126,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.round
 import kotlin.math.roundToInt
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.R as AppR
 
 private const val HUD_GRID_STEP_DP = 20f
@@ -813,7 +813,7 @@ fun AdvancedHudEditorOverlay(
     }
 
     if (showResetConfirm) {
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { showResetConfirm = false },
             title = { Text(stringResource(R.string.touch_hud_editor_reset_confirm_title)) },
             text = { Text(stringResource(R.string.touch_hud_editor_reset_confirm_message)) },
@@ -910,7 +910,7 @@ fun AdvancedHudEditorOverlay(
 
         val mismatch = pendingMismatchImport
         if (mismatch != null) {
-            AlertDialog(
+            LemuroidAlertDialog(
                 onDismissRequest = { pendingMismatchImport = null },
                 title = { Text(stringResource(R.string.touch_hud_editor_import_mismatch_title)) },
                 text = {
@@ -1627,7 +1627,7 @@ private fun HudExportDialog(
     val clipboardManager = LocalClipboardManager.current
     val maxPreviewHeight = (screenHeightDp * 0.36f).coerceIn(110f, 240f).dp
 
-    AlertDialog(
+    LemuroidAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1709,7 +1709,7 @@ private fun HudImportDialog(
     var rawJson by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    LemuroidAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

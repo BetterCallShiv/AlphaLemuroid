@@ -23,6 +23,7 @@ import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import dagger.Binds
 import dagger.android.AndroidInjector
 import dagger.multibindings.IntoMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
@@ -51,13 +52,15 @@ class SaveSyncWork(context: Context, workerParams: WorkerParameters) :
                 .mapNotNull { findByName(it) }
                 .toSet()
 
-        try {
+        return try {
             saveSyncManager.sync(coresToSync)
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Timber.e(e, "Error in saves sync")
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
-
-        return Result.success()
     }
 
     private suspend fun shouldPerformSaveSync(): Boolean {

@@ -5,7 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +50,8 @@ private val LightColorScheme =
         outlineVariant = md_theme_light_outlineVariant,
         scrim = md_theme_light_scrim,
     )
+
+val LocalAmoledBlack = compositionLocalOf { false }
 
 @Composable
 fun AppTheme(
@@ -94,7 +98,9 @@ fun AppTheme(
                 .resolveColorScheme(context, amoledBlack = amoledBlack)
         }
 
-    MaterialTheme(colorScheme = colors) {
-        content()
+    CompositionLocalProvider(LocalAmoledBlack provides (darkTheme && amoledBlack)) {
+        MaterialTheme(colorScheme = colors) {
+            content()
+        }
     }
 }

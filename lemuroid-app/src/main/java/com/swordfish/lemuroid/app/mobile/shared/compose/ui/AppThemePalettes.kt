@@ -349,11 +349,15 @@ fun applyAmoledOverride(scheme: ColorScheme): ColorScheme {
         background = Color.Black,
         surface = Color.Black,
         surfaceDim = Color.Black,
+        surfaceBright = Color(0xFF121212),
+        surfaceVariant = Color(0xFF141414),
+        surfaceTint = Color.Transparent,
         surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = Color(0xFF0C0C10),
+        surfaceContainerLow = Color.Black,
         surfaceContainer = Color.Black,
-        surfaceContainerHigh = Color(0xFF16161C),
-        surfaceContainerHighest = Color(0xFF202028),
+        surfaceContainerHigh = Color.Black,
+        surfaceContainerHighest = Color(0xFF141414),
+        outlineVariant = Color(0xFF282828),
         inverseOnSurface = Color.Black,
     )
 }

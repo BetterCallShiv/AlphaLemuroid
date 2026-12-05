@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,9 +56,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
@@ -176,7 +178,7 @@ private fun CreateBackupDialog(
     val options = uiState.options
     val estimate = uiState.estimate
 
-    AlertDialog(
+    LemuroidAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_create_title)) },
         text = {
@@ -290,7 +292,7 @@ private fun ConfirmRestoreDialog(
     }
     val uncompressedFormatted = viewModel.formatSize(uncompressedEstimatedBytes)
 
-    AlertDialog(
+    LemuroidAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -440,7 +442,8 @@ private fun OperationProgressDialog(
         label = "progressAnimation",
     )
 
-    Dialog(
+    val isAmoled = LocalAmoledBlack.current
+    LemuroidDialog(
         onDismissRequest = { /* Non-cancellable */ },
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
     ) {
@@ -448,7 +451,8 @@ private fun OperationProgressDialog(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 8.dp,
+            tonalElevation = if (isAmoled) 0.dp else 8.dp,
+            border = amoledOverlayBorder(),
         ) {
             Column(
                 modifier = Modifier
@@ -608,7 +612,8 @@ private fun BackupSuccessDialog(
     val stats = info.stats
     val sizeFormatted = formatSize(info.fileSizeBytes)
 
-    Dialog(
+    val isAmoled = LocalAmoledBlack.current
+    LemuroidDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
     ) {
@@ -616,7 +621,8 @@ private fun BackupSuccessDialog(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = if (isAmoled) 0.dp else 6.dp,
+            border = amoledOverlayBorder(),
         ) {
             Column(
                 modifier = Modifier
@@ -750,7 +756,7 @@ private fun ResultDialog(
     isError: Boolean,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    LemuroidAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (isError) stringResource(R.string.backup_dialog_error_title) else stringResource(R.string.backup_dialog_success_title)) },
         text = {

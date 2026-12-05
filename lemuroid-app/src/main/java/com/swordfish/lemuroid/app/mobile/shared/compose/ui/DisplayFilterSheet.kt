@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -32,7 +33,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -86,8 +86,10 @@ fun DisplayFilterSheet(
     val isLandscape =
         configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             configuration.screenWidthDp >= 560
-    val topSafeInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
-    val bottomSafeInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+    val isImmersive = LocalImmersiveUi.current
+    val baseInsets = if (isImmersive) WindowInsets.displayCutout else WindowInsets.safeDrawing
+    val topSafeInset = baseInsets.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+    val bottomSafeInset = baseInsets.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     val maxSheetHeight =
         if (isLandscape) {
             (configuration.screenHeightDp.dp - topSafeInset - 12.dp).coerceAtLeast(220.dp)
@@ -145,7 +147,7 @@ fun DisplayFilterSheet(
             @Composable { BottomSheetDefaults.DragHandle() }
         }
 
-    ModalBottomSheet(
+    LemuroidModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         sheetMaxWidth = sheetMaxWidth,
@@ -157,7 +159,7 @@ fun DisplayFilterSheet(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = maxSheetHeight)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                    .windowInsetsPadding(baseInsets.only(WindowInsetsSides.Horizontal)),
         ) {
             Row(
                 modifier =

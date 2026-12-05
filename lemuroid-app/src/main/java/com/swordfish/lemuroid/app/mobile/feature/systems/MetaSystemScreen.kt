@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
 import com.swordfish.lemuroid.app.mobile.feature.games.GamesViewModel
+import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAllSystemsCard
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSystemCard
@@ -49,16 +50,20 @@ private fun MetaSystemsScreen(
     onItemClicked: (MetaSystemGridItem) -> Unit,
 ) {
     if (metaSystems.isEmpty()) {
-        LemuroidEmptyView()
+        LemuroidEmptyView(modifier = modifier)
         return
     }
 
+    val layoutConfig = LocalMainLayoutConfig.current
+    val gridPad = if (layoutConfig.compactSpacing) 10.dp else 16.dp
+    val minCellSize = if (layoutConfig.compactSpacing) 132.dp else 144.dp
+
     LazyVerticalGrid(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        columns = GridCells.Adaptive(144.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(gridPad),
+        columns = GridCells.Adaptive(minCellSize),
+        horizontalArrangement = Arrangement.spacedBy(gridPad),
+        verticalArrangement = Arrangement.spacedBy(gridPad),
     ) {
         items(metaSystems, key = { it.key }) { item ->
             when (item) {

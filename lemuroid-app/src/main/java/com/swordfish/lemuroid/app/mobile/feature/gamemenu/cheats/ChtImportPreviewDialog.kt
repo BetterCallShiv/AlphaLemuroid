@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Divider
@@ -48,9 +47,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.lib.cheats.cht.CandidateStatus
 import com.swordfish.lemuroid.lib.cheats.cht.ChtImportManager
 import com.swordfish.lemuroid.lib.cheats.cht.ImportCandidate
@@ -133,7 +135,8 @@ fun ChtImportPreviewDialog(
             ChtImportManager.filterImportableCandidates(preview, selectedMode, selectedIndices).size
         }
 
-    Dialog(
+    val isAmoled = LocalAmoledBlack.current
+    LemuroidDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
@@ -144,7 +147,8 @@ fun ChtImportPreviewDialog(
                     .heightIn(max = 640.dp),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = if (isAmoled) 0.dp else 6.dp,
+            border = amoledOverlayBorder(),
         ) {
             Column(
                 modifier =
@@ -382,7 +386,7 @@ fun ChtImportPreviewDialog(
     }
 
     if (showReplaceConfirmation) {
-        AlertDialog(
+        LemuroidAlertDialog(
             onDismissRequest = { showReplaceConfirmation = false },
             title = { Text(text = stringResource(R.string.cheat_import_confirm_replace_title)) },
             text = { Text(text = stringResource(R.string.cheat_import_confirm_replace_msg, existingCheatsCount)) },

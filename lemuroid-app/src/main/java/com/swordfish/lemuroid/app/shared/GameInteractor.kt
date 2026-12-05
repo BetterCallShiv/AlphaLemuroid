@@ -14,9 +14,11 @@ import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.common.displayToast
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.Dispatchers
@@ -123,30 +125,77 @@ class GameInteractor(
 
             val romDeleted = deleteUriFile(appContext, game.fileUri)
 
-            runCatching {
-                MediaStorageManager(appContext).deleteMediaForGame(game.systemId, romBasename)
+            val remainingGames =
+                runCatching {
+                    retrogradeDb.gameDao().selectAllGames()
+                }.getOrDefault(emptyList()).filter { it.id != game.id }
+
+            val hasOtherGameWithSameBasename =
+                remainingGames.any {
+                    it.fileName.substringBeforeLast('.') == romBasename
+                }
+            val hasOtherGameWithSameBasenameInSystem =
+                remainingGames.any {
+                    it.systemId == game.systemId &&
+                        it.fileName.substringBeforeLast('.') == romBasename
+                }
+
+            if (!hasOtherGameWithSameBasenameInSystem) {
+                runCatching {
+                    MediaStorageManager(appContext).deleteMediaForGame(game.systemId, romBasename)
+                }
             }
             runCatching {
                 customCoverManager.deleteCover(game.id)
             }
 
             val directoriesManager = DirectoriesManager(appContext)
-            val savesDir = directoriesManager.getSavesDirectory()
-            runCatching {
-                File(savesDir, "$romBasename.srm").delete()
-            }
-            runCatching {
-                File(savesDir, "$romBasename.rtc").delete()
-            }
-            val stateDirs = listOf(
-                directoriesManager.getStatesDirectory(),
-                @Suppress("DEPRECATION")
-                directoriesManager.getInternalStatesDirectory(),
-                directoriesManager.getStatesPreviewDirectory(),
-            )
-            stateDirs.forEach { rootDir ->
+            if (!hasOtherGameWithSameBasename) {
+                val savesDir = directoriesManager.getSavesDirectory()
                 runCatching {
-                    deleteMatchingFilesRecursively(rootDir, game.fileName, romBasename)
+                    File(savesDir, "$romBasename.srm").delete()
+                }
+                runCatching {
+                    File(savesDir, "$romBasename.rtc").delete()
+                }
+            }
+
+            val coreNames =
+                runCatching {
+                    GameSystem.findById(game.systemId).systemCoreConfigs.map { it.coreID.coreName }.toSet()
+                }.getOrDefault(emptySet())
+            val statesDir = directoriesManager.getStatesDirectory()
+
+            @Suppress("DEPRECATION")
+            val internalStatesDir = directoriesManager.getInternalStatesDirectory()
+            val previewsDir = directoriesManager.getStatesPreviewDirectory()
+
+            coreNames.forEach { coreName ->
+                val otherUsesCoreAndFile =
+                    remainingGames.any { other ->
+                        other.fileName == game.fileName &&
+                            runCatching {
+                                GameSystem.findById(other.systemId).systemCoreConfigs.any {
+                                    it.coreID.coreName == coreName
+                                }
+                            }.getOrDefault(false)
+                    }
+                if (!otherUsesCoreAndFile) {
+                    runCatching {
+                        deleteGameStateFiles(File(statesDir, coreName), game.fileName)
+                    }
+                    runCatching {
+                        deleteGameStateFiles(File(internalStatesDir, coreName), game.fileName)
+                    }
+                    runCatching {
+                        deleteGamePreviewFiles(File(previewsDir, coreName), game.fileName)
+                    }
+                }
+            }
+
+            if (remainingGames.none { it.fileName == game.fileName }) {
+                runCatching {
+                    deleteGameStateFiles(internalStatesDir, game.fileName)
                 }
             }
 
@@ -189,14 +238,32 @@ class GameInteractor(
         }
     }
 
-    private fun deleteMatchingFilesRecursively(dir: File, fileName: String, romBasename: String) {
-        if (!dir.exists()) return
-        dir.listFiles()?.forEach { child ->
-            if (child.isDirectory) {
-                deleteMatchingFilesRecursively(child, fileName, romBasename)
-            } else if (child.name.startsWith("$fileName.") || child.name.startsWith("$romBasename.")) {
-                child.delete()
+    private fun deleteGameStateFiles(
+        dir: File,
+        fileName: String,
+    ) {
+        if (!dir.exists() || !dir.isDirectory) return
+        val exactNames =
+            buildSet {
+                add("$fileName.state")
+                add("$fileName.state.metadata")
+                for (index in 1..StatesManager.MAX_STATES) {
+                    add("$fileName.slot$index")
+                    add("$fileName.slot$index.metadata")
+                }
             }
+        exactNames.forEach { name ->
+            File(dir, name).takeIf { it.isFile }?.delete()
+        }
+    }
+
+    private fun deleteGamePreviewFiles(
+        dir: File,
+        fileName: String,
+    ) {
+        if (!dir.exists() || !dir.isDirectory) return
+        for (index in 1..StatesManager.MAX_STATES) {
+            File(dir, "$fileName.slot$index.jpg").takeIf { it.isFile }?.delete()
         }
     }
 

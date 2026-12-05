@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.mobile.shared.compose.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,10 +26,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,11 +53,24 @@ fun LemuroidGameCard(
     onLongClick: () -> Unit = { },
     onFavoriteToggle: ((Boolean) -> Unit)? = null,
     onQuickPlayClick: (() -> Unit)? = null,
+    showTitle: Boolean = true,
 ) {
     val validRating = rating?.takeIf { it > 0f }
+    var isFocused by remember { mutableStateOf(false) }
+    val cardShape = RoundedCornerShape(12.dp)
 
     ElevatedCard(
-        modifier = modifier,
+        modifier =
+            modifier
+                .onFocusChanged { isFocused = it.isFocused }
+                .let { base ->
+                    if (isFocused) {
+                        base.border(2.dp, MaterialTheme.colorScheme.primary, cardShape)
+                    } else {
+                        base
+                    }
+                },
+        shape = cardShape,
     ) {
         Column(
             modifier =
@@ -141,13 +159,15 @@ fun LemuroidGameCard(
                     GameQuickPlayBadge(onClick = onQuickPlayClick)
                 }
             }
-            LemuroidGameTexts(
-                game = game,
-                titleMaxLines = 1,
-                titleMinLines = 1,
-                subtitleTopSpacingDp = 4,
-                compact = true,
-            )
+            if (showTitle) {
+                LemuroidGameTexts(
+                    game = game,
+                    titleMaxLines = 1,
+                    titleMinLines = 1,
+                    subtitleTopSpacingDp = 4,
+                    compact = true,
+                )
+            }
         }
     }
 }

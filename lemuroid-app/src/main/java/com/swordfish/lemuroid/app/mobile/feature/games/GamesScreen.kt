@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.mobile.feature.games
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -50,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +64,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GameQuickPlayBadge
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
@@ -147,167 +151,284 @@ fun GamesScreen(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        if (availableGenres.isNotEmpty() || hasTopStaffGames || selectedFamily != null || selectedYear != null || selectedRating != null || selectedTopStaff) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (selectedFamily != null) {
-                    item(key = "filter_family") {
-                        FilterChip(
-                            selected = true,
-                            onClick = onClearFamily,
-                            label = { Text(text = selectedFamily) },
-                            trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.close),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                        )
-                    }
-                }
-                if (selectedYear != null) {
-                    item(key = "filter_year") {
-                        FilterChip(
-                            selected = true,
-                            onClick = onClearYear,
-                            label = { Text(text = selectedYear) },
-                            trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.close),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                        )
-                    }
-                }
-                if (selectedRating != null) {
-                    item(key = "filter_rating") {
-                        FilterChip(
-                            selected = true,
-                            onClick = onClearRating,
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Star,
-                                    contentDescription = stringResource(R.string.content_desc_rating),
-                                    tint = Color(0xFFFFB300),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                            label = { Text(text = String.format(Locale.US, "%.1f", selectedRating)) },
-                            trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.close),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                        )
-                    }
-                }
-                item(key = "genre_all") {
-                    FilterChip(
-                        selected = selectedGenres.isEmpty() && !selectedTopStaff,
-                        onClick = {
-                            onGenresChange(emptySet())
-                            onClearTopStaff()
-                        },
-                        label = { Text(text = stringResource(R.string.filter_genre_all)) },
+    val layoutConfig = LocalMainLayoutConfig.current
+    val hasFilterRow =
+        availableGenres.isNotEmpty() ||
+            hasTopStaffGames ||
+            selectedFamily != null ||
+            selectedYear != null ||
+            selectedRating != null ||
+            selectedTopStaff
+
+    if (games.isEmpty()) {
+        Column(modifier = modifier.fillMaxSize()) {
+            if (hasFilterRow) {
+                GamesFilterChipsRow(
+                    horizontalPadding = 16.dp,
+                    availableGenres = availableGenres,
+                    hasTopStaffGames = hasTopStaffGames,
+                    selectedGenres = selectedGenres,
+                    onGenresChange = onGenresChange,
+                    selectedFamily = selectedFamily,
+                    onClearFamily = onClearFamily,
+                    selectedYear = selectedYear,
+                    onClearYear = onClearYear,
+                    selectedRating = selectedRating,
+                    onClearRating = onClearRating,
+                    selectedTopStaff = selectedTopStaff,
+                    onToggleTopStaff = onToggleTopStaff,
+                    onClearTopStaff = onClearTopStaff,
+                )
+            }
+            LemuroidEmptyView(modifier = Modifier.weight(1f))
+        }
+    } else if (isGridView) {
+        val gridHorizontalPad = if (layoutConfig.compactSpacing) 8.dp else 12.dp
+        val gridVerticalPad = if (layoutConfig.compactSpacing) 8.dp else 10.dp
+        val gridSpacing = if (layoutConfig.compactSpacing) 8.dp else 10.dp
+        val gridVerticalSpacing = if (layoutConfig.compactSpacing) 8.dp else 12.dp
+        val minCellSize =
+            when {
+                layoutConfig.compactCoverOnlyGrid && layoutConfig.isLandscape -> 124.dp
+                layoutConfig.compactCoverOnlyGrid -> 104.dp
+                else -> 112.dp
+            }
+        val showCardTitle = !layoutConfig.compactCoverOnlyGrid
+        val coverAspect =
+            if (layoutConfig.compactCoverOnlyGrid && layoutConfig.isLandscape) {
+                0.92f
+            } else {
+                0.8f
+            }
+
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = minCellSize),
+            state = gridState,
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = gridHorizontalPad, vertical = gridVerticalPad),
+            horizontalArrangement = Arrangement.spacedBy(gridSpacing),
+            verticalArrangement = Arrangement.spacedBy(gridVerticalSpacing),
+        ) {
+            if (hasFilterRow) {
+                item(
+                    key = "games_filter_row",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "filter_row",
+                ) {
+                    GamesFilterChipsRow(
+                        horizontalPadding = 0.dp,
+                        availableGenres = availableGenres,
+                        hasTopStaffGames = hasTopStaffGames,
+                        selectedGenres = selectedGenres,
+                        onGenresChange = onGenresChange,
+                        selectedFamily = selectedFamily,
+                        onClearFamily = onClearFamily,
+                        selectedYear = selectedYear,
+                        onClearYear = onClearYear,
+                        selectedRating = selectedRating,
+                        onClearRating = onClearRating,
+                        selectedTopStaff = selectedTopStaff,
+                        onToggleTopStaff = onToggleTopStaff,
+                        onClearTopStaff = onClearTopStaff,
                     )
                 }
-                if (hasTopStaffGames || selectedTopStaff) {
-                    item(key = "filter_top_staff") {
-                        FilterChip(
-                            selected = selectedTopStaff,
-                            onClick = onToggleTopStaff,
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.WorkspacePremium,
-                                    contentDescription = null,
-                                    tint = Color(0xFFFFB300),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                            label = { Text(text = stringResource(R.string.game_details_best_by_staff)) },
-                        )
-                    }
-                }
-                items(availableGenres, key = { it }) { genre ->
-                    val isSelected = selectedGenres.any { it.equals(genre, ignoreCase = true) }
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = {
-                            val updated = if (isSelected) {
-                                selectedGenres.filterNot { it.equals(genre, ignoreCase = true) }.toSet()
-                            } else {
-                                selectedGenres + genre
-                            }
-                            onGenresChange(updated)
+            }
+            gridItems(
+                items = games,
+                key = { it.game.id },
+                contentType = { "game_grid_card" },
+            ) { item ->
+                val game = item.game
+                GameGridCard(
+                    game = game,
+                    rating = item.rating,
+                    showTitle = showCardTitle,
+                    coverAspectRatio = coverAspect,
+                    onClick = { onGameClick(game) },
+                    onLongClick = { onGameLongClick(game) },
+                    onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
+                    onQuickPlayClick =
+                        if (showQuickPlayButton && onGameQuickPlay != null) {
+                            { onGameQuickPlay(game) }
+                        } else {
+                            null
                         },
-                        label = { Text(text = genre) },
-                    )
-                }
+                )
             }
         }
-
-        if (games.isEmpty()) {
-            LemuroidEmptyView(modifier = Modifier.weight(1f))
-        } else if (isGridView) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 112.dp),
-                state = gridState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                gridItems(
-                    items = games,
-                    key = { it.game.id },
-                    contentType = { "game_grid_card" },
-                ) { item ->
-                    val game = item.game
-                    GameGridCard(
-                        game = game,
-                        rating = item.rating,
-                        onClick = { onGameClick(game) },
-                        onLongClick = { onGameLongClick(game) },
-                        onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
-                        onQuickPlayClick = if (showQuickPlayButton && onGameQuickPlay != null) {
-                            { onGameQuickPlay(game) }
-                        } else null,
+    } else {
+        LazyColumn(
+            state = listState,
+            modifier = modifier.fillMaxSize(),
+        ) {
+            if (hasFilterRow) {
+                item(
+                    key = "games_filter_row",
+                    contentType = "filter_row",
+                ) {
+                    GamesFilterChipsRow(
+                        horizontalPadding = 16.dp,
+                        availableGenres = availableGenres,
+                        hasTopStaffGames = hasTopStaffGames,
+                        selectedGenres = selectedGenres,
+                        onGenresChange = onGenresChange,
+                        selectedFamily = selectedFamily,
+                        onClearFamily = onClearFamily,
+                        selectedYear = selectedYear,
+                        onClearYear = onClearYear,
+                        selectedRating = selectedRating,
+                        onClearRating = onClearRating,
+                        selectedTopStaff = selectedTopStaff,
+                        onToggleTopStaff = onToggleTopStaff,
+                        onClearTopStaff = onClearTopStaff,
                     )
                 }
             }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
-                items(
-                    items = games,
-                    key = { it.game.id },
-                    contentType = { "game_row" },
-                ) { item ->
-                    val game = item.game
+            items(
+                items = games,
+                key = { it.game.id },
+                contentType = { "game_row" },
+            ) { item ->
+                val game = item.game
 
-                    LemuroidGameListRow(
-                        game = game,
-                        rating = item.rating,
-                        onClick = { onGameClick(game) },
-                        onLongClick = { onGameLongClick(game) },
-                        onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
-                        onQuickPlayClick = if (showQuickPlayButton && onGameQuickPlay != null) {
+                LemuroidGameListRow(
+                    game = game,
+                    rating = item.rating,
+                    onClick = { onGameClick(game) },
+                    onLongClick = { onGameLongClick(game) },
+                    onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
+                    onQuickPlayClick =
+                        if (showQuickPlayButton && onGameQuickPlay != null) {
                             { onGameQuickPlay(game) }
-                        } else null,
-                    )
-                }
+                        } else {
+                            null
+                        },
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun GamesFilterChipsRow(
+    horizontalPadding: androidx.compose.ui.unit.Dp,
+    availableGenres: List<String>,
+    hasTopStaffGames: Boolean,
+    selectedGenres: Set<String>,
+    onGenresChange: (Set<String>) -> Unit,
+    selectedFamily: String?,
+    onClearFamily: () -> Unit,
+    selectedYear: String?,
+    onClearYear: () -> Unit,
+    selectedRating: Float?,
+    onClearRating: () -> Unit,
+    selectedTopStaff: Boolean,
+    onToggleTopStaff: () -> Unit,
+    onClearTopStaff: () -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (selectedFamily != null) {
+            item(key = "filter_family") {
+                FilterChip(
+                    selected = true,
+                    onClick = onClearFamily,
+                    label = { Text(text = selectedFamily) },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.close),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                )
+            }
+        }
+        if (selectedYear != null) {
+            item(key = "filter_year") {
+                FilterChip(
+                    selected = true,
+                    onClick = onClearYear,
+                    label = { Text(text = selectedYear) },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.close),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                )
+            }
+        }
+        if (selectedRating != null) {
+            item(key = "filter_rating") {
+                FilterChip(
+                    selected = true,
+                    onClick = onClearRating,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = stringResource(R.string.content_desc_rating),
+                            tint = Color(0xFFFFB300),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    label = { Text(text = String.format(Locale.US, "%.1f", selectedRating)) },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.close),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                )
+            }
+        }
+        item(key = "genre_all") {
+            FilterChip(
+                selected = selectedGenres.isEmpty() && !selectedTopStaff,
+                onClick = {
+                    onGenresChange(emptySet())
+                    onClearTopStaff()
+                },
+                label = { Text(text = stringResource(R.string.filter_genre_all)) },
+            )
+        }
+        if (hasTopStaffGames || selectedTopStaff) {
+            item(key = "filter_top_staff") {
+                FilterChip(
+                    selected = selectedTopStaff,
+                    onClick = onToggleTopStaff,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.WorkspacePremium,
+                            contentDescription = null,
+                            tint = Color(0xFFFFB300),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    label = { Text(text = stringResource(R.string.game_details_best_by_staff)) },
+                )
+            }
+        }
+        items(availableGenres, key = { it }) { genre ->
+            val isSelected = selectedGenres.any { it.equals(genre, ignoreCase = true) }
+            FilterChip(
+                selected = isSelected,
+                onClick = {
+                    val updated =
+                        if (isSelected) {
+                            selectedGenres.filterNot { it.equals(genre, ignoreCase = true) }.toSet()
+                        } else {
+                            selectedGenres + genre
+                        }
+                    onGenresChange(updated)
+                },
+                label = { Text(text = genre) },
+            )
         }
     }
 }
@@ -322,35 +443,50 @@ fun GameGridCard(
     onFavoriteToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onQuickPlayClick: (() -> Unit)? = null,
+    showTitle: Boolean = true,
+    coverAspectRatio: Float = 0.8f,
 ) {
     val context = LocalContext.current
     val coverUrl = game.displayCoverUrl()
     val fallbackDrawable = remember(game.id, game.title) { CoverUtils.getFallbackDrawable(game) }
     val fallbackPainter = rememberDrawablePainter(fallbackDrawable)
-    val imageRequest = remember(coverUrl) {
-        ImageRequest.Builder(context)
-            .data(coverUrl)
-            .size(360)
-            .crossfade(false)
-            .build()
-    }
+    val imageRequest =
+        remember(coverUrl) {
+            ImageRequest.Builder(context)
+                .data(coverUrl)
+                .size(360)
+                .crossfade(false)
+                .build()
+        }
+    var isFocused by remember { mutableStateOf(false) }
+    val cardShape = RoundedCornerShape(12.dp)
 
     ElevatedCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .onFocusChanged { isFocused = it.isFocused }
+                .let { base ->
+                    if (isFocused) {
+                        base.border(2.dp, MaterialTheme.colorScheme.primary, cardShape)
+                    } else {
+                        base
+                    }
+                }
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
+        shape = cardShape,
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (isFocused) 6.dp else 2.dp),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(0.8f)
-                    .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(coverAspectRatio)
+                        .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
             ) {
                 AsyncImage(
                     model = imageRequest,
@@ -413,15 +549,17 @@ fun GameGridCard(
                 }
             }
 
-            Text(
-                text = game.displayName(),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                minLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            )
+            if (showTitle) {
+                Text(
+                    text = game.displayName(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    minLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+            }
         }
     }
 }
