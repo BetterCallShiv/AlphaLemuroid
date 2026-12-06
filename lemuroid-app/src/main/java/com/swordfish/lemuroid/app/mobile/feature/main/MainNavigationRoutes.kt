@@ -108,6 +108,12 @@ enum class MainRoute(
         parent = SETTINGS,
         showBottomNavigation = false,
     ),
+    SETTINGS_OVERLAYS(
+        route = "settings/overlays",
+        titleId = R.string.settings_title_overlays,
+        parent = SETTINGS,
+        showBottomNavigation = false,
+    ),
     SETTINGS_ABOUT(
         route = "settings/about",
         titleId = R.string.settings_category_about,

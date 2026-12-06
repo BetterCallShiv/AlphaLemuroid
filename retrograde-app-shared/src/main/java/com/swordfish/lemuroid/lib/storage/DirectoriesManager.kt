@@ -22,9 +22,10 @@ class DirectoriesManager(private val appContext: Context) {
         val statePreviewsDir: File,
         val mediaDir: File,
         val customCoversDir: File,
+        val overlaysDir: File,
     ) {
         val allDirs: List<File>
-            get() = listOf(systemDir, savesDir, statesDir, statePreviewsDir, mediaDir, customCoversDir)
+            get() = listOf(systemDir, savesDir, statesDir, statePreviewsDir, mediaDir, customCoversDir, overlaysDir)
 
         val entries: List<Pair<String, File>>
             get() =
@@ -35,6 +36,7 @@ class DirectoriesManager(private val appContext: Context) {
                     DIR_STATE_PREVIEWS to statePreviewsDir,
                     DIR_MEDIA to mediaDir,
                     DIR_CUSTOM_COVERS to customCoversDir,
+                    DIR_OVERLAYS to overlaysDir,
                 )
     }
 
@@ -82,6 +84,7 @@ class DirectoriesManager(private val appContext: Context) {
             statePreviewsDir = File(extBase, DIR_STATE_PREVIEWS),
             mediaDir = File(extBase, DIR_MEDIA),
             customCoversDir = File(extBase, DIR_CUSTOM_COVERS),
+            overlaysDir = File(extBase, DIR_OVERLAYS),
         )
     }
 
@@ -95,6 +98,7 @@ class DirectoriesManager(private val appContext: Context) {
             statePreviewsDir = File(customRoot, DIR_STATE_PREVIEWS),
             mediaDir = File(customRoot, DIR_MEDIA),
             customCoversDir = File(customRoot, DIR_CUSTOM_COVERS),
+            overlaysDir = File(customRoot, DIR_OVERLAYS),
         )
     }
 
@@ -124,6 +128,8 @@ class DirectoriesManager(private val appContext: Context) {
 
     fun getCustomCoversDirectory(): File = ensureManagedDir { it.customCoversDir }
 
+    fun getOverlaysDirectory(): File = ensureManagedDir { it.overlaysDir }
+
     fun getInternalRomsDirectory(): File =
         File(externalBaseDir(), DIR_ROMS).apply {
             mkdirs()
@@ -145,6 +151,7 @@ class DirectoriesManager(private val appContext: Context) {
         const val DIR_SAVES = "saves"
         const val DIR_MEDIA = "media"
         const val DIR_CUSTOM_COVERS = "custom-covers"
+        const val DIR_OVERLAYS = "overlays"
         const val DIR_ROMS = "roms"
     }
 }

@@ -221,6 +221,12 @@ private fun CreateBackupDialog(
                     checked = options.includeMedia,
                     onCheckedChange = { viewModel.updateOptions(options.copy(includeMedia = it)) },
                 )
+                DialogCheckboxRow(
+                    title = stringResource(R.string.backup_option_overlays),
+                    subtitle = stringResource(R.string.backup_option_overlays_desc),
+                    checked = options.includeOverlays,
+                    onCheckedChange = { viewModel.updateOptions(options.copy(includeOverlays = it)) },
+                )
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 

@@ -120,6 +120,7 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -395,6 +396,11 @@ fun GameDetailScreen(
     }
     val videoUrl = details?.videoUrl
     val hasMedia = validScreenshots.isNotEmpty() || !videoUrl.isNullOrBlank()
+    val autoplayVideoPreview =
+        remember(context) {
+            SharedPreferencesHelper.getSharedPreferences(context)
+                .getBoolean(context.getString(R.string.pref_key_autoplay_video_preview), false)
+        }
     val synopsis = details?.synopsis?.cleanDescriptionText()
 
     val openCoverLightbox: () -> Unit = {
@@ -436,6 +442,7 @@ fun GameDetailScreen(
                             videoUrl = videoUrl,
                             thumbnailUrl = thumbnailBackdrop,
                             cardWidth = screenshotWidth,
+                            autoplay = autoplayVideoPreview,
                         )
                     }
                 }
@@ -1566,19 +1573,48 @@ private fun InlineGameplayVideoCard(
     videoUrl: String,
     thumbnailUrl: String?,
     cardWidth: Dp = 240.dp,
+    autoplay: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    var isPlaying by remember { mutableStateOf(false) }
-    var isBuffering by remember { mutableStateOf(false) }
-    var hasError by remember { mutableStateOf(false) }
-    var isMuted by remember { mutableStateOf(true) }
+    var isPlaying by remember(videoUrl, autoplay) { mutableStateOf(autoplay) }
+    var isBuffering by remember(videoUrl, autoplay) { mutableStateOf(autoplay) }
+    var hasError by remember(videoUrl) { mutableStateOf(false) }
+    var isMuted by remember(videoUrl) { mutableStateOf(true) }
     var videoViewRef by remember { mutableStateOf<VideoView?>(null) }
     var mediaPlayerRef by remember { mutableStateOf<MediaPlayer?>(null) }
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    DisposableEffect(isPlaying) {
+    DisposableEffect(lifecycleOwner, isPlaying) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_PAUSE -> {
+                        runCatching {
+                            videoViewRef?.let { view ->
+                                if (view.isPlaying) {
+                                    view.pause()
+                                }
+                            }
+                        }
+                    }
+                    Lifecycle.Event.ON_RESUME -> {
+                        if (isPlaying && !hasError) {
+                            runCatching {
+                                val vol = if (isMuted) 0f else 1f
+                                mediaPlayerRef?.setVolume(vol, vol)
+                                videoViewRef?.start()
+                            }
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
             videoViewRef?.stopPlayback()
+            videoViewRef = null
             mediaPlayerRef = null
         }
     }
@@ -1599,7 +1635,7 @@ private fun InlineGameplayVideoCard(
             contentAlignment = Alignment.Center,
         ) {
 
-            if (!isPlaying && !thumbnailUrl.isNullOrBlank()) {
+            if ((!isPlaying || isBuffering) && !thumbnailUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(thumbnailUrl)
@@ -1618,14 +1654,34 @@ private fun InlineGameplayVideoCard(
 
             LaunchedEffect(isPlaying, videoUrl) {
                 if (isPlaying && !isLocalVideo && resolvedPlayUrl == null) {
-                    resolvedPlayUrl = withContext(Dispatchers.IO) {
-                        ScreenScraperClient.resolvePlayableVideoUrl(videoUrl, context)
+                    val resolved =
+                        withContext(Dispatchers.IO) {
+                            ScreenScraperClient.resolvePlayableVideoUrl(videoUrl, context)
+                        }
+                    if (resolved != null) {
+                        resolvedPlayUrl = resolved
+                    } else {
+                        isBuffering = false
+                        hasError = true
                     }
                 }
             }
 
             val playUrl = resolvedPlayUrl
-            if (isPlaying && !hasError && playUrl != null) {
+            if (isPlaying && !hasError && playUrl == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(32.dp),
+                        color = Color.White,
+                        strokeWidth = 3.dp,
+                    )
+                }
+            } else if (isPlaying && !hasError && playUrl != null) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->

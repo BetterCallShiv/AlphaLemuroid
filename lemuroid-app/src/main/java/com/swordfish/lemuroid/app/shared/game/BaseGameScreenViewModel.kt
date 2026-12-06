@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.game.GameService
+import com.swordfish.lemuroid.app.mobile.feature.game.overlay.RetroArchOverlayActionHandler
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.cheats.CheatManager
 import com.swordfish.lemuroid.lib.cheats.cht.ChtDiscoveryManager
@@ -26,7 +27,9 @@ import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
+import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
+import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.graphics.takeScreenshot
 import com.swordfish.lemuroid.common.longAnimationDuration
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
@@ -37,7 +40,13 @@ import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.overlay.NormalizedRect
+import com.swordfish.lemuroid.lib.overlay.OverlayConfig
+import com.swordfish.lemuroid.lib.overlay.OverlayPreferences
+import com.swordfish.lemuroid.lib.overlay.OverlayRepository
+import com.swordfish.lemuroid.lib.overlay.OverlaySettings
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
@@ -157,13 +166,172 @@ class BaseGameScreenViewModel(
     private var currentCheats: List<Cheat> = emptyList()
     private var periodicSramFlushJob: Job? = null
     private var rewindEventsJob: Job? = null
+    private val overlayPreferences = OverlayPreferences(sharedPreferences)
+    private val overlayRepository = OverlayRepository(appContext, DirectoriesManager(appContext))
+    private var overlaySelectedStateSlot: Int? = null
+    private val activeOverlayState =
+        MutableStateFlow(
+            ActiveOverlayState(
+                overlayId = null,
+                config = null,
+                settings = overlayPreferences.getSettings(),
+                detectedCutoutsByPage = emptyMap(),
+            ),
+        )
     @Volatile
     private var isFinishRequested = false
     @Volatile
     var hasRenderedFrame: Boolean = false
         private set
 
+    data class ActiveOverlayState(
+        val overlayId: String?,
+        val config: OverlayConfig?,
+        val settings: OverlaySettings,
+        val detectedCutoutsByPage: Map<Int, NormalizedRect>,
+    ) {
+        fun cutoutForPage(pageIndex: Int): NormalizedRect? {
+            return detectedCutoutsByPage[pageIndex] ?: detectedCutoutsByPage[0]
+        }
+    }
+
+    val overlayActionHandler: RetroArchOverlayActionHandler =
+        object : RetroArchOverlayActionHandler {
+            override fun sendOverlayKeyEvent(
+                action: Int,
+                keyCode: Int,
+            ) {
+                retroGameView.retroGameView?.sendKeyEvent(action, keyCode)
+            }
+
+            override fun sendOverlayMotionEvent(
+                motionSource: Int,
+                xAxis: Float,
+                yAxis: Float,
+            ) {
+                retroGameView.retroGameView?.sendMotionEvent(motionSource, xAxis, yAxis)
+            }
+
+            override fun onOverlayMenuToggle() {
+                openGameMenu()
+            }
+
+            override fun onOverlayToggleFastForward() {
+                toggleFastForward()
+            }
+
+            override fun onOverlayHoldFastForward(pressed: Boolean) {
+                setFastForwardActive(pressed)
+            }
+
+            override fun onOverlayRewind(pressed: Boolean) {
+                onRewindInput(pressed)
+            }
+
+            override fun onOverlaySaveState() {
+                val slot = overlaySelectedStateSlot
+                if (slot != null) {
+                    viewModelScope.launch { saveSlot(slot) }
+                } else {
+                    saveQuickSave()
+                }
+            }
+
+            override fun onOverlayLoadState() {
+                if (isHardcoreActive()) {
+                    sideEffects.showToast(appContext.getString(R.string.game_menu_disabled_in_hardcore))
+                    return
+                }
+                val slot = overlaySelectedStateSlot
+                if (slot != null) {
+                    viewModelScope.launch { loadSlot(slot) }
+                } else {
+                    loadQuickSave()
+                }
+            }
+
+            override fun onOverlayStateSlotDelta(delta: Int) {
+                val current = overlaySelectedStateSlot ?: 0
+                val next = ((current + delta) % 4 + 4) % 4
+                overlaySelectedStateSlot = next
+                sideEffects.showToast(appContext.getString(R.string.game_menu_state, (next + 1).toString()))
+            }
+
+            override fun onOverlayShaderDelta(delta: Int) {
+                val state = getDisplayFilterState()
+                if (state.hdMode) {
+                    sideEffects.showToast(appContext.getString(R.string.game_menu_display_filter_hd_disabled))
+                    return
+                }
+                val isGles3 = appContext.getGLSLVersion() >= 3
+                val options = DisplayFilterCatalog.options.filter { !it.requiresGles3 || isGles3 }
+                if (options.isEmpty()) return
+                val resolved = DisplayFilterCatalog.resolveOption(state.screenFilter, isGles3)
+                val currentIdx = options.indexOfFirst { it.key == resolved.key }.coerceAtLeast(0)
+                val nextIdx = ((currentIdx + delta) % options.size + options.size) % options.size
+                val nextOption = options[nextIdx]
+                SharedPreferencesHelper.getSharedPreferences(appContext)
+                    .edit()
+                    .putString(appContext.getString(R.string.pref_key_shader_filter), nextOption.key)
+                    .apply()
+                updateDisplayFilter(nextOption.key)
+                sideEffects.showToast(appContext.getString(nextOption.labelRes))
+            }
+
+            override fun onOverlayToggleAudioMute() {
+                retroGameView.retroGameView?.let { view ->
+                    val nextEnabled = !view.audioEnabled
+                    view.audioEnabled = nextEnabled
+                    val msg =
+                        if (nextEnabled) {
+                            appContext.getString(R.string.game_toast_audio_unmuted)
+                        } else {
+                            appContext.getString(R.string.game_toast_audio_muted)
+                        }
+                    sideEffects.showToast(msg)
+                }
+            }
+
+            override fun onOverlayToggleFps() {
+                val next = !isShowFpsCounterEnabled()
+                SharedPreferencesHelper.getSharedPreferences(appContext)
+                    .edit()
+                    .putBoolean(appContext.getString(R.string.pref_key_show_fps), next)
+                    .apply()
+                updateShowFpsCounter(next)
+            }
+
+            override fun onOverlayDiskDelta(delta: Int) {
+                val view = retroGameView.retroGameView ?: return
+                val totalDisks = view.getAvailableDisks()
+                if (totalDisks <= 1) return
+                val current = view.getCurrentDisk()
+                val next = ((current + delta) % totalDisks + totalDisks) % totalDisks
+                view.changeDisk(next)
+                sideEffects.showToast(appContext.getString(R.string.game_menu_change_disk_disk, (next + 1).toString()))
+            }
+
+            override fun onOverlayScreenshot() {
+                captureScreenshot()
+            }
+
+            override fun onOverlayReset() {
+                viewModelScope.launch {
+                    reset()
+                }
+            }
+
+            override fun onOverlayExitEmulator() {
+                requestFinish()
+            }
+        }
+
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            OverlayPreferences.revision.collect {
+                reloadActiveOverlay()
+            }
+        }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 ChtDiscoveryManager.syncDiscoveredCheats(appContext, game, retrogradeDb.cheatDao())
@@ -690,6 +858,64 @@ class BaseGameScreenViewModel(
 
     fun getCurrentFpsFlow(): StateFlow<Int> = currentFpsStateFlow
 
+    fun getActiveOverlayStateFlow(): StateFlow<ActiveOverlayState> = activeOverlayState
+
+    fun getActiveOverlayDisplayName(): String? {
+        val state = activeOverlayState.value
+        return if (state.settings.enabled) state.config?.displayName else null
+    }
+
+    fun refreshOverlayState() {
+        viewModelScope.launch(Dispatchers.IO) {
+            reloadActiveOverlay()
+        }
+    }
+
+    fun showOverlayBackMenuHint() {
+        sideEffects.showToast(appContext.getString(R.string.game_toast_overlay_back_for_menu))
+    }
+
+    private suspend fun reloadActiveOverlay() {
+        val resolved = overlayPreferences.resolveForGame(game.id, game.systemId)
+        val overlayId = resolved.overlayId
+        val config =
+            if (overlayId != null) {
+                runCatching { overlayRepository.loadOverlay(overlayId) }.getOrNull()
+            } else {
+                null
+            }
+        val cutoutsByPage =
+            if (config != null) {
+                buildMap {
+                    config.pages.forEach { page ->
+                        runCatching { overlayRepository.resolveCutout(config, page.index) }
+                            .getOrNull()
+                            ?.let { put(page.index, it) }
+                    }
+                }
+            } else {
+                emptyMap()
+            }
+        activeOverlayState.value =
+            ActiveOverlayState(
+                overlayId = overlayId,
+                config = config,
+                settings = resolved.settings,
+                detectedCutoutsByPage = cutoutsByPage,
+            )
+    }
+
+    fun setFastForwardActive(enabled: Boolean) {
+        val speed = getFastForwardSpeed()
+        retroGameView.retroGameView?.apply {
+            if (enabled && isRewindActive.value) {
+                setRewindActive(false)
+            }
+            frameSpeed = if (enabled) speed else 1
+            isFastForwardEnabled.value = enabled
+        }
+    }
+
     fun getAspectRatioMode(): String {
         return retroGameView.getAspectRatioMode()
     }
@@ -793,6 +1019,7 @@ class BaseGameScreenViewModel(
             saves.refreshAutoSavePreference()
         }
         refreshRewindConfiguration()
+        refreshOverlayState()
         periodicSramFlushJob?.cancel()
         periodicSramFlushJob =
             viewModelScope.launch {

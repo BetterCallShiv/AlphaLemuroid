@@ -87,6 +87,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.backup.BackupRestoreVi
 import com.swordfish.lemuroid.app.mobile.feature.settings.bios.BiosScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.bios.BiosSettingsViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.coreselection.CoresSelectionScreen
+import com.swordfish.lemuroid.app.mobile.feature.game.overlay.OverlayManagerPanel
 import com.swordfish.lemuroid.app.mobile.feature.settings.coreselection.CoresSelectionViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.general.SettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.general.SettingsViewModel
@@ -752,6 +753,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             backupManager,
                                         ),
                                 ),
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_OVERLAYS) {
+                        OverlayManagerPanel(
+                            gameId = null,
+                            systemId = null,
+                            showTvOption = true,
+                            modifier = Modifier.padding(padding),
                         )
                     }
                     composable(MainRoute.SETTINGS_ABOUT) {

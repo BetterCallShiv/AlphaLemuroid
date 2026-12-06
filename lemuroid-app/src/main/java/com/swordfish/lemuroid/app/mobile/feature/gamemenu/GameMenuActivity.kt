@@ -60,6 +60,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.game.overlay.OverlayManagerPanel
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.cheats.CheatsOverflowMenu
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.cheats.GameMenuCheatsScreen
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.cheats.GameMenuCheatsViewModel
@@ -340,7 +341,14 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                         )
                     }
                     composable(GameMenuRoute.DISPLAY) {
-                        GameMenuDisplayScreen(gameMenuRequest, ::onResult)
+                        GameMenuDisplayScreen(navController, gameMenuRequest, ::onResult)
+                    }
+                    composable(GameMenuRoute.OVERLAY) {
+                        OverlayManagerPanel(
+                            gameId = gameMenuRequest.game.id,
+                            systemId = gameMenuRequest.game.systemId,
+                            showTvOption = false,
+                        )
                     }
                     composable(GameMenuRoute.OPTIONS) {
                         GameMenuCoreOptionsScreen(

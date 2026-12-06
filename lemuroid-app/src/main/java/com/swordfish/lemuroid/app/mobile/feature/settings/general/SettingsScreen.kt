@@ -216,7 +216,7 @@ fun SettingsScreen(
             onResolveWarningClick = requestAllFilesAccess,
         )
         AppearanceSettings()
-        GeneralSettings()
+        GeneralSettings(navController)
         ScraperSettings(customDataFolderPath = state.customDataFolderPath)
         RetroAchievementsSettings()
         InputSettings(navController = navController)
@@ -545,6 +545,12 @@ private fun ScraperSettings(customDataFolderPath: String?) {
             entryValues = mediaValues,
             entries = mediaTitles,
             confirmButton = stringResource(android.R.string.ok),
+        )
+
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_autoplay_video_preview, false),
+            title = { Text(text = stringResource(id = R.string.settings_title_autoplay_video_preview)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_autoplay_video_preview)) },
         )
 
         val enableGameManuals = booleanPreferenceState(R.string.pref_key_enable_game_manuals, true)
@@ -1333,7 +1339,7 @@ private fun ThemePreviewSwatch(
 }
 
 @Composable
-private fun GeneralSettings() {
+private fun GeneralSettings(navController: NavController) {
     val hdMode = booleanPreferenceState(R.string.pref_key_hd_mode, false)
     val immersiveMode = booleanPreferenceState(R.string.pref_key_enable_immersive_mode, false)
 
@@ -1510,6 +1516,11 @@ private fun GeneralSettings() {
             state = booleanPreferenceState(R.string.pref_key_show_fps, false),
             title = { Text(text = stringResource(id = R.string.settings_title_show_fps)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_show_fps)) },
+        )
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.settings_title_overlays)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_overlays)) },
+            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_OVERLAYS) },
         )
         LemuroidSettingsList(
             state =

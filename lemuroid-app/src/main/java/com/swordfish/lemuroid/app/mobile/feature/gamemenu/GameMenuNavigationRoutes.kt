@@ -44,6 +44,11 @@ enum class GameMenuRoute(
         titleId = R.string.game_menu_display,
         parent = HOME,
     ),
+    OVERLAY(
+        route = "overlay",
+        titleId = R.string.game_menu_overlay,
+        parent = DISPLAY,
+    ),
     OPTIONS(
         route = "options",
         titleId = R.string.game_menu_settings,

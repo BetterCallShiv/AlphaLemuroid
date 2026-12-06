@@ -14,6 +14,8 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollection
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollectionCrossRef
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
+import com.swordfish.lemuroid.lib.overlay.BezelCutoutDetector
+import com.swordfish.lemuroid.lib.overlay.OverlayPreferences
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -83,6 +85,7 @@ class BackupManager(
         var saveCount = 0
         var stateCount = 0
         var mediaCount = 0
+        var overlayCount = 0
         var customCoverCount = 0
 
         if (options.includeSaves) {
@@ -124,6 +127,17 @@ class BackupManager(
             mediaCount = mediaStats.fileCount
             uncompressedBytes += mediaStats.totalBytes
             estimatedCompressedBytes += (mediaStats.totalBytes * 0.98).toLong()
+        }
+
+        if (options.includeOverlays) {
+            val overlaysDir = directoriesManager.getOverlaysDirectory()
+            if (overlaysDir.exists()) {
+                overlaysDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
+                    overlayCount++
+                    uncompressedBytes += file.length()
+                    estimatedCompressedBytes += (file.length() * 0.92).toLong()
+                }
+            }
         }
 
         val allGames = if (options.includeUserData || options.includeCheats) {
@@ -181,6 +195,7 @@ class BackupManager(
             collectionCount = collectionCount,
             customCoverCount = customCoverCount,
             mediaFileCount = mediaCount,
+            overlayFileCount = overlayCount,
             availableBytes = availableBytes,
             hasEnoughSpace = hasEnoughSpace,
         )
@@ -277,6 +292,19 @@ class BackupManager(
                             val bytesWritten = addFileToZip(file, "media/$rel", zipOut)
                             mediaCount++
                             reportProgress(stepMedia, bytesWritten)
+                        }
+                    }
+                }
+
+                var overlayCount = 0
+                if (options.includeOverlays) {
+                    val overlaysDir = directoriesManager.getOverlaysDirectory()
+                    if (overlaysDir.exists()) {
+                        overlaysDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
+                            val rel = file.relativeTo(overlaysDir).path.replace('\\', '/')
+                            val bytesWritten = addFileToZip(file, "overlays/$rel", zipOut)
+                            overlayCount++
+                            reportProgress(stepSavesAndData, bytesWritten)
                         }
                     }
                 }
@@ -437,6 +465,7 @@ class BackupManager(
                     includesSettings = options.includeSettings,
                     includesCredentials = options.includeCredentials,
                     includesMedia = options.includeMedia,
+                    includesOverlays = options.includeOverlays,
                     stats = BackupStats(
                         saveCount = saveCount,
                         stateCount = stateCount,
@@ -446,6 +475,7 @@ class BackupManager(
                         collectionCount = collectionCount,
                         customCoverCount = customCoverCount,
                         mediaCount = mediaCount,
+                        overlayCount = overlayCount,
                         totalUncompressedBytes = totalUncompressedBytes,
                     ),
                 )
@@ -497,6 +527,7 @@ class BackupManager(
         var customCoversRestored = 0
         var cheatsRestored = 0
         var mediaRestored = 0
+        var overlaysRestored = 0
         var settingsRestored = false
 
         val stagingCoversDir = File(appContext.cacheDir, "restore-custom-covers-${System.currentTimeMillis()}")
@@ -512,6 +543,7 @@ class BackupManager(
             val statesDir = directoriesManager.getStatesDirectory()
             val previewsDir = directoriesManager.getStatesPreviewDirectory()
             val mediaDir = mediaStorageManager.rootMediaDir
+            val overlaysDir = directoriesManager.getOverlaysDirectory()
 
             var userDataJson: String? = null
             var gameDetailsJson: String? = null
@@ -603,6 +635,14 @@ class BackupManager(
                             if (dest != null) {
                                 extractEntryToFile(zipIn, dest)
                                 mediaRestored++
+                            }
+                        }
+                        name.startsWith("overlays/") -> {
+                            val rel = name.removePrefix("overlays/")
+                            val dest = resolveSafeZipTarget(overlaysDir, rel)
+                            if (dest != null) {
+                                extractEntryToFile(zipIn, dest)
+                                overlaysRestored++
                             }
                         }
                         name.startsWith("custom-covers/") -> {
@@ -872,6 +912,11 @@ class BackupManager(
                 settingsRestored = restoreSettingsFromJson(settingsJson!!)
             }
 
+            if (overlaysRestored > 0) {
+                BezelCutoutDetector.clearCache()
+                OverlayPreferences.notifyChanged()
+            }
+
             NomediaManager.ensureAllProtectedNomedia(appContext, forceMediaScan = true)
 
             onProgress(appContext.getString(com.swordfish.lemuroid.lib.R.string.backup_step_restore_complete), 1.0f, fileSizeBytes, fileSizeBytes)
@@ -885,6 +930,7 @@ class BackupManager(
                 customCoversRestored = customCoversRestored,
                 cheatsRestored = cheatsRestored,
                 mediaRestored = mediaRestored,
+                overlaysRestored = overlaysRestored,
                 settingsRestored = settingsRestored,
             )
         } catch (e: CancellationException) {
@@ -900,6 +946,7 @@ class BackupManager(
                 customCoversRestored = customCoversRestored,
                 cheatsRestored = cheatsRestored,
                 mediaRestored = mediaRestored,
+                overlaysRestored = overlaysRestored,
                 settingsRestored = settingsRestored,
                 error = e.localizedMessage ?: "Unknown restore error",
             )

@@ -9,7 +9,7 @@
 [![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/AlphaLemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/AlphaLemuroid/commits)
 [![Stars](https://img.shields.io/github/stars/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/AlphaLemuroid/stargazers)
 
-**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Live Gameplay Rewind, 18 Retro Display Shaders, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Live Gameplay Rewind, 18 Retro Display Shaders, RetroArch Overlays & Bezels, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
 [![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
 
@@ -146,6 +146,7 @@
     * **Game Saves (`.srm`):** In-game battery/memory card saves.
     * **Save States (`.slot*` & metadata):** Full state dumps, custom titles and screenshot preview thumbnails.
     * **Scraped Offline Media:** Box arts, hero banners, fanarts, logo wheels, screenshots, title screens and gameplay videos.
+    * **Overlays & Bezels:** Imported RetroArch `.cfg` overlay packs, animated handheld skins and custom bezel images.
     * **Cheats (`.cht`):** Discovered, imported and custom cheat codes.
     * **Custom Collections:** User-created collections and playlist entries.
     * **Game Database & Metadata:** Cache of scraped titles, genres, ratings, developer info and play statistics.
@@ -251,6 +252,23 @@
 * **Aspect Ratio & Full-Screen (Stretch) Mode:** Switch between **Original**, **Full Screen (Stretch)**, **4:3** and **16:9** directly from the in-game pause menu or under **Settings → General**.
 
 * **Motion Blur (Mix-Frames):** Dedicated Mix-Frames toggle under **Settings → General**
+
+---
+
+### 🖼️ 11. RetroArch Overlays, Bezels & Custom Handheld Skins
+
+* **Full RetroArch `.cfg` Support:**
+  * Supports both **Bezel / Artwork Overlays** (e.g., The Bezel Project, arcade frames, handheld borders) and **Interactive Touch Gamepad & Animated Handheld Skins** (multi-page `overlay_next` / `next_target`, `rect`/`radial` hitboxes, `dpad_area`, `abxy_area`, `analog_left`/`right`, `range_mod`, `reach_*`, `alpha_mod`, `movable` sticks, compound buttons and emulator hotkeys).
+
+* **Automatic Screen Cutout Fitting:**
+  * Automatically detects the transparent screen window on single-image bezels and multi-layer stitched handheld skins, fitting the game viewport cleanly inside the frame across Portrait, Landscape and Android TV.
+
+* **Easy Import & Local Storage:**
+  * Import `.zip` overlay packs, standalone `.png`/`.webp` bezel images (auto-wrapped into a ready-to-use `.cfg`), individual `.cfg` files or unzipped overlay folders directly from **Pause Menu → Display → Overlay** or **Settings → General → Overlays & Bezels**.
+  * Stored cleanly inside `<DataFolder>/overlays/` with automatic Data Folder migration and Backup & Restore support.
+
+* **Per-Game, Per-System & Global Scoping:**
+  * Assign different overlays per game, per system (e.g., all GBA or NES games) or globally, with live **Opacity** (seamless offscreen compositing) and **Scale** sliders, automatic hiding of default touch controls for interactive skins, and configurable gamepad visibility behavior.
 
 ---
 

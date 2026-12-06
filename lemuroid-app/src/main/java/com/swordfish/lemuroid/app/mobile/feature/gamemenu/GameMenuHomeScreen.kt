@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Deblur
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +40,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,10 +74,13 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
+import com.swordfish.lemuroid.lib.overlay.OverlayPreferences
+import com.swordfish.lemuroid.lib.overlay.OverlayRepository
 import com.swordfish.lemuroid.lib.patch.PatchManager
 import com.swordfish.lemuroid.lib.patch.PatchSource
 import com.swordfish.lemuroid.lib.patch.RomPatch
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.reflect.KFunction1
@@ -122,6 +127,24 @@ fun GameMenuHomeScreen(
 
     val statesSupported = gameMenuRequest.statesSupported
 
+    val overlayRevision by OverlayPreferences.revision.collectAsState()
+    val activeOverlayName by produceState<String?>(
+        initialValue = null,
+        key1 = gameMenuRequest.game.id,
+        key2 = overlayRevision,
+    ) {
+        val prefs = OverlayPreferences(context.applicationContext)
+        val resolved = prefs.resolveForGame(gameMenuRequest.game.id, gameMenuRequest.game.systemId)
+        val overlayId = resolved.overlayId
+        value =
+            if (resolved.settings.enabled && overlayId != null) {
+                val repo = OverlayRepository(context.applicationContext, DirectoriesManager(context.applicationContext))
+                repo.loadOverlay(overlayId)?.displayName
+            } else {
+                null
+            }
+    }
+
     val activeFilterOption = DisplayFilterCatalog.resolveOption(gameMenuRequest.screenFilter, isGles3)
     val aspectLabel =
         stringResource(
@@ -144,6 +167,9 @@ fun GameMenuHomeScreen(
             }
             if (gameMenuRequest.showFps) {
                 add("FPS")
+            }
+            if (!activeOverlayName.isNullOrBlank()) {
+                add(activeOverlayName!!)
             }
             add(aspectLabel)
         }.joinToString(" · ")
@@ -828,6 +854,7 @@ private fun QuickMenuToggleTile(
 
 @Composable
 fun GameMenuDisplayScreen(
+    navController: NavController,
     gameMenuRequest: GameMenuActivity.GameMenuRequest,
     onResult: KFunction1<Intent.() -> Unit, Unit>,
 ) {
@@ -839,6 +866,23 @@ fun GameMenuDisplayScreen(
     var currentCasSharpening by remember { mutableStateOf(gameMenuRequest.casSharpening) }
     var currentShowFps by remember { mutableStateOf(gameMenuRequest.showFps) }
     var currentAspectRatioMode by remember { mutableStateOf(gameMenuRequest.aspectRatioMode) }
+    val overlayRevision by OverlayPreferences.revision.collectAsState()
+    val activeOverlayLabel by produceState<String?>(
+        initialValue = null,
+        key1 = gameMenuRequest.game.id,
+        key2 = overlayRevision,
+    ) {
+        val prefs = OverlayPreferences(context.applicationContext)
+        val resolved = prefs.resolveForGame(gameMenuRequest.game.id, gameMenuRequest.game.systemId)
+        val overlayId = resolved.overlayId
+        value =
+            if (resolved.settings.enabled && overlayId != null) {
+                val repo = OverlayRepository(context.applicationContext, DirectoriesManager(context.applicationContext))
+                repo.loadOverlay(overlayId)?.displayName
+            } else {
+                null
+            }
+    }
 
     Column(
         modifier =
@@ -929,6 +973,24 @@ fun GameMenuDisplayScreen(
                     .apply()
                 onResult { putExtra(GameMenuContract.RESULT_ENABLE_FPS_COUNTER, enabled) }
             },
+        )
+
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.game_menu_overlay)) },
+            subtitle = {
+                Text(
+                    text = activeOverlayLabel ?: stringResource(id = R.string.overlay_none),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Layers,
+                    contentDescription = stringResource(id = R.string.game_menu_overlay),
+                )
+            },
+            onClick = { navController.navigateToRoute(GameMenuRoute.OVERLAY) },
         )
     }
 

@@ -14,6 +14,7 @@ data class BackupManifest(
     val includesSettings: Boolean,
     val includesCredentials: Boolean,
     val includesMedia: Boolean,
+    val includesOverlays: Boolean = false,
     val stats: BackupStats = BackupStats(),
 ) {
     companion object {
@@ -37,6 +38,7 @@ data class BackupStats(
     val collectionCount: Int = 0,
     val customCoverCount: Int = 0,
     val mediaCount: Int = 0,
+    val overlayCount: Int = 0,
     val totalUncompressedBytes: Long = 0L,
 )
 
@@ -119,6 +121,7 @@ data class BackupOptions(
     val includeSettings: Boolean = true,
     val includeCredentials: Boolean = false,
     val includeMedia: Boolean = false,
+    val includeOverlays: Boolean = true,
 )
 
 data class BackupEstimate(
@@ -132,6 +135,7 @@ data class BackupEstimate(
     val collectionCount: Int = 0,
     val customCoverCount: Int = 0,
     val mediaFileCount: Int,
+    val overlayFileCount: Int = 0,
     val availableBytes: Long,
     val hasEnoughSpace: Boolean,
 )
@@ -145,6 +149,7 @@ data class RestoreResult(
     val customCoversRestored: Int = 0,
     val cheatsRestored: Int = 0,
     val mediaRestored: Int = 0,
+    val overlaysRestored: Int = 0,
     val settingsRestored: Boolean = false,
     val error: String? = null,
 )

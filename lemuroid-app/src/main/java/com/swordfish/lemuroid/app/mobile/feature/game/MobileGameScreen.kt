@@ -54,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +80,9 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.swordfish.lemuroid.app.mobile.feature.game.overlay.RetroArchInputBridge
+import com.swordfish.lemuroid.app.mobile.feature.game.overlay.RetroArchOverlayLayer
+import com.swordfish.lemuroid.app.mobile.feature.game.overlay.computePageRectPx
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
@@ -87,6 +91,7 @@ import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchControls.Companion.MENU_LOADING_ANIMATION_MILLIS
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.lemuroid.lib.overlay.OverlayKind
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.LemuroidPadTheme
@@ -166,6 +171,20 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val showAdvancedHudEditor = viewModel.isAdvancedHudEditorShown().collectAsState(false).value
         val showFpsCounter by viewModel.getShowFpsCounterFlow().collectAsState()
         val currentFps by viewModel.getCurrentFpsFlow().collectAsState()
+        val activeOverlayState by viewModel.getActiveOverlayStateFlow().collectAsState()
+        val overlayConfig = activeOverlayState.config
+        val overlaySettings = activeOverlayState.settings
+        val isOverlayActive = overlayConfig != null && overlaySettings.enabled
+        val isInteractiveOverlay = isOverlayActive && overlayConfig!!.kind == OverlayKind.INTERACTIVE
+        val isBezelOverlay = isOverlayActive && overlayConfig!!.kind == OverlayKind.BEZEL
+        var overlayPageIndex by
+            remember(overlayConfig?.id, isLandscape) {
+                mutableIntStateOf(overlayConfig?.selectInitialPageIndex(isLandscape) ?: 0)
+            }
+        val overlayInputBridge =
+            remember(viewModel) {
+                RetroArchInputBridge(viewModel.overlayActionHandler)
+            }
         val globalHudStyle = viewModel.getGlobalTouchHudStyleFlow().collectAsState(HudVisualStyle.DEFAULT).value
         val density = LocalDensity.current
         val screenWidthDp = with(density) { constraints.maxWidth.toDp().value }
@@ -233,9 +252,31 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 touchControllerSettings
             }
         val touchControlsVisible = touchControlsVisibleState.value
+        val hasPhysicalGamepad = !touchControlsVisible
+        val showInteractiveOverlay =
+            isInteractiveOverlay &&
+                !showAdvancedHudEditor &&
+                (!hasPhysicalGamepad || !overlaySettings.hideWhenGamepadConnected)
+        val showBezelOverlay =
+            isBezelOverlay &&
+                (!hasPhysicalGamepad || overlaySettings.showBezelWhenGamepadConnected)
+        val hideBuiltInForOverlay =
+            showInteractiveOverlay && overlaySettings.hideBuiltInTouchControls
+        val effectiveTouchControlsVisible = touchControlsVisible && !hideBuiltInForOverlay
+        val activeOverlayPage =
+            overlayConfig?.let { cfg ->
+                cfg.pages.getOrNull(overlayPageIndex) ?: cfg.pages.firstOrNull()
+            }
+
+        LaunchedEffect(showInteractiveOverlay, hideBuiltInForOverlay, overlayConfig?.id) {
+            if (showInteractiveOverlay && hideBuiltInForOverlay && !overlayConfig!!.hasMenuToggle) {
+                viewModel.showOverlayBackMenuHint()
+            }
+        }
+
         val isCustomHudActive = effectiveSettings?.customHudEnabled == true
         val activeCustomViewport =
-            if (touchControlsVisible) {
+            if (effectiveTouchControlsVisible) {
                 effectiveSettings?.customViewport
                     ?: if (showAdvancedHudEditor) editorBaseline?.customViewport else null
             } else {
@@ -303,6 +344,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
             val fullPos = fullScreenPosition.value
             val viewPos = viewportPosition.value
+            var renderedViewportRect by remember { mutableStateOf<Rect?>(null) }
 
             LaunchedEffect(
                 fullPos,
@@ -311,14 +353,51 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 aspectRatioMode,
                 viewportAlignment,
                 activeCustomViewport,
-                touchControlsVisible,
+                effectiveTouchControlsVisible,
+                showBezelOverlay,
+                showInteractiveOverlay,
+                showAdvancedHudEditor,
+                overlaySettings.autoFitCutout,
+                overlaySettings.scale,
+                activeOverlayState.detectedCutoutsByPage,
+                activeOverlayPage,
+                topCutoutPx,
             ) {
                 val gameView = viewModel.retroGameView.retroGameViewFlow()
                 if (fullPos == null || viewPos == null || fullPos.width <= 1f || fullPos.height <= 1f) {
                     return@LaunchedEffect
                 }
+                val activePage = activeOverlayPage
+                val bezelCutout = activePage?.let { activeOverlayState.cutoutForPage(it.index) }
                 val effectiveViewPos =
-                    if (activeCustomViewport == null) {
+                    if (!showAdvancedHudEditor &&
+                        (showBezelOverlay || showInteractiveOverlay) &&
+                        overlaySettings.autoFitCutout &&
+                        bezelCutout != null &&
+                        activePage != null
+                    ) {
+                        val pageRectPx =
+                            computePageRectPx(
+                                page = activePage,
+                                canvasW = fullPos.width,
+                                canvasH = fullPos.height,
+                                viewportRectPx = null,
+                                scale = overlaySettings.scale,
+                                topInsetPx = topCutoutPx,
+                            )
+                        val cutoutRect =
+                            Rect(
+                                left = (fullPos.left + pageRectPx.left + bezelCutout.left * pageRectPx.width).coerceIn(fullPos.left, fullPos.right),
+                                top = (fullPos.top + pageRectPx.top + bezelCutout.top * pageRectPx.height).coerceIn(fullPos.top, fullPos.bottom),
+                                right = (fullPos.left + pageRectPx.left + bezelCutout.right * pageRectPx.width).coerceIn(fullPos.left, fullPos.right),
+                                bottom = (fullPos.top + pageRectPx.top + bezelCutout.bottom * pageRectPx.height).coerceIn(fullPos.top, fullPos.bottom),
+                            )
+                        if (aspectRatioMode == "stretch") {
+                            cutoutRect
+                        } else {
+                            GameScreenLayout.fitRectToAspectRatio(cutoutRect, effectiveAspectRatio, "center")
+                        }
+                    } else if (activeCustomViewport == null) {
                         if (aspectRatioMode == "stretch") {
                             viewPos
                         } else {
@@ -327,7 +406,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     } else {
                         viewPos
                     }
-                if (touchControlsVisible && activeCustomViewport == null) {
+                renderedViewportRect = effectiveViewPos
+                if (effectiveTouchControlsVisible && activeCustomViewport == null) {
                     defaultViewportPosition.value = effectiveViewPos
                 }
                 val viewport =
@@ -340,10 +420,37 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 gameView.viewport = viewport
             }
 
+            if (showBezelOverlay) {
+                val cfg = overlayConfig!!
+                val localViewportRect =
+                    if (fullPos != null && renderedViewportRect != null) {
+                        Rect(
+                            left = renderedViewportRect!!.left - fullPos.left,
+                            top = renderedViewportRect!!.top - fullPos.top,
+                            right = renderedViewportRect!!.right - fullPos.left,
+                            bottom = renderedViewportRect!!.bottom - fullPos.top,
+                        )
+                    } else {
+                        null
+                    }
+                RetroArchOverlayLayer(
+                    config = cfg,
+                    pageIndex = overlayPageIndex,
+                    settings = overlaySettings,
+                    viewportRectPx = localViewportRect,
+                    topInsetPx = topCutoutPx,
+                    interactiveEnabled = false,
+                    hapticFeedbackMode = HapticFeedbackMode.NONE,
+                    inputBridge = null,
+                    onPageSelected = { overlayPageIndex = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
             val isVisible =
                 effectiveSettings != null &&
                     currentControllerConfig != null &&
-                    touchControlsVisible
+                    effectiveTouchControlsVisible
 
             ConstraintLayout(
                 modifier = Modifier.fillMaxSize(),
@@ -572,9 +679,34 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     }
                 }
             }
+            if (showInteractiveOverlay) {
+                val cfg = overlayConfig!!
+                val localViewportRect =
+                    if (fullPos != null && renderedViewportRect != null) {
+                        Rect(
+                            left = renderedViewportRect!!.left - fullPos.left,
+                            top = renderedViewportRect!!.top - fullPos.top,
+                            right = renderedViewportRect!!.right - fullPos.left,
+                            bottom = renderedViewportRect!!.bottom - fullPos.top,
+                        )
+                    } else {
+                        null
+                    }
+                RetroArchOverlayLayer(
+                    config = cfg,
+                    pageIndex = overlayPageIndex,
+                    settings = overlaySettings,
+                    viewportRectPx = localViewportRect,
+                    interactiveEnabled = true,
+                    hapticFeedbackMode = hapticFeedbackMode.value,
+                    inputBridge = overlayInputBridge,
+                    onPageSelected = { overlayPageIndex = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
 
-        if (!touchControlsVisible && showFpsCounter && !showAdvancedHudEditor) {
+        if (!effectiveTouchControlsVisible && showFpsCounter && !showAdvancedHudEditor) {
             val effectiveHudStyle = effectiveSettings?.hudStyle ?: globalHudStyle
             val baseOpacity =
                 (effectiveSettings?.opacity ?: TouchControllerSettingsManager.DEFAULT_OPACITY).coerceIn(
