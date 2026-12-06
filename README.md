@@ -152,7 +152,7 @@
 ### 🎛️ 7. Advanced HUD & Touch Controls Editor
 
 * **HUD Visual Styles (Classic, Outline & Glass):** Switch between Classic, Outline and Glass button styles under Settings → Input → HUD style or from the Edit Controls dialog.
-* **Custom Combo & Macro Buttons:** Combine 2–4 inputs (like A+B or L+R) into a single custom on-screen button — up to 8 per layout, with optional custom labels.
+* **Custom Combo & Macro Buttons:** Add up to 8 custom on-screen combo buttons per console in the Advanced HUD Editor binding 2–4 inputs.
 * **Turbo (Rapid-Fire) & Trigger Modes:** Configure **Hold** or **Toggle** trigger modes alongside a **Turbo (Rapid-fire)** toggle for any buttons with 5 customizable rapid-fire speeds (`5`, `10`, `15`, `20`, `30 taps/sec`).
 * **Move, Resize & Hide Buttons:** Drag individual buttons and sticks anywhere on screen, split D-Pad/face button groups, resize controls (`0.5x`–`2.2x`) or hide ones you don't need.
 * **Custom HUD Opacity:** Adjust overall or per-control button transparency (`5%`–`100%`) per console and orientation from the Edit Controls dialog or Advanced HUD Editor.
@@ -225,7 +225,7 @@
 
 ---
 
-### ✨ 10. Retro Display Shaders, 5-Step HD Mode & Motion Blur
+### ✨ 10. Retro Display Shaders, Aspect Ratio, 5-Step HD Mode & Motion Blur
 
 * **5-Step HD Upscaling:** Expanded HD Mode from 3 steps to 5 steps: Low, Medium, High, Very High and Ultra.
 
@@ -238,6 +238,8 @@
     * **Smoothing:** SABR, SuperEagle
 
 * **Live In-Game Filter Switching:** Switch **Display filter** directly from in-game pause menu.
+
+* **Aspect Ratio & Full-Screen (Stretch) Mode:** Switch between **Original**, **Full Screen (Stretch)**, **4:3** and **16:9** directly from the in-game pause menu or under **Settings → General**.
 
 * **Motion Blur (Mix-Frames):** Dedicated Mix-Frames toggle under **Settings → General**
 

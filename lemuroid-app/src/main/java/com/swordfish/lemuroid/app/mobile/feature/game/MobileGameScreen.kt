@@ -192,6 +192,14 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val retroViewState by viewModel.getRetroGameViewFlow().collectAsState()
         val gameAspectRatio = retroViewState?.getGameAspectRatio()?.collectAsState()?.value
         val viewportAlignment by viewModel.getViewportAlignmentFlow().collectAsState("center")
+        val aspectRatioMode by viewModel.getAspectRatioModeFlow().collectAsState("original")
+        val effectiveAspectRatio =
+            when (aspectRatioMode) {
+                "stretch" -> null
+                "4_3" -> 4f / 3f
+                "16_9" -> 16f / 9f
+                else -> gameAspectRatio
+            }
         val measuredControlBounds =
             remember(currentControllerConfig?.touchControllerID, isLandscape) {
                 mutableStateMapOf<String, Rect>()
@@ -289,7 +297,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             LaunchedEffect(
                 fullPos,
                 viewPos,
-                gameAspectRatio,
+                effectiveAspectRatio,
+                aspectRatioMode,
                 viewportAlignment,
                 activeCustomViewport,
                 touchControlsVisible,
@@ -300,7 +309,11 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 }
                 val effectiveViewPos =
                     if (activeCustomViewport == null) {
-                        GameScreenLayout.fitRectToAspectRatio(viewPos, gameAspectRatio, viewportAlignment)
+                        if (aspectRatioMode == "stretch") {
+                            viewPos
+                        } else {
+                            GameScreenLayout.fitRectToAspectRatio(viewPos, effectiveAspectRatio, viewportAlignment)
+                        }
                     } else {
                         viewPos
                     }
@@ -331,7 +344,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         customViewport = activeCustomViewport,
                         includeDefaultPads = !isCustomHudActive,
                         hasVisibleTouchControls = isVisible,
-                        gameAspectRatio = gameAspectRatio,
+                        gameAspectRatio = effectiveAspectRatio,
                         screenAspectRatio = canvasAspectRatio,
                         viewportAlignment = viewportAlignment,
                         topInsetFraction = topCutoutFraction,

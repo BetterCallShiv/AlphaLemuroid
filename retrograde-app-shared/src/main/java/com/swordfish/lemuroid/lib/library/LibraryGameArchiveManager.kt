@@ -32,6 +32,10 @@ class LibraryGameArchiveManager(
 
     private val lock = Any()
     private val directoriesManager by lazy { DirectoriesManager(appContext) }
+    private var cachedArchiveEntries: List<ArchivedGameEntry>? = null
+    private var cachedArchiveExists: Boolean = false
+    private var cachedArchiveLastModified: Long = -1L
+    private var cachedArchiveLength: Long = -1L
 
     private fun archiveFile(): File = File(appContext.filesDir, ARCHIVE_FILE_NAME)
 
@@ -584,12 +588,32 @@ class LibraryGameArchiveManager(
 
     private fun readArchiveLocked(): List<ArchivedGameEntry> {
         val file = archiveFile()
-        if (!file.exists()) return emptyList()
-        return runCatching {
-            json.decodeFromString<List<ArchivedGameEntry>>(file.readText())
-        }.onFailure {
-            Timber.e(it, "Failed to read deleted games archive")
-        }.getOrDefault(emptyList())
+        val exists = file.exists()
+        val lastModified = if (exists) file.lastModified() else -1L
+        val length = if (exists) file.length() else -1L
+        val cached = cachedArchiveEntries
+        if (cached != null &&
+            cachedArchiveExists == exists &&
+            cachedArchiveLastModified == lastModified &&
+            cachedArchiveLength == length
+        ) {
+            return cached
+        }
+        val loaded =
+            if (!exists) {
+                emptyList()
+            } else {
+                runCatching {
+                    json.decodeFromString<List<ArchivedGameEntry>>(file.readText())
+                }.onFailure {
+                    Timber.e(it, "Failed to read deleted games archive")
+                }.getOrDefault(emptyList())
+            }
+        cachedArchiveEntries = loaded
+        cachedArchiveExists = exists
+        cachedArchiveLastModified = lastModified
+        cachedArchiveLength = length
+        return loaded
     }
 
     private fun writeArchiveLocked(entries: List<ArchivedGameEntry>) {
@@ -600,7 +624,13 @@ class LibraryGameArchiveManager(
             } else {
                 file.writeText(json.encodeToString(entries))
             }
+            val exists = file.exists()
+            cachedArchiveEntries = entries.toList()
+            cachedArchiveExists = exists
+            cachedArchiveLastModified = if (exists) file.lastModified() else -1L
+            cachedArchiveLength = if (exists) file.length() else -1L
         }.onFailure {
+            cachedArchiveEntries = null
             Timber.e(it, "Failed to write deleted games archive")
         }
     }

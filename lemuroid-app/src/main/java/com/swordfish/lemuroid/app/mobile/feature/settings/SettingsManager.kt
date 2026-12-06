@@ -63,6 +63,11 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     fun viewportAlignmentFlow(): Flow<String> =
         sharedPreferences.getString(getString(R.string.pref_key_viewport_alignment), "center").asFlow()
 
+    suspend fun aspectRatioMode() = stringPreference(R.string.pref_key_aspect_ratio_mode, "original")
+
+    fun aspectRatioModeFlow(): Flow<String> =
+        sharedPreferences.getString(getString(R.string.pref_key_aspect_ratio_mode), "original").asFlow()
+
     suspend fun avoidDisplayCutout() = booleanPreference(R.string.pref_key_avoid_display_cutout, true)
 
     fun avoidDisplayCutoutFlow(): Flow<Boolean> =

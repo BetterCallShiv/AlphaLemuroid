@@ -329,6 +329,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 val displayFilterState = baseGameScreenViewModel.getDisplayFilterState()
                 this.putExtra(GameMenuContract.EXTRA_HD_MODE, displayFilterState.hdMode)
                 this.putExtra(GameMenuContract.EXTRA_SCREEN_FILTER, displayFilterState.screenFilter)
+                this.putExtra(GameMenuContract.EXTRA_ASPECT_RATIO_MODE, baseGameScreenViewModel.getAspectRatioMode())
             }
         startActivityForResult(intent, DIALOG_REQUEST)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
@@ -627,6 +628,12 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 val newFilter = data.getStringExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER)
                 if (newFilter != null) {
                     baseGameScreenViewModel.updateDisplayFilter(screenFilter = newFilter)
+                }
+            }
+            if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE) == true) {
+                val newMode = data.getStringExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE)
+                if (newMode != null) {
+                    baseGameScreenViewModel.updateAspectRatioMode(newMode)
                 }
             }
         }

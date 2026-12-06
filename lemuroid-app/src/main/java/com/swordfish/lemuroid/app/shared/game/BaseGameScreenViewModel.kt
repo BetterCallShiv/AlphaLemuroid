@@ -389,6 +389,8 @@ class BaseGameScreenViewModel(
 
     fun getViewportAlignmentFlow(): Flow<String> = settingsManager.viewportAlignmentFlow()
 
+    fun getAspectRatioModeFlow(): Flow<String> = settingsManager.aspectRatioModeFlow()
+
     fun getAvoidDisplayCutoutFlow(): Flow<Boolean> = settingsManager.avoidDisplayCutoutFlow()
 
     fun areSaveStatesSupported(): Boolean = saves.areSaveStatesSupported()
@@ -622,6 +624,14 @@ class BaseGameScreenViewModel(
 
     fun updateDisplayFilter(screenFilter: String) {
         retroGameView.updateDisplayFilter(screenFilter)
+    }
+
+    fun getAspectRatioMode(): String {
+        return retroGameView.getAspectRatioMode()
+    }
+
+    fun updateAspectRatioMode(mode: String) {
+        retroGameView.updateAspectRatioMode(mode)
     }
 
     fun setFastForwardSpeed(speed: Int) {

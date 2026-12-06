@@ -42,6 +42,7 @@
     <string name="pref_key_motion_blur_mix_frames" translatable="false">motion_blur_mix_frames</string>
     <string name="pref_key_hd_mode" translatable="false">hd_mode</string>
     <string name="pref_key_viewport_alignment" translatable="false">viewport_alignment</string>
+    <string name="pref_key_aspect_ratio_mode" translatable="false">aspect_ratio_mode</string>
     <string name="pref_key_avoid_display_cutout" translatable="false">avoid_display_cutout</string>
 
     <string-array translatable="false" name="pref_key_haptic_feedback_mode_values">
@@ -108,6 +109,20 @@
         <item>@string/viewport_alignment_names_top</item>
         <item>@string/viewport_alignment_names_center</item>
         <item>@string/viewport_alignment_names_bottom</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_aspect_ratio_mode_values">
+        <item>original</item>
+        <item>stretch</item>
+        <item>4_3</item>
+        <item>16_9</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_aspect_ratio_mode_display_names">
+        <item>@string/aspect_ratio_mode_original</item>
+        <item>@string/aspect_ratio_mode_stretch</item>
+        <item>@string/aspect_ratio_mode_4_3</item>
+        <item>@string/aspect_ratio_mode_16_9</item>
     </string-array>
 
     <string translatable="false" name="pref_key_game_sort_order">pref_key_game_sort_order</string>

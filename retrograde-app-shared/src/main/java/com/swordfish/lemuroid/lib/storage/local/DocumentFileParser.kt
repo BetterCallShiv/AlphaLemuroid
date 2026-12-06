@@ -21,7 +21,9 @@ import java.util.zip.ZipInputStream
 object DocumentFileParser {
     private const val MAX_CHECKED_ENTRIES = 32
     private const val MAX_DISC_CHECKED_ENTRIES = 128
-    private const val MAX_SIZE_CRC32 = 1_000_000_000
+    private const val MAX_SIZE_CRC32 = 1_000_000_000L
+    private const val MAX_SIZE_DISC_OR_BIOS_CRC32 = 64L * 1024L * 1024L
+    private const val MAX_SIZE_UNKNOWN_EXT_CRC32 = 4L * 1024L * 1024L
     private const val SINGLE_ROM_SIZE_RATIO = 0.9f
     private const val SERIAL_SCAN_MAX_BYTES_ISO = 64 * 1024
     private const val SERIAL_SCAN_MAX_BYTES_CSO = 256 * 1024
@@ -97,6 +99,32 @@ object DocumentFileParser {
     )
 
     private val SERIAL_SCAN_EXTENSIONS = setOf("pbp", "iso", "bin", "cso", "3ds", "cci", "cxi")
+
+    private val NO_CRC32_EXTENSIONS = setOf(
+        "chd", "cdi", "gdi", "cue", "cso", "pbp", "m3u", "sbi",
+        "zip", "7z", "rar", "cci", "cxi", "dosz",
+    )
+
+    private val CRC32_CARTRIDGE_EXTENSIONS = setOf(
+        "nes", "unh", "unf",
+        "sfc", "smc", "fig", "bs",
+        "gb", "gbc", "gbx", "sgb",
+        "gba",
+        "md", "smd", "gen", "sgd",
+        "sms", "gg",
+        "n64", "z64", "v64", "sm",
+        "nds", "bcn", "ids",
+        "a26", "a52", "a78",
+        "lnx", "lyx", "bll", "o",
+        "pce", "sgx",
+        "ngp", "ngc",
+        "ws", "wsc",
+        "3ds",
+        "32x", "sg", "sf", "vb", "vboy", "min", "vec",
+        "col", "cv", "j64", "jag", "abs", "cof", "prg",
+    )
+
+    private val CRC32_SMALL_FILE_EXTENSIONS = setOf("bin", "iso", "img", "rom", "u2")
 
     private val KNOWN_ROM_EXTENSIONS = setOf(
         "gb", "gbc", "gba", "nes", "sfc", "smc", "fig", "bs", "gen", "smd", "md",
@@ -367,8 +395,11 @@ object DocumentFileParser {
 
         val diskInfo = SerialScanner.extractInfo(entry.name, zipInputStream)
 
-        // Streaming/data-descriptor ZIPs report size = -1 and crc = -1 until the entry is closed.
-        if (entry.size < 0L || entry.crc < 0L) {
+        val ext = entryExt(entry.name)
+        if ((entry.size < 0L || entry.crc < 0L) &&
+            diskInfo.serial == null &&
+            shouldCalculateCrc32(ext, maxOf(baseStorageFile.size, 0L))
+        ) {
             runCatching { zipInputStream.closeEntry() }
         }
 
@@ -383,16 +414,35 @@ object DocumentFileParser {
         )
     }
 
+    private fun shouldCalculateCrc32(
+        ext: String,
+        size: Long,
+    ): Boolean {
+        if (size < 0L || ext in NO_CRC32_EXTENSIONS || ext in NON_ROM_EXTENSIONS) {
+            return false
+        }
+        return when (ext) {
+            in CRC32_CARTRIDGE_EXTENSIONS -> size < MAX_SIZE_CRC32
+            in CRC32_SMALL_FILE_EXTENSIONS -> size <= MAX_SIZE_DISC_OR_BIOS_CRC32
+            else -> size <= MAX_SIZE_UNKNOWN_EXT_CRC32
+        }
+    }
+
     private fun parseStandardFile(
         context: Context,
         baseStorageFile: BaseStorageFile,
     ): StorageFile {
+        val ext = baseStorageFile.extension.lowercase()
         val diskInfo =
-            context.openUriInputStream(baseStorageFile.uri)
-                ?.let { inputStream -> SerialScanner.extractInfo(baseStorageFile.name, inputStream) }
+            if (ext in SERIAL_SCAN_EXTENSIONS) {
+                context.openUriInputStream(baseStorageFile.uri)
+                    ?.let { inputStream -> SerialScanner.extractInfo(baseStorageFile.name, inputStream) }
+            } else {
+                null
+            }
 
         val crc32 =
-            if (baseStorageFile.size < MAX_SIZE_CRC32 && diskInfo?.serial == null) {
+            if (diskInfo?.serial == null && shouldCalculateCrc32(ext, baseStorageFile.size)) {
                 context.openUriInputStream(baseStorageFile.uri)?.calculateCrc32()
             } else {
                 null

@@ -118,6 +118,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         val allTiltConfigurations: List<TiltConfiguration>,
         val hdMode: Boolean,
         val screenFilter: String,
+        val aspectRatioMode: String,
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -182,6 +183,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                         ?: emptyList(),
                 hdMode = extras?.getBoolean(GameMenuContract.EXTRA_HD_MODE, false) ?: false,
                 screenFilter = extras?.getString(GameMenuContract.EXTRA_SCREEN_FILTER) ?: "auto",
+                aspectRatioMode = extras?.getString(GameMenuContract.EXTRA_ASPECT_RATIO_MODE) ?: "original",
             )
 
         setContent {

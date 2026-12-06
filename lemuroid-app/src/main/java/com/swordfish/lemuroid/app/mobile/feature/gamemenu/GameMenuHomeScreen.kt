@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.Button
@@ -84,10 +85,12 @@ fun GameMenuHomeScreen(
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showRewindOptionsDialog by remember { mutableStateOf(false) }
     var showDisplayFilterSheet by remember { mutableStateOf(false) }
+    var showAspectRatioDialog by remember { mutableStateOf(false) }
     var currentSpeed by remember { mutableIntStateOf(gameMenuRequest.fastForwardSpeed) }
     var currentRewindSpeed by remember { mutableIntStateOf(gameMenuRequest.rewindSpeed) }
     var currentRewindMode by remember { mutableStateOf(gameMenuRequest.rewindMode) }
     var currentFilterKey by remember { mutableStateOf(gameMenuRequest.screenFilter) }
+    var currentAspectRatioMode by remember { mutableStateOf(gameMenuRequest.aspectRatioMode) }
 
     val availablePatches by produceState<List<RomPatch>>(
         initialValue = emptyList(),
@@ -315,6 +318,25 @@ fun GameMenuHomeScreen(
             onClick = { showDisplayFilterSheet = true },
         )
 
+        val aspectRatioSubtitleRes =
+            when (currentAspectRatioMode) {
+                "stretch" -> R.string.aspect_ratio_mode_stretch
+                "4_3" -> R.string.aspect_ratio_mode_4_3
+                "16_9" -> R.string.aspect_ratio_mode_16_9
+                else -> R.string.aspect_ratio_mode_original
+            }
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.game_menu_aspect_ratio)) },
+            subtitle = { Text(text = stringResource(id = aspectRatioSubtitleRes)) },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.AspectRatio,
+                    contentDescription = stringResource(id = R.string.game_menu_aspect_ratio),
+                )
+            },
+            onClick = { showAspectRatioDialog = true },
+        )
+
         LemuroidSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.game_menu_edit_touch_controls)) },
             icon = {
@@ -439,6 +461,65 @@ fun GameMenuHomeScreen(
                 onResult { putExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER, selectedKey) }
             },
             onDismiss = { showDisplayFilterSheet = false },
+        )
+    }
+
+    if (showAspectRatioDialog) {
+        val aspectRatioOptions =
+            listOf(
+                "original" to stringResource(R.string.aspect_ratio_mode_original),
+                "stretch" to stringResource(R.string.aspect_ratio_mode_stretch),
+                "4_3" to stringResource(R.string.aspect_ratio_mode_4_3),
+                "16_9" to stringResource(R.string.aspect_ratio_mode_16_9),
+            )
+
+        LemuroidAlertDialog(
+            onDismissRequest = { showAspectRatioDialog = false },
+            title = { Text(text = stringResource(R.string.game_menu_aspect_ratio)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    aspectRatioOptions.forEach { (modeValue, label) ->
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .selectable(
+                                        selected = currentAspectRatioMode == modeValue,
+                                        onClick = {
+                                            currentAspectRatioMode = modeValue
+                                            showAspectRatioDialog = false
+                                            SharedPreferencesHelper.getSharedPreferences(context)
+                                                .edit()
+                                                .putString(context.getString(R.string.pref_key_aspect_ratio_mode), modeValue)
+                                                .apply()
+                                            onResult {
+                                                putExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE, modeValue)
+                                            }
+                                        },
+                                        role = Role.RadioButton,
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = currentAspectRatioMode == modeValue,
+                                onClick = null,
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAspectRatioDialog = false }) {
+                    Text(text = stringResource(R.string.ok))
+                }
+            },
         )
     }
 

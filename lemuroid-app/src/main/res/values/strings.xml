@@ -57,8 +57,14 @@
     <string name="settings_description_motion_blur">Blend 50% of previous frame to soften LCD flicker and ghosting</string>
     <string name="game_menu_display_filter">Display filter</string>
     <string name="game_menu_display_filter_hd_disabled">Disabled while HD mode is active</string>
+    <string name="game_menu_aspect_ratio">Aspect ratio</string>
 
     <string name="settings_title_viewport_alignment">Viewport alignment</string>
+    <string name="settings_title_aspect_ratio_mode">Aspect ratio</string>
+    <string name="aspect_ratio_mode_original">Original</string>
+    <string name="aspect_ratio_mode_stretch">Full Screen (Stretch)</string>
+    <string name="aspect_ratio_mode_4_3">4:3</string>
+    <string name="aspect_ratio_mode_16_9">16:9</string>
     <string name="settings_title_avoid_display_cutout">Avoid display cutout</string>
     <string name="settings_description_avoid_display_cutout">Keep game video clear of camera punch-holes and notches in landscape</string>
 

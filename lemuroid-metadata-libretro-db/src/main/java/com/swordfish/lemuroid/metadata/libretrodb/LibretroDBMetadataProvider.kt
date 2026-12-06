@@ -1,6 +1,5 @@
 package com.swordfish.lemuroid.metadata.libretrodb
 
-import com.swordfish.lemuroid.common.kotlin.filterNullable
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.metadata.GameMetadata
@@ -55,9 +54,12 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 "coleco" to listOf("coleco", "colecovision", "coleco vision"),
                 "3do" to listOf("3do", "panasonic 3do", "3do interactive multiplayer"),
                 "atarijaguar" to listOf("atarijaguar", "atari jaguar", "jaguar", "jaguar cd", "atari jaguar cd"),
-                "fbneo" to listOf("fbneo", "finalburn neo", "final burn neo", "fba"),
-                "mame2003plus" to listOf("mame2003plus", "mame2003 plus", "mame 2003 plus", "mame2003"),
+                "fbneo" to listOf("fbneo", "finalburn neo", "final burn neo", "fba", "neogeo", "neo geo", "cps1", "cps2", "cps3"),
+                "mame2003plus" to listOf("mame2003plus", "mame2003 plus", "mame 2003 plus", "mame2003", "mame"),
             )
+
+        private val GENERIC_ARCADE_FOLDERS = setOf("arcade")
+        private val EXACT_ONLY_ALIASES = setOf("neogeo", "neo geo")
 
         private val UNSUPPORTED_PLAYSTATION_FOLDERS =
             setOf(
@@ -132,32 +134,70 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         )
     }
 
-    private suspend fun findByFileNameOrBare(
+    private suspend fun findAllByFileNameOrBare(
         db: LibretroDatabase,
         file: StorageFile,
-    ): LibretroRom? {
-        db.gameDao().findByFileName(file.name)?.let { return it }
+    ): List<LibretroRom> {
+        val exact = db.gameDao().findAllByFileName(file.name)
+        if (exact.isNotEmpty()) return exact
         val bareName = file.name.substringAfterLast('/').substringAfterLast('\\')
-        return if (bareName != file.name) db.gameDao().findByFileName(bareName) else null
+        return if (bareName != file.name) db.gameDao().findAllByFileName(bareName) else emptyList()
     }
 
     private suspend fun findByFilename(
         db: LibretroDatabase,
         file: StorageFile,
     ): GameMetadata? {
-        return findByFileNameOrBare(db, file)
-            .filterNullable { extractGameSystem(it).scanOptions.scanByFilename }
-            ?.let { convertToGameMetadata(it) }
+        val candidates =
+            findAllByFileNameOrBare(db, file)
+                .filter { extractGameSystem(it).scanOptions.scanByFilename }
+        if (candidates.isEmpty()) return null
+        val matched =
+            if (candidates.size == 1) {
+                candidates.first()
+            } else {
+                candidates
+                    .map { rom -> rom to matchAliasLength(file.path, extractGameSystem(rom).id.dbname) }
+                    .filter { (_, score) -> score > 0 }
+                    .maxByOrNull { (_, score) -> score }
+                    ?.first
+                    ?: candidates.first()
+            }
+        return convertToGameMetadata(matched)
     }
 
     private suspend fun findByPathAndFilename(
         db: LibretroDatabase,
         file: StorageFile,
     ): GameMetadata? {
-        return findByFileNameOrBare(db, file)
-            .filterNullable { extractGameSystem(it).scanOptions.scanByPathAndFilename }
-            .filterNullable { parentContainsSystem(file.path, extractGameSystem(it).id.dbname) }
-            ?.let { convertToGameMetadata(it) }
+        val candidates =
+            findAllByFileNameOrBare(db, file)
+                .filter { extractGameSystem(it).scanOptions.scanByPathAndFilename }
+        if (candidates.isEmpty()) return null
+        val matched =
+            candidates
+                .map { rom -> rom to matchAliasLength(file.path, extractGameSystem(rom).id.dbname) }
+                .filter { (_, score) -> score > 0 }
+                .maxByOrNull { (_, score) -> score }
+                ?.first
+                ?: if (isGenericArcadeFolder(file.path)) {
+                    candidates.firstOrNull { it.system == SystemID.FBNEO.dbname }
+                        ?: candidates.firstOrNull { it.system == SystemID.MAME2003PLUS.dbname }
+                } else {
+                    null
+                }
+        return matched?.let { convertToGameMetadata(it) }
+    }
+
+    private fun isGenericArcadeFolder(path: String?): Boolean {
+        val segments =
+            path?.lowercase(Locale.getDefault())
+                ?.split('/', '\\', ':')
+                ?.filter { it.isNotBlank() }
+                ?.map { normalizeFolderSegment(it) }
+                ?: return false
+        val parentSegments = if (segments.size > 1) segments.dropLast(1) else emptyList()
+        return parentSegments.any { it in GENERIC_ARCADE_FOLDERS }
     }
 
     private fun findByPathAndSupportedExtension(file: StorageFile): GameMetadata? {
@@ -195,11 +235,6 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         return bareName
     }
 
-    private fun parentContainsSystem(
-        parent: String?,
-        dbname: String,
-    ): Boolean = matchAliasLength(parent, dbname) > 0
-
     private fun matchAliasLength(
         parent: String?,
         dbname: String,
@@ -214,7 +249,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
             for ((index, segment) in parentSegments.withIndex()) {
                 for (alias in aliases) {
                     val matched =
-                        if (alias.length <= 3) {
+                        if (alias.length <= 3 || alias in EXACT_ONLY_ALIASES) {
                             segment == alias
                         } else {
                             segment == alias ||
@@ -252,9 +287,27 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         file: StorageFile,
         db: LibretroDatabase,
     ): GameMetadata? {
-        if (file.serial == null) return null
-        return db.gameDao().findBySerial(file.serial!!)
-            ?.let { convertToGameMetadata(it) }
+        val serial = file.serial ?: return null
+        val expectedSystem = file.systemID?.dbname
+        val candidates = db.gameDao().findAllBySerial(serial)
+        val matched =
+            if (expectedSystem != null) {
+                candidates.firstOrNull { it.system == expectedSystem }
+                    ?: if (expectedSystem == SystemID.NINTENDO_3DS.dbname && serial.contains('-')) {
+                        val shortSerial = serial.substringAfterLast('-')
+                        if (shortSerial.length == 4) {
+                            db.gameDao().findAllBySerial(shortSerial)
+                                .firstOrNull { it.system == expectedSystem }
+                        } else {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+            } else {
+                candidates.firstOrNull()
+            }
+        return matched?.let { convertToGameMetadata(it) }
     }
 
     private fun findByKnownSystem(file: StorageFile): GameMetadata? {

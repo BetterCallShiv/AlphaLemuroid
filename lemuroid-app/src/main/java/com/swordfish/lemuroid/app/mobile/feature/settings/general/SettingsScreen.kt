@@ -1431,6 +1431,16 @@ private fun GeneralSettings() {
             title = { Text(text = stringResource(id = R.string.settings_title_viewport_alignment)) },
             items = stringListResource(R.array.pref_key_viewport_alignment_display_names),
         )
+        LemuroidSettingsList(
+            state =
+                indexPreferenceState(
+                    R.string.pref_key_aspect_ratio_mode,
+                    "original",
+                    stringListResource(R.array.pref_key_aspect_ratio_mode_values).toList(),
+                ),
+            title = { Text(text = stringResource(id = R.string.settings_title_aspect_ratio_mode)) },
+            items = stringListResource(R.array.pref_key_aspect_ratio_mode_display_names),
+        )
         LemuroidSettingsSwitch(
             state = booleanPreferenceState(R.string.pref_key_avoid_display_cutout, true),
             title = { Text(text = stringResource(id = R.string.settings_title_avoid_display_cutout)) },

@@ -205,7 +205,13 @@ fun GamesScreen(
             columns = GridCells.Adaptive(minSize = minCellSize),
             state = gridState,
             modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = gridHorizontalPad, vertical = gridVerticalPad),
+            contentPadding =
+                PaddingValues(
+                    start = gridHorizontalPad,
+                    top = if (hasFilterRow) 0.dp else gridVerticalPad,
+                    end = gridHorizontalPad,
+                    bottom = gridVerticalPad,
+                ),
             horizontalArrangement = Arrangement.spacedBy(gridSpacing),
             verticalArrangement = Arrangement.spacedBy(gridVerticalSpacing),
         ) {
@@ -328,7 +334,7 @@ private fun GamesFilterChipsRow(
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 2.dp),
+        contentPadding = PaddingValues(horizontal = horizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (selectedFamily != null) {

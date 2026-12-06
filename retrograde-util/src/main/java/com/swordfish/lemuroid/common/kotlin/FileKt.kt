@@ -43,7 +43,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
-private const val CRC32_BYTE_ARRAY_SIZE = 16 * 1024
+private const val CRC32_BYTE_ARRAY_SIZE = 128 * 1024
 private const val GZIP_INPUT_STREAM_BUFFER_SIZE = 8 * 1024
 private const val FILE_IO_BUFFER_SIZE = 256 * 1024
 private const val ZIP_INPUT_BUFFER_SIZE = 128 * 1024

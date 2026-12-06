@@ -25,6 +25,7 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.storage.RomFiles
+import com.swordfish.libretrodroid.AspectRatioMode
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ImmersiveMode
@@ -88,12 +89,28 @@ class GameViewModelRetroGameView(
     private var activeHdModeQuality: HDModeQuality = HDModeQuality.HIGH
     private var activeScreenFilter: String = "auto"
     private var activeMotionBlur: Boolean = false
+    private var activeAspectRatioMode: String = "original"
 
     fun getDisplayFilterState(): DisplayFilterState =
         DisplayFilterState(
             hdMode = activeHdMode,
             screenFilter = activeScreenFilter,
         )
+
+    fun getAspectRatioMode(): String = activeAspectRatioMode
+
+    fun updateAspectRatioMode(mode: String) {
+        activeAspectRatioMode = mode
+        retroGameView?.aspectRatioMode = parseAspectRatioMode(mode)
+    }
+
+    private fun parseAspectRatioMode(raw: String): AspectRatioMode =
+        when (raw) {
+            "stretch" -> AspectRatioMode.STRETCH
+            "4_3" -> AspectRatioMode.RATIO_4_3
+            "16_9" -> AspectRatioMode.RATIO_16_9
+            else -> AspectRatioMode.ORIGINAL
+        }
 
     fun updateDisplayFilter(screenFilter: String) {
         activeScreenFilter = screenFilter
@@ -134,6 +151,8 @@ class GameViewModelRetroGameView(
         activeScreenFilter = filter
         activeMotionBlur = motionBlur
         val alignment = settingsManager.viewportAlignment()
+        val aspectRatioMode = settingsManager.aspectRatioMode()
+        activeAspectRatioMode = aspectRatioMode
         val lowLatencyAudio = settingsManager.lowLatencyAudio()
         val enableRumble = settingsManager.enableRumble()
         val directLoad = settingsManager.allowDirectGameLoad()
@@ -184,6 +203,7 @@ class GameViewModelRetroGameView(
                                 filter,
                                 motionBlur,
                                 alignment,
+                                aspectRatioMode,
                                 lowLatencyAudio,
                                 enableRumble,
                                 enableMicrophone,
@@ -352,6 +372,7 @@ class GameViewModelRetroGameView(
         screenFilter: String,
         motionBlur: Boolean,
         alignment: String,
+        aspectRatioModeValue: String,
         lowLatencyAudio: Boolean,
         requestRumble: Boolean,
         requestMicrophone: Boolean,
@@ -390,6 +411,7 @@ class GameViewModelRetroGameView(
                     "bottom" -> ViewportAlignment.BOTTOM
                     else -> ViewportAlignment.CENTER
                 }
+            aspectRatioMode = parseAspectRatioMode(aspectRatioModeValue)
             preferLowLatencyAudio = lowLatencyAudio
             rumbleEventsEnabled = requestRumble
             skipDuplicateFrames = systemCoreConfig.skipDuplicateFrames

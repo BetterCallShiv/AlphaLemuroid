@@ -20,7 +20,6 @@
 package com.swordfish.lemuroid.lib.library
 
 import android.content.Context
-import androidx.core.content.pm.PackageInfoCompat
 import com.swordfish.lemuroid.common.coroutines.batchWithSizeAndTime
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
@@ -39,6 +38,9 @@ import com.swordfish.lemuroid.lib.storage.local.DocumentFileParser
 import dagger.Lazy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.collect
@@ -47,6 +49,8 @@ import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.flatMapMerge
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import timber.log.Timber
 import java.util.Collections
 
@@ -128,10 +132,11 @@ class LemuroidLibrary(
         systemSizes: MutableMap<String, Long>,
         knownNoCoverSignatures: MutableSet<String>,
     ): Flow<Unit> {
+        val scanSemaphore = Semaphore(SCAN_CONCURRENCY)
         return provider.listBaseStorageFiles()
             .flatMapConcat { StorageFilesMerger.mergeDataFiles(provider, it).asFlow() }
             .batchWithSizeAndTime(MAX_BUFFER_SIZE, MAX_TIME)
-            .flatMapMerge {
+            .flatMapMerge(concurrency = BATCH_MERGE_CONCURRENCY) {
                 processBatch(
                     it,
                     provider,
@@ -140,6 +145,7 @@ class LemuroidLibrary(
                     newlyInsertedGameIds,
                     systemSizes,
                     knownNoCoverSignatures,
+                    scanSemaphore,
                 )
             }
     }
@@ -152,6 +158,7 @@ class LemuroidLibrary(
         newlyInsertedGameIds: MutableSet<Int>,
         systemSizes: MutableMap<String, Long>,
         knownNoCoverSignatures: MutableSet<String>,
+        scanSemaphore: Semaphore,
     ) = flow<Unit> {
         val entries = batch.map { fetchEntriesFromDatabase(it) }
 
@@ -174,11 +181,24 @@ class LemuroidLibrary(
             startedAtMs,
             systemSizes,
             knownNoCoverSignatures,
+            scanSemaphore,
         )
 
+        val pendingNewEntries = entries.filterIsInstance<ScanEntry.File>()
         val newEntries =
-            entries.filterIsInstance<ScanEntry.File>()
-                .map { buildEntryFromMetadata(it.file, provider, gameMetadata, startedAtMs) }
+            if (pendingNewEntries.size <= 1) {
+                pendingNewEntries.map { buildEntryFromMetadata(it.file, provider, gameMetadata, startedAtMs) }
+            } else {
+                coroutineScope {
+                    pendingNewEntries.map { entry ->
+                        async {
+                            scanSemaphore.withPermit {
+                                buildEntryFromMetadata(entry.file, provider, gameMetadata, startedAtMs)
+                            }
+                        }
+                    }.awaitAll()
+                }
+            }
 
         handleNewEntries(
             newEntries,
@@ -192,7 +212,7 @@ class LemuroidLibrary(
         if (existingBiosEntries.isNotEmpty()) {
             handleUnknownFiles(
                 provider,
-                existingBiosEntries.flatMap { it.file.allFiles() },
+                existingBiosEntries.map { ScanEntry.File(it.file) },
                 startedAtMs,
             )
         }
@@ -238,8 +258,9 @@ class LemuroidLibrary(
         startedAtMs: Long,
         systemSizes: MutableMap<String, Long>,
         knownNoCoverSignatures: MutableSet<String>,
+        scanSemaphore: Semaphore,
     ) {
-        updateGames(entries, provider, gameMetadata, startedAtMs, knownNoCoverSignatures)
+        updateGames(entries, provider, gameMetadata, startedAtMs, knownNoCoverSignatures, scanSemaphore)
         updateDataFiles(entries, startedAtMs)
         recordSystemSizes(entries, systemSizes)
     }
@@ -250,50 +271,69 @@ class LemuroidLibrary(
         gameMetadata: GameMetadataProvider,
         startedAtMs: Long,
         knownNoCoverSignatures: MutableSet<String>,
+        scanSemaphore: Semaphore,
     ) {
+        val hasAnyToRefresh =
+            entries.any { entry ->
+                entry.game.coverFrontUrl == null &&
+                    entry.game.customCoverUri == null &&
+                    synchronized(knownNoCoverSignatures) {
+                        noCoverSignature(entry.file, entry.game.fileUri) !in knownNoCoverSignatures
+                    }
+            }
         val updatedGames =
-            entries.map { entry ->
-                val existingGame = entry.game
-                val normalizedSystemId =
-                    when (existingGame.systemId) {
-                        "colecovision" -> SystemID.COLECOVISION.dbname
-                        "a5200" -> SystemID.ATARI5200.dbname
-                        "jaguar" -> SystemID.ATARI_JAGUAR.dbname
-                        "opera" -> SystemID.THREE_DO.dbname
-                        else -> existingGame.systemId
-                    }
-                if (existingGame.coverFrontUrl == null && existingGame.customCoverUri == null) {
-                    val signature = noCoverSignature(entry.file, existingGame.fileUri)
-                    val shouldRefresh =
-                        synchronized(knownNoCoverSignatures) {
-                            signature !in knownNoCoverSignatures
-                        }
-                    if (shouldRefresh) {
-                        val refreshed = retrieveMetadataForGroup(entry.file, provider, gameMetadata)
-                        synchronized(knownNoCoverSignatures) {
-                            if (refreshed?.thumbnail != null) {
-                                knownNoCoverSignatures.remove(signature)
-                            } else {
-                                knownNoCoverSignatures.add(signature)
-                            }
-                        }
-                        existingGame.copy(
-                            systemId = normalizedSystemId,
-                            coverFrontUrl = refreshed?.thumbnail ?: existingGame.coverFrontUrl,
-                            developer = existingGame.developer ?: refreshed?.developer,
-                            lastIndexedAt = startedAtMs,
-                        )
-                    } else {
-                        existingGame.copy(
-                            systemId = normalizedSystemId,
-                            lastIndexedAt = startedAtMs,
-                        )
-                    }
-                } else {
+            if (!hasAnyToRefresh) {
+                entries.map { entry ->
+                    val existingGame = entry.game
                     existingGame.copy(
-                        systemId = normalizedSystemId,
+                        systemId = normalizeLegacySystemId(existingGame.systemId),
                         lastIndexedAt = startedAtMs,
                     )
+                }
+            } else {
+                coroutineScope {
+                    entries.map { entry ->
+                        async {
+                            val existingGame = entry.game
+                            val normalizedSystemId = normalizeLegacySystemId(existingGame.systemId)
+                            if (existingGame.coverFrontUrl == null && existingGame.customCoverUri == null) {
+                                val signature = noCoverSignature(entry.file, existingGame.fileUri)
+                                val shouldRefresh =
+                                    synchronized(knownNoCoverSignatures) {
+                                        signature !in knownNoCoverSignatures
+                                    }
+                                if (shouldRefresh) {
+                                    val refreshed =
+                                        scanSemaphore.withPermit {
+                                            retrieveMetadataForGroup(entry.file, provider, gameMetadata)
+                                        }
+                                    synchronized(knownNoCoverSignatures) {
+                                        if (refreshed?.thumbnail != null) {
+                                            knownNoCoverSignatures.remove(signature)
+                                        } else {
+                                            knownNoCoverSignatures.add(signature)
+                                        }
+                                    }
+                                    existingGame.copy(
+                                        systemId = normalizedSystemId,
+                                        coverFrontUrl = refreshed?.thumbnail ?: existingGame.coverFrontUrl,
+                                        developer = existingGame.developer ?: refreshed?.developer,
+                                        lastIndexedAt = startedAtMs,
+                                    )
+                                } else {
+                                    existingGame.copy(
+                                        systemId = normalizedSystemId,
+                                        lastIndexedAt = startedAtMs,
+                                    )
+                                }
+                            } else {
+                                existingGame.copy(
+                                    systemId = normalizedSystemId,
+                                    lastIndexedAt = startedAtMs,
+                                )
+                            }
+                        }
+                    }.awaitAll()
                 }
             }
 
@@ -301,6 +341,16 @@ class LemuroidLibrary(
             .forEach { Timber.d("Updating game: $it") }
 
         retrogradedb.gameDao().update(updatedGames)
+    }
+
+    private fun normalizeLegacySystemId(systemId: String): String {
+        return when (systemId) {
+            "colecovision" -> SystemID.COLECOVISION.dbname
+            "a5200" -> SystemID.ATARI5200.dbname
+            "jaguar" -> SystemID.ATARI_JAGUAR.dbname
+            "opera" -> SystemID.THREE_DO.dbname
+            else -> systemId
+        }
     }
 
     private fun noCoverSignature(
@@ -311,18 +361,10 @@ class LemuroidLibrary(
         return "$fileUri|${groupedStorageFiles.primaryFile.name}|$totalBytes"
     }
 
-    private fun getAppVersionCode(): Long {
-        return runCatching {
-            val info = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-            PackageInfoCompat.getLongVersionCode(info)
-        }.getOrDefault(0L)
-    }
-
     private fun loadKnownNoCoverSignatures(): MutableSet<String> {
         val prefs = appContext.getSharedPreferences(NO_COVER_PREFS_NAME, Context.MODE_PRIVATE)
-        val currentVersion = getAppVersionCode()
-        val cachedVersion = prefs.getLong(KEY_NO_COVER_APP_VERSION, -1L)
-        if (cachedVersion != currentVersion) {
+        val cachedVersion = prefs.getLong(KEY_NO_COVER_METADATA_VERSION, -1L)
+        if (cachedVersion != METADATA_COVER_CACHE_VERSION) {
             return mutableSetOf()
         }
         return prefs.getStringSet(KEY_NO_COVER_SIGNATURES, emptySet())
@@ -334,7 +376,7 @@ class LemuroidLibrary(
         val snapshot = synchronized(signatures) { HashSet(signatures) }
         appContext.getSharedPreferences(NO_COVER_PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putLong(KEY_NO_COVER_APP_VERSION, getAppVersionCode())
+            .putLong(KEY_NO_COVER_METADATA_VERSION, METADATA_COVER_CACHE_VERSION)
             .putStringSet(KEY_NO_COVER_SIGNATURES, snapshot)
             .apply()
     }
@@ -391,13 +433,12 @@ class LemuroidLibrary(
             entries
                 .filterIsInstance<ScanEntry.GameFile>()
 
-        val unknownFiles =
+        val unknownEntries =
             entries
                 .filterIsInstance<ScanEntry.File>()
-                .flatMap { it.file.allFiles() }
 
         handleNewGames(gameFiles, startedAtMs, newlyInsertedGameIds, systemSizes, knownNoCoverSignatures)
-        handleUnknownFiles(provider, unknownFiles, startedAtMs)
+        handleUnknownFiles(provider, unknownEntries, startedAtMs)
     }
 
     private suspend fun handleNewGames(
@@ -450,18 +491,26 @@ class LemuroidLibrary(
 
     private fun handleUnknownFiles(
         provider: StorageProvider,
-        files: List<BaseStorageFile>,
+        entries: List<ScanEntry.File>,
         startedAtMs: Long,
     ) {
-        files.forEach { baseStorageFile ->
-            val storageFile = safeStorageFile(provider, baseStorageFile) ?: return@forEach
-            biosManager.tryAddBiosFromBaseFile(
-                context = appContext,
-                baseStorageFile = baseStorageFile,
-                storageFile = storageFile,
-                openRawStream = { provider.getInputStream(storageFile.uri) },
-                timestampMs = startedAtMs,
-            )
+        entries.forEach { entry ->
+            val cached = entry.parsedFiles
+            entry.file.allFiles().forEach { baseStorageFile ->
+                val storageFile =
+                    if (cached != null && cached.containsKey(baseStorageFile)) {
+                        cached[baseStorageFile]
+                    } else {
+                        safeStorageFile(provider, baseStorageFile)
+                    } ?: return@forEach
+                biosManager.tryAddBiosFromBaseFile(
+                    context = appContext,
+                    baseStorageFile = baseStorageFile,
+                    storageFile = storageFile,
+                    openRawStream = { provider.getInputStream(storageFile.uri) },
+                    timestampMs = startedAtMs,
+                )
+            }
         }
     }
 
@@ -472,9 +521,14 @@ class LemuroidLibrary(
         startedAtMs: Long,
     ): ScanEntry {
         var matchedBios = false
+        val parsedFiles = LinkedHashMap<BaseStorageFile, StorageFile?>()
         val game =
             sortedFilesForScanning(groupedStorageFile).asFlow()
-                .mapNotNull { safeStorageFile(provider, it) }
+                .mapNotNull { baseFile ->
+                    val parsed = safeStorageFile(provider, baseFile)
+                    parsedFiles[baseFile] = parsed
+                    parsed
+                }
                 .mapNotNull { storageFile ->
                     if (groupedStorageFile.dataFiles.isEmpty() && biosManager.isBiosFile(storageFile)) {
                         matchedBios = true
@@ -485,7 +539,11 @@ class LemuroidLibrary(
                 }
                 .firstOrNull()
 
-        return buildScanEntry(groupedStorageFile, if (matchedBios) null else game)
+        return if (!matchedBios && game != null) {
+            ScanEntry.GameFile(groupedStorageFile, game)
+        } else {
+            ScanEntry.File(groupedStorageFile, parsedFiles)
+        }
     }
 
     private fun safeStorageFile(
@@ -617,15 +675,21 @@ class LemuroidLibrary(
     private sealed class ScanEntry {
         data class GameFile(val file: GroupedStorageFiles, val game: Game) : ScanEntry()
 
-        data class File(val file: GroupedStorageFiles) : ScanEntry()
+        data class File(
+            val file: GroupedStorageFiles,
+            val parsedFiles: Map<BaseStorageFile, StorageFile?>? = null,
+        ) : ScanEntry()
     }
 
     companion object {
         // We batch database updates to avoid unnecessary UI updates.
         const val MAX_BUFFER_SIZE = 200
         const val MAX_TIME = 5000
+        private const val SCAN_CONCURRENCY = 4
+        private const val BATCH_MERGE_CONCURRENCY = 4
         private const val NO_COVER_PREFS_NAME = "lemuroid_cover_refresh_cache"
-        private const val KEY_NO_COVER_APP_VERSION = "app_version_code"
+        private const val KEY_NO_COVER_METADATA_VERSION = "metadata_cover_cache_version"
+        private const val METADATA_COVER_CACHE_VERSION = 3L
         private const val KEY_NO_COVER_SIGNATURES = "checked_no_cover_signatures"
     }
 }

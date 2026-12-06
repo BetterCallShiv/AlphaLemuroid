@@ -174,7 +174,13 @@ fun FavoritesScreen(
         LazyVerticalGrid(
             state = gridState,
             modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(gridPad),
+            contentPadding =
+                PaddingValues(
+                    start = gridPad,
+                    top = if (hasFilterRow) 0.dp else gridPad,
+                    end = gridPad,
+                    bottom = gridPad,
+                ),
             columns = GridCells.Adaptive(minCellSize),
             horizontalArrangement = Arrangement.spacedBy(gridSpacing),
             verticalArrangement = Arrangement.spacedBy(gridSpacing),
@@ -277,7 +283,7 @@ private fun FavoritesFilterChipsRow(
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 2.dp),
+        contentPadding = PaddingValues(horizontal = horizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "fav_genre_all") {
