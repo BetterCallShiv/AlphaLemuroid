@@ -26,6 +26,11 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredGridItems
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Scale
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
@@ -71,6 +77,42 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+
+internal object CoverAspectRatioCache {
+    const val MIN_RATIO = 0.45f
+    const val MAX_RATIO = 2.0f
+    private const val MAX_CACHE_ENTRIES = 4096
+    private val ratios = ConcurrentHashMap<String, Float>()
+
+    fun get(url: String?): Float? = url?.let { ratios[it] }
+
+    fun clampRatio(ratio: Float): Float = ratio.coerceIn(MIN_RATIO, MAX_RATIO)
+
+    fun isWithinUnclampedBounds(ratio: Float): Boolean = ratio > MIN_RATIO && ratio < MAX_RATIO
+
+    fun put(url: String, ratio: Float) {
+        if (ratios.size >= MAX_CACHE_ENTRIES && !ratios.containsKey(url)) {
+            ratios.clear()
+        }
+        ratios[url] = clampRatio(ratio)
+    }
+
+    fun invalidate(url: String?) {
+        if (url != null) {
+            ratios.remove(url)
+        }
+    }
+
+    fun defaultAspectRatioForSystem(systemId: String): Float =
+        when (systemId.lowercase(Locale.ROOT)) {
+            "snes", "n64" -> 1.36f
+            "gb", "gbc", "gba", "nds", "3ds", "psx", "dreamcast", "pokemini", "pce", "sgx" -> 1.0f
+            "psp" -> 0.58f
+            else -> 0.72f
+        }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -99,12 +141,17 @@ fun GamesScreen(
 ) {
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
+    val staggeredGridState = rememberLazyStaggeredGridState()
     val games by viewModel.games.collectAsState()
     val availableGenres by viewModel.availableGenres.collectAsState()
     val hasTopStaffGames by viewModel.hasTopStaffGames.collectAsState()
 
     var lastAppliedFilter by remember { mutableStateOf(listOf<Any?>(sortOrder, selectedGenres, selectedFamily, searchQuery, selectedYear, selectedRating, selectedTopStaff)) }
     var pendingScrollOldIds by remember { mutableStateOf<List<Int>?>(null) }
+    var filterRevision by remember { mutableStateOf(0) }
+    var listSyncedRevision by remember { mutableStateOf(0) }
+    var gridSyncedRevision by remember { mutableStateOf(0) }
+    var staggeredGridSyncedRevision by remember { mutableStateOf(0) }
 
     LaunchedEffect(searchQuery) {
         viewModel.changeSearchQuery(searchQuery)
@@ -132,26 +179,73 @@ fun GamesScreen(
         val current = listOf<Any?>(sortOrder, selectedGenres, selectedFamily, searchQuery, selectedYear, selectedRating, selectedTopStaff)
         if (current != lastAppliedFilter) {
             lastAppliedFilter = current
+            filterRevision += 1
             pendingScrollOldIds = games.map { it.game.id }
         }
     }
 
-    LaunchedEffect(games, pendingScrollOldIds, isGridView) {
+    val layoutConfig = LocalMainLayoutConfig.current
+    val useOriginalCoverGrid = isGridView && layoutConfig.originalCoverGrid
+
+    LaunchedEffect(games, pendingScrollOldIds, isGridView, useOriginalCoverGrid) {
         val oldIds = pendingScrollOldIds ?: return@LaunchedEffect
         val currentIds = games.map { it.game.id }
         if (currentIds != oldIds) {
-            if (isGridView) gridState.scrollToItem(0) else listState.scrollToItem(0)
+            when {
+                useOriginalCoverGrid -> {
+                    staggeredGridState.scrollToItem(0)
+                    staggeredGridSyncedRevision = filterRevision
+                }
+                isGridView -> {
+                    gridState.scrollToItem(0)
+                    gridSyncedRevision = filterRevision
+                }
+                else -> {
+                    listState.scrollToItem(0)
+                    listSyncedRevision = filterRevision
+                }
+            }
             pendingScrollOldIds = null
         } else {
             kotlinx.coroutines.delay(120)
             if (pendingScrollOldIds != null) {
-                if (isGridView) gridState.scrollToItem(0) else listState.scrollToItem(0)
+                when {
+                    useOriginalCoverGrid -> {
+                        staggeredGridState.scrollToItem(0)
+                        staggeredGridSyncedRevision = filterRevision
+                    }
+                    isGridView -> {
+                        gridState.scrollToItem(0)
+                        gridSyncedRevision = filterRevision
+                    }
+                    else -> {
+                        listState.scrollToItem(0)
+                        listSyncedRevision = filterRevision
+                    }
+                }
                 pendingScrollOldIds = null
             }
         }
     }
 
-    val layoutConfig = LocalMainLayoutConfig.current
+    LaunchedEffect(isGridView, useOriginalCoverGrid, filterRevision, games.isEmpty()) {
+        if (games.isEmpty() || pendingScrollOldIds != null) return@LaunchedEffect
+        when {
+            useOriginalCoverGrid && staggeredGridSyncedRevision != filterRevision -> {
+                staggeredGridState.scrollToItem(0)
+                staggeredGridSyncedRevision = filterRevision
+            }
+            isGridView && !useOriginalCoverGrid && gridSyncedRevision != filterRevision -> {
+                gridState.scrollToItem(0)
+                gridSyncedRevision = filterRevision
+            }
+            !isGridView && listSyncedRevision != filterRevision -> {
+                listState.scrollToItem(0)
+                listSyncedRevision = filterRevision
+            }
+        }
+    }
+
     val hasFilterRow =
         availableGenres.isNotEmpty() ||
             hasTopStaffGames ||
@@ -201,65 +295,126 @@ fun GamesScreen(
                 0.8f
             }
 
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = minCellSize),
-            state = gridState,
-            modifier = modifier.fillMaxSize(),
-            contentPadding =
-                PaddingValues(
-                    start = gridHorizontalPad,
-                    top = if (hasFilterRow) 0.dp else gridVerticalPad,
-                    end = gridHorizontalPad,
-                    bottom = gridVerticalPad,
-                ),
-            horizontalArrangement = Arrangement.spacedBy(gridSpacing),
-            verticalArrangement = Arrangement.spacedBy(gridVerticalSpacing),
-        ) {
-            if (hasFilterRow) {
-                item(
-                    key = "games_filter_row",
-                    span = { GridItemSpan(maxLineSpan) },
-                    contentType = "filter_row",
-                ) {
-                    GamesFilterChipsRow(
-                        horizontalPadding = 0.dp,
-                        availableGenres = availableGenres,
-                        hasTopStaffGames = hasTopStaffGames,
-                        selectedGenres = selectedGenres,
-                        onGenresChange = onGenresChange,
-                        selectedFamily = selectedFamily,
-                        onClearFamily = onClearFamily,
-                        selectedYear = selectedYear,
-                        onClearYear = onClearYear,
-                        selectedRating = selectedRating,
-                        onClearRating = onClearRating,
-                        selectedTopStaff = selectedTopStaff,
-                        onToggleTopStaff = onToggleTopStaff,
-                        onClearTopStaff = onClearTopStaff,
+        val gridContentPadding =
+            PaddingValues(
+                start = gridHorizontalPad,
+                top = if (hasFilterRow) 0.dp else gridVerticalPad,
+                end = gridHorizontalPad,
+                bottom = gridVerticalPad,
+            )
+
+        if (useOriginalCoverGrid) {
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Adaptive(minSize = minCellSize),
+                state = staggeredGridState,
+                modifier = modifier.fillMaxSize(),
+                contentPadding = gridContentPadding,
+                horizontalArrangement = Arrangement.spacedBy(gridSpacing),
+                verticalItemSpacing = gridVerticalSpacing,
+            ) {
+                if (hasFilterRow) {
+                    item(
+                        key = "games_filter_row",
+                        span = StaggeredGridItemSpan.FullLine,
+                        contentType = "filter_row",
+                    ) {
+                        GamesFilterChipsRow(
+                            horizontalPadding = 0.dp,
+                            availableGenres = availableGenres,
+                            hasTopStaffGames = hasTopStaffGames,
+                            selectedGenres = selectedGenres,
+                            onGenresChange = onGenresChange,
+                            selectedFamily = selectedFamily,
+                            onClearFamily = onClearFamily,
+                            selectedYear = selectedYear,
+                            onClearYear = onClearYear,
+                            selectedRating = selectedRating,
+                            onClearRating = onClearRating,
+                            selectedTopStaff = selectedTopStaff,
+                            onToggleTopStaff = onToggleTopStaff,
+                            onClearTopStaff = onClearTopStaff,
+                        )
+                    }
+                }
+                staggeredGridItems(
+                    items = games,
+                    key = { it.game.id },
+                    contentType = { "game_grid_card" },
+                ) { item ->
+                    val game = item.game
+                    GameGridCard(
+                        game = game,
+                        rating = item.rating,
+                        showTitle = showCardTitle,
+                        coverAspectRatio = coverAspect,
+                        originalCoverAspectRatio = true,
+                        onClick = { onGameClick(game) },
+                        onLongClick = { onGameLongClick(game) },
+                        onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
+                        onQuickPlayClick =
+                            if (showQuickPlayButton && onGameQuickPlay != null) {
+                                { onGameQuickPlay(game) }
+                            } else {
+                                null
+                            },
                     )
                 }
             }
-            gridItems(
-                items = games,
-                key = { it.game.id },
-                contentType = { "game_grid_card" },
-            ) { item ->
-                val game = item.game
-                GameGridCard(
-                    game = game,
-                    rating = item.rating,
-                    showTitle = showCardTitle,
-                    coverAspectRatio = coverAspect,
-                    onClick = { onGameClick(game) },
-                    onLongClick = { onGameLongClick(game) },
-                    onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
-                    onQuickPlayClick =
-                        if (showQuickPlayButton && onGameQuickPlay != null) {
-                            { onGameQuickPlay(game) }
-                        } else {
-                            null
-                        },
-                )
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = minCellSize),
+                state = gridState,
+                modifier = modifier.fillMaxSize(),
+                contentPadding = gridContentPadding,
+                horizontalArrangement = Arrangement.spacedBy(gridSpacing),
+                verticalArrangement = Arrangement.spacedBy(gridVerticalSpacing),
+            ) {
+                if (hasFilterRow) {
+                    item(
+                        key = "games_filter_row",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = "filter_row",
+                    ) {
+                        GamesFilterChipsRow(
+                            horizontalPadding = 0.dp,
+                            availableGenres = availableGenres,
+                            hasTopStaffGames = hasTopStaffGames,
+                            selectedGenres = selectedGenres,
+                            onGenresChange = onGenresChange,
+                            selectedFamily = selectedFamily,
+                            onClearFamily = onClearFamily,
+                            selectedYear = selectedYear,
+                            onClearYear = onClearYear,
+                            selectedRating = selectedRating,
+                            onClearRating = onClearRating,
+                            selectedTopStaff = selectedTopStaff,
+                            onToggleTopStaff = onToggleTopStaff,
+                            onClearTopStaff = onClearTopStaff,
+                        )
+                    }
+                }
+                gridItems(
+                    items = games,
+                    key = { it.game.id },
+                    contentType = { "game_grid_card" },
+                ) { item ->
+                    val game = item.game
+                    GameGridCard(
+                        game = game,
+                        rating = item.rating,
+                        showTitle = showCardTitle,
+                        coverAspectRatio = coverAspect,
+                        onClick = { onGameClick(game) },
+                        onLongClick = { onGameLongClick(game) },
+                        onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
+                        onQuickPlayClick =
+                            if (showQuickPlayButton && onGameQuickPlay != null) {
+                                { onGameQuickPlay(game) }
+                            } else {
+                                null
+                            },
+                    )
+                }
             }
         }
     } else {
@@ -451,16 +606,46 @@ fun GameGridCard(
     onQuickPlayClick: (() -> Unit)? = null,
     showTitle: Boolean = true,
     coverAspectRatio: Float = 0.8f,
+    originalCoverAspectRatio: Boolean = false,
 ) {
     val context = LocalContext.current
     val coverUrl = game.displayCoverUrl()
-    val fallbackDrawable = remember(game.id, game.title) { CoverUtils.getFallbackDrawable(game) }
+    val fallbackDrawable = remember(game.id, game.title, game.customName) { CoverUtils.getFallbackDrawable(game) }
     val fallbackPainter = rememberDrawablePainter(fallbackDrawable)
+    val initialCachedRatio =
+        remember(coverUrl, originalCoverAspectRatio) {
+            if (originalCoverAspectRatio) CoverAspectRatioCache.get(coverUrl) else null
+        }
+    var naturalAspectRatio by remember(coverUrl, game.systemId, originalCoverAspectRatio) {
+        mutableStateOf(
+            if (originalCoverAspectRatio) {
+                initialCachedRatio ?: CoverAspectRatioCache.defaultAspectRatioForSystem(game.systemId)
+            } else {
+                coverAspectRatio
+            },
+        )
+    }
+    var useMatchedCrop by remember(coverUrl, game.systemId, originalCoverAspectRatio) {
+        mutableStateOf(
+            originalCoverAspectRatio &&
+                initialCachedRatio != null &&
+                CoverAspectRatioCache.isWithinUnclampedBounds(initialCachedRatio),
+        )
+    }
+    val effectiveAspectRatio = if (originalCoverAspectRatio) naturalAspectRatio else coverAspectRatio
+    val compactCornerBadges = originalCoverAspectRatio && effectiveAspectRatio >= 1.45f
     val imageRequest =
-        remember(coverUrl) {
+        remember(coverUrl, originalCoverAspectRatio) {
             ImageRequest.Builder(context)
                 .data(coverUrl)
-                .size(360)
+                .apply {
+                    if (originalCoverAspectRatio) {
+                        size(480, 960)
+                        scale(Scale.FIT)
+                    } else {
+                        size(360)
+                    }
+                }
                 .crossfade(false)
                 .build()
         }
@@ -491,7 +676,7 @@ fun GameGridCard(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .aspectRatio(coverAspectRatio)
+                        .aspectRatio(effectiveAspectRatio)
                         .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
             ) {
                 AsyncImage(
@@ -500,19 +685,52 @@ fun GameGridCard(
                     modifier = Modifier.fillMaxSize(),
                     fallback = fallbackPainter,
                     error = fallbackPainter,
-                    contentScale = ContentScale.Crop,
+                    contentScale =
+                        if (!originalCoverAspectRatio || useMatchedCrop) {
+                            ContentScale.Crop
+                        } else {
+                            ContentScale.Fit
+                        },
+                    onSuccess =
+                        if (originalCoverAspectRatio) {
+                            { state ->
+                                val drawable = state.result.drawable
+                                val w = drawable.intrinsicWidth
+                                val h = drawable.intrinsicHeight
+                                if (w > 0 && h > 0) {
+                                    val rawRatio = w.toFloat() / h.toFloat()
+                                    val clampedRatio = CoverAspectRatioCache.clampRatio(rawRatio)
+                                    val isUnclamped = CoverAspectRatioCache.isWithinUnclampedBounds(rawRatio)
+                                    if (coverUrl != null) {
+                                        CoverAspectRatioCache.put(coverUrl, clampedRatio)
+                                    }
+                                    if (abs(naturalAspectRatio - clampedRatio) > 0.002f) {
+                                        naturalAspectRatio = clampedRatio
+                                    }
+                                    if (useMatchedCrop != isUnclamped) {
+                                        useMatchedCrop = isUnclamped
+                                    }
+                                }
+                            }
+                        } else {
+                            null
+                        },
                 )
 
+                val badgeOuterPad = if (compactCornerBadges) 4.dp else 6.dp
                 rating?.takeIf { it > 0f }?.let { score ->
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = Color.Black.copy(alpha = 0.72f),
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(6.dp),
+                            .padding(badgeOuterPad),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(
+                                horizontal = if (compactCornerBadges) 4.dp else 5.dp,
+                                vertical = if (compactCornerBadges) 1.dp else 2.dp,
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -535,11 +753,11 @@ fun GameGridCard(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
+                        .padding(badgeOuterPad)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.62f))
                         .clickable { onFavoriteToggle(!game.isFavorite) }
-                        .padding(5.dp),
+                        .padding(if (compactCornerBadges) 4.dp else 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -551,7 +769,10 @@ fun GameGridCard(
                 }
 
                 if (onQuickPlayClick != null) {
-                    GameQuickPlayBadge(onClick = onQuickPlayClick)
+                    GameQuickPlayBadge(
+                        onClick = onQuickPlayClick,
+                        compact = compactCornerBadges,
+                    )
                 }
             }
 
@@ -561,7 +782,7 @@ fun GameGridCard(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     maxLines = 2,
-                    minLines = 2,
+                    minLines = if (originalCoverAspectRatio) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                 )

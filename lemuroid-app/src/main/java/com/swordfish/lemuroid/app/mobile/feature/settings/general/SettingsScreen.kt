@@ -1107,14 +1107,25 @@ private fun AppearanceSettings() {
             title = { Text(text = stringResource(id = R.string.settings_title_handheld_compact_mode)) },
             items = stringListResource(R.array.pref_key_handheld_compact_mode_display_names),
         )
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_original_cover_grid, false),
+            title = { Text(text = stringResource(id = R.string.settings_title_original_cover_grid)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_original_cover_grid)) },
+        )
         val defaultFullscreenMode =
             remember(prefs) {
                 val modeKey = context.getString(R.string.pref_key_ui_fullscreen_orientation)
                 val legacyKey = context.getString(R.string.pref_key_ui_fullscreen_mode)
-                if (!prefs.contains(modeKey) && prefs.safeGetBoolean(legacyKey, false)) {
-                    prefs.edit().putString(modeKey, UiFullscreenMode.LANDSCAPE).apply()
+                if (!prefs.contains(modeKey) && prefs.contains(legacyKey)) {
+                    val migrated =
+                        if (prefs.safeGetBoolean(legacyKey, true)) {
+                            UiFullscreenMode.LANDSCAPE
+                        } else {
+                            UiFullscreenMode.OFF
+                        }
+                    prefs.edit().putString(modeKey, migrated).apply()
                 }
-                UiFullscreenMode.OFF
+                UiFullscreenMode.DEFAULT
             }
         LemuroidSettingsList(
             state =

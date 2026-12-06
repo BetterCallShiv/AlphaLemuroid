@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
@@ -105,6 +106,8 @@ fun MainTopBar(
     compactMode: Boolean = false,
     isCompactCoverGrid: Boolean = false,
     onToggleCompactCoverGrid: (() -> Unit)? = null,
+    isOriginalCoverGrid: Boolean = false,
+    onToggleOriginalCoverGrid: (() -> Unit)? = null,
 ) {
     Column {
         LemuroidTopAppBar(
@@ -133,6 +136,8 @@ fun MainTopBar(
             compactMode = compactMode,
             isCompactCoverGrid = isCompactCoverGrid,
             onToggleCompactCoverGrid = onToggleCompactCoverGrid,
+            isOriginalCoverGrid = isOriginalCoverGrid,
+            onToggleOriginalCoverGrid = onToggleOriginalCoverGrid,
         )
 
         AnimatedVisibility(mainUIState.operationInProgress) {
@@ -169,6 +174,8 @@ fun LemuroidTopAppBar(
     compactMode: Boolean = false,
     isCompactCoverGrid: Boolean = false,
     onToggleCompactCoverGrid: (() -> Unit)? = null,
+    isOriginalCoverGrid: Boolean = false,
+    onToggleOriginalCoverGrid: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val useInlineNavTabs = showTopNavigationTabs && route.showBottomNavigation
@@ -332,6 +339,8 @@ fun LemuroidTopAppBar(
             showTopNavigationTabs = useInlineNavTabs,
             isCompactCoverGrid = isCompactCoverGrid,
             onToggleCompactCoverGrid = onToggleCompactCoverGrid,
+            isOriginalCoverGrid = isOriginalCoverGrid,
+            onToggleOriginalCoverGrid = onToggleOriginalCoverGrid,
         )
     }
 
@@ -461,6 +470,8 @@ fun LemuroidTopBarActions(
     showTopNavigationTabs: Boolean = false,
     isCompactCoverGrid: Boolean = false,
     onToggleCompactCoverGrid: (() -> Unit)? = null,
+    isOriginalCoverGrid: Boolean = false,
+    onToggleOriginalCoverGrid: (() -> Unit)? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (route == MainRoute.SYSTEM_GAMES) {
@@ -656,6 +667,29 @@ fun LemuroidTopBarActions(
                             onClick = {
                                 showOverflowMenu = false
                                 onToggleCompactCoverGrid()
+                            },
+                        )
+                    }
+                    if (isGridView && onToggleOriginalCoverGrid != null) {
+                        DropdownMenuItem(
+                            text = {
+                                val menuLabelRes =
+                                    if (isOriginalCoverGrid) {
+                                        R.string.menu_uniform_cover_grid
+                                    } else {
+                                        R.string.menu_original_cover_grid
+                                    }
+                                Text(stringResource(menuLabelRes))
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Dashboard,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showOverflowMenu = false
+                                onToggleOriginalCoverGrid()
                             },
                         )
                     }

@@ -16,6 +16,11 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredGridItems
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.FilterChip
@@ -70,6 +75,7 @@ fun FavoritesScreen(
     var selectedTopStaff by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
+    val staggeredGridState = rememberLazyStaggeredGridState()
     val hasTopStaffFavorites = remember(allFavorites) { allFavorites.any { it.isTopStaff } }
 
     val availableGenres = remember(allFavorites) {
@@ -107,26 +113,78 @@ fun FavoritesScreen(
 
     var lastAppliedFilter by remember { mutableStateOf(listOf<Any?>(sortOrder, selectedGenres, searchQuery, selectedTopStaff)) }
     var pendingScrollOldIds by remember { mutableStateOf<List<Int>?>(null) }
+    var filterRevision by remember { mutableStateOf(0) }
+    var listSyncedRevision by remember { mutableStateOf(0) }
+    var gridSyncedRevision by remember { mutableStateOf(0) }
+    var staggeredGridSyncedRevision by remember { mutableStateOf(0) }
 
     LaunchedEffect(sortOrder, selectedGenres, searchQuery, selectedTopStaff) {
         val current = listOf<Any?>(sortOrder, selectedGenres, searchQuery, selectedTopStaff)
         if (current != lastAppliedFilter) {
             lastAppliedFilter = current
+            filterRevision += 1
             pendingScrollOldIds = filteredGames.map { it.game.id }
         }
     }
 
-    LaunchedEffect(filteredGames, pendingScrollOldIds, isGridView) {
+    val layoutConfig = LocalMainLayoutConfig.current
+    val useOriginalCoverGrid = isGridView && layoutConfig.originalCoverGrid
+
+    LaunchedEffect(filteredGames, pendingScrollOldIds, isGridView, useOriginalCoverGrid) {
         val oldIds = pendingScrollOldIds ?: return@LaunchedEffect
         val currentIds = filteredGames.map { it.game.id }
         if (currentIds != oldIds) {
-            if (isGridView) gridState.scrollToItem(0) else listState.scrollToItem(0)
+            when {
+                useOriginalCoverGrid -> {
+                    staggeredGridState.scrollToItem(0)
+                    staggeredGridSyncedRevision = filterRevision
+                }
+                isGridView -> {
+                    gridState.scrollToItem(0)
+                    gridSyncedRevision = filterRevision
+                }
+                else -> {
+                    listState.scrollToItem(0)
+                    listSyncedRevision = filterRevision
+                }
+            }
             pendingScrollOldIds = null
         } else {
             kotlinx.coroutines.delay(120)
             if (pendingScrollOldIds != null) {
-                if (isGridView) gridState.scrollToItem(0) else listState.scrollToItem(0)
+                when {
+                    useOriginalCoverGrid -> {
+                        staggeredGridState.scrollToItem(0)
+                        staggeredGridSyncedRevision = filterRevision
+                    }
+                    isGridView -> {
+                        gridState.scrollToItem(0)
+                        gridSyncedRevision = filterRevision
+                    }
+                    else -> {
+                        listState.scrollToItem(0)
+                        listSyncedRevision = filterRevision
+                    }
+                }
                 pendingScrollOldIds = null
+            }
+        }
+    }
+
+    LaunchedEffect(isGridView, useOriginalCoverGrid, filterRevision, filteredGames.isEmpty()) {
+        if (filteredGames.isEmpty() || pendingScrollOldIds != null) return@LaunchedEffect
+        when {
+            useOriginalCoverGrid && staggeredGridSyncedRevision != filterRevision -> {
+                staggeredGridState.scrollToItem(0)
+                staggeredGridSyncedRevision = filterRevision
+            }
+            isGridView && !useOriginalCoverGrid && gridSyncedRevision != filterRevision -> {
+                gridState.scrollToItem(0)
+                gridSyncedRevision = filterRevision
+            }
+            !isGridView && listSyncedRevision != filterRevision -> {
+                listState.scrollToItem(0)
+                listSyncedRevision = filterRevision
             }
         }
     }
@@ -136,7 +194,6 @@ fun FavoritesScreen(
         return
     }
 
-    val layoutConfig = LocalMainLayoutConfig.current
     val hasFilterRow = availableGenres.isNotEmpty() || hasTopStaffFavorites || selectedTopStaff
 
     if (filteredGames.isEmpty()) {
@@ -171,59 +228,114 @@ fun FavoritesScreen(
                 0.8f
             }
 
-        LazyVerticalGrid(
-            state = gridState,
-            modifier = modifier.fillMaxSize(),
-            contentPadding =
-                PaddingValues(
-                    start = gridPad,
-                    top = if (hasFilterRow) 0.dp else gridPad,
-                    end = gridPad,
-                    bottom = gridPad,
-                ),
-            columns = GridCells.Adaptive(minCellSize),
-            horizontalArrangement = Arrangement.spacedBy(gridSpacing),
-            verticalArrangement = Arrangement.spacedBy(gridSpacing),
-        ) {
-            if (hasFilterRow) {
-                item(
-                    key = "favorites_filter_row",
-                    span = { GridItemSpan(maxLineSpan) },
-                    contentType = "filter_row",
-                ) {
-                    FavoritesFilterChipsRow(
-                        horizontalPadding = 0.dp,
-                        availableGenres = availableGenres,
-                        hasTopStaffFavorites = hasTopStaffFavorites,
-                        selectedGenres = selectedGenres,
-                        onSelectedGenresChange = { selectedGenres = it },
-                        selectedTopStaff = selectedTopStaff,
-                        onSelectedTopStaffChange = { selectedTopStaff = it },
+        val gridContentPadding =
+            PaddingValues(
+                start = gridPad,
+                top = if (hasFilterRow) 0.dp else gridPad,
+                end = gridPad,
+                bottom = gridPad,
+            )
+
+        if (useOriginalCoverGrid) {
+            LazyVerticalStaggeredGrid(
+                state = staggeredGridState,
+                modifier = modifier.fillMaxSize(),
+                contentPadding = gridContentPadding,
+                columns = StaggeredGridCells.Adaptive(minCellSize),
+                horizontalArrangement = Arrangement.spacedBy(gridSpacing),
+                verticalItemSpacing = gridSpacing,
+            ) {
+                if (hasFilterRow) {
+                    item(
+                        key = "favorites_filter_row",
+                        span = StaggeredGridItemSpan.FullLine,
+                        contentType = "filter_row",
+                    ) {
+                        FavoritesFilterChipsRow(
+                            horizontalPadding = 0.dp,
+                            availableGenres = availableGenres,
+                            hasTopStaffFavorites = hasTopStaffFavorites,
+                            selectedGenres = selectedGenres,
+                            onSelectedGenresChange = { selectedGenres = it },
+                            selectedTopStaff = selectedTopStaff,
+                            onSelectedTopStaffChange = { selectedTopStaff = it },
+                        )
+                    }
+                }
+                staggeredGridItems(
+                    items = filteredGames,
+                    key = { it.game.id },
+                    contentType = { "favorite_grid_card" },
+                ) { item ->
+                    val game = item.game
+                    GameGridCard(
+                        modifier = Modifier.animateItem(placementSpec = null),
+                        game = game,
+                        rating = item.rating,
+                        showTitle = showCardTitle,
+                        coverAspectRatio = coverAspect,
+                        originalCoverAspectRatio = true,
+                        onClick = { onGameClick(game) },
+                        onLongClick = { onGameLongClick(game) },
+                        onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
+                        onQuickPlayClick =
+                            if (showQuickPlayButton && onGameQuickPlay != null) {
+                                { onGameQuickPlay(game) }
+                            } else {
+                                null
+                            },
                     )
                 }
             }
-            gridItems(
-                items = filteredGames,
-                key = { it.game.id },
-                contentType = { "favorite_grid_card" },
-            ) { item ->
-                val game = item.game
-                GameGridCard(
-                    modifier = Modifier.animateItem(),
-                    game = game,
-                    rating = item.rating,
-                    showTitle = showCardTitle,
-                    coverAspectRatio = coverAspect,
-                    onClick = { onGameClick(game) },
-                    onLongClick = { onGameLongClick(game) },
-                    onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
-                    onQuickPlayClick =
-                        if (showQuickPlayButton && onGameQuickPlay != null) {
-                            { onGameQuickPlay(game) }
-                        } else {
-                            null
-                        },
-                )
+        } else {
+            LazyVerticalGrid(
+                state = gridState,
+                modifier = modifier.fillMaxSize(),
+                contentPadding = gridContentPadding,
+                columns = GridCells.Adaptive(minCellSize),
+                horizontalArrangement = Arrangement.spacedBy(gridSpacing),
+                verticalArrangement = Arrangement.spacedBy(gridSpacing),
+            ) {
+                if (hasFilterRow) {
+                    item(
+                        key = "favorites_filter_row",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = "filter_row",
+                    ) {
+                        FavoritesFilterChipsRow(
+                            horizontalPadding = 0.dp,
+                            availableGenres = availableGenres,
+                            hasTopStaffFavorites = hasTopStaffFavorites,
+                            selectedGenres = selectedGenres,
+                            onSelectedGenresChange = { selectedGenres = it },
+                            selectedTopStaff = selectedTopStaff,
+                            onSelectedTopStaffChange = { selectedTopStaff = it },
+                        )
+                    }
+                }
+                gridItems(
+                    items = filteredGames,
+                    key = { it.game.id },
+                    contentType = { "favorite_grid_card" },
+                ) { item ->
+                    val game = item.game
+                    GameGridCard(
+                        modifier = Modifier.animateItem(),
+                        game = game,
+                        rating = item.rating,
+                        showTitle = showCardTitle,
+                        coverAspectRatio = coverAspect,
+                        onClick = { onGameClick(game) },
+                        onLongClick = { onGameLongClick(game) },
+                        onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
+                        onQuickPlayClick =
+                            if (showQuickPlayButton && onGameQuickPlay != null) {
+                                { onGameQuickPlay(game) }
+                            } else {
+                                null
+                            },
+                    )
+                }
             }
         }
     } else {

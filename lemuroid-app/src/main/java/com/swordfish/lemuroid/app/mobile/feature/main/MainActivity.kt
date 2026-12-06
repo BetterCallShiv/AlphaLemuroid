@@ -330,16 +330,21 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 GameSortOrder.fromKey(sortOrderKey)
             }
 
+            val initialGameViewMode = remember { settingsManager.currentGameViewMode() }
             val gameViewMode by settingsManager.gameViewModeFlow()
-                .collectAsState(initial = "LIST")
+                .collectAsState(initial = initialGameViewMode)
             val isGridView = gameViewMode.equals("GRID", ignoreCase = true)
 
+            val initialHandheldCompactMode = remember { settingsManager.currentHandheldCompactMode() }
             val handheldCompactMode by settingsManager.handheldCompactModeFlow()
-                .collectAsState(initial = HandheldCompactMode.AUTO)
+                .collectAsState(initial = initialHandheldCompactMode)
             val initialFullscreenMode = remember { UiFullscreenMode.readMode(applicationContext) }
             val uiFullscreenMode by settingsManager.uiFullscreenModeFlow()
                 .collectAsState(initial = initialFullscreenMode)
-            val layoutConfig = rememberMainLayoutConfig(handheldCompactMode, uiFullscreenMode)
+            val initialOriginalCoverGrid = remember { settingsManager.isOriginalCoverGridEnabled() }
+            val originalCoverGrid by settingsManager.originalCoverGridFlow()
+                .collectAsState(initial = initialOriginalCoverGrid)
+            val layoutConfig = rememberMainLayoutConfig(handheldCompactMode, uiFullscreenMode, originalCoverGrid)
 
             LaunchedEffect(layoutConfig.isFullscreen) {
                 isUiFullscreenEnabled = layoutConfig.isFullscreen
@@ -491,6 +496,10 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         HandheldCompactMode.ALWAYS
                                     }
                                 settingsManager.setHandheldCompactMode(nextMode)
+                            },
+                            isOriginalCoverGrid = layoutConfig.originalCoverGrid,
+                            onToggleOriginalCoverGrid = {
+                                settingsManager.setOriginalCoverGrid(!layoutConfig.originalCoverGrid)
                             },
                         )
                     }

@@ -215,4 +215,5 @@
     </string-array>
 
     <string translatable="false" name="pref_key_hide_top_bar_on_scroll">hide_top_bar_on_scroll</string>
+    <string translatable="false" name="pref_key_original_cover_grid">original_cover_grid</string>
 </resources>

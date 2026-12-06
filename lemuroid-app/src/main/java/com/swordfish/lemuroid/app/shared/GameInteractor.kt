@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.games.CoverAspectRatioCache
 import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
@@ -95,6 +96,8 @@ class GameInteractor(
     fun onSetCustomCoverUri(game: Game, sourceUri: String) {
         GlobalScope.launch {
             val localUri = customCoverManager.importCover(game.id, Uri.parse(sourceUri))
+            CoverAspectRatioCache.invalidate(game.customCoverUri)
+            CoverAspectRatioCache.invalidate(localUri)
             retrogradeDb.gameDao().update(game.copy(customCoverUri = localUri))
         }
     }
@@ -102,6 +105,7 @@ class GameInteractor(
 
     fun onClearCustomCoverUri(game: Game) {
         GlobalScope.launch {
+            CoverAspectRatioCache.invalidate(game.customCoverUri)
             customCoverManager.deleteCover(game.id)
             retrogradeDb.gameDao().update(game.copy(customCoverUri = null))
         }

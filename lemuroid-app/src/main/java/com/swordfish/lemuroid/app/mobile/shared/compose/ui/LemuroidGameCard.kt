@@ -173,12 +173,18 @@ fun LemuroidGameCard(
 }
 
 @Composable
-fun BoxScope.GameQuickPlayBadge(onClick: () -> Unit) {
+fun BoxScope.GameQuickPlayBadge(
+    onClick: () -> Unit,
+    compact: Boolean = false,
+) {
+    val badgePadding = if (compact) 4.dp else 6.dp
+    val badgeSize = if (compact) 24.dp else 32.dp
+    val iconSize = if (compact) 16.dp else 20.dp
     Box(
         modifier = Modifier
             .align(Alignment.BottomEnd)
-            .padding(6.dp)
-            .size(32.dp)
+            .padding(badgePadding)
+            .size(badgeSize)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.62f))
             .clickable(onClick = onClick),
@@ -188,7 +194,7 @@ fun BoxScope.GameQuickPlayBadge(onClick: () -> Unit) {
             imageVector = Icons.Filled.PlayArrow,
             contentDescription = stringResource(id = R.string.game_details_play),
             tint = Color.White.copy(alpha = 0.90f),
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(iconSize),
         )
     }
 }

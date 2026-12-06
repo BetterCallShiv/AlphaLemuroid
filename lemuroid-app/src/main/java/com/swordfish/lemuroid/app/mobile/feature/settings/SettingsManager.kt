@@ -6,6 +6,7 @@ import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
+import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.common.math.Fraction
@@ -223,12 +224,22 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     fun gameViewModeFlow(): kotlinx.coroutines.flow.Flow<String> =
         sharedPreferences.getString(getString(R.string.pref_key_game_view_mode), "LIST").asFlow()
 
+    fun currentGameViewMode(): String =
+        SharedPreferencesHelper.getSharedPreferences(context)
+            .safeGetString(getString(R.string.pref_key_game_view_mode), "LIST")
+            ?: "LIST"
+
     fun setGameViewMode(viewMode: String) {
         sharedPreferences.getString(getString(R.string.pref_key_game_view_mode), "LIST").set(viewMode)
     }
 
     fun handheldCompactModeFlow(): Flow<String> =
         sharedPreferences.getString(getString(R.string.pref_key_handheld_compact_mode), "auto").asFlow()
+
+    fun currentHandheldCompactMode(): String =
+        SharedPreferencesHelper.getSharedPreferences(context)
+            .safeGetString(getString(R.string.pref_key_handheld_compact_mode), "auto")
+            ?: "auto"
 
     fun setHandheldCompactMode(mode: String) {
         sharedPreferences.getString(getString(R.string.pref_key_handheld_compact_mode), "auto").set(mode)
@@ -238,14 +249,31 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
         val rawPrefs = SharedPreferencesHelper.getSharedPreferences(context)
         val modeKey = getString(R.string.pref_key_ui_fullscreen_orientation)
         val legacyKey = getString(R.string.pref_key_ui_fullscreen_mode)
-        if (!rawPrefs.contains(modeKey) && rawPrefs.safeGetBoolean(legacyKey, false)) {
-            rawPrefs.edit().putString(modeKey, UiFullscreenMode.LANDSCAPE).apply()
+        if (!rawPrefs.contains(modeKey) && rawPrefs.contains(legacyKey)) {
+            val migrated =
+                if (rawPrefs.safeGetBoolean(legacyKey, true)) {
+                    UiFullscreenMode.LANDSCAPE
+                } else {
+                    UiFullscreenMode.OFF
+                }
+            rawPrefs.edit().putString(modeKey, migrated).apply()
         }
-        return sharedPreferences.getString(modeKey, UiFullscreenMode.OFF).asFlow()
+        return sharedPreferences.getString(modeKey, UiFullscreenMode.DEFAULT).asFlow()
     }
 
     fun hideTopBarOnScrollFlow(): Flow<Boolean> =
         sharedPreferences.getBoolean(getString(R.string.pref_key_hide_top_bar_on_scroll), true).asFlow()
+
+    fun originalCoverGridFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_original_cover_grid), false).asFlow()
+
+    fun isOriginalCoverGridEnabled(): Boolean =
+        SharedPreferencesHelper.getSharedPreferences(context)
+            .safeGetBoolean(getString(R.string.pref_key_original_cover_grid), false)
+
+    fun setOriginalCoverGrid(enabled: Boolean) {
+        sharedPreferences.getBoolean(getString(R.string.pref_key_original_cover_grid), false).set(enabled)
+    }
 
     fun recentSearchesFlow(): Flow<List<String>> =
         sharedPreferences.getString(getString(R.string.pref_key_recent_searches), "[]")

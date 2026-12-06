@@ -32,6 +32,7 @@ data class MainLayoutConfig(
     val useCompactTopBar: Boolean = false,
     val compactCoverOnlyGrid: Boolean = false,
     val compactSpacing: Boolean = false,
+    val originalCoverGrid: Boolean = false,
 )
 
 val LocalMainLayoutConfig = compositionLocalOf { MainLayoutConfig() }
@@ -47,6 +48,7 @@ object UiFullscreenMode {
     const val LANDSCAPE = "landscape"
     const val PORTRAIT = "portrait"
     const val BOTH = "both"
+    const val DEFAULT = LANDSCAPE
 
     fun isActive(
         mode: String,
@@ -63,10 +65,13 @@ object UiFullscreenMode {
         val prefs = SharedPreferencesHelper.getSharedPreferences(context)
         val modeKey = context.getString(R.string.pref_key_ui_fullscreen_orientation)
         if (prefs.contains(modeKey)) {
-            return prefs.safeGetString(modeKey, OFF) ?: OFF
+            return prefs.safeGetString(modeKey, DEFAULT) ?: DEFAULT
         }
         val legacyKey = context.getString(R.string.pref_key_ui_fullscreen_mode)
-        return if (prefs.safeGetBoolean(legacyKey, false)) LANDSCAPE else OFF
+        if (prefs.contains(legacyKey)) {
+            return if (prefs.safeGetBoolean(legacyKey, true)) LANDSCAPE else OFF
+        }
+        return DEFAULT
     }
 
     fun isActiveForContext(
@@ -78,7 +83,8 @@ object UiFullscreenMode {
 @Composable
 fun rememberMainLayoutConfig(
     handheldCompactMode: String,
-    uiFullscreenMode: String = UiFullscreenMode.OFF,
+    uiFullscreenMode: String = UiFullscreenMode.DEFAULT,
+    originalCoverGrid: Boolean = false,
 ): MainLayoutConfig {
     val configuration = LocalConfiguration.current
     val isLandscape =
@@ -86,12 +92,13 @@ fun rememberMainLayoutConfig(
             configuration.screenWidthDp > configuration.screenHeightDp
     val isCompactHeight = configuration.screenHeightDp < 500
 
-    return remember(isLandscape, isCompactHeight, handheldCompactMode, uiFullscreenMode) {
+    return remember(isLandscape, isCompactHeight, handheldCompactMode, uiFullscreenMode, originalCoverGrid) {
         computeMainLayoutConfig(
             isLandscape = isLandscape,
             isCompactHeight = isCompactHeight,
             handheldCompactMode = handheldCompactMode,
             uiFullscreenMode = uiFullscreenMode,
+            originalCoverGrid = originalCoverGrid,
         )
     }
 }
@@ -100,7 +107,8 @@ internal fun computeMainLayoutConfig(
     isLandscape: Boolean,
     isCompactHeight: Boolean,
     handheldCompactMode: String,
-    uiFullscreenMode: String = UiFullscreenMode.OFF,
+    uiFullscreenMode: String = UiFullscreenMode.DEFAULT,
+    originalCoverGrid: Boolean = false,
 ): MainLayoutConfig {
     val normalizedMode = handheldCompactMode.lowercase()
     val compactCoverOnlyGrid =
@@ -117,6 +125,7 @@ internal fun computeMainLayoutConfig(
         useCompactTopBar = isLandscape || isCompactHeight,
         compactCoverOnlyGrid = compactCoverOnlyGrid,
         compactSpacing = isLandscape || isCompactHeight || compactCoverOnlyGrid,
+        originalCoverGrid = originalCoverGrid,
     )
 }
 

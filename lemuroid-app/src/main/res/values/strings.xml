@@ -903,7 +903,11 @@
     <string name="handheld_compact_mode_always">Always</string>
     <string name="handheld_compact_mode_off">Off</string>
     <string name="menu_compact_grid">Compact cover grid</string>
-    <string name="menu_standard_grid">Standard titled grid</string>
+    <string name="menu_standard_grid">Standard grid</string>
+    <string name="menu_original_cover_grid">Original grid</string>
+    <string name="menu_uniform_cover_grid">Uniform grid</string>
+    <string name="settings_title_original_cover_grid">Original cover grid</string>
+    <string name="settings_description_original_cover_grid">Display full uncropped game covers at their original aspect ratio</string>
     <string name="settings_title_ui_fullscreen_mode">Full-screen mode</string>
     <string name="ui_fullscreen_mode_off">Off</string>
     <string name="ui_fullscreen_mode_landscape">Landscape</string>
