@@ -9,7 +9,7 @@
 [![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/AlphaLemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/AlphaLemuroid/commits)
 [![Stars](https://img.shields.io/github/stars/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/AlphaLemuroid/stargazers)
 
-**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Live Gameplay Rewind, 14 Retro Display Shaders, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Live Gameplay Rewind, 18 Retro Display Shaders, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
 [![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
 
@@ -85,6 +85,9 @@
   * Quick-stats pill on Home showing total games, systems, played count and offline media size.
   * Dialog featuring played/scraped progress bars, total playtime and a sorted games-by-system distribution chart.
 
+* **Landscape UI Mode:**
+  * Adaptive navigation rail and widescreen layouts across Home, Systems, Games, Favorites and Settings for phones and handhelds.
+
 ---
 
 ### 🌐 3. High-Performance Metadata & Offline Media Scraper
@@ -109,8 +112,9 @@
 
 ### 🎮 4. System Games, Favorites & Search
 
-* **Grid View & List View:**
-  * Switch between a modern 3-column grid and classic list view via the 3-dot menu (`⋮`).
+* **Grid View, Original Cover Layout & List View:**
+  * Switch between Fixed Grid, Original Cover (full uncropped box art at its natural aspect ratio) and classic List view via the 3-dot menu (`⋮`) or Settings.
+  * Choose custom Grid Columns independently for Portrait and Landscape modes.
 
 * **Multi-Select Genre Filtering:**
   * Multi-select genre tags in Games and Favorites to easily filter your library.
@@ -179,6 +183,9 @@
   * Dedicated on-screen HUD button built directly into the controls to capture instant screenshots.
   * Saves lossless PNG screenshots directly to your gallery under Pictures/AlphaLemuroid/.
 
+* **Live FPS Counter Overlay:**
+  * Toggle the on-screen FPS counter live from **Settings → General** or the in-game pause menu.
+
 * **Unlimited Save States & State Management:**
   * Replaced the fixed 4-slot limitation with support for unlimited dynamic save state slots.
   * Custom state naming: Rename save states with descriptive titles directly from the menu.
@@ -225,17 +232,19 @@
 
 ---
 
-### ✨ 10. Retro Display Shaders, Aspect Ratio, 5-Step HD Mode & Motion Blur
+### ✨ 10. Retro Display Shaders, Sharpening, Aspect Ratio, 5-Step HD Mode & Motion Blur
 
 * **5-Step HD Upscaling:** Expanded HD Mode from 3 steps to 5 steps: Low, Medium, High, Very High and Ultra.
 
-
-* **14 New Retro Display Filters:**
+* **17 New Retro Display Filters:**
     * **Classic:** Auto, Sharp, Smooth, CRT, LCD
     * **Interpolation:** AANN, Pixel AA, Smuberstep, Pixellate, Sharp-Bilinear
     * **CRT:** CRT-Geom, Fake-CRT-Geom, ZFastCRT
     * **Handheld:** DOT, LCD-Grid-V2, Retro-V2
-    * **Smoothing:** SABR, SuperEagle
+    * **Smoothing:** SABR, SuperEagle, xBRZ Freescale, 3xBRZ, ScaleFX
+    * **Sharpening:** FidelityFX CAS
+
+* **FidelityFX CAS Sharpening Toggle:** Stack live sharpening on top of any shader right from **Settings → General** or the in-game pause menu.
 
 * **Live In-Game Filter Switching:** Switch **Display filter** directly from in-game pause menu.
 

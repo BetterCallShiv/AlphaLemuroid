@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -91,17 +92,24 @@ import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.LemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalActiveComboIds
 import com.swordfish.touchinput.radial.LocalComboPressedKeys
+import com.swordfish.touchinput.radial.LocalCurrentFps
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalFpsCounterEnabled
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalRewindActive
 import com.swordfish.touchinput.radial.LocalRewindEnabled
 import com.swordfish.touchinput.radial.layouts.CustomHudOverlay
+import com.swordfish.touchinput.radial.layouts.FpsCounterHudBadge
 import com.swordfish.touchinput.radial.layouts.RewindHudButton
+import com.swordfish.touchinput.radial.layouts.resolveHudControlBounds
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
+import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.LocalHudControlBoundsRecorder
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
+import com.swordfish.touchinput.radial.settings.getHudControlSpecs
+import com.swordfish.touchinput.radial.settings.trackHudBounds
 import com.swordfish.touchinput.radial.ui.GlassSurface
 import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
 import gg.padkit.PadKit
@@ -156,6 +164,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
 
         val showAdvancedHudEditor = viewModel.isAdvancedHudEditorShown().collectAsState(false).value
+        val showFpsCounter by viewModel.getShowFpsCounterFlow().collectAsState()
+        val currentFps by viewModel.getCurrentFpsFlow().collectAsState()
         val globalHudStyle = viewModel.getGlobalTouchHudStyleFlow().collectAsState(HudVisualStyle.DEFAULT).value
         val density = LocalDensity.current
         val screenWidthDp = with(density) { constraints.maxWidth.toDp().value }
@@ -393,6 +403,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         LocalKeypadVisible provides isKeypadVisible,
                         LocalActiveComboIds provides activeComboIds,
                         LocalComboPressedKeys provides comboPressedKeys,
+                        LocalFpsCounterEnabled provides showFpsCounter,
+                        LocalCurrentFps provides currentFps,
                     ) {
                         if (isCustomHudActive) {
                             CustomHudOverlay(
@@ -401,6 +413,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                 settings = effectiveSettings,
                                 isEditorMode = showAdvancedHudEditor,
                                 showHiddenInEditor = showHiddenInEditor,
+                                showFpsCounter = showFpsCounter,
                             )
                         } else {
                             CompositionLocalProvider(
@@ -490,6 +503,30 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                         )
                                     }
                                 }
+                                if (showFpsCounter) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .windowInsetsPadding(
+                                                    WindowInsets.displayCutout.only(
+                                                        WindowInsetsSides.Top + WindowInsetsSides.Start,
+                                                    ),
+                                                )
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.TopStart,
+                                    ) {
+                                        FpsCounterHudBadge(
+                                            fps = currentFps,
+                                            opacity = padOpacity,
+                                            style = effectiveHudStyle,
+                                            modifier =
+                                                Modifier
+                                                    .size(width = 58.dp, height = 23.dp)
+                                                    .trackHudBounds(HudControlIds.FPS_COUNTER),
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -523,6 +560,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                         topInsetFraction = topCutoutFraction,
                                         leftInsetFraction = leftCutoutFraction,
                                         rightInsetFraction = rightCutoutFraction,
+                                        includeFpsCounter = showFpsCounter,
                                     )
                                 editorInitialSettings = effectiveSettings
                                 editorBaseline = baseline
@@ -532,6 +570,86 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             },
                         )
                     }
+                }
+            }
+        }
+
+        if (!touchControlsVisible && showFpsCounter && !showAdvancedHudEditor) {
+            val effectiveHudStyle = effectiveSettings?.hudStyle ?: globalHudStyle
+            val baseOpacity =
+                (effectiveSettings?.opacity ?: TouchControllerSettingsManager.DEFAULT_OPACITY).coerceIn(
+                    TouchControllerSettingsManager.MIN_OPACITY,
+                    TouchControllerSettingsManager.MAX_OPACITY,
+                )
+            val customFpsOverride =
+                if (effectiveSettings?.customHudEnabled == true) {
+                    effectiveSettings.controlOverrides[HudControlIds.FPS_COUNTER]
+                } else {
+                    null
+                }
+            val fpsSpec =
+                if (customFpsOverride != null && currentControllerConfig != null && effectiveSettings != null) {
+                    remember(currentControllerConfig.touchControllerID, effectiveSettings) {
+                        getHudControlSpecs(
+                            currentControllerConfig.touchControllerID,
+                            effectiveSettings,
+                            includeFpsCounter = true,
+                        ).firstOrNull { it.id == HudControlIds.FPS_COUNTER }
+                    }
+                } else {
+                    null
+                }
+            if (fpsSpec != null && customFpsOverride != null) {
+                val resolved =
+                    resolveHudControlBounds(
+                        spec = fpsSpec,
+                        override = customFpsOverride,
+                        canvasWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f),
+                        canvasHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f),
+                        densityScale = density.density,
+                    )
+                val badgeOpacity =
+                    (resolved.opacityOverride ?: baseOpacity).coerceIn(
+                        TouchControllerSettingsManager.MIN_OPACITY,
+                        TouchControllerSettingsManager.MAX_OPACITY,
+                    )
+                Box(
+                    modifier =
+                        Modifier
+                            .offset {
+                                IntOffset(
+                                    resolved.leftPx.roundToInt(),
+                                    resolved.topPx.roundToInt(),
+                                )
+                            }
+                            .size(resolved.widthDp, resolved.heightDp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FpsCounterHudBadge(
+                        fps = currentFps,
+                        opacity = badgeOpacity,
+                        style = effectiveHudStyle,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .windowInsetsPadding(
+                                WindowInsets.displayCutout.only(
+                                    WindowInsetsSides.Top + WindowInsetsSides.Start,
+                                ),
+                            )
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    FpsCounterHudBadge(
+                        fps = currentFps,
+                        opacity = baseOpacity,
+                        style = effectiveHudStyle,
+                        modifier = Modifier.size(width = 58.dp, height = 23.dp),
+                    )
                 }
             }
         }
@@ -596,6 +714,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 draft = activeDraft,
                 baseline = activeBaseline,
                 showHiddenInEditor = showHiddenInEditor,
+                includeFpsCounter = showFpsCounter,
                 onToggleShowHidden = { showHiddenInEditor = !showHiddenInEditor },
                 onDraftChange = { editorDraft = it },
                 onResetAll = {
@@ -618,6 +737,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             baseline = activeBaseline,
                             initialSettings = editorInitialSettings ?: touchControllerSettings ?: activeBaseline,
                             controllerId = activeControllerConfig.touchControllerID,
+                            includeFpsCounter = showFpsCounter,
                         )
                     viewModel.updateTouchControllerSettings(finalized)
                     editorDraft = null

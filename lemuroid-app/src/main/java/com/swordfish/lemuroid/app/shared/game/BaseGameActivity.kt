@@ -329,6 +329,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 val displayFilterState = baseGameScreenViewModel.getDisplayFilterState()
                 this.putExtra(GameMenuContract.EXTRA_HD_MODE, displayFilterState.hdMode)
                 this.putExtra(GameMenuContract.EXTRA_SCREEN_FILTER, displayFilterState.screenFilter)
+                this.putExtra(GameMenuContract.EXTRA_CAS_SHARPENING, displayFilterState.casSharpening)
+                this.putExtra(GameMenuContract.EXTRA_SHOW_FPS, baseGameScreenViewModel.isShowFpsCounterEnabled())
                 this.putExtra(GameMenuContract.EXTRA_ASPECT_RATIO_MODE, baseGameScreenViewModel.getAspectRatioMode())
             }
         startActivityForResult(intent, DIALOG_REQUEST)
@@ -629,6 +631,16 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 if (newFilter != null) {
                     baseGameScreenViewModel.updateDisplayFilter(screenFilter = newFilter)
                 }
+            }
+            if (data?.hasExtra(GameMenuContract.RESULT_ENABLE_CAS_SHARPENING) == true) {
+                baseGameScreenViewModel.updateCasSharpening(
+                    data.getBooleanExtra(GameMenuContract.RESULT_ENABLE_CAS_SHARPENING, false),
+                )
+            }
+            if (data?.hasExtra(GameMenuContract.RESULT_ENABLE_FPS_COUNTER) == true) {
+                baseGameScreenViewModel.updateShowFpsCounter(
+                    data.getBooleanExtra(GameMenuContract.RESULT_ENABLE_FPS_COUNTER, false),
+                )
             }
             if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE) == true) {
                 val newMode = data.getStringExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE)

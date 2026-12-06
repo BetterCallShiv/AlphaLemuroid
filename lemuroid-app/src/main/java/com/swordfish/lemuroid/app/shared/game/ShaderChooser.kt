@@ -17,10 +17,11 @@ object ShaderChooser {
         screenFilter: String,
         system: GameSystem,
         motionBlur: Boolean = false,
+        casSharpening: Boolean = false,
     ): ShaderConfig {
         Timber.i(
             "Choosing shader: screenFilter=$screenFilter hdMode=$hdMode " +
-                "hdModeQuality=$requestedHdModeQuality motionBlur=$motionBlur",
+                "hdModeQuality=$requestedHdModeQuality motionBlur=$motionBlur casSharpening=$casSharpening",
         )
         val isGles3 = context.getGLSLVersion() >= 3
         val hdModeQuality = if (isGles3) requestedHdModeQuality else HDModeQuality.LOW
@@ -29,11 +30,14 @@ object ShaderChooser {
                 hdMode -> getHDShaderForSystem(system, hdModeQuality)
                 else -> DisplayFilterCatalog.resolveShader(screenFilter, isGles3) ?: getDefaultShaderForSystem(system)
             }
-        return if (motionBlur && isGles3 && baseShader !is ShaderConfig.MixFrames) {
-            ShaderConfig.WithMotionBlur(baseShader)
-        } else {
-            baseShader
+        var shader = baseShader
+        if (motionBlur && isGles3 && shader !is ShaderConfig.MixFrames) {
+            shader = ShaderConfig.WithMotionBlur(shader)
         }
+        if (casSharpening && isGles3 && baseShader !is ShaderConfig.FidelityFXCAS) {
+            shader = ShaderConfig.WithCAS(shader)
+        }
+        return shader
     }
 
     private fun getDefaultShaderForSystem(system: GameSystem): ShaderConfig {

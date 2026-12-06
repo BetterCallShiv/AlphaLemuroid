@@ -191,8 +191,9 @@ fun buildBaselineCustomSettings(
     topInsetFraction: Float = 0f,
     leftInsetFraction: Float = 0f,
     rightInsetFraction: Float = 0f,
+    includeFpsCounter: Boolean = false,
 ): TouchControllerSettingsManager.Settings {
-    val specs = getHudControlSpecs(controllerId, baseSettings)
+    val specs = getHudControlSpecs(controllerId, baseSettings, includeFpsCounter = includeFpsCounter)
     val orientation =
         if (isLandscape) {
             TouchControllerSettingsManager.Orientation.LANDSCAPE
@@ -329,10 +330,14 @@ fun finalizeHudEditorSettings(
     baseline: TouchControllerSettingsManager.Settings,
     initialSettings: TouchControllerSettingsManager.Settings,
     controllerId: TouchControllerID? = null,
+    includeFpsCounter: Boolean = false,
 ): TouchControllerSettingsManager.Settings {
     val anyUngrouped = draft.ungroupDpad || draft.ungroupFaceButtons || draft.ungroupSecondaryDpad
     val hasComboButtons = draft.comboButtons.isNotEmpty()
-    val activeIds = controllerId?.let { id -> getHudControlSpecs(id, draft).map { it.id }.toSet() }
+    val activeIds =
+        controllerId?.let { id ->
+            getHudControlSpecs(id, draft, includeFpsCounter = includeFpsCounter).map { it.id }.toSet()
+        }
     val draftOverridesForCheck =
         if (activeIds != null) draft.controlOverrides.filterKeys { it in activeIds } else draft.controlOverrides
     val baselineOverridesForCheck =
@@ -368,6 +373,7 @@ fun AdvancedHudEditorOverlay(
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
     showHiddenInEditor: Boolean,
+    includeFpsCounter: Boolean = false,
     onToggleShowHidden: () -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
     onResetAll: () -> Unit,
@@ -391,8 +397,9 @@ fun AdvancedHudEditorOverlay(
             draft.ungroupFaceButtons,
             draft.ungroupSecondaryDpad,
             draft.comboButtons,
+            includeFpsCounter,
         ) {
-            getHudControlSpecs(controllerId, draft)
+            getHudControlSpecs(controllerId, draft, includeFpsCounter = includeFpsCounter)
         }
     val context = LocalContext.current
     val sharedPrefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
@@ -787,7 +794,7 @@ fun AdvancedHudEditorOverlay(
             onDraftChange(updatedDraft)
             val currentSelId = (selection as? HudSelection.Control)?.spec?.id
             if (currentSelId != null && controlGroupForId(currentSelId, controllerId) == kind) {
-                val nextSpecs = getHudControlSpecs(controllerId, updatedDraft)
+                val nextSpecs = getHudControlSpecs(controllerId, updatedDraft, includeFpsCounter = includeFpsCounter)
                 val replacement =
                     if (nextUngrouped) {
                         nextSpecs.firstOrNull { controlGroupForId(it.id, controllerId) == kind }
@@ -1093,7 +1100,7 @@ fun AdvancedHudEditorOverlay(
                     val updatedDraft = draft.copy(comboButtons = updatedCombos)
                     onDraftChange(updatedDraft)
                     val updatedSpec =
-                        getHudControlSpecs(controllerId, updatedDraft)
+                        getHudControlSpecs(controllerId, updatedDraft, includeFpsCounter = includeFpsCounter)
                             .firstOrNull { it.id == editingConfig.id }
                     if (updatedSpec != null) {
                         selection = HudSelection.Control(updatedSpec)
@@ -1127,7 +1134,7 @@ fun AdvancedHudEditorOverlay(
                             )
                         onDraftChange(updatedDraft)
                         val newSpec =
-                            getHudControlSpecs(controllerId, updatedDraft)
+                            getHudControlSpecs(controllerId, updatedDraft, includeFpsCounter = includeFpsCounter)
                                 .firstOrNull { it.id == newId }
                         if (newSpec != null) {
                             selection = HudSelection.Control(newSpec)

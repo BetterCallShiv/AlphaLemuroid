@@ -47,6 +47,8 @@ object GameMenuHelper {
         screen: PreferenceScreen,
         hdMode: Boolean,
         screenFilter: String,
+        casSharpening: Boolean = false,
+        showFps: Boolean = false,
     ) {
         val context = screen.context
         val isGles3 = context.getGLSLVersion() >= 3
@@ -62,6 +64,33 @@ object GameMenuHelper {
                 val resultIntent =
                     Intent().apply {
                         putExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER, newValue as String)
+                    }
+                setResultAndFinish(activity, resultIntent)
+                true
+            }
+        }
+
+        val casPref = screen.findPreference<SwitchPreference>(context.getString(R.string.pref_key_cas_sharpening))
+        if (casPref != null) {
+            casPref.isVisible = isGles3
+            casPref.isChecked = casSharpening
+            casPref.setOnPreferenceChangeListener { _, newValue ->
+                val resultIntent =
+                    Intent().apply {
+                        putExtra(GameMenuContract.RESULT_ENABLE_CAS_SHARPENING, newValue as Boolean)
+                    }
+                setResultAndFinish(activity, resultIntent)
+                true
+            }
+        }
+
+        val fpsPref = screen.findPreference<SwitchPreference>(context.getString(R.string.pref_key_show_fps))
+        if (fpsPref != null) {
+            fpsPref.isChecked = showFps
+            fpsPref.setOnPreferenceChangeListener { _, newValue ->
+                val resultIntent =
+                    Intent().apply {
+                        putExtra(GameMenuContract.RESULT_ENABLE_FPS_COUNTER, newValue as Boolean)
                     }
                 setResultAndFinish(activity, resultIntent)
                 true

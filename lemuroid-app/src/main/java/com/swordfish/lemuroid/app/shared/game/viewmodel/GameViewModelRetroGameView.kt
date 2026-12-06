@@ -83,18 +83,30 @@ class GameViewModelRetroGameView(
     data class DisplayFilterState(
         val hdMode: Boolean = false,
         val screenFilter: String = "auto",
+        val casSharpening: Boolean = false,
     )
 
     private var activeHdMode: Boolean = false
     private var activeHdModeQuality: HDModeQuality = HDModeQuality.HIGH
     private var activeScreenFilter: String = "auto"
     private var activeMotionBlur: Boolean = false
+    private var activeCasSharpening: Boolean = false
     private var activeAspectRatioMode: String = "original"
+    private val showFpsCounterFlow = MutableStateFlow(false)
+
+    fun getShowFpsCounterFlow(): StateFlow<Boolean> = showFpsCounterFlow.asStateFlow()
+
+    fun isShowFpsCounterEnabled(): Boolean = showFpsCounterFlow.value
+
+    fun updateShowFpsCounter(enabled: Boolean) {
+        showFpsCounterFlow.value = enabled
+    }
 
     fun getDisplayFilterState(): DisplayFilterState =
         DisplayFilterState(
             hdMode = activeHdMode,
             screenFilter = activeScreenFilter,
+            casSharpening = activeCasSharpening,
         )
 
     fun getAspectRatioMode(): String = activeAspectRatioMode
@@ -114,6 +126,15 @@ class GameViewModelRetroGameView(
 
     fun updateDisplayFilter(screenFilter: String) {
         activeScreenFilter = screenFilter
+        applyActiveShader()
+    }
+
+    fun updateCasSharpening(enabled: Boolean) {
+        activeCasSharpening = enabled
+        applyActiveShader()
+    }
+
+    private fun applyActiveShader() {
         retroGameView?.shader =
             ShaderChooser.getShaderForSystem(
                 appContext,
@@ -122,6 +143,7 @@ class GameViewModelRetroGameView(
                 activeScreenFilter,
                 system,
                 activeMotionBlur,
+                activeCasSharpening,
             )
     }
 
@@ -144,12 +166,16 @@ class GameViewModelRetroGameView(
         val autoSaveEnabled = settingsManager.autoSave()
         val filter = settingsManager.screenFilter()
         val motionBlur = settingsManager.motionBlurMixFrames()
+        val casSharpening = settingsManager.casSharpening()
+        val showFps = settingsManager.showFpsCounter()
         val hdMode = settingsManager.hdMode()
         val hdModeQuality = settingsManager.hdModeQuality()
         activeHdMode = hdMode
         activeHdModeQuality = hdModeQuality
         activeScreenFilter = filter
         activeMotionBlur = motionBlur
+        activeCasSharpening = casSharpening
+        showFpsCounterFlow.value = showFps
         val alignment = settingsManager.viewportAlignment()
         val aspectRatioMode = settingsManager.aspectRatioMode()
         activeAspectRatioMode = aspectRatioMode
@@ -202,6 +228,7 @@ class GameViewModelRetroGameView(
                                 hdModeQuality,
                                 filter,
                                 motionBlur,
+                                casSharpening,
                                 alignment,
                                 aspectRatioMode,
                                 lowLatencyAudio,
@@ -371,6 +398,7 @@ class GameViewModelRetroGameView(
         hdModeQuality: HDModeQuality,
         screenFilter: String,
         motionBlur: Boolean,
+        casSharpening: Boolean,
         alignment: String,
         aspectRatioModeValue: String,
         lowLatencyAudio: Boolean,
@@ -404,6 +432,7 @@ class GameViewModelRetroGameView(
                     screenFilter,
                     GameSystem.findById(gameData.game.systemId),
                     motionBlur,
+                    casSharpening,
                 )
             viewportAlignment =
                 when (alignment) {

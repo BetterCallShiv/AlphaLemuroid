@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.mobile.feature.gamemenu
 
 import android.content.Intent
 import android.text.format.Formatter
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -10,9 +11,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -22,10 +26,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Deblur
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -38,16 +44,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.alorma.compose.settings.storage.memory.rememberMemoryBooleanSettingState
@@ -64,7 +72,6 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
-import com.swordfish.lemuroid.lib.library.SaveStateSupportMode
 import com.swordfish.lemuroid.lib.patch.PatchManager
 import com.swordfish.lemuroid.lib.patch.PatchSource
 import com.swordfish.lemuroid.lib.patch.RomPatch
@@ -84,13 +91,12 @@ fun GameMenuHomeScreen(
     val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showRewindOptionsDialog by remember { mutableStateOf(false) }
-    var showDisplayFilterSheet by remember { mutableStateOf(false) }
-    var showAspectRatioDialog by remember { mutableStateOf(false) }
     var currentSpeed by remember { mutableIntStateOf(gameMenuRequest.fastForwardSpeed) }
     var currentRewindSpeed by remember { mutableIntStateOf(gameMenuRequest.rewindSpeed) }
     var currentRewindMode by remember { mutableStateOf(gameMenuRequest.rewindMode) }
-    var currentFilterKey by remember { mutableStateOf(gameMenuRequest.screenFilter) }
-    var currentAspectRatioMode by remember { mutableStateOf(gameMenuRequest.aspectRatioMode) }
+    var isMuted by remember { mutableStateOf(!gameMenuRequest.audioEnabled) }
+    var isFastForward by remember { mutableStateOf(gameMenuRequest.fastForwardEnabled) }
+    var isRewindEnabled by remember { mutableStateOf(gameMenuRequest.rewindEnabled) }
 
     val availablePatches by produceState<List<RomPatch>>(
         initialValue = emptyList(),
@@ -115,412 +121,310 @@ fun GameMenuHomeScreen(
     }
 
     val statesSupported = gameMenuRequest.statesSupported
-    val experimentalStates =
-        statesSupported &&
-            gameMenuRequest.coreConfig.saveStateSupportMode == SaveStateSupportMode.RUNTIME_PROBED
-    val unsupportedReasonId =
-        if (gameMenuRequest.coreConfig.saveStateSupportMode == SaveStateSupportMode.RUNTIME_PROBED) {
-            R.string.game_menu_states_unsupported_mame
-        } else {
-            R.string.game_menu_states_unsupported_core
-        }
-    val saveSubtitleId =
-        when {
-            !statesSupported -> unsupportedReasonId
-            experimentalStates -> R.string.game_menu_states_experimental_mame
-            else -> null
-        }
-    val loadSubtitleId =
-        when {
-            !statesSupported -> unsupportedReasonId
-            isHardcore -> R.string.game_menu_disabled_in_hardcore
-            experimentalStates -> R.string.game_menu_states_experimental_mame
-            else -> null
-        }
 
-    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-        LemuroidSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.game_menu_save)) },
-            subtitle = saveSubtitleId?.let { { Text(text = stringResource(id = it)) } },
-            enabled = statesSupported,
-            icon = {
-                Icon(
-                    painterResource(R.drawable.ic_menu_save),
-                    contentDescription = stringResource(id = R.string.game_menu_save),
-                )
-            },
-            onClick = { if (statesSupported) navController.navigateToRoute(GameMenuRoute.SAVE) },
-        )
-
-        LemuroidSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.game_menu_load)) },
-            subtitle = loadSubtitleId?.let { { Text(text = stringResource(id = it)) } },
-            enabled = statesSupported && !isHardcore,
-            icon = {
-                Icon(
-                    painterResource(R.drawable.ic_menu_load),
-                    contentDescription = stringResource(id = R.string.game_menu_load),
-                )
-            },
-            onClick = { if (statesSupported && !isHardcore) navController.navigateToRoute(GameMenuRoute.LOAD) },
-        )
-
-        LemuroidSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.game_menu_restart)) },
-            icon = {
-                Icon(
-                    painterResource(R.drawable.ic_menu_restart),
-                    contentDescription = stringResource(id = R.string.game_menu_restart),
-                )
-            },
-            onClick = {
-                onResult {
-                    if (patchesChanged) {
-                        putExtra(GameMenuContract.RESULT_RELOAD_GAME, true)
-                    } else {
-                        putExtra(GameMenuContract.RESULT_RESET, true)
-                    }
-                }
-            },
-        )
-
-        LemuroidSettingsSwitch(
-            title = { Text(text = stringResource(id = R.string.game_menu_mute_audio)) },
-            icon = {
-                Icon(
-                    painterResource(R.drawable.ic_menu_mute),
-                    contentDescription = stringResource(id = R.string.game_menu_mute_audio),
-                )
-            },
-            state = rememberMemoryBooleanSettingState(!gameMenuRequest.audioEnabled),
-            onCheckedChange = {
-                onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !it) }
-            },
-        )
-
-        if (gameMenuRequest.fastForwardSupported) {
-            var isFastForward by remember { mutableStateOf(gameMenuRequest.fastForwardEnabled) }
-
-            ListItem(
-                headlineContent = {
-                    Text(text = stringResource(id = R.string.game_menu_fast_forward))
-                },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_menu_fast_forward),
-                        contentDescription = stringResource(id = R.string.game_menu_fast_forward),
-                    )
-                },
-                trailingContent = {
-                    Switch(
-                        checked = isFastForward,
-                        onCheckedChange = null,
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        role = Role.Switch,
-                        onClick = {
-                            val next = !isFastForward
-                            isFastForward = next
-                            onResult { putExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD, next) }
-                        },
-                        onLongClick = {
-                            showSpeedDialog = true
-                        },
-                    ),
-            )
-        }
-
-        if (gameMenuRequest.rewindSupported) {
-            var isRewindEnabled by remember { mutableStateOf(gameMenuRequest.rewindEnabled) }
-
-            ListItem(
-                headlineContent = {
-                    Text(text = stringResource(id = R.string.game_menu_rewind))
-                },
-                supportingContent =
-                    if (isHardcore) {
-                        { Text(text = stringResource(id = R.string.game_menu_disabled_in_hardcore)) }
-                    } else {
-                        null
-                    },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_menu_rewind),
-                        contentDescription = stringResource(id = R.string.game_menu_rewind),
-                    )
-                },
-                trailingContent = {
-                    Switch(
-                        checked = isRewindEnabled && !isHardcore,
-                        enabled = !isHardcore,
-                        onCheckedChange = null,
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        enabled = !isHardcore,
-                        role = Role.Switch,
-                        onClick = {
-                            val next = !isRewindEnabled
-                            isRewindEnabled = next
-                            onResult { putExtra(GameMenuContract.RESULT_ENABLE_REWIND, next) }
-                        },
-                        onLongClick = {
-                            showRewindOptionsDialog = true
-                        },
-                    ),
-            )
-        }
-
-        if (gameMenuRequest.numDisks > 1) {
-            LemuroidSettingsList(
-                title = { Text(text = stringResource(id = R.string.game_menu_change_disk_button)) },
-                items = (1..gameMenuRequest.numDisks).map { stringResource(R.string.game_menu_change_disk_disk, it) },
-                useSelectedValueAsSubtitle = false,
-                icon = {
-                    Icon(
-                        painterResource(R.drawable.ic_menu_disk),
-                        contentDescription = stringResource(id = R.string.game_menu_change_disk_button),
-                    )
-                },
-                state = rememberMemoryIntSettingState(gameMenuRequest.currentDisk),
-                onItemSelected = { index, _ ->
-                    onResult { putExtra(GameMenuContract.RESULT_CHANGE_DISK, index) }
-                },
-            )
-        }
-
-        val activeFilterOption = DisplayFilterCatalog.resolveOption(currentFilterKey, isGles3)
-        LemuroidSettingsMenuLink(
-            enabled = !gameMenuRequest.hdMode,
-            title = { Text(text = stringResource(id = R.string.game_menu_display_filter)) },
-            subtitle = {
-                Text(
-                    text =
-                        if (gameMenuRequest.hdMode) {
-                            stringResource(id = R.string.game_menu_display_filter_hd_disabled)
-                        } else {
-                            "${stringResource(id = activeFilterOption.labelRes)} " +
-                                "(${stringResource(id = activeFilterOption.category.titleRes)})"
-                        },
-                )
-            },
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.AutoAwesome,
-                    contentDescription = stringResource(id = R.string.game_menu_display_filter),
-                )
-            },
-            onClick = { showDisplayFilterSheet = true },
-        )
-
-        val aspectRatioSubtitleRes =
-            when (currentAspectRatioMode) {
+    val activeFilterOption = DisplayFilterCatalog.resolveOption(gameMenuRequest.screenFilter, isGles3)
+    val aspectLabel =
+        stringResource(
+            when (gameMenuRequest.aspectRatioMode) {
                 "stretch" -> R.string.aspect_ratio_mode_stretch
                 "4_3" -> R.string.aspect_ratio_mode_4_3
                 "16_9" -> R.string.aspect_ratio_mode_16_9
                 else -> R.string.aspect_ratio_mode_original
+            },
+        )
+    val displaySummary =
+        buildList {
+            if (gameMenuRequest.hdMode) {
+                add(stringResource(R.string.settings_title_hd_mode))
+            } else {
+                add(stringResource(activeFilterOption.labelRes))
             }
-        LemuroidSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.game_menu_aspect_ratio)) },
-            subtitle = { Text(text = stringResource(id = aspectRatioSubtitleRes)) },
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.AspectRatio,
-                    contentDescription = stringResource(id = R.string.game_menu_aspect_ratio),
-                )
-            },
-            onClick = { showAspectRatioDialog = true },
-        )
+            if (isGles3 && gameMenuRequest.casSharpening) {
+                add("CAS")
+            }
+            if (gameMenuRequest.showFps) {
+                add("FPS")
+            }
+            add(aspectLabel)
+        }.joinToString(" · ")
 
-        LemuroidSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.game_menu_edit_touch_controls)) },
-            icon = {
-                Icon(
-                    painterResource(R.drawable.ic_menu_controls),
-                    contentDescription = stringResource(id = R.string.game_menu_edit_touch_controls),
-                )
-            },
-            onClick = {
-                onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
-            },
-        )
-
-        if (CheatSupport.isSystemSupported(gameMenuRequest.game.systemId)) {
-            LemuroidSettingsMenuLink(
-                title = { Text(text = stringResource(id = R.string.game_menu_cheats)) },
-                subtitle = if (isHardcore) { { Text(text = stringResource(id = R.string.game_menu_disabled_in_hardcore)) } } else null,
-                enabled = !isHardcore,
-                icon = {
-                    Icon(
-                        painterResource(R.drawable.ic_menu_cheat),
-                        contentDescription = stringResource(id = R.string.game_menu_cheats),
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+        ) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    QuickMenuActionTile(
+                        label = stringResource(R.string.game_menu_save),
+                        icon = painterResource(R.drawable.ic_menu_save),
+                        enabled = statesSupported,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigateToRoute(GameMenuRoute.SAVE) },
                     )
-                },
-                onClick = { if (!isHardcore) navController.navigateToRoute(GameMenuRoute.CHEATS) },
-            )
-        }
+                    QuickMenuActionTile(
+                        label = stringResource(R.string.game_menu_load),
+                        icon = painterResource(R.drawable.ic_menu_load),
+                        enabled = statesSupported && !isHardcore,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigateToRoute(GameMenuRoute.LOAD) },
+                    )
+                    QuickMenuActionTile(
+                        label = stringResource(R.string.game_menu_restart),
+                        icon = painterResource(R.drawable.ic_menu_restart),
+                        enabled = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            onResult {
+                                if (patchesChanged) {
+                                    putExtra(GameMenuContract.RESULT_RELOAD_GAME, true)
+                                } else {
+                                    putExtra(GameMenuContract.RESULT_RESET, true)
+                                }
+                            }
+                        },
+                    )
+                }
 
-        if (availablePatches.isNotEmpty()) {
-            val activeCount = enabledPatchIds.count { id -> availablePatches.any { it.id == id && it.isValid } }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    QuickMenuToggleTile(
+                        label = stringResource(R.string.game_menu_mute_audio),
+                        icon = painterResource(R.drawable.ic_menu_mute),
+                        checked = isMuted,
+                        enabled = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val next = !isMuted
+                            isMuted = next
+                            onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !next) }
+                        },
+                    )
+                    if (gameMenuRequest.fastForwardSupported) {
+                        QuickMenuToggleTile(
+                            label = if (isFastForward) "${currentSpeed}x" else "Speed",
+                            icon = painterResource(R.drawable.ic_menu_fast_forward),
+                            checked = isFastForward,
+                            enabled = true,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val next = !isFastForward
+                                isFastForward = next
+                                onResult { putExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD, next) }
+                            },
+                            onLongClick = { showSpeedDialog = true },
+                        )
+                    }
+                    if (gameMenuRequest.rewindSupported) {
+                        QuickMenuToggleTile(
+                            label = stringResource(R.string.game_menu_rewind),
+                            icon = painterResource(R.drawable.ic_menu_rewind),
+                            checked = isRewindEnabled && !isHardcore,
+                            enabled = !isHardcore,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val next = !isRewindEnabled
+                                isRewindEnabled = next
+                                onResult { putExtra(GameMenuContract.RESULT_ENABLE_REWIND, next) }
+                            },
+                            onLongClick = { showRewindOptionsDialog = true },
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 14.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+
             LemuroidSettingsMenuLink(
-                title = { Text(text = stringResource(id = R.string.game_menu_patches)) },
+                title = { Text(text = stringResource(id = R.string.game_menu_display)) },
                 subtitle = {
                     Text(
-                        text = stringResource(
-                            R.string.game_menu_patches_subtitle_format,
-                            activeCount,
-                            availablePatches.size,
-                        ),
+                        text = displaySummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 icon = {
                     Icon(
-                        imageVector = Icons.Outlined.Extension,
-                        contentDescription = stringResource(id = R.string.game_menu_patches),
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = stringResource(id = R.string.game_menu_display),
+                    )
+                },
+                onClick = { navController.navigateToRoute(GameMenuRoute.DISPLAY) },
+            )
+
+            LemuroidSettingsMenuLink(
+                title = { Text(text = stringResource(id = R.string.game_menu_edit_touch_controls)) },
+                icon = {
+                    Icon(
+                        painterResource(R.drawable.ic_menu_controls),
+                        contentDescription = stringResource(id = R.string.game_menu_edit_touch_controls),
                     )
                 },
                 onClick = {
-                    showPatchesDialog = true
+                    onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
                 },
             )
-        }
 
-        if (gameMenuRequest.advancedCoreOptions.isNotEmpty() || gameMenuRequest.coreOptions.isNotEmpty()) {
-            LemuroidSettingsMenuLink(
-                title = { Text(text = stringResource(id = R.string.game_menu_settings)) },
-                icon = {
-                    Icon(
-                        painterResource(R.drawable.ic_menu_settings),
-                        contentDescription = stringResource(id = R.string.game_menu_settings),
-                    )
-                },
-                onClick = { navController.navigateToRoute(GameMenuRoute.OPTIONS) },
-            )
-        }
-
-        if (gameMenuRequest.allTiltConfigurations.isNotEmpty()) {
-            val tiltConfigurationEntries =
-                gameMenuRequest.allTiltConfigurations
-                    .map { TiltConfigurationMenuEntry.fromTiltConfiguration(it) }
-
-            val selectedIndex =
-                gameMenuRequest.allTiltConfigurations
-                    .indexOf(gameMenuRequest.currentTiltConfiguration)
-
-            LemuroidSettingsList(
-                title = { Text(text = stringResource(id = R.string.game_menu_tilt_sensor)) },
-                items = tiltConfigurationEntries.map { stringResource(it.descriptionId) },
-                useSelectedValueAsSubtitle = false,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Default.Sensors,
-                        contentDescription = stringResource(id = R.string.game_menu_tilt_sensor),
-                    )
-                },
-                state = rememberMemoryIntSettingState(selectedIndex),
-                onItemSelected = { index, _ ->
-                    onResult {
-                        putExtra(
-                            GameMenuContract.RESULT_CHANGE_TILT_CONFIG,
-                            tiltConfigurationEntries[index].configuration,
+            if (CheatSupport.isSystemSupported(gameMenuRequest.game.systemId)) {
+                LemuroidSettingsMenuLink(
+                    title = { Text(text = stringResource(id = R.string.game_menu_cheats)) },
+                    subtitle = if (isHardcore) { { Text(text = stringResource(id = R.string.game_menu_disabled_in_hardcore)) } } else null,
+                    enabled = !isHardcore,
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_menu_cheat),
+                            contentDescription = stringResource(id = R.string.game_menu_cheats),
                         )
-                    }
-                },
-            )
-        }
-
-        LemuroidSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.game_menu_quit)) },
-            icon = {
-                Icon(
-                    painterResource(R.drawable.ic_menu_quit),
-                    contentDescription = stringResource(id = R.string.game_menu_quit),
+                    },
+                    onClick = { if (!isHardcore) navController.navigateToRoute(GameMenuRoute.CHEATS) },
                 )
-            },
-            onClick = {
-                onResult { putExtra(GameMenuContract.RESULT_QUIT, true) }
-            },
-        )
-    }
+            }
 
-    if (showDisplayFilterSheet) {
-        DisplayFilterSheet(
-            selectedKey = DisplayFilterCatalog.resolveOption(currentFilterKey, isGles3).key,
-            isGles3 = isGles3,
-            onSelect = { selectedKey ->
-                currentFilterKey = selectedKey
-                SharedPreferencesHelper.getSharedPreferences(context)
-                    .edit()
-                    .putString(context.getString(R.string.pref_key_shader_filter), selectedKey)
-                    .apply()
-                onResult { putExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER, selectedKey) }
-            },
-            onDismiss = { showDisplayFilterSheet = false },
-        )
-    }
+            if (availablePatches.isNotEmpty()) {
+                val activeCount = enabledPatchIds.count { id -> availablePatches.any { it.id == id && it.isValid } }
+                LemuroidSettingsMenuLink(
+                    title = { Text(text = stringResource(id = R.string.game_menu_patches)) },
+                    subtitle = {
+                        Text(
+                            text = stringResource(
+                                R.string.game_menu_patches_subtitle_format,
+                                activeCount,
+                                availablePatches.size,
+                            ),
+                        )
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Extension,
+                            contentDescription = stringResource(id = R.string.game_menu_patches),
+                        )
+                    },
+                    onClick = {
+                        showPatchesDialog = true
+                    },
+                )
+            }
 
-    if (showAspectRatioDialog) {
-        val aspectRatioOptions =
-            listOf(
-                "original" to stringResource(R.string.aspect_ratio_mode_original),
-                "stretch" to stringResource(R.string.aspect_ratio_mode_stretch),
-                "4_3" to stringResource(R.string.aspect_ratio_mode_4_3),
-                "16_9" to stringResource(R.string.aspect_ratio_mode_16_9),
-            )
+            if (gameMenuRequest.numDisks > 1) {
+                LemuroidSettingsList(
+                    title = { Text(text = stringResource(id = R.string.game_menu_change_disk_button)) },
+                    items = (1..gameMenuRequest.numDisks).map { stringResource(R.string.game_menu_change_disk_disk, it) },
+                    useSelectedValueAsSubtitle = false,
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_menu_disk),
+                            contentDescription = stringResource(id = R.string.game_menu_change_disk_button),
+                        )
+                    },
+                    state = rememberMemoryIntSettingState(gameMenuRequest.currentDisk),
+                    onItemSelected = { index, _ ->
+                        onResult { putExtra(GameMenuContract.RESULT_CHANGE_DISK, index) }
+                    },
+                )
+            }
 
-        LemuroidAlertDialog(
-            onDismissRequest = { showAspectRatioDialog = false },
-            title = { Text(text = stringResource(R.string.game_menu_aspect_ratio)) },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    aspectRatioOptions.forEach { (modeValue, label) ->
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .selectable(
-                                        selected = currentAspectRatioMode == modeValue,
-                                        onClick = {
-                                            currentAspectRatioMode = modeValue
-                                            showAspectRatioDialog = false
-                                            SharedPreferencesHelper.getSharedPreferences(context)
-                                                .edit()
-                                                .putString(context.getString(R.string.pref_key_aspect_ratio_mode), modeValue)
-                                                .apply()
-                                            onResult {
-                                                putExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE, modeValue)
-                                            }
-                                        },
-                                        role = Role.RadioButton,
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = currentAspectRatioMode == modeValue,
-                                onClick = null,
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyLarge,
+            if (gameMenuRequest.allTiltConfigurations.isNotEmpty()) {
+                val tiltConfigurationEntries =
+                    gameMenuRequest.allTiltConfigurations
+                        .map { TiltConfigurationMenuEntry.fromTiltConfiguration(it) }
+
+                val selectedIndex =
+                    gameMenuRequest.allTiltConfigurations
+                        .indexOf(gameMenuRequest.currentTiltConfiguration)
+
+                LemuroidSettingsList(
+                    title = { Text(text = stringResource(id = R.string.game_menu_tilt_sensor)) },
+                    items = tiltConfigurationEntries.map { stringResource(it.descriptionId) },
+                    useSelectedValueAsSubtitle = false,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Sensors,
+                            contentDescription = stringResource(id = R.string.game_menu_tilt_sensor),
+                        )
+                    },
+                    state = rememberMemoryIntSettingState(selectedIndex),
+                    onItemSelected = { index, _ ->
+                        onResult {
+                            putExtra(
+                                GameMenuContract.RESULT_CHANGE_TILT_CONFIG,
+                                tiltConfigurationEntries[index].configuration,
                             )
                         }
-                    }
+                    },
+                )
+            }
+
+            if (gameMenuRequest.advancedCoreOptions.isNotEmpty() || gameMenuRequest.coreOptions.isNotEmpty()) {
+                LemuroidSettingsMenuLink(
+                    title = { Text(text = stringResource(id = R.string.game_menu_settings)) },
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_menu_settings),
+                            contentDescription = stringResource(id = R.string.game_menu_settings),
+                        )
+                    },
+                    onClick = { navController.navigateToRoute(GameMenuRoute.OPTIONS) },
+                )
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Surface(
+                onClick = {
+                    onResult { putExtra(GameMenuContract.RESULT_QUIT, true) }
+                },
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 11.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_menu_quit),
+                        contentDescription = stringResource(id = R.string.game_menu_quit),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(id = R.string.game_menu_quit),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAspectRatioDialog = false }) {
-                    Text(text = stringResource(R.string.ok))
-                }
-            },
-        )
+            }
+        }
     }
 
     if (showSpeedDialog) {
@@ -803,6 +707,303 @@ fun GameMenuHomeScreen(
                     }
                 }
             } else null,
+        )
+    }
+}
+
+@Composable
+private fun QuickMenuActionTile(
+    label: String,
+    icon: Painter,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        modifier = modifier.alpha(if (enabled) 1f else 0.38f),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                painter = icon,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun QuickMenuToggleTile(
+    label: String,
+    icon: Painter,
+    checked: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val containerColor =
+        if (checked) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f)
+        }
+    val contentColor =
+        if (checked) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    val borderColor =
+        if (checked) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)
+        }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier =
+            modifier
+                .alpha(if (enabled) 1f else 0.38f)
+                .clip(RoundedCornerShape(14.dp))
+                .combinedClickable(
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                painter = icon,
+                contentDescription = label,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+fun GameMenuDisplayScreen(
+    gameMenuRequest: GameMenuActivity.GameMenuRequest,
+    onResult: KFunction1<Intent.() -> Unit, Unit>,
+) {
+    val context = LocalContext.current
+    val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
+    var showDisplayFilterSheet by remember { mutableStateOf(false) }
+    var showAspectRatioDialog by remember { mutableStateOf(false) }
+    var currentFilterKey by remember { mutableStateOf(gameMenuRequest.screenFilter) }
+    var currentCasSharpening by remember { mutableStateOf(gameMenuRequest.casSharpening) }
+    var currentShowFps by remember { mutableStateOf(gameMenuRequest.showFps) }
+    var currentAspectRatioMode by remember { mutableStateOf(gameMenuRequest.aspectRatioMode) }
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+    ) {
+        val activeFilterOption = DisplayFilterCatalog.resolveOption(currentFilterKey, isGles3)
+        LemuroidSettingsMenuLink(
+            enabled = !gameMenuRequest.hdMode,
+            title = { Text(text = stringResource(id = R.string.game_menu_display_filter)) },
+            subtitle = {
+                Text(
+                    text =
+                        if (gameMenuRequest.hdMode) {
+                            stringResource(id = R.string.game_menu_display_filter_hd_disabled)
+                        } else {
+                            "${stringResource(id = activeFilterOption.labelRes)} " +
+                                "(${stringResource(id = activeFilterOption.category.titleRes)})"
+                        },
+                )
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.AutoAwesome,
+                    contentDescription = stringResource(id = R.string.game_menu_display_filter),
+                )
+            },
+            onClick = { showDisplayFilterSheet = true },
+        )
+
+        if (isGles3) {
+            val casState = rememberMemoryBooleanSettingState(currentCasSharpening)
+            LemuroidSettingsSwitch(
+                state = casState,
+                title = { Text(text = stringResource(id = R.string.settings_title_cas_sharpening)) },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Deblur,
+                        contentDescription = stringResource(id = R.string.settings_title_cas_sharpening),
+                    )
+                },
+                onCheckedChange = { enabled ->
+                    currentCasSharpening = enabled
+                    SharedPreferencesHelper.getSharedPreferences(context)
+                        .edit()
+                        .putBoolean(context.getString(R.string.pref_key_cas_sharpening), enabled)
+                        .apply()
+                    onResult { putExtra(GameMenuContract.RESULT_ENABLE_CAS_SHARPENING, enabled) }
+                },
+            )
+        }
+
+        val aspectRatioSubtitleRes =
+            when (currentAspectRatioMode) {
+                "stretch" -> R.string.aspect_ratio_mode_stretch
+                "4_3" -> R.string.aspect_ratio_mode_4_3
+                "16_9" -> R.string.aspect_ratio_mode_16_9
+                else -> R.string.aspect_ratio_mode_original
+            }
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.game_menu_aspect_ratio)) },
+            subtitle = { Text(text = stringResource(id = aspectRatioSubtitleRes)) },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.AspectRatio,
+                    contentDescription = stringResource(id = R.string.game_menu_aspect_ratio),
+                )
+            },
+            onClick = { showAspectRatioDialog = true },
+        )
+
+        val fpsState = rememberMemoryBooleanSettingState(currentShowFps)
+        LemuroidSettingsSwitch(
+            state = fpsState,
+            title = { Text(text = stringResource(id = R.string.settings_title_show_fps)) },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Speed,
+                    contentDescription = stringResource(id = R.string.settings_title_show_fps),
+                )
+            },
+            onCheckedChange = { enabled ->
+                currentShowFps = enabled
+                SharedPreferencesHelper.getSharedPreferences(context)
+                    .edit()
+                    .putBoolean(context.getString(R.string.pref_key_show_fps), enabled)
+                    .apply()
+                onResult { putExtra(GameMenuContract.RESULT_ENABLE_FPS_COUNTER, enabled) }
+            },
+        )
+    }
+
+    if (showDisplayFilterSheet) {
+        DisplayFilterSheet(
+            selectedKey = DisplayFilterCatalog.resolveOption(currentFilterKey, isGles3).key,
+            isGles3 = isGles3,
+            onSelect = { selectedKey ->
+                currentFilterKey = selectedKey
+                SharedPreferencesHelper.getSharedPreferences(context)
+                    .edit()
+                    .putString(context.getString(R.string.pref_key_shader_filter), selectedKey)
+                    .apply()
+                onResult { putExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER, selectedKey) }
+            },
+            onDismiss = { showDisplayFilterSheet = false },
+        )
+    }
+
+    if (showAspectRatioDialog) {
+        val aspectRatioOptions =
+            listOf(
+                "original" to stringResource(R.string.aspect_ratio_mode_original),
+                "stretch" to stringResource(R.string.aspect_ratio_mode_stretch),
+                "4_3" to stringResource(R.string.aspect_ratio_mode_4_3),
+                "16_9" to stringResource(R.string.aspect_ratio_mode_16_9),
+            )
+
+        LemuroidAlertDialog(
+            onDismissRequest = { showAspectRatioDialog = false },
+            title = { Text(text = stringResource(R.string.game_menu_aspect_ratio)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    aspectRatioOptions.forEach { (modeValue, label) ->
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .selectable(
+                                        selected = currentAspectRatioMode == modeValue,
+                                        onClick = {
+                                            currentAspectRatioMode = modeValue
+                                            showAspectRatioDialog = false
+                                            SharedPreferencesHelper.getSharedPreferences(context)
+                                                .edit()
+                                                .putString(context.getString(R.string.pref_key_aspect_ratio_mode), modeValue)
+                                                .apply()
+                                            onResult {
+                                                putExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE, modeValue)
+                                            }
+                                        },
+                                        role = Role.RadioButton,
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = currentAspectRatioMode == modeValue,
+                                onClick = null,
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAspectRatioDialog = false }) {
+                    Text(text = stringResource(R.string.ok))
+                }
+            },
         )
     }
 }

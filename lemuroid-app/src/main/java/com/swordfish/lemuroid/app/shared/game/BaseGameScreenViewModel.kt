@@ -49,14 +49,22 @@ import gg.padkit.ids.Id
 import gg.padkit.inputevents.InputEvent
 import gg.padkit.inputstate.InputState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import kotlin.math.roundToInt
 
 class BaseGameScreenViewModel(
     private val appContext: Context,
@@ -625,6 +633,62 @@ class BaseGameScreenViewModel(
     fun updateDisplayFilter(screenFilter: String) {
         retroGameView.updateDisplayFilter(screenFilter)
     }
+
+    fun updateCasSharpening(enabled: Boolean) {
+        retroGameView.updateCasSharpening(enabled)
+    }
+
+    fun getShowFpsCounterFlow(): StateFlow<Boolean> {
+        return retroGameView.getShowFpsCounterFlow()
+    }
+
+    fun isShowFpsCounterEnabled(): Boolean {
+        return retroGameView.isShowFpsCounterEnabled()
+    }
+
+    fun updateShowFpsCounter(enabled: Boolean) {
+        retroGameView.updateShowFpsCounter(enabled)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val currentFpsStateFlow: StateFlow<Int> =
+        combine(
+            retroGameView.getRetroGameViewStateFlow(),
+            retroGameView.getShowFpsCounterFlow(),
+        ) { view, enabled ->
+            if (enabled) view else null
+        }.flatMapLatest { view ->
+            if (view == null) {
+                flowOf(0)
+            } else {
+                flow {
+                    var windowStartNs = 0L
+                    var lastFrameNs = 0L
+                    var frameCount = 0
+                    view.getGLRetroEvents().collect { event ->
+                        if (event !is GLRetroView.GLRetroEvents.FrameRendered) return@collect
+                        val now = System.nanoTime()
+                        if (windowStartNs == 0L || (now - lastFrameNs) > 500_000_000L) {
+                            windowStartNs = now
+                            lastFrameNs = now
+                            frameCount = 0
+                            return@collect
+                        }
+                        lastFrameNs = now
+                        frameCount += 1
+                        val elapsedNs = now - windowStartNs
+                        if (elapsedNs >= 500_000_000L) {
+                            val fps = ((frameCount * 1_000_000_000.0) / elapsedNs).roundToInt().coerceIn(0, 999)
+                            emit(fps)
+                            windowStartNs = now
+                            frameCount = 0
+                        }
+                    }
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), 0)
+
+    fun getCurrentFpsFlow(): StateFlow<Int> = currentFpsStateFlow
 
     fun getAspectRatioMode(): String {
         return retroGameView.getAspectRatioMode()

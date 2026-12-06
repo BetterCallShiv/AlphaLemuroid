@@ -40,6 +40,8 @@
 
     <string name="pref_key_shader_filter" translatable="false">shader_filter_0</string>
     <string name="pref_key_motion_blur_mix_frames" translatable="false">motion_blur_mix_frames</string>
+    <string name="pref_key_cas_sharpening" translatable="false">cas_sharpening</string>
+    <string name="pref_key_show_fps" translatable="false">show_fps</string>
     <string name="pref_key_hd_mode" translatable="false">hd_mode</string>
     <string name="pref_key_viewport_alignment" translatable="false">viewport_alignment</string>
     <string name="pref_key_aspect_ratio_mode" translatable="false">aspect_ratio_mode</string>
@@ -76,6 +78,10 @@
         <item>retro_v2</item>
         <item>sabr</item>
         <item>supereagle</item>
+        <item>xbrz_freescale</item>
+        <item>3xbrz</item>
+        <item>scalefx</item>
+        <item>ffx_cas</item>
     </string-array>
 
     <string-array translatable="false" name="pref_key_shader_filter_display_names">
@@ -97,6 +103,10 @@
         <item>@string/shader_filter_tv_names_retro_v2</item>
         <item>@string/shader_filter_tv_names_sabr</item>
         <item>@string/shader_filter_tv_names_supereagle</item>
+        <item>@string/shader_filter_tv_names_xbrz_freescale</item>
+        <item>@string/shader_filter_tv_names_3xbrz</item>
+        <item>@string/shader_filter_tv_names_scalefx</item>
+        <item>@string/shader_filter_tv_names_ffx_cas</item>
     </string-array>
 
     <string-array translatable="false" name="pref_key_viewport_alignment_values">
@@ -216,4 +226,6 @@
 
     <string translatable="false" name="pref_key_hide_top_bar_on_scroll">hide_top_bar_on_scroll</string>
     <string translatable="false" name="pref_key_original_cover_grid">original_cover_grid</string>
+    <string translatable="false" name="pref_key_grid_columns_portrait">grid_columns_portrait</string>
+    <string translatable="false" name="pref_key_grid_columns_landscape">grid_columns_landscape</string>
 </resources>

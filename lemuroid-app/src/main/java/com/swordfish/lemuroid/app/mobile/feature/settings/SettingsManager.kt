@@ -57,6 +57,10 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     suspend fun motionBlurMixFrames() = booleanPreference(R.string.pref_key_motion_blur_mix_frames, false)
 
+    suspend fun casSharpening() = booleanPreference(R.string.pref_key_cas_sharpening, false)
+
+    suspend fun showFpsCounter() = booleanPreference(R.string.pref_key_show_fps, false)
+
     suspend fun hdMode() = booleanPreference(R.string.pref_key_hd_mode, false)
 
     suspend fun viewportAlignment() = stringPreference(R.string.pref_key_viewport_alignment, "center")
@@ -273,6 +277,38 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     fun setOriginalCoverGrid(enabled: Boolean) {
         sharedPreferences.getBoolean(getString(R.string.pref_key_original_cover_grid), false).set(enabled)
+    }
+
+    fun gridColumnsPortraitFlow(): Flow<Int> =
+        sharedPreferences.getString(getString(R.string.pref_key_grid_columns_portrait), "0")
+            .asFlow()
+            .map { com.swordfish.lemuroid.app.mobile.feature.main.GridColumnsHelper.parseRaw(it) }
+
+    fun currentGridColumnsPortrait(): Int =
+        com.swordfish.lemuroid.app.mobile.feature.main.GridColumnsHelper.parseRaw(
+            SharedPreferencesHelper.getSharedPreferences(context)
+                .safeGetString(getString(R.string.pref_key_grid_columns_portrait), "0"),
+        )
+
+    fun setGridColumnsPortrait(columns: Int) {
+        sharedPreferences.getString(getString(R.string.pref_key_grid_columns_portrait), "0")
+            .set(columns.coerceAtLeast(0).toString())
+    }
+
+    fun gridColumnsLandscapeFlow(): Flow<Int> =
+        sharedPreferences.getString(getString(R.string.pref_key_grid_columns_landscape), "0")
+            .asFlow()
+            .map { com.swordfish.lemuroid.app.mobile.feature.main.GridColumnsHelper.parseRaw(it) }
+
+    fun currentGridColumnsLandscape(): Int =
+        com.swordfish.lemuroid.app.mobile.feature.main.GridColumnsHelper.parseRaw(
+            SharedPreferencesHelper.getSharedPreferences(context)
+                .safeGetString(getString(R.string.pref_key_grid_columns_landscape), "0"),
+        )
+
+    fun setGridColumnsLandscape(columns: Int) {
+        sharedPreferences.getString(getString(R.string.pref_key_grid_columns_landscape), "0")
+            .set(columns.coerceAtLeast(0).toString())
     }
 
     fun recentSearchesFlow(): Flow<List<String>> =

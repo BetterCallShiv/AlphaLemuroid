@@ -33,7 +33,60 @@ data class MainLayoutConfig(
     val compactCoverOnlyGrid: Boolean = false,
     val compactSpacing: Boolean = false,
     val originalCoverGrid: Boolean = false,
+    val fixedGridColumns: Int? = null,
 )
+
+object GridColumnsHelper {
+    const val AUTO = 0
+    const val MIN_PORTRAIT = 2
+    const val MAX_PORTRAIT_CAP = 6
+    const val MIN_LANDSCAPE = 3
+    const val MAX_LANDSCAPE_CAP = 8
+
+    fun maxPortraitColumns(
+        screenWidthDp: Int,
+        screenHeightDp: Int,
+    ): Int {
+        val shortSideDp = minOf(screenWidthDp, screenHeightDp)
+        val usableDp = (shortSideDp - 16).coerceAtLeast(240)
+        return ((usableDp + 8) / 88).coerceIn(MIN_PORTRAIT, MAX_PORTRAIT_CAP)
+    }
+
+    fun maxLandscapeColumns(
+        screenWidthDp: Int,
+        screenHeightDp: Int,
+    ): Int {
+        val longSideDp = maxOf(screenWidthDp, screenHeightDp)
+        val usableDp = (longSideDp - 56).coerceAtLeast(360)
+        return ((usableDp + 8) / 124).coerceIn(MIN_LANDSCAPE, MAX_LANDSCAPE_CAP)
+    }
+
+    fun availablePortraitOptions(
+        screenWidthDp: Int,
+        screenHeightDp: Int,
+    ): List<Int> = listOf(AUTO) + (MIN_PORTRAIT..maxPortraitColumns(screenWidthDp, screenHeightDp)).toList()
+
+    fun availableLandscapeOptions(
+        screenWidthDp: Int,
+        screenHeightDp: Int,
+    ): List<Int> = listOf(AUTO) + (MIN_LANDSCAPE..maxLandscapeColumns(screenWidthDp, screenHeightDp)).toList()
+
+    fun parseRaw(raw: String?): Int = raw?.toIntOrNull()?.coerceAtLeast(AUTO) ?: AUTO
+
+    fun resolveColumns(
+        rawValue: Int,
+        isLandscape: Boolean,
+        screenWidthDp: Int,
+        screenHeightDp: Int,
+    ): Int? {
+        if (rawValue <= AUTO) return null
+        return if (isLandscape) {
+            rawValue.coerceIn(MIN_LANDSCAPE, maxLandscapeColumns(screenWidthDp, screenHeightDp))
+        } else {
+            rawValue.coerceIn(MIN_PORTRAIT, maxPortraitColumns(screenWidthDp, screenHeightDp))
+        }
+    }
+}
 
 val LocalMainLayoutConfig = compositionLocalOf { MainLayoutConfig() }
 
@@ -85,20 +138,39 @@ fun rememberMainLayoutConfig(
     handheldCompactMode: String,
     uiFullscreenMode: String = UiFullscreenMode.DEFAULT,
     originalCoverGrid: Boolean = false,
+    gridColumnsPortrait: Int = GridColumnsHelper.AUTO,
+    gridColumnsLandscape: Int = GridColumnsHelper.AUTO,
 ): MainLayoutConfig {
     val configuration = LocalConfiguration.current
+    val screenWidthDp = configuration.screenWidthDp
+    val screenHeightDp = configuration.screenHeightDp
     val isLandscape =
         configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
-            configuration.screenWidthDp > configuration.screenHeightDp
-    val isCompactHeight = configuration.screenHeightDp < 500
+            screenWidthDp > screenHeightDp
+    val isCompactHeight = screenHeightDp < 500
+    val fixedGridColumns =
+        GridColumnsHelper.resolveColumns(
+            rawValue = if (isLandscape) gridColumnsLandscape else gridColumnsPortrait,
+            isLandscape = isLandscape,
+            screenWidthDp = screenWidthDp,
+            screenHeightDp = screenHeightDp,
+        )
 
-    return remember(isLandscape, isCompactHeight, handheldCompactMode, uiFullscreenMode, originalCoverGrid) {
+    return remember(
+        isLandscape,
+        isCompactHeight,
+        handheldCompactMode,
+        uiFullscreenMode,
+        originalCoverGrid,
+        fixedGridColumns,
+    ) {
         computeMainLayoutConfig(
             isLandscape = isLandscape,
             isCompactHeight = isCompactHeight,
             handheldCompactMode = handheldCompactMode,
             uiFullscreenMode = uiFullscreenMode,
             originalCoverGrid = originalCoverGrid,
+            fixedGridColumns = fixedGridColumns,
         )
     }
 }
@@ -109,6 +181,7 @@ internal fun computeMainLayoutConfig(
     handheldCompactMode: String,
     uiFullscreenMode: String = UiFullscreenMode.DEFAULT,
     originalCoverGrid: Boolean = false,
+    fixedGridColumns: Int? = null,
 ): MainLayoutConfig {
     val normalizedMode = handheldCompactMode.lowercase()
     val compactCoverOnlyGrid =
@@ -126,6 +199,7 @@ internal fun computeMainLayoutConfig(
         compactCoverOnlyGrid = compactCoverOnlyGrid,
         compactSpacing = isLandscape || isCompactHeight || compactCoverOnlyGrid,
         originalCoverGrid = originalCoverGrid,
+        fixedGridColumns = fixedGridColumns,
     )
 }
 

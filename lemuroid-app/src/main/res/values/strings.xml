@@ -54,7 +54,12 @@
     <string name="settings_hd_quality_very_high">Very High</string>
     <string name="settings_hd_quality_ultra">Ultra</string>
     <string name="settings_title_motion_blur">Motion blur (Mix-Frames)</string>
-    <string name="settings_description_motion_blur">Blend 50% of previous frame to soften LCD flicker and ghosting</string>
+    <string name="settings_description_motion_blur">Softens flickering and blends fast motion</string>
+    <string name="settings_title_cas_sharpening">FidelityFX CAS sharpening</string>
+    <string name="settings_description_cas_sharpening">Makes visuals sharper on top of any filter</string>
+    <string name="settings_title_show_fps">Show FPS</string>
+    <string name="settings_description_show_fps">Display live frame rate counter during gameplay</string>
+    <string name="game_menu_display">Display</string>
     <string name="game_menu_display_filter">Display filter</string>
     <string name="game_menu_display_filter_hd_disabled">Disabled while HD mode is active</string>
     <string name="game_menu_aspect_ratio">Aspect ratio</string>
@@ -380,6 +385,7 @@
     <string name="shader_filter_category_crt">CRT</string>
     <string name="shader_filter_category_handheld">Handheld</string>
     <string name="shader_filter_category_smoothing">Smoothing</string>
+    <string name="shader_filter_category_sharpening">Sharpening</string>
 
     <string name="shader_filter_desc_auto">Matches system display type (CRT for TV, LCD for handhelds)</string>
     <string name="shader_filter_desc_sharp">Crisp nearest-pixel scaling with subtle border anti-aliasing</string>
@@ -416,6 +422,14 @@
     <string name="shader_filter_desc_sabr">Single-pass 5x5 vector edge-directed pixel smoothing</string>
     <string name="shader_filter_names_supereagle">SuperEagle</string>
     <string name="shader_filter_desc_supereagle">Classic 2x diagonal sprite smoothing kernel</string>
+    <string name="shader_filter_names_xbrz_freescale">xBRZ Freescale</string>
+    <string name="shader_filter_desc_xbrz_freescale">Vector edge smoothing scaled cleanly to any screen resolution</string>
+    <string name="shader_filter_names_3xbrz">3xBRZ</string>
+    <string name="shader_filter_desc_3xbrz">Classic 3x pixel-art edge rounding paired with sharp-bilinear resolve</string>
+    <string name="shader_filter_names_scalefx">ScaleFX</string>
+    <string name="shader_filter_desc_scalefx">Multi-pass 6-level slope interpolation preserving original palette colors</string>
+    <string name="shader_filter_names_ffx_cas">FidelityFX CAS</string>
+    <string name="shader_filter_desc_ffx_cas">AMD contrast-adaptive sharpening for crisp, halo-free detail</string>
 
     <string name="shader_filter_tv_names_aann">Interpolation — AANN</string>
     <string name="shader_filter_tv_names_pixel_aa">Interpolation — Pixel AA</string>
@@ -430,7 +444,12 @@
     <string name="shader_filter_tv_names_retro_v2">Handheld — Retro-V2</string>
     <string name="shader_filter_tv_names_sabr">Smoothing — SABR</string>
     <string name="shader_filter_tv_names_supereagle">Smoothing — SuperEagle</string>
+    <string name="shader_filter_tv_names_xbrz_freescale">Smoothing — xBRZ Freescale</string>
+    <string name="shader_filter_tv_names_3xbrz">Smoothing — 3xBRZ</string>
+    <string name="shader_filter_tv_names_scalefx">Smoothing — ScaleFX</string>
+    <string name="shader_filter_tv_names_ffx_cas">Sharpening — FidelityFX CAS</string>
     <string name="shader_filter_gles2_note">Motion blur requires OpenGL ES 3.0+</string>
+    <string name="shader_filter_cas_gles2_note">FidelityFX CAS sharpening requires OpenGL ES 3.0+</string>
 
     <string name="viewport_alignment_names_top">Top</string>
     <string name="viewport_alignment_names_center">Center</string>
@@ -908,6 +927,11 @@
     <string name="menu_uniform_cover_grid">Uniform grid</string>
     <string name="settings_title_original_cover_grid">Original cover grid</string>
     <string name="settings_description_original_cover_grid">Display full uncropped game covers at their original aspect ratio</string>
+    <string name="menu_grid_columns">Grid columns</string>
+    <string name="settings_title_grid_columns_portrait">Portrait grid columns</string>
+    <string name="settings_title_grid_columns_landscape">Landscape grid columns</string>
+    <string name="grid_columns_auto">Auto</string>
+    <string name="grid_columns_count">%1$d columns</string>
     <string name="settings_title_ui_fullscreen_mode">Full-screen mode</string>
     <string name="ui_fullscreen_mode_off">Off</string>
     <string name="ui_fullscreen_mode_landscape">Landscape</string>

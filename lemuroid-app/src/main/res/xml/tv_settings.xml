@@ -57,6 +57,20 @@
             app:iconSpaceReserved="false"
             android:defaultValue="false"/>
 
+        <SwitchPreference
+            android:key="@string/pref_key_cas_sharpening"
+            android:title="@string/settings_title_cas_sharpening"
+            android:summary="@string/settings_description_cas_sharpening"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false"/>
+
+        <SwitchPreference
+            android:key="@string/pref_key_show_fps"
+            android:title="@string/settings_title_show_fps"
+            android:summary="@string/settings_description_show_fps"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false"/>
+
     </PreferenceCategory>
 
     <PreferenceCategory

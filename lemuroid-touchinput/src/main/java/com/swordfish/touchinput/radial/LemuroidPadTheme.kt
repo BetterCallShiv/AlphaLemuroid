@@ -273,3 +273,7 @@ val LocalKeypadVisible = compositionLocalOf { false }
 val LocalActiveComboIds = compositionLocalOf<Set<String>> { emptySet() }
 
 val LocalComboPressedKeys = compositionLocalOf<Set<Id.Key>> { emptySet() }
+
+val LocalFpsCounterEnabled = compositionLocalOf { false }
+
+val LocalCurrentFps = compositionLocalOf { 0 }

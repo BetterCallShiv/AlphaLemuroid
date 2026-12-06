@@ -76,6 +76,8 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
 
             val hdMode = intent.extras?.getBoolean(GameMenuContract.EXTRA_HD_MODE, false) ?: false
             val screenFilter = intent.extras?.getString(GameMenuContract.EXTRA_SCREEN_FILTER) ?: "auto"
+            val casSharpening = intent.extras?.getBoolean(GameMenuContract.EXTRA_CAS_SHARPENING, false) ?: false
+            val showFps = intent.extras?.getBoolean(GameMenuContract.EXTRA_SHOW_FPS, false) ?: false
 
             val fragment =
                 TVGameMenuFragmentWrapper(
@@ -94,6 +96,8 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                     fastForwardSupported,
                     hdMode,
                     screenFilter,
+                    casSharpening,
+                    showFps,
                 )
             supportFragmentManager.beginTransaction().replace(android.R.id.content, fragment)
                 .commit()
@@ -121,6 +125,8 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
         private val fastForwardSupported: Boolean,
         private val hdMode: Boolean,
         private val screenFilter: String,
+        private val casSharpening: Boolean,
+        private val showFps: Boolean,
     ) : BaseSettingsFragmentWrapper() {
         override fun createFragment(): Fragment {
             return TVGameMenuFragment(
@@ -139,6 +145,8 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                 fastForwardSupported,
                 hdMode,
                 screenFilter,
+                casSharpening,
+                showFps,
             )
         }
     }

@@ -118,6 +118,8 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         val allTiltConfigurations: List<TiltConfiguration>,
         val hdMode: Boolean,
         val screenFilter: String,
+        val casSharpening: Boolean,
+        val showFps: Boolean,
         val aspectRatioMode: String,
     )
 
@@ -183,6 +185,8 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                         ?: emptyList(),
                 hdMode = extras?.getBoolean(GameMenuContract.EXTRA_HD_MODE, false) ?: false,
                 screenFilter = extras?.getString(GameMenuContract.EXTRA_SCREEN_FILTER) ?: "auto",
+                casSharpening = extras?.getBoolean(GameMenuContract.EXTRA_CAS_SHARPENING, false) ?: false,
+                showFps = extras?.getBoolean(GameMenuContract.EXTRA_SHOW_FPS, false) ?: false,
                 aspectRatioMode = extras?.getString(GameMenuContract.EXTRA_ASPECT_RATIO_MODE) ?: "original",
             )
 
@@ -334,6 +338,9 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                                 onResult { putExtra(GameMenuContract.RESULT_LOAD, it) }
                             },
                         )
+                    }
+                    composable(GameMenuRoute.DISPLAY) {
+                        GameMenuDisplayScreen(gameMenuRequest, ::onResult)
                     }
                     composable(GameMenuRoute.OPTIONS) {
                         GameMenuCoreOptionsScreen(

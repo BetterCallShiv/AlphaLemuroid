@@ -117,6 +117,10 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
                 isEnabled = false
                 summary = getString(R.string.shader_filter_gles2_note)
             }
+            findPreference<SwitchPreference>(getString(R.string.pref_key_cas_sharpening))?.apply {
+                isEnabled = false
+                summary = getString(R.string.shader_filter_cas_gles2_note)
+            }
             findPreference<ListPreference>(getString(R.string.pref_key_shader_filter))?.let { pref ->
                 DisplayFilterCatalog.applyDeviceFilter(pref, false)
             }

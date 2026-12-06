@@ -253,7 +253,8 @@ fun parseHudLayoutImport(
         }
 
     val targetGroupSettings = normalizeImportedGroupSettings(payload, targetControllerId)
-    val targetSpecs = getHudControlSpecs(targetControllerId, targetGroupSettings)
+    val includeFps = payload.controls.containsKey(HudControlIds.FPS_COUNTER)
+    val targetSpecs = getHudControlSpecs(targetControllerId, targetGroupSettings, includeFpsCounter = includeFps)
     val targetIds = targetSpecs.mapTo(mutableSetOf()) { it.id }
     val matchedControlCount = targetSpecs.count { it.id in payload.controls }
     val missingControlLabels = targetSpecs.filter { it.id !in payload.controls }.map { it.label }
@@ -324,7 +325,10 @@ fun applyHudLayoutImport(
             customViewport = safeViewport,
         )
 
-    val targetSpecs = getHudControlSpecs(targetControllerId, intermediate)
+    val includeFps =
+        payload.controls.containsKey(HudControlIds.FPS_COUNTER) ||
+            baseline.controlOverrides.containsKey(HudControlIds.FPS_COUNTER)
+    val targetSpecs = getHudControlSpecs(targetControllerId, intermediate, includeFpsCounter = includeFps)
     val sanitizedOverrides = linkedMapOf<String, TouchControllerSettingsManager.HudControlOverride>()
     targetSpecs.forEach { spec ->
         val importedControl = payload.controls[spec.id]

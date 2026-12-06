@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -108,6 +109,7 @@ fun MainTopBar(
     onToggleCompactCoverGrid: (() -> Unit)? = null,
     isOriginalCoverGrid: Boolean = false,
     onToggleOriginalCoverGrid: (() -> Unit)? = null,
+    onGridColumnsPressed: (() -> Unit)? = null,
 ) {
     Column {
         LemuroidTopAppBar(
@@ -138,6 +140,7 @@ fun MainTopBar(
             onToggleCompactCoverGrid = onToggleCompactCoverGrid,
             isOriginalCoverGrid = isOriginalCoverGrid,
             onToggleOriginalCoverGrid = onToggleOriginalCoverGrid,
+            onGridColumnsPressed = onGridColumnsPressed,
         )
 
         AnimatedVisibility(mainUIState.operationInProgress) {
@@ -176,6 +179,7 @@ fun LemuroidTopAppBar(
     onToggleCompactCoverGrid: (() -> Unit)? = null,
     isOriginalCoverGrid: Boolean = false,
     onToggleOriginalCoverGrid: (() -> Unit)? = null,
+    onGridColumnsPressed: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val useInlineNavTabs = showTopNavigationTabs && route.showBottomNavigation
@@ -341,6 +345,7 @@ fun LemuroidTopAppBar(
             onToggleCompactCoverGrid = onToggleCompactCoverGrid,
             isOriginalCoverGrid = isOriginalCoverGrid,
             onToggleOriginalCoverGrid = onToggleOriginalCoverGrid,
+            onGridColumnsPressed = onGridColumnsPressed,
         )
     }
 
@@ -472,6 +477,7 @@ fun LemuroidTopBarActions(
     onToggleCompactCoverGrid: (() -> Unit)? = null,
     isOriginalCoverGrid: Boolean = false,
     onToggleOriginalCoverGrid: (() -> Unit)? = null,
+    onGridColumnsPressed: (() -> Unit)? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (route == MainRoute.SYSTEM_GAMES) {
@@ -690,6 +696,21 @@ fun LemuroidTopBarActions(
                             onClick = {
                                 showOverflowMenu = false
                                 onToggleOriginalCoverGrid()
+                            },
+                        )
+                    }
+                    if (isGridView && onGridColumnsPressed != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.menu_grid_columns)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.ViewColumn,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showOverflowMenu = false
+                                onGridColumnsPressed()
                             },
                         )
                     }

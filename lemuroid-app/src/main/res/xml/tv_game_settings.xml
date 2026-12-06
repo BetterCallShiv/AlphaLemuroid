@@ -41,6 +41,16 @@
         app:entryValues="@array/pref_key_shader_filter_values"
         android:defaultValue="auto"/>
 
+    <SwitchPreference
+        android:key="@string/pref_key_cas_sharpening"
+        android:title="@string/settings_title_cas_sharpening"
+        android:defaultValue="false"/>
+
+    <SwitchPreference
+        android:key="@string/pref_key_show_fps"
+        android:title="@string/settings_title_show_fps"
+        android:defaultValue="false"/>
+
     <ListPreference
         android:key="pref_game_section_change_disk"
         android:title="@string/game_menu_change_disk_button"

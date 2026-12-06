@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,6 +80,7 @@ import androidx.navigation.NavController
 import coil.imageLoader
 import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.main.GridColumnsHelper
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
@@ -1112,6 +1114,60 @@ private fun AppearanceSettings() {
             title = { Text(text = stringResource(id = R.string.settings_title_original_cover_grid)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_original_cover_grid)) },
         )
+        val settingsConfiguration = LocalConfiguration.current
+        val autoColumnsLabel = stringResource(id = R.string.grid_columns_auto)
+        val portraitColumnOptions =
+            remember(settingsConfiguration.screenWidthDp, settingsConfiguration.screenHeightDp) {
+                GridColumnsHelper.availablePortraitOptions(
+                    settingsConfiguration.screenWidthDp,
+                    settingsConfiguration.screenHeightDp,
+                )
+            }
+        val portraitColumnValues = remember(portraitColumnOptions) { portraitColumnOptions.map { it.toString() } }
+        val portraitColumnLabels =
+            portraitColumnOptions.map { count ->
+                if (count == GridColumnsHelper.AUTO) {
+                    autoColumnsLabel
+                } else {
+                    stringResource(id = R.string.grid_columns_count, count)
+                }
+            }
+        LemuroidSettingsList(
+            state =
+                indexPreferenceState(
+                    R.string.pref_key_grid_columns_portrait,
+                    GridColumnsHelper.AUTO.toString(),
+                    portraitColumnValues,
+                ),
+            title = { Text(text = stringResource(id = R.string.settings_title_grid_columns_portrait)) },
+            items = portraitColumnLabels,
+        )
+        val landscapeColumnOptions =
+            remember(settingsConfiguration.screenWidthDp, settingsConfiguration.screenHeightDp) {
+                GridColumnsHelper.availableLandscapeOptions(
+                    settingsConfiguration.screenWidthDp,
+                    settingsConfiguration.screenHeightDp,
+                )
+            }
+        val landscapeColumnValues = remember(landscapeColumnOptions) { landscapeColumnOptions.map { it.toString() } }
+        val landscapeColumnLabels =
+            landscapeColumnOptions.map { count ->
+                if (count == GridColumnsHelper.AUTO) {
+                    autoColumnsLabel
+                } else {
+                    stringResource(id = R.string.grid_columns_count, count)
+                }
+            }
+        LemuroidSettingsList(
+            state =
+                indexPreferenceState(
+                    R.string.pref_key_grid_columns_landscape,
+                    GridColumnsHelper.AUTO.toString(),
+                    landscapeColumnValues,
+                ),
+            title = { Text(text = stringResource(id = R.string.settings_title_grid_columns_landscape)) },
+            items = landscapeColumnLabels,
+        )
         val defaultFullscreenMode =
             remember(prefs) {
                 val modeKey = context.getString(R.string.pref_key_ui_fullscreen_orientation)
@@ -1431,6 +1487,29 @@ private fun GeneralSettings() {
                         ),
                 )
             },
+        )
+        LemuroidSettingsSwitch(
+            enabled = isGles3,
+            state = booleanPreferenceState(R.string.pref_key_cas_sharpening, false),
+            title = { Text(text = stringResource(id = R.string.settings_title_cas_sharpening)) },
+            subtitle = {
+                Text(
+                    text =
+                        stringResource(
+                            id =
+                                if (isGles3) {
+                                    R.string.settings_description_cas_sharpening
+                                } else {
+                                    R.string.shader_filter_cas_gles2_note
+                                },
+                        ),
+                )
+            },
+        )
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_show_fps, false),
+            title = { Text(text = stringResource(id = R.string.settings_title_show_fps)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_show_fps)) },
         )
         LemuroidSettingsList(
             state =

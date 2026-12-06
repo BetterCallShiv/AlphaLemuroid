@@ -16,11 +16,6 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredGridItems
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.FilterChip
@@ -39,8 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.games.CoverAspectRatioCache
 import com.swordfish.lemuroid.app.mobile.feature.games.GameGridCard
 import com.swordfish.lemuroid.app.mobile.feature.games.GameSortOrder
+import com.swordfish.lemuroid.app.mobile.feature.games.OriginalCoverMasonryGrid
+import com.swordfish.lemuroid.app.mobile.feature.games.rememberOriginalCoverMasonryState
 import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
@@ -75,7 +73,7 @@ fun FavoritesScreen(
     var selectedTopStaff by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
-    val staggeredGridState = rememberLazyStaggeredGridState()
+    val masonryState = rememberOriginalCoverMasonryState()
     val hasTopStaffFavorites = remember(allFavorites) { allFavorites.any { it.isTopStaff } }
 
     val availableGenres = remember(allFavorites) {
@@ -136,7 +134,7 @@ fun FavoritesScreen(
         if (currentIds != oldIds) {
             when {
                 useOriginalCoverGrid -> {
-                    staggeredGridState.scrollToItem(0)
+                    masonryState.scrollToTop()
                     staggeredGridSyncedRevision = filterRevision
                 }
                 isGridView -> {
@@ -154,7 +152,7 @@ fun FavoritesScreen(
             if (pendingScrollOldIds != null) {
                 when {
                     useOriginalCoverGrid -> {
-                        staggeredGridState.scrollToItem(0)
+                        masonryState.scrollToTop()
                         staggeredGridSyncedRevision = filterRevision
                     }
                     isGridView -> {
@@ -175,7 +173,7 @@ fun FavoritesScreen(
         if (filteredGames.isEmpty() || pendingScrollOldIds != null) return@LaunchedEffect
         when {
             useOriginalCoverGrid && staggeredGridSyncedRevision != filterRevision -> {
-                staggeredGridState.scrollToItem(0)
+                masonryState.scrollToTop()
                 staggeredGridSyncedRevision = filterRevision
             }
             isGridView && !useOriginalCoverGrid && gridSyncedRevision != filterRevision -> {
@@ -216,7 +214,8 @@ fun FavoritesScreen(
         val gridSpacing = if (layoutConfig.compactSpacing) 8.dp else 10.dp
         val minCellSize =
             when {
-                layoutConfig.compactCoverOnlyGrid && layoutConfig.isLandscape -> 124.dp
+                layoutConfig.compactCoverOnlyGrid && layoutConfig.isLandscape -> 152.dp
+                layoutConfig.isLandscape -> 148.dp
                 layoutConfig.compactCoverOnlyGrid -> 104.dp
                 else -> 112.dp
             }
@@ -236,63 +235,72 @@ fun FavoritesScreen(
                 bottom = gridPad,
             )
 
+        val fixedColumns = layoutConfig.fixedGridColumns
+        val compactBadges =
+            fixedColumns != null &&
+                ((!layoutConfig.isLandscape && fixedColumns >= 4) || (layoutConfig.isLandscape && fixedColumns >= 6))
+
         if (useOriginalCoverGrid) {
-            LazyVerticalStaggeredGrid(
-                state = staggeredGridState,
-                modifier = modifier.fillMaxSize(),
-                contentPadding = gridContentPadding,
-                columns = StaggeredGridCells.Adaptive(minCellSize),
-                horizontalArrangement = Arrangement.spacedBy(gridSpacing),
-                verticalItemSpacing = gridSpacing,
-            ) {
-                if (hasFilterRow) {
-                    item(
-                        key = "favorites_filter_row",
-                        span = StaggeredGridItemSpan.FullLine,
-                        contentType = "filter_row",
-                    ) {
-                        FavoritesFilterChipsRow(
-                            horizontalPadding = 0.dp,
-                            availableGenres = availableGenres,
-                            hasTopStaffFavorites = hasTopStaffFavorites,
-                            selectedGenres = selectedGenres,
-                            onSelectedGenresChange = { selectedGenres = it },
-                            selectedTopStaff = selectedTopStaff,
-                            onSelectedTopStaffChange = { selectedTopStaff = it },
-                        )
-                    }
-                }
-                staggeredGridItems(
-                    items = filteredGames,
-                    key = { it.game.id },
-                    contentType = { "favorite_grid_card" },
-                ) { item ->
-                    val game = item.game
-                    GameGridCard(
-                        modifier = Modifier.animateItem(placementSpec = null),
-                        game = game,
-                        rating = item.rating,
-                        showTitle = showCardTitle,
-                        coverAspectRatio = coverAspect,
-                        originalCoverAspectRatio = true,
-                        onClick = { onGameClick(game) },
-                        onLongClick = { onGameLongClick(game) },
-                        onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
-                        onQuickPlayClick =
-                            if (showQuickPlayButton && onGameQuickPlay != null) {
-                                { onGameQuickPlay(game) }
-                            } else {
-                                null
-                            },
+            OriginalCoverMasonryGrid(
+                items = filteredGames,
+                itemKey = { it.game.id },
+                itemAspectRatio = { item ->
+                    CoverAspectRatioCache.resolveAspectRatio(
+                        item.game.displayCoverUrl(),
+                        item.game.systemId,
                     )
-                }
+                },
+                minCellSize = minCellSize,
+                horizontalSpacing = gridSpacing,
+                verticalSpacing = gridSpacing,
+                contentPadding = gridContentPadding,
+                showTitle = showCardTitle,
+                state = masonryState,
+                modifier = modifier.fillMaxSize(),
+                fixedColumns = fixedColumns,
+                headerKey = if (hasFilterRow) "favorites_filter_row" else null,
+                headerContent =
+                    if (hasFilterRow) {
+                        {
+                            FavoritesFilterChipsRow(
+                                horizontalPadding = 0.dp,
+                                availableGenres = availableGenres,
+                                hasTopStaffFavorites = hasTopStaffFavorites,
+                                selectedGenres = selectedGenres,
+                                onSelectedGenresChange = { selectedGenres = it },
+                                selectedTopStaff = selectedTopStaff,
+                                onSelectedTopStaffChange = { selectedTopStaff = it },
+                            )
+                        }
+                    } else {
+                        null
+                    },
+            ) { item ->
+                val game = item.game
+                GameGridCard(
+                    game = game,
+                    rating = item.rating,
+                    showTitle = showCardTitle,
+                    coverAspectRatio = coverAspect,
+                    originalCoverAspectRatio = true,
+                    forceCompactBadges = compactBadges,
+                    onClick = { onGameClick(game) },
+                    onLongClick = { onGameLongClick(game) },
+                    onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
+                    onQuickPlayClick =
+                        if (showQuickPlayButton && onGameQuickPlay != null) {
+                            { onGameQuickPlay(game) }
+                        } else {
+                            null
+                        },
+                )
             }
         } else {
             LazyVerticalGrid(
                 state = gridState,
                 modifier = modifier.fillMaxSize(),
                 contentPadding = gridContentPadding,
-                columns = GridCells.Adaptive(minCellSize),
+                columns = fixedColumns?.let { GridCells.Fixed(it) } ?: GridCells.Adaptive(minCellSize),
                 horizontalArrangement = Arrangement.spacedBy(gridSpacing),
                 verticalArrangement = Arrangement.spacedBy(gridSpacing),
             ) {
@@ -325,6 +333,7 @@ fun FavoritesScreen(
                         rating = item.rating,
                         showTitle = showCardTitle,
                         coverAspectRatio = coverAspect,
+                        forceCompactBadges = compactBadges,
                         onClick = { onGameClick(game) },
                         onLongClick = { onGameLongClick(game) },
                         onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },

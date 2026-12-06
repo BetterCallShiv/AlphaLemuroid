@@ -1,5 +1,8 @@
 package com.swordfish.lemuroid.app.mobile.feature.games
 
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,11 +29,6 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredGridItems
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -76,32 +75,137 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 internal object CoverAspectRatioCache {
     const val MIN_RATIO = 0.45f
     const val MAX_RATIO = 2.0f
     private const val MAX_CACHE_ENTRIES = 4096
+    private const val CACHE_FILE_NAME = "cover_aspect_ratios.tsv"
     private val ratios = ConcurrentHashMap<String, Float>()
+    private val loaded = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val diskExecutor = Executors.newSingleThreadExecutor()
+    private val bumpPending = AtomicBoolean(false)
+    private val savePending = AtomicBoolean(false)
+    @Volatile
+    private var appCacheDir: File? = null
+
+    var version by mutableIntStateOf(0)
+        private set
+
+    fun ensureLoaded(context: Context) {
+        val dir = context.applicationContext.cacheDir
+        appCacheDir = dir
+        if (!loaded.compareAndSet(false, true)) return
+        val file = File(dir, CACHE_FILE_NAME)
+        if (!file.exists()) return
+        var loadedCount = 0
+        runCatching {
+            file.bufferedReader().useLines { lines ->
+                for (line in lines) {
+                    val sep = line.lastIndexOf('\t')
+                    if (sep <= 0 || sep >= line.length - 1) continue
+                    val url = line.substring(0, sep)
+                    val parsed = line.substring(sep + 1).toFloatOrNull() ?: continue
+                    if (parsed.isFinite() && parsed > 0f) {
+                        ratios.putIfAbsent(url, clampRatio(parsed))
+                        loadedCount++
+                        if (ratios.size >= MAX_CACHE_ENTRIES) break
+                    }
+                }
+            }
+        }
+        if (loadedCount > 0) {
+            scheduleVersionBump()
+        }
+    }
 
     fun get(url: String?): Float? = url?.let { ratios[it] }
+
+    fun resolveAspectRatio(url: String?, systemId: String): Float =
+        get(url) ?: defaultAspectRatioForSystem(systemId)
 
     fun clampRatio(ratio: Float): Float = ratio.coerceIn(MIN_RATIO, MAX_RATIO)
 
     fun isWithinUnclampedBounds(ratio: Float): Boolean = ratio > MIN_RATIO && ratio < MAX_RATIO
 
     fun put(url: String, ratio: Float) {
+        putInternal(url, ratio)
+    }
+
+    fun put(context: Context, url: String, ratio: Float) {
+        if (appCacheDir == null) {
+            appCacheDir = context.applicationContext.cacheDir
+        }
+        putInternal(url, ratio)
+    }
+
+    private fun putInternal(url: String, ratio: Float) {
+        val clamped = clampRatio(ratio)
         if (ratios.size >= MAX_CACHE_ENTRIES && !ratios.containsKey(url)) {
             ratios.clear()
         }
-        ratios[url] = clampRatio(ratio)
+        val previous = ratios.put(url, clamped)
+        if (previous == null || abs(previous - clamped) > 0.01f) {
+            scheduleVersionBump()
+            scheduleDiskSave()
+        }
     }
 
     fun invalidate(url: String?) {
-        if (url != null) {
-            ratios.remove(url)
+        if (url != null && ratios.remove(url) != null) {
+            scheduleVersionBump()
+            scheduleDiskSave()
+        }
+    }
+
+    private fun scheduleVersionBump() {
+        if (bumpPending.compareAndSet(false, true)) {
+            mainHandler.postDelayed(
+                {
+                    bumpPending.set(false)
+                    version += 1
+                },
+                40L,
+            )
+        }
+    }
+
+    private fun scheduleDiskSave() {
+        val dir = appCacheDir ?: return
+        if (savePending.compareAndSet(false, true)) {
+            mainHandler.postDelayed(
+                {
+                    savePending.set(false)
+                    diskExecutor.execute {
+                        runCatching {
+                            val target = File(dir, CACHE_FILE_NAME)
+                            val temp = File(dir, "$CACHE_FILE_NAME.tmp")
+                            temp.bufferedWriter().use { writer ->
+                                for ((key, value) in ratios) {
+                                    if (!key.contains('\n') && !key.contains('\r') && !key.contains('\t')) {
+                                        writer.write(key)
+                                        writer.write('\t'.code)
+                                        writer.write(value.toString())
+                                        writer.newLine()
+                                    }
+                                }
+                            }
+                            if (!temp.renameTo(target)) {
+                                temp.copyTo(target, overwrite = true)
+                                temp.delete()
+                            }
+                        }
+                    }
+                },
+                1500L,
+            )
         }
     }
 
@@ -141,7 +245,7 @@ fun GamesScreen(
 ) {
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
-    val staggeredGridState = rememberLazyStaggeredGridState()
+    val masonryState = rememberOriginalCoverMasonryState()
     val games by viewModel.games.collectAsState()
     val availableGenres by viewModel.availableGenres.collectAsState()
     val hasTopStaffGames by viewModel.hasTopStaffGames.collectAsState()
@@ -193,7 +297,7 @@ fun GamesScreen(
         if (currentIds != oldIds) {
             when {
                 useOriginalCoverGrid -> {
-                    staggeredGridState.scrollToItem(0)
+                    masonryState.scrollToTop()
                     staggeredGridSyncedRevision = filterRevision
                 }
                 isGridView -> {
@@ -211,7 +315,7 @@ fun GamesScreen(
             if (pendingScrollOldIds != null) {
                 when {
                     useOriginalCoverGrid -> {
-                        staggeredGridState.scrollToItem(0)
+                        masonryState.scrollToTop()
                         staggeredGridSyncedRevision = filterRevision
                     }
                     isGridView -> {
@@ -232,7 +336,7 @@ fun GamesScreen(
         if (games.isEmpty() || pendingScrollOldIds != null) return@LaunchedEffect
         when {
             useOriginalCoverGrid && staggeredGridSyncedRevision != filterRevision -> {
-                staggeredGridState.scrollToItem(0)
+                masonryState.scrollToTop()
                 staggeredGridSyncedRevision = filterRevision
             }
             isGridView && !useOriginalCoverGrid && gridSyncedRevision != filterRevision -> {
@@ -283,7 +387,8 @@ fun GamesScreen(
         val gridVerticalSpacing = if (layoutConfig.compactSpacing) 8.dp else 12.dp
         val minCellSize =
             when {
-                layoutConfig.compactCoverOnlyGrid && layoutConfig.isLandscape -> 124.dp
+                layoutConfig.compactCoverOnlyGrid && layoutConfig.isLandscape -> 152.dp
+                layoutConfig.isLandscape -> 148.dp
                 layoutConfig.compactCoverOnlyGrid -> 104.dp
                 else -> 112.dp
             }
@@ -303,66 +408,76 @@ fun GamesScreen(
                 bottom = gridVerticalPad,
             )
 
+        val fixedColumns = layoutConfig.fixedGridColumns
+        val compactBadges =
+            fixedColumns != null &&
+                ((!layoutConfig.isLandscape && fixedColumns >= 4) || (layoutConfig.isLandscape && fixedColumns >= 6))
+
         if (useOriginalCoverGrid) {
-            LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Adaptive(minSize = minCellSize),
-                state = staggeredGridState,
-                modifier = modifier.fillMaxSize(),
-                contentPadding = gridContentPadding,
-                horizontalArrangement = Arrangement.spacedBy(gridSpacing),
-                verticalItemSpacing = gridVerticalSpacing,
-            ) {
-                if (hasFilterRow) {
-                    item(
-                        key = "games_filter_row",
-                        span = StaggeredGridItemSpan.FullLine,
-                        contentType = "filter_row",
-                    ) {
-                        GamesFilterChipsRow(
-                            horizontalPadding = 0.dp,
-                            availableGenres = availableGenres,
-                            hasTopStaffGames = hasTopStaffGames,
-                            selectedGenres = selectedGenres,
-                            onGenresChange = onGenresChange,
-                            selectedFamily = selectedFamily,
-                            onClearFamily = onClearFamily,
-                            selectedYear = selectedYear,
-                            onClearYear = onClearYear,
-                            selectedRating = selectedRating,
-                            onClearRating = onClearRating,
-                            selectedTopStaff = selectedTopStaff,
-                            onToggleTopStaff = onToggleTopStaff,
-                            onClearTopStaff = onClearTopStaff,
-                        )
-                    }
-                }
-                staggeredGridItems(
-                    items = games,
-                    key = { it.game.id },
-                    contentType = { "game_grid_card" },
-                ) { item ->
-                    val game = item.game
-                    GameGridCard(
-                        game = game,
-                        rating = item.rating,
-                        showTitle = showCardTitle,
-                        coverAspectRatio = coverAspect,
-                        originalCoverAspectRatio = true,
-                        onClick = { onGameClick(game) },
-                        onLongClick = { onGameLongClick(game) },
-                        onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
-                        onQuickPlayClick =
-                            if (showQuickPlayButton && onGameQuickPlay != null) {
-                                { onGameQuickPlay(game) }
-                            } else {
-                                null
-                            },
+            OriginalCoverMasonryGrid(
+                items = games,
+                itemKey = { it.game.id },
+                itemAspectRatio = { item ->
+                    CoverAspectRatioCache.resolveAspectRatio(
+                        item.game.displayCoverUrl(),
+                        item.game.systemId,
                     )
-                }
+                },
+                minCellSize = minCellSize,
+                horizontalSpacing = gridSpacing,
+                verticalSpacing = gridVerticalSpacing,
+                contentPadding = gridContentPadding,
+                showTitle = showCardTitle,
+                state = masonryState,
+                modifier = modifier.fillMaxSize(),
+                fixedColumns = fixedColumns,
+                headerKey = if (hasFilterRow) "games_filter_row" else null,
+                headerContent =
+                    if (hasFilterRow) {
+                        {
+                            GamesFilterChipsRow(
+                                horizontalPadding = 0.dp,
+                                availableGenres = availableGenres,
+                                hasTopStaffGames = hasTopStaffGames,
+                                selectedGenres = selectedGenres,
+                                onGenresChange = onGenresChange,
+                                selectedFamily = selectedFamily,
+                                onClearFamily = onClearFamily,
+                                selectedYear = selectedYear,
+                                onClearYear = onClearYear,
+                                selectedRating = selectedRating,
+                                onClearRating = onClearRating,
+                                selectedTopStaff = selectedTopStaff,
+                                onToggleTopStaff = onToggleTopStaff,
+                                onClearTopStaff = onClearTopStaff,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+            ) { item ->
+                val game = item.game
+                GameGridCard(
+                    game = game,
+                    rating = item.rating,
+                    showTitle = showCardTitle,
+                    coverAspectRatio = coverAspect,
+                    originalCoverAspectRatio = true,
+                    forceCompactBadges = compactBadges,
+                    onClick = { onGameClick(game) },
+                    onLongClick = { onGameLongClick(game) },
+                    onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
+                    onQuickPlayClick =
+                        if (showQuickPlayButton && onGameQuickPlay != null) {
+                            { onGameQuickPlay(game) }
+                        } else {
+                            null
+                        },
+                )
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = minCellSize),
+                columns = fixedColumns?.let { GridCells.Fixed(it) } ?: GridCells.Adaptive(minSize = minCellSize),
                 state = gridState,
                 modifier = modifier.fillMaxSize(),
                 contentPadding = gridContentPadding,
@@ -404,6 +519,7 @@ fun GamesScreen(
                         rating = item.rating,
                         showTitle = showCardTitle,
                         coverAspectRatio = coverAspect,
+                        forceCompactBadges = compactBadges,
                         onClick = { onGameClick(game) },
                         onLongClick = { onGameLongClick(game) },
                         onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },
@@ -607,13 +723,15 @@ fun GameGridCard(
     showTitle: Boolean = true,
     coverAspectRatio: Float = 0.8f,
     originalCoverAspectRatio: Boolean = false,
+    forceCompactBadges: Boolean = false,
 ) {
     val context = LocalContext.current
     val coverUrl = game.displayCoverUrl()
     val fallbackDrawable = remember(game.id, game.title, game.customName) { CoverUtils.getFallbackDrawable(game) }
     val fallbackPainter = rememberDrawablePainter(fallbackDrawable)
+    val cacheVersion = if (originalCoverAspectRatio) CoverAspectRatioCache.version else 0
     val initialCachedRatio =
-        remember(coverUrl, originalCoverAspectRatio) {
+        remember(coverUrl, originalCoverAspectRatio, cacheVersion) {
             if (originalCoverAspectRatio) CoverAspectRatioCache.get(coverUrl) else null
         }
     var naturalAspectRatio by remember(coverUrl, game.systemId, originalCoverAspectRatio) {
@@ -632,8 +750,19 @@ fun GameGridCard(
                 CoverAspectRatioCache.isWithinUnclampedBounds(initialCachedRatio),
         )
     }
-    val effectiveAspectRatio = if (originalCoverAspectRatio) naturalAspectRatio else coverAspectRatio
-    val compactCornerBadges = originalCoverAspectRatio && effectiveAspectRatio >= 1.45f
+    val effectiveAspectRatio =
+        if (originalCoverAspectRatio) {
+            initialCachedRatio ?: naturalAspectRatio
+        } else {
+            coverAspectRatio
+        }
+    val effectiveUseMatchedCrop =
+        if (originalCoverAspectRatio && initialCachedRatio != null) {
+            CoverAspectRatioCache.isWithinUnclampedBounds(initialCachedRatio)
+        } else {
+            useMatchedCrop
+        }
+    val compactCornerBadges = forceCompactBadges || (originalCoverAspectRatio && effectiveAspectRatio >= 1.45f)
     val imageRequest =
         remember(coverUrl, originalCoverAspectRatio) {
             ImageRequest.Builder(context)
@@ -686,7 +815,7 @@ fun GameGridCard(
                     fallback = fallbackPainter,
                     error = fallbackPainter,
                     contentScale =
-                        if (!originalCoverAspectRatio || useMatchedCrop) {
+                        if (!originalCoverAspectRatio || effectiveUseMatchedCrop) {
                             ContentScale.Crop
                         } else {
                             ContentScale.Fit
@@ -702,7 +831,7 @@ fun GameGridCard(
                                     val clampedRatio = CoverAspectRatioCache.clampRatio(rawRatio)
                                     val isUnclamped = CoverAspectRatioCache.isWithinUnclampedBounds(rawRatio)
                                     if (coverUrl != null) {
-                                        CoverAspectRatioCache.put(coverUrl, clampedRatio)
+                                        CoverAspectRatioCache.put(context, coverUrl, clampedRatio)
                                     }
                                     if (abs(naturalAspectRatio - clampedRatio) > 0.002f) {
                                         naturalAspectRatio = clampedRatio
@@ -782,7 +911,7 @@ fun GameGridCard(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     maxLines = 2,
-                    minLines = if (originalCoverAspectRatio) 1 else 2,
+                    minLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                 )

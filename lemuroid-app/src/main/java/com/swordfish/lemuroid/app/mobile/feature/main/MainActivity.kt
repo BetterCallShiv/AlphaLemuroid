@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -322,6 +323,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             var selectedSystemRating by remember { mutableStateOf<Float?>(null) }
             var selectedSystemTopStaff by remember { mutableStateOf(false) }
             var showSortDialog by remember { mutableStateOf(false) }
+            var showGridColumnsDialog by remember { mutableStateOf(false) }
             var gameForCollectionDialog by remember { mutableStateOf<Game?>(null) }
 
             val sortOrderKey by settingsManager.gameSortOrderFlow()
@@ -344,7 +346,20 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val initialOriginalCoverGrid = remember { settingsManager.isOriginalCoverGridEnabled() }
             val originalCoverGrid by settingsManager.originalCoverGridFlow()
                 .collectAsState(initial = initialOriginalCoverGrid)
-            val layoutConfig = rememberMainLayoutConfig(handheldCompactMode, uiFullscreenMode, originalCoverGrid)
+            val initialGridColumnsPortrait = remember { settingsManager.currentGridColumnsPortrait() }
+            val gridColumnsPortrait by settingsManager.gridColumnsPortraitFlow()
+                .collectAsState(initial = initialGridColumnsPortrait)
+            val initialGridColumnsLandscape = remember { settingsManager.currentGridColumnsLandscape() }
+            val gridColumnsLandscape by settingsManager.gridColumnsLandscapeFlow()
+                .collectAsState(initial = initialGridColumnsLandscape)
+            val layoutConfig =
+                rememberMainLayoutConfig(
+                    handheldCompactMode = handheldCompactMode,
+                    uiFullscreenMode = uiFullscreenMode,
+                    originalCoverGrid = originalCoverGrid,
+                    gridColumnsPortrait = gridColumnsPortrait,
+                    gridColumnsLandscape = gridColumnsLandscape,
+                )
 
             LaunchedEffect(layoutConfig.isFullscreen) {
                 isUiFullscreenEnabled = layoutConfig.isFullscreen
@@ -501,6 +516,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             onToggleOriginalCoverGrid = {
                                 settingsManager.setOriginalCoverGrid(!layoutConfig.originalCoverGrid)
                             },
+                            onGridColumnsPressed = { showGridColumnsDialog = true },
                         )
                     }
                 },
@@ -988,6 +1004,99 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     },
                     dismissButton = {
                         TextButton(onClick = { showBatchScrapeAllDialog = false }) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
+                    },
+                )
+            }
+
+            if (showGridColumnsDialog) {
+                val configuration = LocalConfiguration.current
+                val isLandscape = layoutConfig.isLandscape
+                val availableOptions =
+                    if (isLandscape) {
+                        GridColumnsHelper.availableLandscapeOptions(
+                            configuration.screenWidthDp,
+                            configuration.screenHeightDp,
+                        )
+                    } else {
+                        GridColumnsHelper.availablePortraitOptions(
+                            configuration.screenWidthDp,
+                            configuration.screenHeightDp,
+                        )
+                    }
+                val currentRawSelection = if (isLandscape) gridColumnsLandscape else gridColumnsPortrait
+                val effectiveSelected =
+                    if (currentRawSelection <= GridColumnsHelper.AUTO) {
+                        GridColumnsHelper.AUTO
+                    } else {
+                        layoutConfig.fixedGridColumns ?: GridColumnsHelper.AUTO
+                    }
+                val optionMinHeight = if (layoutConfig.isCompactHeight) 36.dp else 42.dp
+                LemuroidAlertDialog(
+                    onDismissRequest = { showGridColumnsDialog = false },
+                    title = {
+                        Text(
+                            text =
+                                stringResource(
+                                    if (isLandscape) {
+                                        R.string.settings_title_grid_columns_landscape
+                                    } else {
+                                        R.string.settings_title_grid_columns_portrait
+                                    },
+                                ),
+                        )
+                    },
+                    text = {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                        ) {
+                            availableOptions.forEach { count ->
+                                val selected = count == effectiveSelected
+                                val label =
+                                    if (count == GridColumnsHelper.AUTO) {
+                                        stringResource(R.string.grid_columns_auto)
+                                    } else {
+                                        stringResource(R.string.grid_columns_count, count)
+                                    }
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = optionMinHeight)
+                                            .selectable(
+                                                selected = selected,
+                                                role = Role.RadioButton,
+                                                onClick = {
+                                                    if (isLandscape) {
+                                                        settingsManager.setGridColumnsLandscape(count)
+                                                    } else {
+                                                        settingsManager.setGridColumnsPortrait(count)
+                                                    }
+                                                    showGridColumnsDialog = false
+                                                },
+                                            )
+                                            .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(
+                                        selected = selected,
+                                        onClick = null,
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showGridColumnsDialog = false }) {
                             Text(stringResource(android.R.string.cancel))
                         }
                     },

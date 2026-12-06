@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalActiveComboIds
+import com.swordfish.touchinput.radial.LocalCurrentFps
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalRewindActive
@@ -29,6 +30,7 @@ import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
 import com.swordfish.touchinput.radial.layouts.Atari5200KeypadPanel
 import com.swordfish.touchinput.radial.layouts.AtariJaguarKeypadPanel
 import com.swordfish.touchinput.radial.layouts.ColecoKeypadPanel
+import com.swordfish.touchinput.radial.layouts.FpsCounterHudBadge
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidCentralButton
@@ -77,6 +79,7 @@ object HudControlIds {
     const val BTN_FAST_FORWARD = "btn_fast_forward"
     const val BTN_REWIND = "btn_rewind"
     const val BTN_SCREENSHOT = "btn_screenshot"
+    const val FPS_COUNTER = "fps_counter"
     const val BTN_MIC = "btn_mic"
     const val BTN_CLOSE_SCREEN = "btn_close_screen"
     const val BTN_KEYBOARD = "btn_keyboard"
@@ -159,6 +162,7 @@ fun Modifier.trackHudBounds(controlId: String): Modifier {
 fun getHudControlSpecs(
     controllerId: TouchControllerID,
     settings: TouchControllerSettingsManager.Settings,
+    includeFpsCounter: Boolean = false,
 ): List<HudControlSpec> {
     val screenshotSpec =
         when (controllerId) {
@@ -201,9 +205,11 @@ fun getHudControlSpecs(
 
             else -> screenshotButtonSpec(defaultX = 0.74f, defaultY = 0.86f)
         }
+    val fpsSpecs = if (includeFpsCounter) listOf(fpsCounterSpec()) else emptyList()
     return getBaseHudControlSpecs(controllerId, settings) +
         screenshotSpec +
         rewindButtonSpec() +
+        fpsSpecs +
         comboButtonSpecs(controllerId, settings)
 }
 
@@ -1642,5 +1648,27 @@ private fun screenshotButtonSpec(
         modifier = Modifier.fillMaxSize(),
         id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
         icon = R.drawable.button_screenshot,
+    )
+}
+
+private fun fpsCounterSpec(
+    defaultX: Float = 0.10f,
+    defaultY: Float = 0.05f,
+) = HudControlSpec(
+    id = HudControlIds.FPS_COUNTER,
+    label = "FPS",
+    baseSizeDp = 58f,
+    defaultXFraction = defaultX,
+    defaultYFraction = defaultY,
+    canHide = false,
+    widthAspect = 1.0f,
+    heightAspect = 0.40f,
+) {
+    val theme = LocalLemuroidPadTheme.current
+    FpsCounterHudBadge(
+        fps = LocalCurrentFps.current,
+        opacity = theme.opacity,
+        style = theme.style,
+        modifier = Modifier.fillMaxSize(),
     )
 }

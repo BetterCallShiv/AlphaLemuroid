@@ -13,6 +13,7 @@ enum class DisplayFilterCategory(
     CRT(R.string.shader_filter_category_crt),
     HANDHELD(R.string.shader_filter_category_handheld),
     SMOOTHING(R.string.shader_filter_category_smoothing),
+    SHARPENING(R.string.shader_filter_category_sharpening),
 }
 
 data class DisplayFilterOption(
@@ -170,6 +171,38 @@ object DisplayFilterCatalog {
                 descriptionRes = R.string.shader_filter_desc_supereagle,
                 requiresGles3 = false,
                 shaderConfig = ShaderConfig.SuperEagle,
+            ),
+            DisplayFilterOption(
+                key = "xbrz_freescale",
+                category = DisplayFilterCategory.SMOOTHING,
+                labelRes = R.string.shader_filter_names_xbrz_freescale,
+                descriptionRes = R.string.shader_filter_desc_xbrz_freescale,
+                requiresGles3 = true,
+                shaderConfig = ShaderConfig.XBRZFreescale,
+            ),
+            DisplayFilterOption(
+                key = "3xbrz",
+                category = DisplayFilterCategory.SMOOTHING,
+                labelRes = R.string.shader_filter_names_3xbrz,
+                descriptionRes = R.string.shader_filter_desc_3xbrz,
+                requiresGles3 = true,
+                shaderConfig = ShaderConfig.ThreeXBRZ,
+            ),
+            DisplayFilterOption(
+                key = "scalefx",
+                category = DisplayFilterCategory.SMOOTHING,
+                labelRes = R.string.shader_filter_names_scalefx,
+                descriptionRes = R.string.shader_filter_desc_scalefx,
+                requiresGles3 = true,
+                shaderConfig = ShaderConfig.ScaleFX,
+            ),
+            DisplayFilterOption(
+                key = "ffx_cas",
+                category = DisplayFilterCategory.SHARPENING,
+                labelRes = R.string.shader_filter_names_ffx_cas,
+                descriptionRes = R.string.shader_filter_desc_ffx_cas,
+                requiresGles3 = true,
+                shaderConfig = ShaderConfig.FidelityFXCAS(),
             ),
         )
 
