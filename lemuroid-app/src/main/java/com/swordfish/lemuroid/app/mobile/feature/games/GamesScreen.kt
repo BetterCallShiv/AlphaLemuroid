@@ -769,10 +769,11 @@ fun GameGridCard(
                 .data(coverUrl)
                 .apply {
                     if (originalCoverAspectRatio) {
-                        size(480, 960)
+                        size(720, 1440)
                         scale(Scale.FIT)
                     } else {
-                        size(360)
+                        size(720)
+                        scale(Scale.FIT)
                     }
                 }
                 .crossfade(false)

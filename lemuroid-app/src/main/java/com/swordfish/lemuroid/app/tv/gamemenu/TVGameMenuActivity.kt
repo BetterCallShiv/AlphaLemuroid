@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.tv.gamemenu
 import android.os.Bundle
 import androidx.fragment.app.Fragment
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.tv.shared.TVBaseSettingsActivity
@@ -78,6 +79,11 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
             val screenFilter = intent.extras?.getString(GameMenuContract.EXTRA_SCREEN_FILTER) ?: "auto"
             val casSharpening = intent.extras?.getBoolean(GameMenuContract.EXTRA_CAS_SHARPENING, false) ?: false
             val showFps = intent.extras?.getBoolean(GameMenuContract.EXTRA_SHOW_FPS, false) ?: false
+            val aspectRatioMode = intent.extras?.getString(GameMenuContract.EXTRA_ASPECT_RATIO_MODE) ?: "original"
+            val overscanCrop =
+                OverscanCropConfig.parse(
+                    intent.extras?.getString(GameMenuContract.EXTRA_OVERSCAN_CROP),
+                )
 
             val fragment =
                 TVGameMenuFragmentWrapper(
@@ -98,6 +104,8 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                     screenFilter,
                     casSharpening,
                     showFps,
+                    aspectRatioMode,
+                    overscanCrop,
                 )
             supportFragmentManager.beginTransaction().replace(android.R.id.content, fragment)
                 .commit()
@@ -127,6 +135,8 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
         private val screenFilter: String,
         private val casSharpening: Boolean,
         private val showFps: Boolean,
+        private val aspectRatioMode: String,
+        private val overscanCrop: OverscanCropConfig,
     ) : BaseSettingsFragmentWrapper() {
         override fun createFragment(): Fragment {
             return TVGameMenuFragment(
@@ -147,6 +157,8 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                 screenFilter,
                 casSharpening,
                 showFps,
+                aspectRatioMode,
+                overscanCrop,
             )
         }
     }

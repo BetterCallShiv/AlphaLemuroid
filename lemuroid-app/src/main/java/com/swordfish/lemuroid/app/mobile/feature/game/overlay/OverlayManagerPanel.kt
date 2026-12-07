@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,11 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Block
@@ -95,6 +96,7 @@ import kotlin.math.roundToInt
 private enum class OverlayKindFilter {
     ALL,
     BEZELS,
+    EFFECTS,
     GAMEPADS,
 }
 
@@ -129,8 +131,10 @@ fun OverlayManagerPanel(
         remember(gameId, systemId) {
             mutableStateOf(
                 when {
-                    gameId != null && preferences.getGameOverlayId(gameId) != null -> OverlayScope.GAME
-                    systemId != null && preferences.getSystemOverlayId(systemId) != null -> OverlayScope.SYSTEM
+                    gameId != null && preferences.hasAnyExplicitOverrideForScope(OverlayScope.GAME, gameId = gameId) ->
+                        OverlayScope.GAME
+                    systemId != null && preferences.hasAnyExplicitOverrideForScope(OverlayScope.SYSTEM, systemId = systemId) ->
+                        OverlayScope.SYSTEM
                     gameId != null -> OverlayScope.GAME
                     systemId != null -> OverlayScope.SYSTEM
                     else -> OverlayScope.GLOBAL
@@ -150,24 +154,30 @@ fun OverlayManagerPanel(
     var pendingDeleteEntry by remember { mutableStateOf<OverlayEntry?>(null) }
     var showClearAllDialog by remember { mutableStateOf(false) }
 
-    var activeOverlayId by
+    var activeRoleIds by
         remember(selectedScope, gameId, systemId, refreshTrigger) {
             mutableStateOf(
-                when (selectedScope) {
-                    OverlayScope.GAME ->
-                        if (gameId != null && systemId != null) {
-                            preferences.resolveForGame(gameId, systemId).overlayId
-                        } else {
-                            null
-                        }
-                    OverlayScope.SYSTEM -> systemId?.let { preferences.getSystemOverlayId(it) }
-                    OverlayScope.GLOBAL -> preferences.getGlobalOverlayId()
-                },
+                preferences.getEffectiveRolesForScope(
+                    scope = selectedScope,
+                    gameId = gameId,
+                    systemId = systemId,
+                ),
             )
         }
 
+    val reloadEffectiveRoles = {
+        activeRoleIds =
+            preferences.getEffectiveRolesForScope(
+                scope = selectedScope,
+                gameId = gameId,
+                systemId = systemId,
+            )
+    }
+
     LaunchedEffect(refreshTrigger) {
         isLoading = true
+        repository.ensureMigrated(preferences)
+        reloadEffectiveRoles()
         entries = repository.listOverlays()
         isLoading = false
     }
@@ -186,13 +196,14 @@ fun OverlayManagerPanel(
                         statusMessage = context.getString(R.string.overlay_imported_count, imported.size)
                         if (imported.size == 1) {
                             val first = imported.first()
-                            preferences.setOverlayForScope(
+                            preferences.setOverlayForRole(
+                                role = first.kind,
                                 scope = selectedScope,
                                 overlayId = first.id,
                                 gameId = gameId,
                                 systemId = systemId,
                             )
-                            activeOverlayId = first.id
+                            reloadEffectiveRoles()
                         }
                         activeTab = OverlayManagerTab.LIBRARY
                         refreshTrigger++
@@ -219,13 +230,14 @@ fun OverlayManagerPanel(
                         statusMessage = context.getString(R.string.overlay_imported_count, imported.size)
                         if (imported.size == 1) {
                             val first = imported.first()
-                            preferences.setOverlayForScope(
+                            preferences.setOverlayForRole(
+                                role = first.kind,
                                 scope = selectedScope,
                                 overlayId = first.id,
                                 gameId = gameId,
                                 systemId = systemId,
                             )
-                            activeOverlayId = first.id
+                            reloadEffectiveRoles()
                         }
                         activeTab = OverlayManagerTab.LIBRARY
                         refreshTrigger++
@@ -248,9 +260,18 @@ fun OverlayManagerPanel(
         }
 
     val hasBezels = entries.any { it.kind == OverlayKind.BEZEL }
+    val hasEffects = entries.any { it.kind == OverlayKind.EFFECT }
     val hasInteractive = entries.any { it.kind == OverlayKind.INTERACTIVE }
-    LaunchedEffect(hasBezels, hasInteractive) {
-        if (!hasBezels || !hasInteractive) {
+    val availableKindCount = listOf(hasBezels, hasEffects, hasInteractive).count { it }
+    LaunchedEffect(hasBezels, hasEffects, hasInteractive) {
+        val validSelection =
+            when (kindFilter) {
+                OverlayKindFilter.ALL -> true
+                OverlayKindFilter.BEZELS -> hasBezels
+                OverlayKindFilter.EFFECTS -> hasEffects
+                OverlayKindFilter.GAMEPADS -> hasInteractive
+            }
+        if (availableKindCount < 2 || !validSelection) {
             kindFilter = OverlayKindFilter.ALL
         }
     }
@@ -263,6 +284,7 @@ fun OverlayManagerPanel(
                     when (kindFilter) {
                         OverlayKindFilter.ALL -> true
                         OverlayKindFilter.BEZELS -> entry.kind == OverlayKind.BEZEL
+                        OverlayKindFilter.EFFECTS -> entry.kind == OverlayKind.EFFECT
                         OverlayKindFilter.GAMEPADS -> entry.kind == OverlayKind.INTERACTIVE
                     }
                 val matchesQuery =
@@ -273,225 +295,298 @@ fun OverlayManagerPanel(
             }
         }
 
-    Column(
+    val entryNamesById = remember(entries) { entries.associate { it.id to it.displayName } }
+    val activeRoles =
+        remember(activeRoleIds, entryNamesById) {
+            listOf(
+                Triple(OverlayKind.INTERACTIVE, R.string.overlay_badge_touch, activeRoleIds[OverlayKind.INTERACTIVE]),
+                Triple(OverlayKind.BEZEL, R.string.overlay_badge_bezel, activeRoleIds[OverlayKind.BEZEL]),
+                Triple(OverlayKind.EFFECT, R.string.overlay_badge_effect, activeRoleIds[OverlayKind.EFFECT]),
+            ).mapNotNull { (role, labelRes, id) ->
+                if (id != null) Triple(role, labelRes, entryNamesById[id] ?: id) else null
+            }
+        }
+
+    LazyColumn(
         modifier =
             modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 10.dp, bottom = 16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        item(key = "__header_enable__") {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Layers,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.overlay_enable),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Switch(
-                checked = settings.enabled,
-                onCheckedChange = { enabled ->
-                    preferences.updateSettings { it.copy(enabled = enabled) }
-                    settings = preferences.getSettings()
-                },
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(
-                onClick = {
-                    importLauncher.launch(
-                        arrayOf(
-                            "application/zip",
-                            "application/x-zip-compressed",
-                            "image/*",
-                            "*/*",
-                        ),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Layers,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
                     )
-                },
-                enabled = !isImporting,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                if (isImporting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(15.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = stringResource(R.string.overlay_importing),
-                        fontSize = 13.sp,
+                        text = stringResource(R.string.overlay_enable),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                } else {
+                }
+                Switch(
+                    checked = settings.enabled,
+                    onCheckedChange = { enabled ->
+                        preferences.updateSettings { it.copy(enabled = enabled) }
+                        settings = preferences.getSettings()
+                    },
+                )
+            }
+        }
+
+        item(key = "__header_import__") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = {
+                        importLauncher.launch(
+                            arrayOf(
+                                "application/zip",
+                                "application/x-zip-compressed",
+                                "image/*",
+                                "*/*",
+                            ),
+                        )
+                    },
+                    enabled = !isImporting,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    if (isImporting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(15.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.overlay_importing),
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.AddPhotoAlternate,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.overlay_import_file),
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = { importFolderLauncher.launch(null) },
+                    enabled = !isImporting,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
                     Icon(
-                        imageVector = Icons.Outlined.AddPhotoAlternate,
+                        imageVector = Icons.Outlined.CreateNewFolder,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = stringResource(R.string.overlay_import_file),
+                        text = stringResource(R.string.overlay_import_folder),
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            OutlinedButton(
-                onClick = { importFolderLauncher.launch(null) },
-                enabled = !isImporting,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CreateNewFolder,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.overlay_import_folder),
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
 
         statusMessage?.let { message ->
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                )
+            item(key = "__header_status__") {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
+                }
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+        item(key = "__header_tabs__") {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                OverlayTabButton(
-                    label = stringResource(R.string.overlay_tab_library),
-                    icon = Icons.Outlined.Layers,
-                    selected = activeTab == OverlayManagerTab.LIBRARY,
-                    onClick = { activeTab = OverlayManagerTab.LIBRARY },
-                    modifier = Modifier.weight(1f),
-                )
-                OverlayTabButton(
-                    label = stringResource(R.string.overlay_tab_adjustments),
-                    icon = Icons.Outlined.Tune,
-                    selected = activeTab == OverlayManagerTab.ADJUSTMENTS,
-                    onClick = { activeTab = OverlayManagerTab.ADJUSTMENTS },
-                    modifier = Modifier.weight(1f),
-                )
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    OverlayTabButton(
+                        label = stringResource(R.string.overlay_tab_library),
+                        icon = Icons.Outlined.Layers,
+                        selected = activeTab == OverlayManagerTab.LIBRARY,
+                        onClick = { activeTab = OverlayManagerTab.LIBRARY },
+                        modifier = Modifier.weight(1f),
+                    )
+                    OverlayTabButton(
+                        label = stringResource(R.string.overlay_tab_adjustments),
+                        icon = Icons.Outlined.Tune,
+                        selected = activeTab == OverlayManagerTab.ADJUSTMENTS,
+                        onClick = { activeTab = OverlayManagerTab.ADJUSTMENTS },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
 
         if (activeTab == OverlayManagerTab.LIBRARY) {
             if (availableScopes.size > 1) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                item(key = "__lib_scopes__") {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            availableScopes.forEach { scopeOption ->
+                                val label =
+                                    when (scopeOption) {
+                                        OverlayScope.GAME -> stringResource(R.string.overlay_scope_game_short)
+                                        OverlayScope.SYSTEM -> stringResource(R.string.overlay_scope_system, systemLabel)
+                                        OverlayScope.GLOBAL -> stringResource(R.string.overlay_scope_global)
+                                    }
+                                val isSelected = selectedScope == scopeOption
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color =
+                                        if (isSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                selectedScope = scopeOption
+                                                activeRoleIds =
+                                                    preferences.getEffectiveRolesForScope(
+                                                        scope = scopeOption,
+                                                        gameId = gameId,
+                                                        systemId = systemId,
+                                                    )
+                                            },
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color =
+                                            if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (activeRoles.isNotEmpty()) {
+                item(key = "__lib_active_roles__") {
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        availableScopes.forEach { scopeOption ->
-                            val label =
-                                when (scopeOption) {
-                                    OverlayScope.GAME -> stringResource(R.string.overlay_scope_game_short)
-                                    OverlayScope.SYSTEM -> stringResource(R.string.overlay_scope_system, systemLabel)
-                                    OverlayScope.GLOBAL -> stringResource(R.string.overlay_scope_global)
-                                }
-                            val isSelected = selectedScope == scopeOption
+                        activeRoles.forEach { (role, roleLabelRes, overlayName) ->
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color =
-                                    if (isSelected) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            selectedScope = scopeOption
-                                            activeOverlayId =
-                                                when (scopeOption) {
-                                                    OverlayScope.GAME ->
-                                                        if (gameId != null && systemId != null) {
-                                                            preferences.resolveForGame(gameId, systemId).overlayId
-                                                        } else {
-                                                            null
-                                                        }
-                                                    OverlayScope.SYSTEM -> systemId?.let { preferences.getSystemOverlayId(it) }
-                                                    OverlayScope.GLOBAL -> preferences.getGlobalOverlayId()
-                                                }
-                                        },
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                             ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color =
-                                        if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
-                                )
+                                Row(
+                                    modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = "${stringResource(roleLabelRes)}: $overlayName",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 170.dp),
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.overlay_clear_layer_cd),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier =
+                                            Modifier
+                                                .size(16.dp)
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .clickable {
+                                                    preferences.setOverlayForRole(
+                                                        role = role,
+                                                        scope = selectedScope,
+                                                        overlayId = null,
+                                                        gameId = gameId,
+                                                        systemId = systemId,
+                                                    )
+                                                    reloadEffectiveRoles()
+                                                },
+                                    )
+                                }
                             }
                         }
                     }
@@ -499,337 +594,381 @@ fun OverlayManagerPanel(
             }
 
             if (entries.size > 6) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.overlay_search_placeholder),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    trailingIcon =
-                        if (searchQuery.isNotEmpty()) {
-                            {
-                                IconButton(
-                                    onClick = { searchQuery = "" },
-                                    modifier = Modifier.size(28.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                        } else {
-                            null
+                item(key = "__lib_search__") {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.overlay_search_placeholder),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            if (hasBezels && hasInteractive) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = kindFilter == OverlayKindFilter.ALL,
-                        onClick = { kindFilter = OverlayKindFilter.ALL },
-                        label = { Text(stringResource(R.string.overlay_filter_all), fontSize = 12.sp) },
-                    )
-                    FilterChip(
-                        selected = kindFilter == OverlayKindFilter.BEZELS,
-                        onClick = { kindFilter = OverlayKindFilter.BEZELS },
-                        label = { Text(stringResource(R.string.overlay_filter_bezels), fontSize = 12.sp) },
-                    )
-                    FilterChip(
-                        selected = kindFilter == OverlayKindFilter.GAMEPADS,
-                        onClick = { kindFilter = OverlayKindFilter.GAMEPADS },
-                        label = { Text(stringResource(R.string.overlay_filter_gamepads), fontSize = 12.sp) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        trailingIcon =
+                            if (searchQuery.isNotEmpty()) {
+                                {
+                                    IconButton(
+                                        onClick = { searchQuery = "" },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text =
-                        if (entries.isNotEmpty()) {
-                            "${stringResource(R.string.overlay_section_library)} (${filteredEntries.size})"
-                        } else {
-                            stringResource(R.string.overlay_section_library)
-                        },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (entries.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.overlay_clear_all),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error,
+            if (availableKindCount >= 2) {
+                item(key = "__lib_filters__") {
+                    Row(
                         modifier =
                             Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { showClearAllDialog = true }
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = kindFilter == OverlayKindFilter.ALL,
+                            onClick = { kindFilter = OverlayKindFilter.ALL },
+                            label = { Text(stringResource(R.string.overlay_filter_all), fontSize = 12.sp) },
+                        )
+                        if (hasBezels) {
+                            FilterChip(
+                                selected = kindFilter == OverlayKindFilter.BEZELS,
+                                onClick = { kindFilter = OverlayKindFilter.BEZELS },
+                                label = { Text(stringResource(R.string.overlay_filter_bezels), fontSize = 12.sp) },
+                            )
+                        }
+                        if (hasEffects) {
+                            FilterChip(
+                                selected = kindFilter == OverlayKindFilter.EFFECTS,
+                                onClick = { kindFilter = OverlayKindFilter.EFFECTS },
+                                label = { Text(stringResource(R.string.overlay_filter_effects), fontSize = 12.sp) },
+                            )
+                        }
+                        if (hasInteractive) {
+                            FilterChip(
+                                selected = kindFilter == OverlayKindFilter.GAMEPADS,
+                                onClick = { kindFilter = OverlayKindFilter.GAMEPADS },
+                                label = { Text(stringResource(R.string.overlay_filter_gamepads), fontSize = 12.sp) },
+                            )
+                        }
+                    }
                 }
             }
 
-            LazyColumn(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 12.dp),
-            ) {
-                item(key = "__none__") {
+            item(key = "__lib_section_header__") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text =
+                            if (entries.isNotEmpty()) {
+                                "${stringResource(R.string.overlay_section_library)} (${filteredEntries.size})"
+                            } else {
+                                stringResource(R.string.overlay_section_library)
+                            },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (entries.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.overlay_clear_all),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier =
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { showClearAllDialog = true }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+
+            item(key = "__none__") {
+                OverlaySelectionRow(
+                    title = stringResource(R.string.overlay_clear_all_layers),
+                    subtitle = null,
+                    badgeText = null,
+                    previewFile = null,
+                    isNoneRow = true,
+                    selected = activeRoleIds.values.all { it == null },
+                    onClick = {
+                        preferences.clearAllOverlaysForScope(
+                            scope = selectedScope,
+                            gameId = gameId,
+                            systemId = systemId,
+                        )
+                        reloadEffectiveRoles()
+                    },
+                    onDelete = null,
+                )
+            }
+
+            if (isLoading) {
+                item(key = "__loading__") {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                    }
+                }
+            } else if (filteredEntries.isEmpty()) {
+                item(key = "__empty__") {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.overlay_empty_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.overlay_empty_message,
+                                        directoriesManager.getOverlaysDirectory().absolutePath,
+                                    ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(filteredEntries, key = { it.id }) { entry ->
+                    val badge =
+                        when (entry.kind) {
+                            OverlayKind.INTERACTIVE -> stringResource(R.string.overlay_badge_touch)
+                            OverlayKind.BEZEL -> stringResource(R.string.overlay_badge_bezel)
+                            OverlayKind.EFFECT -> stringResource(R.string.overlay_badge_effect)
+                        }
+                    val subtitle =
+                        if (entry.pageCount > 1) {
+                            "${entry.groupName} · ${stringResource(R.string.overlay_pages_count, entry.pageCount)}"
+                        } else {
+                            entry.groupName
+                        }
+                    val isEntrySelected = activeRoleIds[entry.kind] == entry.id
                     OverlaySelectionRow(
-                        title = stringResource(R.string.overlay_none),
-                        subtitle = null,
-                        badgeText = null,
-                        previewFile = null,
-                        isNoneRow = true,
-                        selected = activeOverlayId == null,
+                        title = entry.displayName,
+                        subtitle = subtitle,
+                        badgeText = badge,
+                        previewFile = entry.previewImageFile,
+                        isNoneRow = false,
+                        selected = isEntrySelected,
                         onClick = {
-                            preferences.setOverlayForScope(
+                            preferences.setOverlayForRole(
+                                role = entry.kind,
                                 scope = selectedScope,
-                                overlayId = null,
+                                overlayId = if (isEntrySelected) null else entry.id,
                                 gameId = gameId,
                                 systemId = systemId,
                             )
-                            activeOverlayId = null
+                            reloadEffectiveRoles()
                         },
-                        onDelete = null,
+                        onDelete = { pendingDeleteEntry = entry },
                     )
-                }
-
-                if (isLoading) {
-                    item(key = "__loading__") {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 24.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(28.dp))
-                        }
-                    }
-                } else if (filteredEntries.isEmpty()) {
-                    item(key = "__empty__") {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.overlay_empty_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text =
-                                        stringResource(
-                                            R.string.overlay_empty_message,
-                                            directoriesManager.getOverlaysDirectory().absolutePath,
-                                        ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    items(filteredEntries, key = { it.id }) { entry ->
-                        val badge =
-                            if (entry.kind == OverlayKind.INTERACTIVE) {
-                                stringResource(R.string.overlay_badge_touch)
-                            } else {
-                                stringResource(R.string.overlay_badge_bezel)
-                            }
-                        val subtitle =
-                            if (entry.pageCount > 1) {
-                                "${entry.groupName} · ${stringResource(R.string.overlay_pages_count, entry.pageCount)}"
-                            } else {
-                                entry.groupName
-                            }
-                        OverlaySelectionRow(
-                            title = entry.displayName,
-                            subtitle = subtitle,
-                            badgeText = badge,
-                            previewFile = entry.previewImageFile,
-                            isNoneRow = false,
-                            selected = activeOverlayId == entry.id,
-                            onClick = {
-                                preferences.setOverlayForScope(
-                                    scope = selectedScope,
-                                    overlayId = entry.id,
-                                    gameId = gameId,
-                                    systemId = systemId,
-                                )
-                                activeOverlayId = entry.id
-                            },
-                            onDelete = { pendingDeleteEntry = entry },
-                        )
-                    }
                 }
             }
         } else {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.overlay_opacity),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = "${(settings.opacity * 100f).roundToInt()}%",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    Slider(
-                        value = settings.opacity,
-                        onValueChange = { next ->
-                            preferences.updateSettings { it.copy(opacity = next) }
-                            settings = preferences.getSettings()
-                        },
-                        valueRange = OverlaySettings.MIN_OPACITY..OverlaySettings.MAX_OPACITY,
-                    )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.overlay_scale),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = "${(settings.scale * 100f).roundToInt()}%",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    Slider(
-                        value = settings.scale,
-                        onValueChange = { next ->
-                            preferences.updateSettings { it.copy(scale = next) }
-                            settings = preferences.getSettings()
-                        },
-                        valueRange = OverlaySettings.MIN_SCALE..OverlaySettings.MAX_SCALE,
-                    )
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-                OverlayToggleRow(
-                    title = stringResource(R.string.overlay_auto_fit_cutout),
-                    subtitle = stringResource(R.string.overlay_auto_fit_cutout_desc),
-                    checked = settings.autoFitCutout,
-                    onCheckedChange = { checked ->
-                        preferences.updateSettings { it.copy(autoFitCutout = checked) }
-                        settings = preferences.getSettings()
-                    },
-                )
-
-                OverlayToggleRow(
-                    title = stringResource(R.string.overlay_hide_builtin_controls),
-                    subtitle = stringResource(R.string.overlay_hide_builtin_controls_desc),
-                    checked = settings.hideBuiltInTouchControls,
-                    onCheckedChange = { checked ->
-                        preferences.updateSettings { it.copy(hideBuiltInTouchControls = checked) }
-                        settings = preferences.getSettings()
-                    },
-                )
-
-                OverlayToggleRow(
-                    title = stringResource(R.string.overlay_hide_on_gamepad),
-                    subtitle = stringResource(R.string.overlay_hide_on_gamepad_desc),
-                    checked = settings.hideWhenGamepadConnected,
-                    onCheckedChange = { checked ->
-                        preferences.updateSettings { it.copy(hideWhenGamepadConnected = checked) }
-                        settings = preferences.getSettings()
-                    },
-                )
-
-                OverlayToggleRow(
-                    title = stringResource(R.string.overlay_show_bezel_on_gamepad),
-                    subtitle = stringResource(R.string.overlay_show_bezel_on_gamepad_desc),
-                    checked = settings.showBezelWhenGamepadConnected,
-                    onCheckedChange = { checked ->
-                        preferences.updateSettings { it.copy(showBezelWhenGamepadConnected = checked) }
-                        settings = preferences.getSettings()
-                    },
-                )
-
-                if (showTvOption) {
-                    OverlayToggleRow(
-                        title = stringResource(R.string.overlay_show_on_tv),
-                        subtitle = null,
-                        checked = settings.showOnTv,
-                        onCheckedChange = { checked ->
-                            preferences.updateSettings { it.copy(showOnTv = checked) }
-                            settings = preferences.getSettings()
-                        },
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        preferences.resetAdjustments()
-                        settings = preferences.getSettings()
-                    },
+            item(key = "__adjustments_content__") {
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.RestartAlt,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = stringResource(R.string.overlay_reset_adjustments))
-                }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.overlay_opacity),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = "${(settings.opacity * 100f).roundToInt()}%",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        Slider(
+                            value = settings.opacity,
+                            onValueChange = { next ->
+                                preferences.updateSettings { it.copy(opacity = next) }
+                                settings = preferences.getSettings()
+                            },
+                            valueRange = OverlaySettings.MIN_OPACITY..OverlaySettings.MAX_OPACITY,
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.overlay_effect_opacity),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = "${(settings.effectOpacity * 100f).roundToInt()}%",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        Slider(
+                            value = settings.effectOpacity,
+                            onValueChange = { next ->
+                                preferences.updateSettings { it.copy(effectOpacity = next) }
+                                settings = preferences.getSettings()
+                            },
+                            valueRange = OverlaySettings.MIN_OPACITY..OverlaySettings.MAX_OPACITY,
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.overlay_scale),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = "${(settings.scale * 100f).roundToInt()}%",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        Slider(
+                            value = settings.scale,
+                            onValueChange = { next ->
+                                preferences.updateSettings { it.copy(scale = next) }
+                                settings = preferences.getSettings()
+                            },
+                            valueRange = OverlaySettings.MIN_SCALE..OverlaySettings.MAX_SCALE,
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                    OverlayToggleRow(
+                        title = stringResource(R.string.overlay_avoid_display_cutout),
+                        subtitle = stringResource(R.string.overlay_avoid_display_cutout_desc),
+                        checked = settings.avoidDisplayCutout,
+                        onCheckedChange = { checked ->
+                            preferences.updateSettings { it.copy(avoidDisplayCutout = checked) }
+                            settings = preferences.getSettings()
+                        },
+                    )
+
+                    OverlayToggleRow(
+                        title = stringResource(R.string.overlay_auto_fit_cutout),
+                        subtitle = stringResource(R.string.overlay_auto_fit_cutout_desc),
+                        checked = settings.autoFitCutout,
+                        onCheckedChange = { checked ->
+                            preferences.updateSettings { it.copy(autoFitCutout = checked) }
+                            settings = preferences.getSettings()
+                        },
+                    )
+
+                    OverlayToggleRow(
+                        title = stringResource(R.string.overlay_hide_builtin_controls),
+                        subtitle = stringResource(R.string.overlay_hide_builtin_controls_desc),
+                        checked = settings.hideBuiltInTouchControls,
+                        onCheckedChange = { checked ->
+                            preferences.updateSettings { it.copy(hideBuiltInTouchControls = checked) }
+                            settings = preferences.getSettings()
+                        },
+                    )
+
+                    OverlayToggleRow(
+                        title = stringResource(R.string.overlay_hide_on_gamepad),
+                        subtitle = stringResource(R.string.overlay_hide_on_gamepad_desc),
+                        checked = settings.hideWhenGamepadConnected,
+                        onCheckedChange = { checked ->
+                            preferences.updateSettings { it.copy(hideWhenGamepadConnected = checked) }
+                            settings = preferences.getSettings()
+                        },
+                    )
+
+                    OverlayToggleRow(
+                        title = stringResource(R.string.overlay_show_bezel_on_gamepad),
+                        subtitle = stringResource(R.string.overlay_show_bezel_on_gamepad_desc),
+                        checked = settings.showBezelWhenGamepadConnected,
+                        onCheckedChange = { checked ->
+                            preferences.updateSettings { it.copy(showBezelWhenGamepadConnected = checked) }
+                            settings = preferences.getSettings()
+                        },
+                    )
+
+                    if (showTvOption) {
+                        OverlayToggleRow(
+                            title = stringResource(R.string.overlay_show_on_tv),
+                            subtitle = null,
+                            checked = settings.showOnTv,
+                            onCheckedChange = { checked ->
+                                preferences.updateSettings { it.copy(showOnTv = checked) }
+                                settings = preferences.getSettings()
+                            },
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            preferences.resetAdjustments()
+                            settings = preferences.getSettings()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.RestartAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.overlay_reset_adjustments))
+                    }
+                }
             }
         }
     }
@@ -847,9 +986,7 @@ fun OverlayManagerPanel(
                             val deleted = repository.deleteOverlay(target.id)
                             if (deleted) {
                                 preferences.clearDeletedOverlayReferences(target.id)
-                                if (activeOverlayId == target.id) {
-                                    activeOverlayId = null
-                                }
+                                reloadEffectiveRoles()
                                 refreshTrigger++
                             }
                         }
@@ -882,7 +1019,7 @@ fun OverlayManagerPanel(
                         scope.launch {
                             repository.deleteAllOverlays()
                             allIds.forEach { preferences.clearDeletedOverlayReferences(it) }
-                            activeOverlayId = null
+                            reloadEffectiveRoles()
                             searchQuery = ""
                             statusMessage = null
                             refreshTrigger++
@@ -1064,13 +1201,14 @@ private fun OverlaySelectionRow(
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
+                        val fallbackIcon =
+                            when (badgeText) {
+                                stringResource(R.string.overlay_badge_touch) -> Icons.Outlined.Gamepad
+                                stringResource(R.string.overlay_badge_effect) -> Icons.Outlined.Layers
+                                else -> Icons.Outlined.PhotoSizeSelectLarge
+                            }
                         Icon(
-                            imageVector =
-                                if (badgeText == stringResource(R.string.overlay_badge_touch)) {
-                                    Icons.Outlined.Gamepad
-                                } else {
-                                    Icons.Outlined.PhotoSizeSelectLarge
-                                },
+                            imageVector = fallbackIcon,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),

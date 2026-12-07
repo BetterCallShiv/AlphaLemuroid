@@ -34,7 +34,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
@@ -45,8 +44,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -306,7 +303,6 @@ class GameDetailViewModel(
 
     fun cancelScrape() {
         scrapeJob?.cancel()
-        scrapeJob = null
         isScrapingFlow.value = false
     }
 
@@ -324,12 +320,15 @@ class GameDetailViewModel(
         val rawUrl = gwd.details?.boxArtBackUrl?.takeIf { it.isNotBlank() && !it.startsWith("file://") } ?: return
         viewModelScope.launch(Dispatchers.IO) {
             val romBasename = game.fileName.substringBeforeLast('.')
+            val quality = settingsManager.mediaQualityConfig().boxArt
             val downloaded = mediaStorageManager.saveOrDownloadMedia(
                 url = rawUrl,
                 systemId = game.systemId,
                 type = MediaStorageManager.MediaType.BOXART_BACK,
                 romBasename = romBasename,
                 downloadedUrlMap = ConcurrentHashMap(),
+                overwrite = true,
+                quality = quality,
             )
             val localUri = mediaStorageManager.toFileUri(downloaded)
             if (!localUri.isNullOrBlank()) {
@@ -357,7 +356,8 @@ class GameDetailViewModel(
                 } else {
                     manualErrorFlow.value = "download_failed"
                 }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
                 manualErrorFlow.value = "download_failed"
             } finally {
                 manualLoadingFlow.value = false
@@ -416,21 +416,19 @@ class GameDetailViewModel(
             val customDevPassword = settingsManager.screenScraperDevPassword().takeIf { it.isNotBlank() }
 
             val boxArtFormat = settingsManager.screenScraperBoxArtFormat()
+            val mediaQualityConfig = settingsManager.mediaQualityConfig()
             val scraperMode = settingsManager.scraperPriority().uppercase()
             val useScreenScraper = scraperMode == "SCREENSCRAPER" || scraperMode == "MIXED"
             val useIgdb = scraperMode == "IGDB" || scraperMode == "MIXED"
             val preferIgdb = scraperMode == "IGDB"
             val mediaSources = settingsManager.screenScraperMediaSources()
-            val shouldDownloadBanner = mediaSources.contains("banner")
             val shouldDownloadScreenshots = mediaSources.contains("ss")
             val shouldDownloadTitles = mediaSources.contains("sstitle")
-            val shouldDownloadVideo = mediaSources.contains("video")
-            val shouldDownloadFanart = mediaSources.contains("fanart")
 
             val (screenScraperData, alphaLemuroidData) = coroutineScope {
                 val ssDeferred = async {
                     if (!useScreenScraper || systemEid == null) return@async null
-                    val jeu = runCatching {
+                    val jeu = try {
                         screenScraperClient.scrapeGame(
                             systemId = game.systemId,
                             fileName = game.fileName,
@@ -442,26 +440,40 @@ class GameDetailViewModel(
                             customDevId = customDevId,
                             customDevPassword = customDevPassword,
                         )
-                    }.getOrNull() ?: return@async null
-                    runCatching {
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    } ?: return@async null
+                    try {
                         screenScraperClient.parseJeuJsonObject(
                             jeu = jeu,
                             systemEid = systemEid,
                             boxArtFormat = boxArtFormat,
                             mediaSources = mediaSources,
+                            logoQuality = mediaQualityConfig.logo,
+                            videoQuality = mediaQualityConfig.video,
                         )
-                    }.getOrNull()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    }
                 }
                 val igdbDeferred = async {
                     if (!useIgdb) return@async null
-                    runCatching {
+                    try {
                         alphaLemuroidClient.scrapeIgdb(
                             systemId = game.systemId,
                             canonicalTitle = canonicalTitle,
                             fileName = game.fileName,
                             crc32 = crc,
                         )
-                    }.getOrNull()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    }
                 }
                 ssDeferred.await() to igdbDeferred.await()
             }
@@ -481,31 +493,6 @@ class GameDetailViewModel(
                 .trim()
                 .ifBlank { rawAccurateTitle }
 
-            val mediaSemaphore = Semaphore(5)
-            val rawBoxArtUrl = if (preferIgdb) {
-                alphaLemuroidData?.coverUrl ?: screenScraperData?.boxArtFrontUrl ?: game.coverFrontUrl
-            } else {
-                screenScraperData?.boxArtFrontUrl ?: alphaLemuroidData?.coverUrl ?: game.coverFrontUrl
-            }
-            val rawBannerUrl = if (shouldDownloadBanner) {
-                if (preferIgdb) {
-                    alphaLemuroidData?.artworks?.firstOrNull() ?: screenScraperData?.bannerUrl
-                } else {
-                    screenScraperData?.bannerUrl ?: alphaLemuroidData?.artworks?.firstOrNull()
-                }
-            } else null
-            val rawFanartUrl = if (shouldDownloadFanart) {
-                if (preferIgdb) {
-                    alphaLemuroidData?.artworks?.firstOrNull() ?: screenScraperData?.bannerUrl
-                } else {
-                    screenScraperData?.bannerUrl ?: alphaLemuroidData?.artworks?.firstOrNull()
-                }
-            } else null
-            val rawLogoUrl = if (shouldDownloadBanner || shouldDownloadFanart) {
-                screenScraperData?.logoUrl
-            } else null
-            val rawVideoUrl = if (shouldDownloadVideo) screenScraperData?.videoUrl else null
-
             val distinctScreenshots = screenScraperClient.selectScreenshotUrls(
                 igdbScreenshots = alphaLemuroidData?.screenshots,
                 screenScraperScreenshots = screenScraperData?.screenshotUrls,
@@ -513,92 +500,31 @@ class GameDetailViewModel(
                 includeTitles = shouldDownloadTitles,
             )
 
-            var finalBoxArtUri: String? = null
-            var finalBackBoxArtUri: String? = null
-            var finalBannerUri: String? = null
-            var finalLogoUri: String? = null
-            var localScreenshotUris: List<String> = emptyList()
-            var finalVideoUri: String? = null
-
-            coroutineScope {
-                val boxArtDeferred = async {
-                    val local = rawBoxArtUrl?.let {
-                        mediaSemaphore.withPermit {
-                            mediaStorageManager.saveOrDownloadMedia(it, systemId, MediaStorageManager.MediaType.BOXART, romBasename, downloadedUrlMap, overwrite = force)
-                        }
-                    }
-                    mediaStorageManager.toFileUri(local) ?: rawBoxArtUrl
-                }
-
-                val bannerDeferred = async {
-                    if (shouldDownloadBanner) {
-                        val local = rawBannerUrl?.let {
-                            mediaSemaphore.withPermit {
-                                mediaStorageManager.saveOrDownloadMedia(it, systemId, MediaStorageManager.MediaType.BANNERS, romBasename, downloadedUrlMap, overwrite = force)
-                            }
-                        }
-                        mediaStorageManager.toFileUri(local) ?: rawBannerUrl ?: existingBanner
-                    } else {
-                        existingBanner
-                    }
-                }
-
-                val fanartDeferred = async {
-                    if (shouldDownloadFanart) {
-                        rawFanartUrl?.let {
-                            mediaSemaphore.withPermit {
-                                mediaStorageManager.saveOrDownloadMedia(it, systemId, MediaStorageManager.MediaType.FANART, romBasename, downloadedUrlMap, overwrite = force)
-                            }
-                        }
-                    }
-                }
-
-                val logoDeferred = async {
-                    if (shouldDownloadBanner || shouldDownloadFanart) {
-                        val local = rawLogoUrl?.let {
-                            mediaSemaphore.withPermit {
-                                mediaStorageManager.saveOrDownloadMedia(it, systemId, MediaStorageManager.MediaType.LOGOS, romBasename, downloadedUrlMap, overwrite = force)
-                            }
-                        }
-                        mediaStorageManager.toFileUri(local) ?: rawLogoUrl ?: existingLogo
-                    } else {
-                        existingLogo
-                    }
-                }
-
-                val screenshotsDeferred = distinctScreenshots.mapIndexed { index, shotUrl ->
-                    async {
-                        val isTitle = shotUrl.contains("sstitle", ignoreCase = true) || shotUrl.contains("title", ignoreCase = true)
-                        val cat = if (isTitle) MediaStorageManager.MediaType.TITLES else MediaStorageManager.MediaType.SCREENSHOTS
-                        val localShot = mediaSemaphore.withPermit {
-                            mediaStorageManager.saveOrDownloadMedia(shotUrl, systemId, cat, romBasename, downloadedUrlMap, index = index + 1, overwrite = force)
-                        }
-                        mediaStorageManager.toFileUri(localShot) ?: shotUrl
-                    }
-                }
-
-                val videoDeferred = async {
-                    if (shouldDownloadVideo) {
-                        val local = rawVideoUrl?.takeIf { it.isNotBlank() }?.let {
-                            mediaSemaphore.withPermit {
-                                mediaStorageManager.saveOrDownloadMedia(it, systemId, MediaStorageManager.MediaType.VIDEOS, romBasename, downloadedUrlMap, overwrite = force)
-                            }
-                        }
-                        mediaStorageManager.toFileUri(local) ?: rawVideoUrl ?: existingVideo
-                    } else {
-                        existingVideo
-                    }
-                }
-
-                fanartDeferred.await()
-                finalBoxArtUri = boxArtDeferred.await()
-                finalBackBoxArtUri = null
-                finalBannerUri = bannerDeferred.await()
-                finalLogoUri = logoDeferred.await()
-                localScreenshotUris = screenshotsDeferred.awaitAll()
-                finalVideoUri = videoDeferred.await()
-            }
-            val mergedScreenshotUris = (localScreenshotUris + existingScreenshots).distinct().take(12)
+            val mediaBundle = mediaStorageManager.downloadScrapedMediaBundle(
+                systemId = systemId,
+                romBasename = romBasename,
+                downloadedUrlMap = downloadedUrlMap,
+                overwrite = force,
+                preferIgdb = preferIgdb,
+                boxArtFormat = boxArtFormat,
+                qualityConfig = mediaQualityConfig,
+                mediaSources = mediaSources,
+                screenScraperData = screenScraperData,
+                alphaLemuroidData = alphaLemuroidData,
+                screenshotUrls = distinctScreenshots,
+                fallbackCoverUrl = game.coverFrontUrl,
+                existingBanner = existingBanner,
+                existingLogo = existingLogo,
+                existingVideo = existingVideo,
+                maxConcurrentDownloads = 5,
+            )
+            val finalBoxArtUri = mediaBundle.boxArtUri
+            val finalBackBoxArtUri = mediaBundle.backBoxArtUri
+            val finalBannerUri = mediaBundle.bannerUri
+            val finalLogoUri = mediaBundle.logoUri
+            val validExistingScreenshots = existingScreenshots.filter { mediaStorageManager.isMediaUriValid(it) }
+            val mergedScreenshotUris = (mediaBundle.screenshotUris + validExistingScreenshots).distinct().take(12)
+            val finalVideoUri = mediaBundle.videoUri
 
             ensureActive()
             val hasAnyData = screenScraperData != null || alphaLemuroidData != null || libretroRom != null

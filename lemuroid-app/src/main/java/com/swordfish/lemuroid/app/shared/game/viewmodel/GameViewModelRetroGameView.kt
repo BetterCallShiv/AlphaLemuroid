@@ -13,6 +13,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.game.ShaderChooser
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
+import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.common.coroutines.MutableStateProperty
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.view.disableTouchEvents
@@ -92,6 +93,7 @@ class GameViewModelRetroGameView(
     private var activeMotionBlur: Boolean = false
     private var activeCasSharpening: Boolean = false
     private val aspectRatioModeFlow = MutableStateFlow("original")
+    private val overscanCropFlow = MutableStateFlow(OverscanCropConfig())
     private val showFpsCounterFlow = MutableStateFlow(false)
 
     fun getShowFpsCounterFlow(): StateFlow<Boolean> = showFpsCounterFlow.asStateFlow()
@@ -116,6 +118,16 @@ class GameViewModelRetroGameView(
     fun updateAspectRatioMode(mode: String) {
         aspectRatioModeFlow.value = mode
         retroGameView?.aspectRatioMode = parseAspectRatioMode(mode)
+    }
+
+    fun getOverscanCropFlow(): StateFlow<OverscanCropConfig> = overscanCropFlow.asStateFlow()
+
+    fun getOverscanCrop(): OverscanCropConfig = overscanCropFlow.value
+
+    fun updateOverscanCrop(crop: OverscanCropConfig) {
+        val clamped = crop.clamped()
+        overscanCropFlow.value = clamped
+        retroGameView?.overscanCrop = clamped.toNormalizedRectF()
     }
 
     private fun parseAspectRatioMode(raw: String): AspectRatioMode =
@@ -181,6 +193,8 @@ class GameViewModelRetroGameView(
         val alignment = settingsManager.viewportAlignment()
         val aspectRatioMode = settingsManager.aspectRatioMode()
         aspectRatioModeFlow.value = aspectRatioMode
+        val overscanCrop = settingsManager.overscanCrop(game.id, game.systemId)
+        overscanCropFlow.value = overscanCrop
         val lowLatencyAudio = settingsManager.lowLatencyAudio()
         val enableRumble = settingsManager.enableRumble()
         val directLoad = settingsManager.allowDirectGameLoad()
@@ -233,6 +247,7 @@ class GameViewModelRetroGameView(
                                 casSharpening,
                                 alignment,
                                 aspectRatioMode,
+                                overscanCrop,
                                 lowLatencyAudio,
                                 enableRumble,
                                 enableMicrophone,
@@ -403,6 +418,7 @@ class GameViewModelRetroGameView(
         casSharpening: Boolean,
         alignment: String,
         aspectRatioModeValue: String,
+        overscanCropConfig: OverscanCropConfig,
         lowLatencyAudio: Boolean,
         requestRumble: Boolean,
         requestMicrophone: Boolean,
@@ -443,6 +459,7 @@ class GameViewModelRetroGameView(
                     else -> ViewportAlignment.CENTER
                 }
             aspectRatioMode = parseAspectRatioMode(aspectRatioModeValue)
+            overscanCrop = overscanCropConfig.toNormalizedRectF()
             preferLowLatencyAudio = lowLatencyAudio
             rumbleEventsEnabled = requestRumble
             skipDuplicateFrames = systemCoreConfig.skipDuplicateFrames

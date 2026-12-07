@@ -42,6 +42,101 @@ class AlphaLemuroidClient(
         private const val MAX_RETRY_ATTEMPTS = 2
         private val RETRYABLE_HTTP_CODES = setOf(429, 503)
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        private val IGDB_TRANSFORM_REGEX = Regex("/t_[^/]+/")
+        private val IMAGE_EXT_REGEX = Regex("\\.(jpe?g|webp)(?=(\\?|$))", RegexOption.IGNORE_CASE)
+
+        fun upgradeIgdbImageUrl(
+            url: String?,
+            preferWebp: Boolean = true,
+        ): String? {
+            val clean = url?.trim()?.takeIf { it.isNotBlank() } ?: return null
+            val upgraded =
+                if (clean.contains("images.igdb.com", ignoreCase = true) && IGDB_TRANSFORM_REGEX.containsMatchIn(clean)) {
+                    clean.replace(IGDB_TRANSFORM_REGEX, "/t_original/")
+                } else {
+                    clean
+                }
+            return if (preferWebp && upgraded.contains("images.igdb.com", ignoreCase = true)) {
+                upgraded.replace(IMAGE_EXT_REGEX, ".webp")
+            } else {
+                upgraded
+            }
+        }
+
+        fun buildIgdbImageCandidates(
+            url: String?,
+            quality: MediaQuality,
+            target: MediaQualityTarget,
+        ): List<String> {
+            val clean = url?.trim()?.takeIf { it.isNotBlank() } ?: return emptyList()
+            if (!clean.contains("images.igdb.com", ignoreCase = true)) {
+                return listOf(clean)
+            }
+            val transforms =
+                when (target) {
+                    MediaQualityTarget.BOX_ART ->
+                        when (quality) {
+                            MediaQuality.LOW -> listOf("t_cover_big")
+                            MediaQuality.MEDIUM -> listOf("t_cover_big_2x", "t_cover_big")
+                            MediaQuality.MAX -> listOf("t_original", "t_1080p", "t_cover_big_2x")
+                        }
+                    MediaQualityTarget.SCREENSHOTS ->
+                        when (quality) {
+                            MediaQuality.LOW -> listOf("t_screenshot_med")
+                            MediaQuality.MEDIUM -> listOf("t_720p", "t_screenshot_med")
+                            MediaQuality.MAX -> listOf("t_original", "t_1080p", "t_720p")
+                        }
+                    MediaQualityTarget.BANNER, MediaQualityTarget.FANART ->
+                        when (quality) {
+                            MediaQuality.LOW -> listOf("t_720p")
+                            MediaQuality.MEDIUM -> listOf("t_1080p", "t_720p")
+                            MediaQuality.MAX -> listOf("t_original", "t_1080p")
+                        }
+                    MediaQualityTarget.LOGO, MediaQualityTarget.TITLES, MediaQualityTarget.VIDEO ->
+                        when (quality) {
+                            MediaQuality.LOW -> listOf("t_720p")
+                            MediaQuality.MEDIUM -> listOf("t_1080p", "t_720p")
+                            MediaQuality.MAX -> listOf("t_original", "t_1080p")
+                        }
+                }
+            val webpBase = clean.replace(IMAGE_EXT_REGEX, ".webp")
+            val jpgBase = clean.replace(IMAGE_EXT_REGEX, ".jpg")
+            val hasTransform = IGDB_TRANSFORM_REGEX.containsMatchIn(clean)
+            val candidates = ArrayList<String>(transforms.size * 2)
+            for (transform in transforms) {
+                if (hasTransform) {
+                    candidates.add(webpBase.replace(IGDB_TRANSFORM_REGEX, "/$transform/"))
+                    candidates.add(jpgBase.replace(IGDB_TRANSFORM_REGEX, "/$transform/"))
+                } else {
+                    candidates.add(webpBase)
+                    candidates.add(jpgBase)
+                }
+            }
+            return candidates.distinct()
+        }
+
+        private fun extractIgdbImageUrls(
+            mediaObj: JSONObject?,
+            fieldName: String,
+        ): List<String> {
+            val result = mutableListOf<String>()
+            val array = mediaObj?.optJSONArray(fieldName) ?: return result
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val rawUrl =
+                    item.optNonBlankString("original")
+                        ?: item.optNonBlankString("full_hd")
+                        ?: item.optNonBlankString("hd")
+                val upgraded = upgradeIgdbImageUrl(rawUrl, preferWebp = true)
+                if (upgraded != null) {
+                    result.add(upgraded)
+                }
+            }
+            return result
+        }
+
+        private fun JSONObject?.optNonBlankString(key: String): String? =
+            this?.optString(key)?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
     }
 
     private suspend fun executePostWithRetry(requestBody: RequestBody): String? {
@@ -161,9 +256,9 @@ class AlphaLemuroidClient(
             val root = JSONObject(jsonString)
             if (root.has("error")) return null
 
-            val name = root.optString("name").takeIf { it.isNotBlank() }?.decodeHtmlEntities()
-            val summary = root.optString("summary").takeIf { it.isNotBlank() }?.cleanDescriptionText()
-            val storyline = root.optString("storyline").takeIf { it.isNotBlank() }?.cleanDescriptionText()
+            val name = root.optNonBlankString("name")?.decodeHtmlEntities()
+            val summary = root.optNonBlankString("summary")?.cleanDescriptionText()
+            val storyline = root.optNonBlankString("storyline")?.cleanDescriptionText()
             val rawRating = root.optDouble("rating", -1.0).takeIf { it >= 0 }
             val rating = rawRating?.let { (it / 20.0).toFloat() }
             val ratingCount = root.optInt("total_rating_count", -1).takeIf { it > 0 }
@@ -177,41 +272,18 @@ class AlphaLemuroidClient(
 
             val mediaObj = root.optJSONObject("media")
             val coverObj = mediaObj?.optJSONObject("cover")
-            val coverUrl = coverObj?.optString("original")?.takeIf { it.isNotBlank() }
-                ?: coverObj?.optString("hd")?.takeIf { it.isNotBlank() }
+            val coverUrl = coverObj.optNonBlankString("original")
+                ?: coverObj.optNonBlankString("hd")
 
-            val screenshots = mutableListOf<String>()
-            val ssArray = mediaObj?.optJSONArray("screenshots")
-            if (ssArray != null) {
-                for (i in 0 until ssArray.length()) {
-                    val sObj = ssArray.optJSONObject(i) ?: continue
-                    val u = sObj.optString("full_hd").takeIf { it.isNotBlank() }
-                        ?: sObj.optString("hd").takeIf { it.isNotBlank() }
-                    if (u != null) {
-                        screenshots.add(u.replace(".jpg", ".webp"))
-                    }
-                }
-            }
-
-            val artworks = mutableListOf<String>()
-            val artArray = mediaObj?.optJSONArray("artworks")
-            if (artArray != null) {
-                for (i in 0 until artArray.length()) {
-                    val aObj = artArray.optJSONObject(i) ?: continue
-                    val u = aObj.optString("full_hd").takeIf { it.isNotBlank() }
-                        ?: aObj.optString("hd").takeIf { it.isNotBlank() }
-                    if (u != null) {
-                        artworks.add(u.replace(".jpg", ".webp"))
-                    }
-                }
-            }
+            val screenshots = extractIgdbImageUrls(mediaObj, "screenshots")
+            val artworks = extractIgdbImageUrls(mediaObj, "artworks")
 
             val videoYoutubeUrls = mutableListOf<String>()
             val vidArray = mediaObj?.optJSONArray("videos")
             if (vidArray != null) {
                 for (i in 0 until vidArray.length()) {
                     val vObj = vidArray.optJSONObject(i) ?: continue
-                    val u = vObj.optString("youtube_url").takeIf { it.isNotBlank() }
+                    val u = vObj.optNonBlankString("youtube_url")
                     if (u != null) {
                         videoYoutubeUrls.add(u)
                     }
@@ -237,7 +309,7 @@ class AlphaLemuroidClient(
                 gameModes = gameModes,
                 developers = developers,
                 publishers = publishers,
-                coverUrl = coverUrl?.replace(".jpg", ".webp"),
+                coverUrl = upgradeIgdbImageUrl(coverUrl, preferWebp = true),
                 screenshots = screenshots,
                 artworks = artworks,
                 videoYoutubeUrls = videoYoutubeUrls,
@@ -249,8 +321,10 @@ class AlphaLemuroidClient(
         val array = obj.optJSONArray(key) ?: return emptyList()
         val list = mutableListOf<String>()
         for (i in 0 until array.length()) {
-            val item = array.optString(i).decodeHtmlEntities()
-            if (item.isNotBlank()) {
+            val item = array.optString(i)
+                .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                ?.decodeHtmlEntities()
+            if (item != null) {
                 list.add(item)
             }
         }

@@ -14,6 +14,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -168,6 +170,40 @@ class MediaStorageManager(
         }
     }
 
+    fun findExistingMediaFile(
+        systemId: String,
+        type: MediaType,
+        romBasename: String,
+        index: Int? = null,
+    ): File? {
+        val baseFile =
+            getTargetFile(
+                systemId = systemId,
+                type = type,
+                romBasename = romBasename,
+                index = index,
+                extension = if (type == MediaType.VIDEOS) "mp4" else "webp",
+            )
+        if (baseFile.exists() && baseFile.length() > 0L) return baseFile
+        if (type == MediaType.VIDEOS) return null
+        val pngFile = File(baseFile.parentFile, "${baseFile.nameWithoutExtension}.png")
+        if (pngFile.exists() && pngFile.length() > 0L) return pngFile
+        val jpgFile = File(baseFile.parentFile, "${baseFile.nameWithoutExtension}.jpg")
+        if (jpgFile.exists() && jpgFile.length() > 0L) return jpgFile
+        return null
+    }
+
+    data class ScrapedMediaBundle(
+        val boxArtUri: String?,
+        val backBoxArtUri: String?,
+        val bannerUri: String?,
+        val logoUri: String?,
+        val screenshotUris: List<String>,
+        val videoUri: String?,
+    )
+
+    private fun mediaCacheKey(type: MediaType, url: String): String = "${type.name}|$url"
+
     suspend fun saveOrDownloadMedia(
         url: String,
         systemId: String,
@@ -176,12 +212,37 @@ class MediaStorageManager(
         downloadedUrlMap: MutableMap<String, File>,
         index: Int? = null,
         overwrite: Boolean = false,
-    ): File? = withContext(Dispatchers.IO) {
-        if (url.isBlank()) return@withContext null
+        quality: MediaQuality = MediaQuality.MAX,
+    ): File? =
+        saveMediaFromCandidates(
+            candidates = listOf(url),
+            systemId = systemId,
+            type = type,
+            romBasename = romBasename,
+            downloadedUrlMap = downloadedUrlMap,
+            index = index,
+            overwrite = overwrite,
+            quality = quality,
+        )
 
-        downloadedUrlMap[url]?.let { existingFile ->
-            if (existingFile.exists() && existingFile.length() > 0) {
-                return@withContext existingFile
+    suspend fun saveMediaFromCandidates(
+        candidates: List<String>,
+        systemId: String,
+        type: MediaType,
+        romBasename: String,
+        downloadedUrlMap: MutableMap<String, File>,
+        index: Int? = null,
+        overwrite: Boolean = false,
+        quality: MediaQuality = MediaQuality.MAX,
+    ): File? = withContext(Dispatchers.IO) {
+        val validCandidates = candidates.filter { it.isNotBlank() }.distinct()
+        if (validCandidates.isEmpty()) return@withContext null
+
+        for (candidateUrl in validCandidates) {
+            downloadedUrlMap[mediaCacheKey(type, candidateUrl)]?.let { existingFile ->
+                if (existingFile.exists() && existingFile.length() > 0L) {
+                    return@withContext existingFile
+                }
             }
         }
 
@@ -194,92 +255,412 @@ class MediaStorageManager(
             extension = if (isVideo) "mp4" else "webp",
         )
 
-        if (!overwrite && targetFile.exists() && targetFile.length() > 0) {
-            downloadedUrlMap[url] = targetFile
-            return@withContext targetFile
-        }
-
-        val fallbackPng = File(targetFile.parentFile, targetFile.nameWithoutExtension + ".png")
-        val fallbackJpg = File(targetFile.parentFile, targetFile.nameWithoutExtension + ".jpg")
-        if (!overwrite && !isVideo) {
-            if (fallbackPng.exists() && fallbackPng.length() > 0) {
-                downloadedUrlMap[url] = fallbackPng
-                return@withContext fallbackPng
-            }
-            if (fallbackJpg.exists() && fallbackJpg.length() > 0) {
-                downloadedUrlMap[url] = fallbackJpg
-                return@withContext fallbackJpg
+        if (!overwrite) {
+            findExistingMediaFile(systemId, type, romBasename, index)?.let { existing ->
+                downloadedUrlMap[mediaCacheKey(type, validCandidates.first())] = existing
+                return@withContext existing
             }
         }
 
-        val downloadedBytes = downloadBytesWithRetry(url) ?: return@withContext null
+        for (candidateUrl in validCandidates) {
+            val downloadedBytes = downloadBytesWithRetry(candidateUrl) ?: continue
+            if (downloadedBytes.isEmpty()) continue
 
-        if (downloadedBytes.isEmpty()) return@withContext null
-
-        val finalFile = if (isVideo) {
-            saveBytesAtomically(downloadedBytes, targetFile)
-        } else {
-            saveImageWithAdaptiveCompression(downloadedBytes, targetFile)
-        }
-
-        if (finalFile != null && finalFile.exists() && finalFile.length() > 0) {
-            if (overwrite && !isVideo) {
-                listOf(targetFile, fallbackPng, fallbackJpg)
-                    .filter { it != finalFile && it.exists() }
-                    .forEach { it.delete() }
-            }
-            downloadedUrlMap[url] = finalFile
-        }
-        finalFile
-    }
-
-    private fun isWebp(bytes: ByteArray): Boolean {
-        return bytes.size >= 12 &&
-            bytes[0] == 'R'.code.toByte() &&
-            bytes[1] == 'I'.code.toByte() &&
-            bytes[2] == 'F'.code.toByte() &&
-            bytes[3] == 'F'.code.toByte() &&
-            bytes[8] == 'W'.code.toByte() &&
-            bytes[9] == 'E'.code.toByte() &&
-            bytes[10] == 'B'.code.toByte() &&
-            bytes[11] == 'P'.code.toByte()
-    }
-
-    private fun saveImageWithAdaptiveCompression(rawBytes: ByteArray, targetWebpFile: File): File? {
-    
-        if (isWebp(rawBytes)) {
-            return saveBytesAtomically(rawBytes, targetWebpFile)
-        }
-
-        val bitmap = runCatching {
-            BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
-        }.getOrNull()
-
-        if (bitmap == null) {
-    
-            return saveBytesAtomically(rawBytes, targetWebpFile)
-        }
-
-        val webpBytes = try {
-            ByteArrayOutputStream().use { stream ->
-                val format = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                    Bitmap.CompressFormat.WEBP_LOSSY
+            val finalFile =
+                if (isVideo) {
+                    saveBytesAtomically(downloadedBytes, targetFile)
                 } else {
-                    @Suppress("DEPRECATION")
-                    Bitmap.CompressFormat.WEBP
+                    saveImageWithQuality(downloadedBytes, targetFile, quality, type)
                 }
-                val success = bitmap.compress(format, 80, stream)
-                if (success) stream.toByteArray() else null
+
+            if (finalFile != null && finalFile.exists() && finalFile.length() > 0L) {
+                if (overwrite && !isVideo) {
+                    cleanUpSiblingExtensions(finalFile)
+                }
+                downloadedUrlMap[mediaCacheKey(type, candidateUrl)] = finalFile
+                return@withContext finalFile
             }
-        } finally {
-            bitmap.recycle()
         }
+
+        null
+    }
+
+    suspend fun resolveAndDownloadImage(
+        type: MediaType,
+        igdbImageUrl: String?,
+        screenScraperImageUrl: String?,
+        fallbackRemoteUrl: String?,
+        preferIgdb: Boolean,
+        quality: MediaQuality,
+        systemId: String,
+        romBasename: String,
+        downloadedUrlMap: MutableMap<String, File>,
+        overwrite: Boolean = false,
+        boxArtFormat: String = "2D",
+    ): String? = withContext(Dispatchers.IO) {
+        if (!overwrite) {
+            findExistingMediaFile(systemId, type, romBasename)?.let { existing ->
+                return@withContext toFileUri(existing)
+            }
+        }
+
+        val target = qualityTargetForType(type)
+        val igdbCandidates = AlphaLemuroidClient.buildIgdbImageCandidates(igdbImageUrl, quality, target)
+        val ssCandidates = listOfNotNull(screenScraperImageUrl?.takeIf { it.isNotBlank() })
+        val remoteFallback = fallbackRemoteUrl?.takeIf { it.isNotBlank() && !it.startsWith("file://") }
+
+        val distinctPrimary = (if (preferIgdb) igdbCandidates else ssCandidates).filter { it.isNotBlank() }.distinct()
+        val distinctSecondary =
+            ((if (preferIgdb) ssCandidates else igdbCandidates) + listOfNotNull(remoteFallback))
+                .filter { it.isNotBlank() && it !in distinctPrimary }
+                .distinct()
+
+        val targetBase =
+            getTargetFile(
+                systemId = systemId,
+                type = type,
+                romBasename = romBasename,
+                extension = "webp",
+            )
+
+        val primaryIsScreenScraper = !preferIgdb && ssCandidates.isNotEmpty()
+        val primary = downloadFirstValidCandidate(distinctPrimary)
+        val shouldTrySecondary =
+            shouldTrySecondaryImage(
+                type = type,
+                primaryWidth = primary?.width,
+                primaryHeight = primary?.height,
+                hasSecondary = distinctSecondary.isNotEmpty(),
+                quality = quality,
+                primaryIsScreenScraper = primaryIsScreenScraper,
+                boxArtFormat = boxArtFormat,
+            )
+
+        val secondary =
+            if (shouldTrySecondary) {
+                downloadFirstValidCandidate(distinctSecondary)
+            } else {
+                null
+            }
+
+        val winner = selectHigherResolutionCandidate(primary, secondary)
+        if (winner != null) {
+            val savedFile = saveImageWithQuality(winner.bytes, targetBase, quality, type)
+            if (savedFile != null && savedFile.exists() && savedFile.length() > 0L) {
+                if (overwrite) {
+                    cleanUpSiblingExtensions(savedFile)
+                }
+                downloadedUrlMap[mediaCacheKey(type, winner.url)] = savedFile
+                return@withContext toFileUri(savedFile)
+            }
+        }
+
+        if (overwrite) {
+            null
+        } else {
+            distinctPrimary.firstOrNull() ?: distinctSecondary.firstOrNull() ?: fallbackRemoteUrl
+        }
+    }
+
+    suspend fun downloadScrapedMediaBundle(
+        systemId: String,
+        romBasename: String,
+        downloadedUrlMap: MutableMap<String, File>,
+        overwrite: Boolean,
+        preferIgdb: Boolean,
+        boxArtFormat: String,
+        qualityConfig: MediaQualityConfig,
+        mediaSources: Set<String>,
+        screenScraperData: ScrapedGameData?,
+        alphaLemuroidData: AlphaLemuroidMetadata?,
+        screenshotUrls: List<String>,
+        fallbackCoverUrl: String?,
+        existingBanner: String?,
+        existingLogo: String?,
+        existingVideo: String?,
+        maxConcurrentDownloads: Int = 5,
+    ): ScrapedMediaBundle = coroutineScope {
+        val shouldDownloadBanner = mediaSources.contains("banner")
+        val shouldDownloadFanart = mediaSources.contains("fanart")
+        val shouldDownloadVideo = mediaSources.contains("video")
+        val mediaSemaphore = Semaphore(maxConcurrentDownloads)
+        val rawLogoUrl = if (shouldDownloadBanner || shouldDownloadFanart) screenScraperData?.logoUrl else null
+        val rawVideoUrl = if (shouldDownloadVideo) screenScraperData?.videoUrl else null
+
+        val boxArtDeferred = async {
+            mediaSemaphore.withPermit {
+                resolveAndDownloadImage(
+                    type = MediaType.BOXART,
+                    igdbImageUrl = alphaLemuroidData?.coverUrl,
+                    screenScraperImageUrl = screenScraperData?.boxArtFrontUrl,
+                    fallbackRemoteUrl = fallbackCoverUrl,
+                    preferIgdb = preferIgdb,
+                    quality = qualityConfig.boxArt,
+                    systemId = systemId,
+                    romBasename = romBasename,
+                    downloadedUrlMap = downloadedUrlMap,
+                    overwrite = overwrite,
+                    boxArtFormat = boxArtFormat,
+                )
+            }
+        }
+
+        val bannerDeferred = async {
+            if (shouldDownloadBanner) {
+                mediaSemaphore.withPermit {
+                    resolveAndDownloadImage(
+                        type = MediaType.BANNERS,
+                        igdbImageUrl = alphaLemuroidData?.artworks?.firstOrNull(),
+                        screenScraperImageUrl = screenScraperData?.bannerUrl,
+                        fallbackRemoteUrl = existingBanner,
+                        preferIgdb = preferIgdb,
+                        quality = qualityConfig.banner,
+                        systemId = systemId,
+                        romBasename = romBasename,
+                        downloadedUrlMap = downloadedUrlMap,
+                        overwrite = overwrite,
+                    )
+                } ?: existingBanner
+            } else {
+                existingBanner
+            }
+        }
+
+        val fanartDeferred = async {
+            if (shouldDownloadFanart) {
+                mediaSemaphore.withPermit {
+                    resolveAndDownloadImage(
+                        type = MediaType.FANART,
+                        igdbImageUrl = alphaLemuroidData?.artworks?.firstOrNull(),
+                        screenScraperImageUrl = screenScraperData?.bannerUrl,
+                        fallbackRemoteUrl = null,
+                        preferIgdb = preferIgdb,
+                        quality = qualityConfig.fanart,
+                        systemId = systemId,
+                        romBasename = romBasename,
+                        downloadedUrlMap = downloadedUrlMap,
+                        overwrite = overwrite,
+                    )
+                }
+            } else {
+                null
+            }
+        }
+
+        val logoDeferred = async {
+            if (shouldDownloadBanner || shouldDownloadFanart) {
+                val local = rawLogoUrl?.let {
+                    mediaSemaphore.withPermit {
+                        saveOrDownloadMedia(
+                            url = it,
+                            systemId = systemId,
+                            type = MediaType.LOGOS,
+                            romBasename = romBasename,
+                            downloadedUrlMap = downloadedUrlMap,
+                            overwrite = overwrite,
+                            quality = qualityConfig.logo,
+                        )
+                    }
+                }
+                toFileUri(local) ?: existingLogo ?: rawLogoUrl
+            } else {
+                existingLogo
+            }
+        }
+
+        val screenshotsDeferred = screenshotUrls.mapIndexed { idx, shotUrl ->
+            async {
+                val isTitle = shotUrl.contains("sstitle", ignoreCase = true) || shotUrl.contains("title", ignoreCase = true)
+                val cat = if (isTitle) MediaType.TITLES else MediaType.SCREENSHOTS
+                val itemQuality = qualityConfig.qualityFor(qualityTargetForType(cat))
+                val candidates = AlphaLemuroidClient.buildIgdbImageCandidates(shotUrl, itemQuality, qualityTargetForType(cat))
+                val localShot = mediaSemaphore.withPermit {
+                    saveMediaFromCandidates(
+                        candidates = candidates,
+                        systemId = systemId,
+                        type = cat,
+                        romBasename = romBasename,
+                        downloadedUrlMap = downloadedUrlMap,
+                        index = idx + 1,
+                        overwrite = overwrite,
+                        quality = itemQuality,
+                    )
+                }
+                toFileUri(localShot) ?: candidates.firstOrNull() ?: shotUrl
+            }
+        }
+
+        val videoDeferred = async {
+            if (shouldDownloadVideo) {
+                val local = rawVideoUrl?.takeIf { it.isNotBlank() }?.let {
+                    mediaSemaphore.withPermit {
+                        saveOrDownloadMedia(
+                            url = it,
+                            systemId = systemId,
+                            type = MediaType.VIDEOS,
+                            romBasename = romBasename,
+                            downloadedUrlMap = downloadedUrlMap,
+                            overwrite = overwrite,
+                            quality = qualityConfig.video,
+                        )
+                    }
+                }
+                toFileUri(local) ?: existingVideo ?: rawVideoUrl
+            } else {
+                existingVideo
+            }
+        }
+
+        fanartDeferred.await()
+        ScrapedMediaBundle(
+            boxArtUri = boxArtDeferred.await(),
+            backBoxArtUri = null,
+            bannerUri = bannerDeferred.await(),
+            logoUri = logoDeferred.await(),
+            screenshotUris = screenshotsDeferred.awaitAll(),
+            videoUri = videoDeferred.await(),
+        )
+    }
+
+    private data class DownloadedImageCandidate(
+        val url: String,
+        val bytes: ByteArray,
+        val width: Int,
+        val height: Int,
+    ) {
+        val pixelArea: Long
+            get() = width.toLong() * height.toLong()
+    }
+
+    private suspend fun downloadFirstValidCandidate(candidates: List<String>): DownloadedImageCandidate? {
+        for (candidateUrl in candidates) {
+            val bytes = downloadBytesWithRetry(candidateUrl) ?: continue
+            if (bytes.isEmpty()) continue
+            val bounds = decodeImageBounds(bytes)
+            if (bounds != null && bounds.first > 0 && bounds.second > 0) {
+                return DownloadedImageCandidate(candidateUrl, bytes, bounds.first, bounds.second)
+            }
+        }
+        return null
+    }
+
+    private fun selectHigherResolutionCandidate(
+        primary: DownloadedImageCandidate?,
+        secondary: DownloadedImageCandidate?,
+    ): DownloadedImageCandidate? {
+        if (primary == null) return secondary
+        if (secondary == null) return primary
+        return if (secondary.pixelArea > primary.pixelArea) secondary else primary
+    }
+
+    private fun cleanUpSiblingExtensions(savedFile: File) {
+        val parent = savedFile.parentFile ?: return
+        val baseName = savedFile.nameWithoutExtension
+        listOf("webp", "png", "jpg").forEach { ext ->
+            val candidate = File(parent, "$baseName.$ext")
+            if (candidate != savedFile && candidate.exists()) {
+                candidate.delete()
+            }
+        }
+    }
+
+    private fun decodeImageBounds(bytes: ByteArray): Pair<Int, Int>? {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) }
+        return if (opts.outWidth > 0 && opts.outHeight > 0) {
+            opts.outWidth to opts.outHeight
+        } else {
+            null
+        }
+    }
+
+    private fun computeInSampleSize(
+        width: Int,
+        height: Int,
+        maxDimension: Int,
+    ): Int {
+        var inSampleSize = 1
+        while (maxOf(width / (inSampleSize * 2), height / (inSampleSize * 2)) >= maxDimension) {
+            inSampleSize *= 2
+        }
+        return inSampleSize
+    }
+
+    private fun saveImageWithQuality(
+        rawBytes: ByteArray,
+        targetWebpFile: File,
+        quality: MediaQuality,
+        type: MediaType,
+    ): File? {
+        val detectedExt = detectImageExtension(rawBytes)
+        val bounds = decodeImageBounds(rawBytes)
+        if (detectedExt == null && bounds == null) {
+            return null
+        }
+
+        if (shouldKeepNativeBytes(type, quality) && detectedExt != null) {
+            val nativeFile = File(targetWebpFile.parentFile, "${targetWebpFile.nameWithoutExtension}.$detectedExt")
+            return saveBytesAtomically(rawBytes, nativeFile)
+        }
+
+        val maxDim = maxSavedDimensionPx(type, quality)
+        val reencodeQ = reencodeQualityFor(quality)
+        if (detectedExt == "webp" &&
+            bounds != null &&
+            (maxDim == null || maxOf(bounds.first, bounds.second) <= maxDim)
+        ) {
+            return saveBytesAtomically(rawBytes, targetWebpFile)
+        }
+
+        val decodeOpts = BitmapFactory.Options()
+        if (bounds != null && maxDim != null && maxOf(bounds.first, bounds.second) > maxDim * 2) {
+            decodeOpts.inSampleSize = computeInSampleSize(bounds.first, bounds.second, maxDim)
+        }
+        val decoded =
+            runCatching {
+                BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts)
+            }.getOrNull() ?: return null
+
+        val working =
+            try {
+                if (maxDim != null && maxOf(decoded.width, decoded.height) > maxDim) {
+                    val scale = maxDim.toFloat() / maxOf(decoded.width, decoded.height).toFloat()
+                    val scaledW = (decoded.width * scale).toInt().coerceAtLeast(1)
+                    val scaledH = (decoded.height * scale).toInt().coerceAtLeast(1)
+                    Bitmap.createScaledBitmap(decoded, scaledW, scaledH, true).also {
+                        if (it != decoded) decoded.recycle()
+                    }
+                } else {
+                    decoded
+                }
+            } catch (t: Throwable) {
+                decoded.recycle()
+                return null
+            }
+
+        val webpBytes =
+            try {
+                ByteArrayOutputStream().use { stream ->
+                    val format =
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            Bitmap.CompressFormat.WEBP_LOSSY
+                        } else {
+                            @Suppress("DEPRECATION")
+                            Bitmap.CompressFormat.WEBP
+                        }
+                    if (working.compress(format, reencodeQ, stream)) stream.toByteArray() else null
+                }
+            } finally {
+                working.recycle()
+            }
 
         return if (webpBytes != null && webpBytes.isNotEmpty()) {
             saveBytesAtomically(webpBytes, targetWebpFile)
+        } else if (detectedExt != null) {
+            val fallbackFile = File(targetWebpFile.parentFile, "${targetWebpFile.nameWithoutExtension}.$detectedExt")
+            saveBytesAtomically(rawBytes, fallbackFile)
         } else {
-            val rawFile = File(targetWebpFile.parentFile, targetWebpFile.nameWithoutExtension + ".png")
-            saveBytesAtomically(rawBytes, rawFile)
+            null
         }
     }
 
@@ -641,6 +1022,141 @@ class MediaStorageManager(
     }
 
     companion object {
+        internal fun detectImageExtension(bytes: ByteArray): String? {
+            if (bytes.size >= 12 &&
+                bytes[0] == 'R'.code.toByte() &&
+                bytes[1] == 'I'.code.toByte() &&
+                bytes[2] == 'F'.code.toByte() &&
+                bytes[3] == 'F'.code.toByte() &&
+                bytes[8] == 'W'.code.toByte() &&
+                bytes[9] == 'E'.code.toByte() &&
+                bytes[10] == 'B'.code.toByte() &&
+                bytes[11] == 'P'.code.toByte()
+            ) {
+                return "webp"
+            }
+            if (bytes.size >= 8 &&
+                bytes[0] == 0x89.toByte() &&
+                bytes[1] == 0x50.toByte() &&
+                bytes[2] == 0x4E.toByte() &&
+                bytes[3] == 0x47.toByte() &&
+                bytes[4] == 0x0D.toByte() &&
+                bytes[5] == 0x0A.toByte() &&
+                bytes[6] == 0x1A.toByte() &&
+                bytes[7] == 0x0A.toByte()
+            ) {
+                return "png"
+            }
+            if (bytes.size >= 3 &&
+                bytes[0] == 0xFF.toByte() &&
+                bytes[1] == 0xD8.toByte() &&
+                bytes[2] == 0xFF.toByte()
+            ) {
+                return "jpg"
+            }
+            return null
+        }
+
+        internal fun qualityTargetForType(type: MediaType): MediaQualityTarget {
+            return when (type) {
+                MediaType.BOXART, MediaType.BOXART_BACK -> MediaQualityTarget.BOX_ART
+                MediaType.BANNERS -> MediaQualityTarget.BANNER
+                MediaType.LOGOS -> MediaQualityTarget.LOGO
+                MediaType.SCREENSHOTS -> MediaQualityTarget.SCREENSHOTS
+                MediaType.TITLES -> MediaQualityTarget.TITLES
+                MediaType.FANART -> MediaQualityTarget.FANART
+                MediaType.VIDEOS, MediaType.MANUALS -> MediaQualityTarget.VIDEO
+            }
+        }
+
+        internal fun maxSavedDimensionPx(
+            type: MediaType,
+            quality: MediaQuality,
+        ): Int? {
+            return when (qualityTargetForType(type)) {
+                MediaQualityTarget.BOX_ART ->
+                    when (quality) {
+                        MediaQuality.LOW -> 400
+                        MediaQuality.MEDIUM -> 720
+                        MediaQuality.MAX -> null
+                    }
+                MediaQualityTarget.BANNER, MediaQualityTarget.FANART ->
+                    when (quality) {
+                        MediaQuality.LOW -> 720
+                        MediaQuality.MEDIUM -> 1280
+                        MediaQuality.MAX -> null
+                    }
+                MediaQualityTarget.LOGO ->
+                    when (quality) {
+                        MediaQuality.LOW -> 360
+                        MediaQuality.MEDIUM -> 720
+                        MediaQuality.MAX -> null
+                    }
+                MediaQualityTarget.SCREENSHOTS ->
+                    when (quality) {
+                        MediaQuality.LOW -> 640
+                        MediaQuality.MEDIUM -> 1280
+                        MediaQuality.MAX -> null
+                    }
+                MediaQualityTarget.TITLES ->
+                    when (quality) {
+                        MediaQuality.LOW -> 400
+                        MediaQuality.MEDIUM -> 720
+                        MediaQuality.MAX -> null
+                    }
+                MediaQualityTarget.VIDEO -> null
+            }
+        }
+
+        internal fun reencodeQualityFor(quality: MediaQuality): Int {
+            return when (quality) {
+                MediaQuality.LOW -> 70
+                MediaQuality.MEDIUM -> 85
+                MediaQuality.MAX -> 95
+            }
+        }
+
+        internal fun shouldKeepNativeBytes(
+            type: MediaType,
+            quality: MediaQuality,
+        ): Boolean {
+            return quality == MediaQuality.MAX &&
+                type != MediaType.VIDEOS &&
+                type != MediaType.MANUALS
+        }
+
+        internal fun shouldTrySecondaryImage(
+            type: MediaType,
+            primaryWidth: Int?,
+            primaryHeight: Int?,
+            hasSecondary: Boolean,
+            quality: MediaQuality,
+            primaryIsScreenScraper: Boolean = false,
+            boxArtFormat: String = "2D",
+        ): Boolean {
+            if (!hasSecondary) return false
+            if (primaryWidth == null || primaryHeight == null) return true
+            val threshold =
+                when (qualityTargetForType(type)) {
+                    MediaQualityTarget.BOX_ART ->
+                        when (quality) {
+                            MediaQuality.LOW -> 0
+                            MediaQuality.MEDIUM -> 400
+                            MediaQuality.MAX ->
+                                if (primaryIsScreenScraper && boxArtFormat.equals("3D", ignoreCase = true)) 400 else 700
+                        }
+                    MediaQualityTarget.BANNER, MediaQualityTarget.FANART ->
+                        when (quality) {
+                            MediaQuality.LOW -> 0
+                            MediaQuality.MEDIUM -> 720
+                            MediaQuality.MAX -> 1080
+                        }
+                    else -> 0
+                }
+            if (threshold <= 0) return false
+            return maxOf(primaryWidth, primaryHeight) < threshold
+        }
+
         internal fun sanitizeFilename(name: String): String {
             return name.replace(Regex("[^a-zA-Z0-9._\\-()]"), "_")
                 .replace(Regex("_+"), "_")

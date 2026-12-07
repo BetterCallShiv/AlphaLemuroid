@@ -42,6 +42,8 @@ interface RetroArchOverlayActionHandler {
     fun onOverlayReset()
 
     fun onOverlayExitEmulator()
+
+    fun onOverlayVolumeDelta(delta: Int)
 }
 
 class RetroArchInputBridge(
@@ -148,6 +150,8 @@ class RetroArchInputBridge(
             "screenshot" -> if (pressed) handler.onOverlayScreenshot()
             "reset" -> if (pressed) handler.onOverlayReset()
             "exit_emulator" -> if (pressed) handler.onOverlayExitEmulator()
+            "volume_up" -> if (pressed) handler.onOverlayVolumeDelta(1)
+            "volume_down" -> if (pressed) handler.onOverlayVolumeDelta(-1)
         }
     }
 

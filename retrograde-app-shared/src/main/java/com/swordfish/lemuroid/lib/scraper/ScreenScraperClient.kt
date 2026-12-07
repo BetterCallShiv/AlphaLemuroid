@@ -803,6 +803,8 @@ class ScreenScraperClient(
         systemEid: Int,
         boxArtFormat: String = "2D",
         mediaSources: Set<String> = emptySet(),
+        logoQuality: MediaQuality = MediaQuality.MAX,
+        videoQuality: MediaQuality = MediaQuality.MAX,
     ): ScrapedGameData {
         val preferredRegions = listOf("us", "wor", "ss", "eu", "jp")
 
@@ -827,7 +829,7 @@ class ScreenScraperClient(
             }
         }
         if (title.isNullOrBlank()) {
-            title = jeu.optString("nom").takeIf { it.isNotBlank() }
+            title = jeu.optScalarText("nom")
         }
         title = title?.decodeHtmlEntities()
 
@@ -838,25 +840,25 @@ class ScreenScraperClient(
             for (i in 0 until synArray.length()) {
                 val obj = synArray.optJSONObject(i) ?: continue
                 val l = obj.optString("langue").lowercase(Locale.ROOT)
-                val t = obj.optString("text")
-                if (l == "en" && t.isNotBlank()) {
+                val t = obj.optScalarText("text")
+                if (l == "en" && t != null) {
                     synopsis = t
                     break
                 }
             }
             if (synopsis == null && synArray.length() > 0) {
-                synopsis = synArray.optJSONObject(0)?.optString("text")?.takeIf { it.isNotBlank() }
+                synopsis = synArray.optJSONObject(0)?.optScalarText("text")
             }
         }
         if (synopsis.isNullOrBlank()) {
-            synopsis = jeu.optString("synopsis").takeIf { it.isNotBlank() }
+            synopsis = jeu.optScalarText("synopsis")
         }
         synopsis = synopsis?.cleanDescriptionText()
 
-        val developer = (jeu.optJSONObject("developpeur")?.optString("text")?.takeIf { it.isNotBlank() }
-            ?: jeu.optString("developpeur").takeIf { it.isNotBlank() })?.decodeHtmlEntities()
-        val publisher = (jeu.optJSONObject("editeur")?.optString("text")?.takeIf { it.isNotBlank() }
-            ?: jeu.optString("editeur").takeIf { it.isNotBlank() })?.decodeHtmlEntities()
+        val developer = (jeu.optJSONObject("developpeur")?.optScalarText("text")
+            ?: jeu.optScalarText("developpeur"))?.decodeHtmlEntities()
+        val publisher = (jeu.optJSONObject("editeur")?.optScalarText("text")
+            ?: jeu.optScalarText("editeur"))?.decodeHtmlEntities()
 
         val datesArray = jeu.optJSONArray("dates")
         var releaseDate: String? = null
@@ -865,8 +867,8 @@ class ScreenScraperClient(
                 for (i in 0 until datesArray.length()) {
                     val obj = datesArray.optJSONObject(i) ?: continue
                     val r = obj.optString("region").lowercase(Locale.ROOT)
-                    val t = obj.optString("text")
-                    if (r == region && t.isNotBlank()) {
+                    val t = obj.optScalarText("text")
+                    if (r == region && t != null) {
                         releaseDate = t
                         break
                     }
@@ -874,15 +876,15 @@ class ScreenScraperClient(
                 if (releaseDate != null) break
             }
             if (releaseDate == null && datesArray.length() > 0) {
-                releaseDate = datesArray.optJSONObject(0)?.optString("text")?.takeIf { it.isNotBlank() }
+                releaseDate = datesArray.optJSONObject(0)?.optScalarText("text")
             }
         }
         if (releaseDate.isNullOrBlank()) {
-            releaseDate = jeu.optString("date").takeIf { it.isNotBlank() }
+            releaseDate = jeu.optScalarText("date")
         }
 
-        val players = jeu.optJSONObject("joueurs")?.optString("text")?.takeIf { it.isNotBlank() }
-            ?: jeu.optString("joueurs").takeIf { it.isNotBlank() }
+        val players = jeu.optJSONObject("joueurs")?.optScalarText("text")
+            ?: jeu.optScalarText("joueurs")
 
         val noteObj = jeu.optJSONObject("note")
         val noteStr = noteObj?.optString("text")?.takeIf { it.isNotBlank() }
@@ -923,19 +925,29 @@ class ScreenScraperClient(
             }
         }
 
-        val bannerUrl = if (mediaSources.contains("banner")) {
+        val bannerUrl = if (mediaSources.contains("banner") || mediaSources.contains("fanart")) {
             medias.firstOrNull { it.type.equals("fanart", ignoreCase = true) }?.url
                 ?: medias.firstOrNull { it.type.equals("steamgrid", ignoreCase = true) }?.url
                 ?: medias.firstOrNull { it.type.equals("background", ignoreCase = true) }?.url
         } else null
 
-        val logoUrl = preferredRegions.firstNotNullOfOrNull { region ->
-            medias.firstOrNull {
-                it.type.equals("wheel", ignoreCase = true) &&
-                    it.region.equals(region, ignoreCase = true)
-            }?.url
-        } ?: medias.firstOrNull { it.type.equals("wheel", ignoreCase = true) }?.url
-            ?: medias.firstOrNull { it.type?.contains("wheel", ignoreCase = true) == true }?.url
+        val logoTypes =
+            if (logoQuality == MediaQuality.LOW) {
+                listOf("wheel", "wheel-hd")
+            } else {
+                listOf("wheel-hd", "wheel")
+            }
+        val logoUrl =
+            logoTypes.firstNotNullOfOrNull { type ->
+                preferredRegions.firstNotNullOfOrNull { region ->
+                    medias.firstOrNull {
+                        it.type.equals(type, ignoreCase = true) &&
+                            it.region.equals(region, ignoreCase = true)
+                    }?.url
+                }
+            } ?: logoTypes.firstNotNullOfOrNull { type ->
+                medias.firstOrNull { it.type.equals(type, ignoreCase = true) }?.url
+            } ?: medias.firstOrNull { it.type?.contains("wheel", ignoreCase = true) == true }?.url
 
         val primaryBoxType = if (boxArtFormat.equals("3D", ignoreCase = true)) "box-3D" else "box-2D"
         val secondaryBoxType = if (primaryBoxType == "box-3D") "box-2D" else "box-3D"
@@ -961,9 +973,16 @@ class ScreenScraperClient(
             }?.url
         } ?: medias.firstOrNull { it.type?.contains("back", ignoreCase = true) == true }?.url
 
+        val videoTypes =
+            if (videoQuality == MediaQuality.MAX) {
+                listOf("video", "video-normalized")
+            } else {
+                listOf("video-normalized", "video")
+            }
         val videoUrl = if (mediaSources.contains("video")) {
-            medias.firstOrNull { it.type.equals("video-normalized", ignoreCase = true) }?.url
-                ?: medias.firstOrNull { it.type.equals("video", ignoreCase = true) }?.url
+            videoTypes.firstNotNullOfOrNull { type ->
+                medias.firstOrNull { it.type.equals(type, ignoreCase = true) }?.url
+            }
         } else null
 
         val fromMedias = medias
@@ -1147,11 +1166,19 @@ class ScreenScraperClient(
             val list = mutableListOf<String>()
             for (i in 0 until array.length()) {
                 val str = array.optString(i)
-                if (str.isNotBlank()) {
+                if (str.isNotBlank() && !str.equals("null", ignoreCase = true)) {
                     list.add(str)
                 }
             }
             list
         }.getOrDefault(emptyList())
+    }
+
+    private fun JSONObject.optScalarText(key: String): String? {
+        val raw = opt(key)
+        if (raw == null || raw === JSONObject.NULL || raw is JSONArray || raw is JSONObject) {
+            return null
+        }
+        return raw.toString().takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
     }
 }

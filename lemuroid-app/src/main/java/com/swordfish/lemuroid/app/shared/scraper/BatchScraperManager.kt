@@ -33,6 +33,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -45,15 +46,6 @@ data class BatchScrapeProgress(
     val total: Int = 0,
     val currentGameTitle: String = "",
     val metaSystemName: String = "",
-)
-
-private data class DownloadedMediaBundle(
-    val boxArtUri: String?,
-    val backBoxArtUri: String?,
-    val bannerUri: String?,
-    val logoUri: String?,
-    val screenshotUris: List<String>,
-    val videoUri: String?,
 )
 
 private enum class ScrapeOutcome {
@@ -194,20 +186,24 @@ class BatchScraperManager(
                         gameSemaphore.withPermit {
                             ensureActive()
                             val gameTitle = game.displayName()
-                            _scrapeProgress.value = _scrapeProgress.value.copy(
-                                current = processedCount.get(),
-                                currentGameTitle = gameTitle,
-                            )
+                            _scrapeProgress.update { progress ->
+                                progress.copy(
+                                    current = processedCount.get(),
+                                    currentGameTitle = gameTitle,
+                                )
+                            }
 
                             val success = outcomes.record(scrapeSingleGameOutcome(game, overwrite = overwrite))
                             val done = processedCount.incrementAndGet()
                             val scraped = if (success) scrapedCount.incrementAndGet() else scrapedCount.get()
 
                             ensureActive()
-                            _scrapeProgress.value = _scrapeProgress.value.copy(
-                                current = done,
-                                currentGameTitle = gameTitle,
-                            )
+                            _scrapeProgress.update { progress ->
+                                progress.copy(
+                                    current = done,
+                                    currentGameTitle = gameTitle,
+                                )
+                            }
                             val (elapsedMs, etaMs) = computeTiming(scrapeStartTimeMs, done, gamesToScrape.size)
                             postNotification(
                                 notificationsManager.scrapingProgressNotification(
@@ -329,11 +325,13 @@ class BatchScraperManager(
                             gameSemaphore.withPermit {
                                 ensureActive()
                                 val gameTitle = "$consoleTag ${game.displayName()}"
-                                _scrapeProgress.value = _scrapeProgress.value.copy(
-                                    current = overallProcessedCount.get(),
-                                    currentGameTitle = gameTitle,
-                                    metaSystemName = allPlatformsTitle,
-                                )
+                                _scrapeProgress.update { progress ->
+                                    progress.copy(
+                                        current = overallProcessedCount.get(),
+                                        currentGameTitle = gameTitle,
+                                        metaSystemName = allPlatformsTitle,
+                                    )
+                                }
 
                                 val success = outcomes.record(scrapeSingleGameOutcome(game, overwrite = overwrite))
                                 val sDone = systemProcessed.incrementAndGet()
@@ -342,11 +340,13 @@ class BatchScraperManager(
                                 val oScraped = if (success) overallScrapedCount.incrementAndGet() else overallScrapedCount.get()
 
                                 ensureActive()
-                                _scrapeProgress.value = _scrapeProgress.value.copy(
-                                    current = oDone,
-                                    currentGameTitle = gameTitle,
-                                    metaSystemName = allPlatformsTitle,
-                                )
+                                _scrapeProgress.update { progress ->
+                                    progress.copy(
+                                        current = oDone,
+                                        currentGameTitle = gameTitle,
+                                        metaSystemName = allPlatformsTitle,
+                                    )
+                                }
                                 val (elapsedMs, etaMs) = computeTiming(scrapeStartTimeMs, oDone, overallTotal)
                                 postNotification(
                                     notificationsManager.scrapingProgressNotification(
@@ -525,21 +525,19 @@ class BatchScraperManager(
             val customDevId = settingsManager.screenScraperDevId().takeIf { it.isNotBlank() }
             val customDevPassword = settingsManager.screenScraperDevPassword().takeIf { it.isNotBlank() }
             val boxArtFormat = settingsManager.screenScraperBoxArtFormat()
+            val mediaQualityConfig = settingsManager.mediaQualityConfig()
             val scraperMode = settingsManager.scraperPriority().uppercase()
             val useScreenScraper = scraperMode == "SCREENSCRAPER" || scraperMode == "MIXED"
             val useIgdb = scraperMode == "IGDB" || scraperMode == "MIXED"
             val preferIgdb = scraperMode == "IGDB"
             val mediaSources = settingsManager.screenScraperMediaSources()
-            val shouldDownloadBanner = mediaSources.contains("banner")
             val shouldDownloadScreenshots = mediaSources.contains("ss")
             val shouldDownloadTitles = mediaSources.contains("sstitle")
-            val shouldDownloadVideo = mediaSources.contains("video")
-            val shouldDownloadFanart = mediaSources.contains("fanart")
 
             val (screenScraperData, alphaLemuroidData) = coroutineScope {
                 val ssDeferred = async {
                     if (!useScreenScraper || systemEid == null) return@async null
-                    val jeu = runCatching {
+                    val jeu = try {
                         screenScraperClient.scrapeGame(
                             systemId = game.systemId,
                             fileName = game.fileName,
@@ -551,26 +549,40 @@ class BatchScraperManager(
                             customDevId = customDevId,
                             customDevPassword = customDevPassword,
                         )
-                    }.getOrNull() ?: return@async null
-                    runCatching {
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    } ?: return@async null
+                    try {
                         screenScraperClient.parseJeuJsonObject(
                             jeu = jeu,
                             systemEid = systemEid,
                             boxArtFormat = boxArtFormat,
                             mediaSources = mediaSources,
+                            logoQuality = mediaQualityConfig.logo,
+                            videoQuality = mediaQualityConfig.video,
                         )
-                    }.getOrNull()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    }
                 }
                 val igdbDeferred = async {
                     if (!useIgdb) return@async null
-                    runCatching {
+                    try {
                         alphaLemuroidClient.scrapeIgdb(
                             systemId = game.systemId,
                             canonicalTitle = canonicalTitle,
                             fileName = game.fileName,
                             crc32 = crc,
                         )
-                    }.getOrNull()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    }
                 }
                 ssDeferred.await() to igdbDeferred.await()
             }
@@ -590,31 +602,6 @@ class BatchScraperManager(
                 .trim()
                 .ifBlank { rawAccurateTitle }
 
-            val mediaSemaphore = Semaphore(MAX_CONCURRENT_DOWNLOADS)
-            val rawBoxArtUrl = if (preferIgdb) {
-                alphaLemuroidData?.coverUrl ?: screenScraperData?.boxArtFrontUrl ?: game.coverFrontUrl
-            } else {
-                screenScraperData?.boxArtFrontUrl ?: alphaLemuroidData?.coverUrl ?: game.coverFrontUrl
-            }
-            val rawBannerUrl = if (shouldDownloadBanner) {
-                if (preferIgdb) {
-                    alphaLemuroidData?.artworks?.firstOrNull() ?: screenScraperData?.bannerUrl
-                } else {
-                    screenScraperData?.bannerUrl ?: alphaLemuroidData?.artworks?.firstOrNull()
-                }
-            } else null
-            val rawFanartUrl = if (shouldDownloadFanart) {
-                if (preferIgdb) {
-                    alphaLemuroidData?.artworks?.firstOrNull() ?: screenScraperData?.bannerUrl
-                } else {
-                    screenScraperData?.bannerUrl ?: alphaLemuroidData?.artworks?.firstOrNull()
-                }
-            } else null
-            val rawLogoUrl = if (shouldDownloadBanner || shouldDownloadFanart) {
-                screenScraperData?.logoUrl
-            } else null
-            val rawVideoUrl = if (shouldDownloadVideo) screenScraperData?.videoUrl else null
-
             val distinctScreenshots = screenScraperClient.selectScreenshotUrls(
                 igdbScreenshots = alphaLemuroidData?.screenshots,
                 screenScraperScreenshots = screenScraperData?.screenshotUrls,
@@ -622,94 +609,31 @@ class BatchScraperManager(
                 includeTitles = shouldDownloadTitles,
             )
 
-            val (
-                finalBoxArtUri,
-                finalBackBoxArtUri,
-                finalBannerUri,
-                finalLogoUri,
-                localScreenshotUris,
-                finalVideoUri,
-            ) = coroutineScope {
-                val boxArtDeferred = async {
-                    val local = rawBoxArtUrl?.let {
-                        mediaSemaphore.withPermit {
-                            mediaStorageManager.saveOrDownloadMedia(it, systemId, MediaStorageManager.MediaType.BOXART, romBasename, downloadedUrlMap, overwrite = overwrite)
-                        }
-                    }
-                    mediaStorageManager.toFileUri(local) ?: rawBoxArtUrl
-                }
-
-                val bannerDeferred = async {
-                    if (shouldDownloadBanner) {
-                        val local = rawBannerUrl?.let {
-                            mediaSemaphore.withPermit {
-                                mediaStorageManager.saveOrDownloadMedia(it, systemId, MediaStorageManager.MediaType.BANNERS, romBasename, downloadedUrlMap, overwrite = overwrite)
-                            }
-                        }
-                        mediaStorageManager.toFileUri(local) ?: rawBannerUrl ?: existingBanner
-                    } else {
-                        existingBanner
-                    }
-                }
-
-                val fanartDeferred = async {
-                    if (shouldDownloadFanart) {
-                        rawFanartUrl?.let {
-                            mediaSemaphore.withPermit {
-                                mediaStorageManager.saveOrDownloadMedia(it, systemId, MediaStorageManager.MediaType.FANART, romBasename, downloadedUrlMap, overwrite = overwrite)
-                            }
-                        }
-                    }
-                }
-
-                val logoDeferred = async {
-                    if (shouldDownloadBanner || shouldDownloadFanart) {
-                        val local = rawLogoUrl?.let {
-                            mediaSemaphore.withPermit {
-                                mediaStorageManager.saveOrDownloadMedia(it, systemId, MediaStorageManager.MediaType.LOGOS, romBasename, downloadedUrlMap, overwrite = overwrite)
-                            }
-                        }
-                        mediaStorageManager.toFileUri(local) ?: rawLogoUrl ?: existingLogo
-                    } else {
-                        existingLogo
-                    }
-                }
-
-                val screenshotsDeferred = distinctScreenshots.mapIndexed { idx, shotUrl ->
-                    async {
-                        val isTitle = shotUrl.contains("sstitle", ignoreCase = true) || shotUrl.contains("title", ignoreCase = true)
-                        val cat = if (isTitle) MediaStorageManager.MediaType.TITLES else MediaStorageManager.MediaType.SCREENSHOTS
-                        val localShot = mediaSemaphore.withPermit {
-                            mediaStorageManager.saveOrDownloadMedia(shotUrl, systemId, cat, romBasename, downloadedUrlMap, index = idx + 1, overwrite = overwrite)
-                        }
-                        mediaStorageManager.toFileUri(localShot) ?: shotUrl
-                    }
-                }
-
-                val videoDeferred = async {
-                    if (shouldDownloadVideo) {
-                        val local = rawVideoUrl?.takeIf { it.isNotBlank() }?.let {
-                            mediaSemaphore.withPermit {
-                                mediaStorageManager.saveOrDownloadMedia(it, systemId, MediaStorageManager.MediaType.VIDEOS, romBasename, downloadedUrlMap, overwrite = overwrite)
-                            }
-                        }
-                        mediaStorageManager.toFileUri(local) ?: rawVideoUrl ?: existingVideo
-                    } else {
-                        existingVideo
-                    }
-                }
-
-                fanartDeferred.await()
-                DownloadedMediaBundle(
-                    boxArtUri = boxArtDeferred.await(),
-                    backBoxArtUri = null,
-                    bannerUri = bannerDeferred.await(),
-                    logoUri = logoDeferred.await(),
-                    screenshotUris = screenshotsDeferred.awaitAll(),
-                    videoUri = videoDeferred.await(),
-                )
-            }
-            val mergedScreenshotUris = (localScreenshotUris + existingScreenshots).distinct().take(12)
+            val mediaBundle = mediaStorageManager.downloadScrapedMediaBundle(
+                systemId = systemId,
+                romBasename = romBasename,
+                downloadedUrlMap = downloadedUrlMap,
+                overwrite = overwrite,
+                preferIgdb = preferIgdb,
+                boxArtFormat = boxArtFormat,
+                qualityConfig = mediaQualityConfig,
+                mediaSources = mediaSources,
+                screenScraperData = screenScraperData,
+                alphaLemuroidData = alphaLemuroidData,
+                screenshotUrls = distinctScreenshots,
+                fallbackCoverUrl = game.coverFrontUrl,
+                existingBanner = existingBanner,
+                existingLogo = existingLogo,
+                existingVideo = existingVideo,
+                maxConcurrentDownloads = MAX_CONCURRENT_DOWNLOADS,
+            )
+            val finalBoxArtUri = mediaBundle.boxArtUri
+            val finalBackBoxArtUri = mediaBundle.backBoxArtUri
+            val finalBannerUri = mediaBundle.bannerUri
+            val finalLogoUri = mediaBundle.logoUri
+            val validExistingScreenshots = existingScreenshots.filter { mediaStorageManager.isMediaUriValid(it) }
+            val mergedScreenshotUris = (mediaBundle.screenshotUris + validExistingScreenshots).distinct().take(12)
+            val finalVideoUri = mediaBundle.videoUri
 
             ensureActive()
             val hasAnyData = screenScraperData != null || alphaLemuroidData != null || libretroRom != null

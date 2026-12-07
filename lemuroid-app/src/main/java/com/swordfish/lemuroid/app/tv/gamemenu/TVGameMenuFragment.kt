@@ -10,6 +10,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.gamemenu.GameMenuHelper
+import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
@@ -37,6 +38,8 @@ class TVGameMenuFragment(
     private val screenFilter: String,
     private val casSharpening: Boolean = false,
     private val showFps: Boolean = false,
+    private val aspectRatioMode: String = "original",
+    private val overscanCrop: OverscanCropConfig = OverscanCropConfig(),
 ) : LeanbackPreferenceFragmentCompat() {
     override fun onCreatePreferences(
         savedInstanceState: Bundle?,
@@ -55,7 +58,17 @@ class TVGameMenuFragment(
 
         GameMenuHelper.setupAudioOption(preferenceScreen, audioEnabled)
         GameMenuHelper.setupFastForwardOption(preferenceScreen, fastForwardEnabled, fastForwardSupported)
-        GameMenuHelper.setupDisplayOptions(activity, preferenceScreen, hdMode, screenFilter, casSharpening, showFps)
+        GameMenuHelper.setupDisplayOptions(
+            activity,
+            preferenceScreen,
+            hdMode,
+            screenFilter,
+            casSharpening,
+            showFps,
+            aspectRatioMode,
+            overscanCrop,
+            game,
+        )
         GameMenuHelper.setupSaveOption(preferenceScreen, systemCoreConfig, statesSupported)
 
         if (numDisks > 1) {

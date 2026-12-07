@@ -10,6 +10,10 @@ import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.NomediaManager
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -46,24 +50,20 @@ class OverlayRepository(
                     .filter { it.isFile && it.extension.equals("cfg", ignoreCase = true) }
                     .toList()
 
+            val limiter = Semaphore(4)
             cfgFiles
-                .mapNotNull { cfgFile ->
-                    val parsed = RetroArchOverlayParser.parseFile(cfgFile, root) ?: return@mapNotNull null
-                    val previewFile = findPreviewImage(parsed)
-                    val groupName = resolveGroupName(cfgFile, root)
-                    OverlayEntry(
-                        id = parsed.id,
-                        displayName = parsed.displayName,
-                        groupName = groupName,
-                        cfgFile = cfgFile,
-                        previewImageFile = previewFile,
-                        kind = parsed.kind,
-                        pageCount = parsed.pages.size,
-                    )
+                .map { cfgFile ->
+                    async {
+                        limiter.withPermit {
+                            buildEntry(cfgFile, root)
+                        }
+                    }
                 }
+                .awaitAll()
+                .filterNotNull()
                 .sortedWith(
                     compareBy<OverlayEntry>(
-                        { it.kind != OverlayKind.BEZEL },
+                        { kindSortOrder(it.kind) },
                         { it.groupName.lowercase(Locale.US) },
                         { it.displayName.lowercase(Locale.US) },
                     ),
@@ -75,14 +75,62 @@ class OverlayRepository(
             if (overlayId.isBlank()) return@withContext null
             val root = directoriesManager.getOverlaysDirectory()
             val cfgFile = resolveOverlayFileById(root, overlayId) ?: return@withContext null
-            RetroArchOverlayParser.parseFile(cfgFile, root)
+            val parsed = RetroArchOverlayParser.parseFile(cfgFile, root) ?: return@withContext null
+            classifyConfig(parsed)
         }
+
+    suspend fun ensureMigrated(preferences: OverlayPreferences) {
+        if (!preferences.needsLegacyMigration()) return
+        val ids = preferences.collectLegacyOverlayIds()
+        val kinds =
+            ids.associateWith { id ->
+                runCatching { loadOverlay(id)?.kind }.getOrNull()
+            }
+        preferences.migrateLegacyIfNeeded { id -> kinds[id] }
+    }
 
     suspend fun resolveCutout(config: OverlayConfig, pageIndex: Int): NormalizedRect? =
         withContext(Dispatchers.IO) {
+            if (config.kind == OverlayKind.EFFECT) return@withContext null
             if (config.explicitViewport != null) return@withContext config.explicitViewport
             val page = config.pages.getOrNull(pageIndex) ?: config.pages.firstOrNull() ?: return@withContext null
             BezelCutoutDetector.detectPageCutout(page)
+        }
+
+    private fun buildEntry(
+        cfgFile: File,
+        root: File,
+    ): OverlayEntry? {
+        val parsed = RetroArchOverlayParser.parseFile(cfgFile, root) ?: return null
+        val resolved = classifyConfig(parsed)
+        return OverlayEntry(
+            id = resolved.id,
+            displayName = resolved.displayName,
+            groupName = resolveGroupName(cfgFile, root),
+            cfgFile = cfgFile,
+            previewImageFile = findPreviewImage(resolved),
+            kind = resolved.kind,
+            pageCount = resolved.pages.size,
+        )
+    }
+
+    private fun classifyConfig(config: OverlayConfig): OverlayConfig {
+        if (config.kind == OverlayKind.INTERACTIVE) return config
+        val isBezel =
+            config.explicitViewport != null ||
+                config.pages.any { page ->
+                    val analysis = BezelCutoutDetector.analyzePage(page)
+                    analysis.isFrameBezel || analysis.cutout != null
+                }
+        val visualKind = if (isBezel) OverlayKind.BEZEL else OverlayKind.EFFECT
+        return config.copy(visualKind = visualKind)
+    }
+
+    private fun kindSortOrder(kind: OverlayKind): Int =
+        when (kind) {
+            OverlayKind.INTERACTIVE -> 0
+            OverlayKind.BEZEL -> 1
+            OverlayKind.EFFECT -> 2
         }
 
     suspend fun importFromUri(uri: Uri): OverlayImportResult =
@@ -342,26 +390,14 @@ class OverlayRepository(
                 )
             }
 
-            val parsed =
-                RetroArchOverlayParser.parseFile(destCfg, root)
+            val entry =
+                buildEntry(destCfg, root)
                     ?: run {
                         targetDir.deleteRecursively()
                         return OverlayImportResult.Failure("Failed to parse imported .cfg overlay.")
                     }
 
-            return OverlayImportResult.Success(
-                listOf(
-                    OverlayEntry(
-                        id = parsed.id,
-                        displayName = parsed.displayName,
-                        groupName = resolveGroupName(destCfg, root),
-                        cfgFile = destCfg,
-                        previewImageFile = findPreviewImage(parsed),
-                        kind = parsed.kind,
-                        pageCount = parsed.pages.size,
-                    ),
-                ),
-            )
+            return OverlayImportResult.Success(listOf(entry))
         } catch (e: Throwable) {
             targetDir.deleteRecursively()
             return OverlayImportResult.Failure(e.message ?: "Failed to import .cfg overlay.")
@@ -396,18 +432,7 @@ class OverlayRepository(
             targetDir
                 .walkTopDown()
                 .filter { it.isFile && it.extension.equals("cfg", ignoreCase = true) }
-                .mapNotNull { cfg ->
-                    val parsed = RetroArchOverlayParser.parseFile(cfg, root) ?: return@mapNotNull null
-                    OverlayEntry(
-                        id = parsed.id,
-                        displayName = parsed.displayName,
-                        groupName = resolveGroupName(cfg, root),
-                        cfgFile = cfg,
-                        previewImageFile = findPreviewImage(parsed),
-                        kind = parsed.kind,
-                        pageCount = parsed.pages.size,
-                    )
-                }
+                .mapNotNull { cfg -> buildEntry(cfg, root) }
                 .toList()
         if (discovered.isNotEmpty()) return discovered
 
@@ -418,16 +443,7 @@ class OverlayRepository(
                 .toList()
         return looseImages.mapNotNull { img ->
             val cfg = writeAutoBezelCfg(img.parentFile ?: targetDir, img)
-            val parsed = RetroArchOverlayParser.parseFile(cfg, root) ?: return@mapNotNull null
-            OverlayEntry(
-                id = parsed.id,
-                displayName = parsed.displayName,
-                groupName = resolveGroupName(cfg, root),
-                cfgFile = cfg,
-                previewImageFile = img,
-                kind = parsed.kind,
-                pageCount = parsed.pages.size,
-            )
+            buildEntry(cfg, root)
         }
     }
 
@@ -456,22 +472,13 @@ class OverlayRepository(
                 }
             }
             val cfgFile = writeAutoBezelCfg(targetDir, imageFile)
-            val parsed =
-                RetroArchOverlayParser.parseFile(cfgFile, root)
-                    ?: return OverlayImportResult.Failure("Failed to create bezel overlay config.")
-            return OverlayImportResult.Success(
-                listOf(
-                    OverlayEntry(
-                        id = parsed.id,
-                        displayName = parsed.displayName,
-                        groupName = resolveGroupName(cfgFile, root),
-                        cfgFile = cfgFile,
-                        previewImageFile = imageFile,
-                        kind = parsed.kind,
-                        pageCount = parsed.pages.size,
-                    ),
-                ),
-            )
+            val entry =
+                buildEntry(cfgFile, root)
+                    ?: run {
+                        targetDir.deleteRecursively()
+                        return OverlayImportResult.Failure("Failed to create bezel overlay config.")
+                    }
+            return OverlayImportResult.Success(listOf(entry))
         } catch (e: Throwable) {
             targetDir.deleteRecursively()
             return OverlayImportResult.Failure(e.message ?: "Failed to import bezel image.")
@@ -482,7 +489,15 @@ class OverlayRepository(
         dir: File,
         imageFile: File,
     ): File {
-        val cfgFile = File(dir, "${imageFile.nameWithoutExtension}.cfg")
+        val baseStem = imageFile.nameWithoutExtension
+        var cfgFile = File(dir, "$baseStem.cfg")
+        if (cfgFile.exists()) {
+            var counter = 2
+            while (cfgFile.exists()) {
+                cfgFile = File(dir, "${baseStem}_$counter.cfg")
+                counter++
+            }
+        }
         val content =
             buildString {
                 appendLine("overlays = 1")

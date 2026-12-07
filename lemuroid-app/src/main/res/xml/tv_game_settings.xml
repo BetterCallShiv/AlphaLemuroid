@@ -52,6 +52,19 @@
         android:defaultValue="false"/>
 
     <ListPreference
+        android:key="@string/pref_key_aspect_ratio_mode"
+        android:title="@string/game_menu_aspect_ratio"
+        app:useSimpleSummaryProvider="true"
+        android:entries="@array/pref_key_aspect_ratio_mode_display_names"
+        app:entryValues="@array/pref_key_aspect_ratio_mode_values"
+        android:defaultValue="original"/>
+
+    <ListPreference
+        android:key="pref_game_overscan_crop"
+        android:title="@string/game_menu_overscan_crop"
+        app:useSimpleSummaryProvider="true"/>
+
+    <ListPreference
         android:key="pref_game_section_change_disk"
         android:title="@string/game_menu_change_disk_button"
         app:isPreferenceVisible="false"

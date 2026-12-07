@@ -678,6 +678,54 @@ data class GameSystem(
                                         R.string.setting_mupen64plus_43screensize,
                                     ),
                                     ExposedSetting(
+                                        "mupen64plus-aspect",
+                                        R.string.setting_mupen64plus_aspect,
+                                        arrayListOf(
+                                            ExposedSetting.Value(
+                                                "4:3",
+                                                R.string.value_mupen64plus_aspect_4_3,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "16:9",
+                                                R.string.value_mupen64plus_aspect_16_9,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "16:9 adjusted",
+                                                R.string.value_mupen64plus_aspect_16_9_adjusted,
+                                            ),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "mupen64plus-EnableOverscan",
+                                        R.string.setting_mupen64plus_enable_overscan,
+                                        arrayListOf(
+                                            ExposedSetting.Value(
+                                                "Enabled",
+                                                R.string.value_mupen64plus_overscan_enabled,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "Disabled",
+                                                R.string.value_mupen64plus_overscan_disabled,
+                                            ),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "mupen64plus-OverscanTop",
+                                        R.string.setting_mupen64plus_overscan_top,
+                                    ),
+                                    ExposedSetting(
+                                        "mupen64plus-OverscanBottom",
+                                        R.string.setting_mupen64plus_overscan_bottom,
+                                    ),
+                                    ExposedSetting(
+                                        "mupen64plus-OverscanLeft",
+                                        R.string.setting_mupen64plus_overscan_left,
+                                    ),
+                                    ExposedSetting(
+                                        "mupen64plus-OverscanRight",
+                                        R.string.setting_mupen64plus_overscan_right,
+                                    ),
+                                    ExposedSetting(
                                         "mupen64plus-cpucore",
                                         R.string.setting_mupen64plus_cpucore,
                                         arrayListOf(

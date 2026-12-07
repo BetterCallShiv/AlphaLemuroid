@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -47,6 +49,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.window.DialogProperties
@@ -110,6 +113,7 @@ import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
 import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.scraper.MediaQuality
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
 import com.swordfish.lemuroid.lib.storage.DataFolderMigrationManager
@@ -387,6 +391,58 @@ private fun InputSettings(navController: NavController) {
     }
 }
 
+@androidx.annotation.StringRes
+private fun MediaQuality.labelRes(): Int =
+    when (this) {
+        MediaQuality.LOW -> R.string.settings_media_quality_low
+        MediaQuality.MEDIUM -> R.string.settings_media_quality_medium
+        MediaQuality.MAX -> R.string.settings_media_quality_max
+    }
+
+private data class MediaQualitySettingItem(
+    val keyRes: Int,
+    val labelRes: Int,
+    val descRes: Int,
+)
+
+private val MEDIA_QUALITY_ITEMS = listOf(
+    MediaQualitySettingItem(
+        R.string.pref_key_box_art_quality,
+        R.string.settings_media_quality_box_art,
+        R.string.settings_media_quality_box_art_desc,
+    ),
+    MediaQualitySettingItem(
+        R.string.pref_key_banner_quality,
+        R.string.settings_media_quality_banner,
+        R.string.settings_media_quality_banner_desc,
+    ),
+    MediaQualitySettingItem(
+        R.string.pref_key_logo_quality,
+        R.string.settings_media_quality_logo,
+        R.string.settings_media_quality_logo_desc,
+    ),
+    MediaQualitySettingItem(
+        R.string.pref_key_screenshot_quality,
+        R.string.settings_media_quality_screenshots,
+        R.string.settings_media_quality_screenshots_desc,
+    ),
+    MediaQualitySettingItem(
+        R.string.pref_key_title_screen_quality,
+        R.string.settings_media_quality_titles,
+        R.string.settings_media_quality_titles_desc,
+    ),
+    MediaQualitySettingItem(
+        R.string.pref_key_fanart_quality,
+        R.string.settings_media_quality_fanart,
+        R.string.settings_media_quality_fanart_desc,
+    ),
+    MediaQualitySettingItem(
+        R.string.pref_key_video_quality,
+        R.string.settings_media_quality_video,
+        R.string.settings_media_quality_video_desc,
+    ),
+)
+
 @Composable
 private fun ScraperSettings(customDataFolderPath: String?) {
     val context = LocalContext.current
@@ -407,6 +463,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
         )
     }
     var showDialog by remember { mutableStateOf(false) }
+    var showMediaQualityDialog by remember { mutableStateOf(false) }
     var showMediaStorageDialog by remember { mutableStateOf(false) }
     var showClearAllConfirmDialog by remember { mutableStateOf(false) }
     val mediaStorageManager = remember { MediaStorageManager(context.applicationContext) }
@@ -517,6 +574,51 @@ private fun ScraperSettings(customDataFolderPath: String?) {
                 stringResource(id = R.string.settings_box_art_format_2d),
                 stringResource(id = R.string.settings_box_art_format_3d),
             ),
+        )
+
+        val mediaQualityKeys = remember(context) {
+            MEDIA_QUALITY_ITEMS.map { context.getString(it.keyRes) }
+        }
+        fun readMediaQualities(): List<MediaQuality> =
+            mediaQualityKeys.map { key ->
+                MediaQuality.fromPreference(prefs.safeGetString(key, MediaQuality.MAX.prefValue))
+            }
+        var selectedQualities by remember(prefs, mediaQualityKeys) {
+            mutableStateOf(readMediaQualities())
+        }
+        DisposableEffect(prefs, mediaQualityKeys) {
+            val keySet = mediaQualityKeys.toSet()
+            val listener =
+                SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                    if (changedKey == null || changedKey in keySet) {
+                        selectedQualities = readMediaQualities()
+                    }
+                }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose {
+                prefs.unregisterOnSharedPreferenceChangeListener(listener)
+            }
+        }
+        val firstQuality = selectedQualities.firstOrNull() ?: MediaQuality.MAX
+        val mediaQualitySummary =
+            if (selectedQualities.all { it == firstQuality }) {
+                stringResource(
+                    R.string.settings_media_quality_summary_all,
+                    stringResource(firstQuality.labelRes()),
+                )
+            } else {
+                stringResource(
+                    R.string.settings_media_quality_summary_custom,
+                    selectedQualities.count { it == MediaQuality.MAX },
+                    selectedQualities.count { it == MediaQuality.MEDIUM },
+                    selectedQualities.count { it == MediaQuality.LOW },
+                )
+            }
+
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.settings_title_media_quality)) },
+            subtitle = { Text(text = mediaQualitySummary) },
+            onClick = { showMediaQualityDialog = true },
         )
 
         val mediaValues = listOf("banner", "ss", "sstitle", "video", "fanart")
@@ -1052,6 +1154,216 @@ private fun ScraperSettings(customDataFolderPath: String?) {
                 }
             },
         )
+    }
+
+    if (showMediaQualityDialog) {
+        MediaQualityDialog(
+            prefs = prefs,
+            keys = MEDIA_QUALITY_ITEMS.map { stringResource(it.keyRes) },
+            onDismiss = { showMediaQualityDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun MediaQualityDialog(
+    prefs: SharedPreferences,
+    keys: List<String>,
+    onDismiss: () -> Unit,
+) {
+    fun readQualities(): List<MediaQuality> =
+        keys.map { key ->
+            MediaQuality.fromPreference(prefs.safeGetString(key, MediaQuality.MAX.prefValue))
+        }
+
+    var currentQualities by remember(prefs, keys) { mutableStateOf(readQualities()) }
+    DisposableEffect(prefs, keys) {
+        val keySet = keys.toSet()
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                if (changedKey == null || changedKey in keySet) {
+                    currentQualities = readQualities()
+                }
+            }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
+    val firstQuality = currentQualities.firstOrNull()
+    val uniformSelection =
+        if (firstQuality != null && currentQualities.all { it == firstQuality }) {
+            firstQuality
+        } else {
+            null
+        }
+    val isWideLayout = LocalConfiguration.current.screenWidthDp >= 520
+
+    LemuroidAlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier
+            .widthIn(max = if (isWideLayout) 560.dp else 420.dp)
+            .fillMaxWidth(0.92f),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        title = { Text(text = stringResource(R.string.settings_title_media_quality)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_media_quality_dialog_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                MediaQualitySettingRow(
+                    title = stringResource(R.string.settings_media_quality_apply_all),
+                    subtitle = null,
+                    selected = uniformSelection,
+                    isWideLayout = isWideLayout,
+                    onSelect = { tier ->
+                        val editor = prefs.edit()
+                        keys.forEach { key -> editor.putString(key, tier.prefValue) }
+                        editor.apply()
+                        currentQualities = List(keys.size) { tier }
+                    },
+                )
+                HorizontalDivider()
+                MEDIA_QUALITY_ITEMS.forEachIndexed { index, item ->
+                    val itemKey = keys[index]
+                    val selectedQuality = currentQualities.getOrElse(index) { MediaQuality.MAX }
+                    MediaQualitySettingRow(
+                        title = stringResource(item.labelRes),
+                        subtitle = stringResource(item.descRes),
+                        selected = selectedQuality,
+                        isWideLayout = isWideLayout,
+                        onSelect = { tier ->
+                            prefs.edit().putString(itemKey, tier.prefValue).apply()
+                            currentQualities =
+                                currentQualities.mapIndexed { i, old ->
+                                    if (i == index) tier else old
+                                }
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.close))
+            }
+        },
+    )
+}
+
+@Composable
+private fun MediaQualitySettingRow(
+    title: String,
+    subtitle: String?,
+    selected: MediaQuality?,
+    isWideLayout: Boolean,
+    onSelect: (MediaQuality) -> Unit,
+) {
+    val labelContent: @Composable (Modifier) -> Unit = { colModifier ->
+        Column(modifier = colModifier) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    if (isWideLayout) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            labelContent(Modifier.weight(1f))
+            MediaQualityTierSelector(
+                selected = selected,
+                onSelect = onSelect,
+                modifier = Modifier.width(216.dp),
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            labelContent(Modifier.fillMaxWidth())
+            MediaQualityTierSelector(
+                selected = selected,
+                onSelect = onSelect,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MediaQualityTierSelector(
+    selected: MediaQuality?,
+    onSelect: (MediaQuality) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        MediaQuality.entries.forEach { tier ->
+            val isSelected = selected == tier
+            val containerColor =
+                if (isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                }
+            val contentColor =
+                if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            val borderColor =
+                if (isSelected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                }
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onSelect(tier) },
+                shape = RoundedCornerShape(8.dp),
+                color = containerColor,
+                border = BorderStroke(1.dp, borderColor),
+            ) {
+                Box(
+                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(tier.labelRes()),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = contentColor,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }
 

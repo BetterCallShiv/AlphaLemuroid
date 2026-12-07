@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.mobile.feature.game.overlay
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.Canvas
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
@@ -38,12 +40,14 @@ import com.swordfish.lemuroid.lib.overlay.OverlayConfig
 import com.swordfish.lemuroid.lib.overlay.OverlayDescriptor
 import com.swordfish.lemuroid.lib.overlay.OverlayHitboxShape
 import com.swordfish.lemuroid.lib.overlay.OverlayInputAction
+import com.swordfish.lemuroid.lib.overlay.OverlayKind
 import com.swordfish.lemuroid.lib.overlay.OverlayPage
 import com.swordfish.lemuroid.lib.overlay.OverlaySettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
@@ -51,6 +55,8 @@ import kotlin.math.roundToInt
 
 private data class LoadedOverlayBitmaps(
     val background: ImageBitmap?,
+    val backgroundHasFineScanlines: Boolean,
+    val backgroundIsTileablePattern: Boolean,
     val descriptorBitmaps: Map<Int, ImageBitmap>,
 )
 
@@ -66,13 +72,25 @@ private data class DescriptorGeometry(
     val hitBottom: Float,
 )
 
+data class DisplayCutoutInsetsPx(
+    val left: Float = 0f,
+    val top: Float = 0f,
+    val right: Float = 0f,
+    val bottom: Float = 0f,
+) {
+    companion object {
+        val Zero = DisplayCutoutInsetsPx()
+    }
+}
+
 @Composable
 fun RetroArchOverlayLayer(
     config: OverlayConfig,
     pageIndex: Int,
     settings: OverlaySettings,
     viewportRectPx: Rect?,
-    topInsetPx: Float = 0f,
+    cutoutInsets: DisplayCutoutInsetsPx = DisplayCutoutInsetsPx.Zero,
+    isEffectLayer: Boolean = (config.kind == OverlayKind.EFFECT),
     interactiveEnabled: Boolean,
     hapticFeedbackMode: HapticFeedbackMode,
     inputBridge: RetroArchInputBridge?,
@@ -83,19 +101,19 @@ fun RetroArchOverlayLayer(
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var loadedBitmaps by remember(config.id, page.index) {
+    var loadedBitmaps by remember(config, page) {
         mutableStateOf<LoadedOverlayBitmaps?>(null)
     }
 
-    LaunchedEffect(config.id, page.index) {
+    LaunchedEffect(config, page) {
         loadedBitmaps = loadPageBitmaps(page)
     }
 
-    val pressedDescriptors = remember(config.id, page.index) { mutableStateMapOf<Int, Boolean>() }
-    val movableOffsets = remember(config.id, page.index) { mutableStateMapOf<Int, Offset>() }
-    var visualRevision by remember(config.id, page.index) { mutableIntStateOf(0) }
+    val pressedDescriptors = remember(config, page) { mutableStateMapOf<Int, Boolean>() }
+    val movableOffsets = remember(config, page) { mutableStateMapOf<Int, Offset>() }
+    var visualRevision by remember(config, page) { mutableIntStateOf(0) }
 
-    DisposableEffect(lifecycleOwner, config.id, page.index, interactiveEnabled, inputBridge) {
+    DisposableEffect(lifecycleOwner, config, page, interactiveEnabled, inputBridge) {
         val observer =
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_PAUSE) {
@@ -114,11 +132,11 @@ fun RetroArchOverlayLayer(
         }
     }
 
-    val isInteractivePage = interactiveEnabled && page.hasInteractiveInputs && inputBridge != null
+    val isInteractivePage = !isEffectLayer && interactiveEnabled && page.hasInteractiveInputs && inputBridge != null
 
     val touchModifier =
         if (isInteractivePage) {
-            Modifier.pointerInput(config.id, page.index, settings.scale, viewportRectPx, topInsetPx, hapticFeedbackMode) {
+            Modifier.pointerInput(config, page, settings.scale, viewportRectPx, cutoutInsets, hapticFeedbackMode) {
                 var lastSize = IntSize.Zero
                 var geometries: List<DescriptorGeometry> = emptyList()
 
@@ -127,7 +145,7 @@ fun RetroArchOverlayLayer(
                         lastSize = size
                         val canvasW = size.width.toFloat().coerceAtLeast(1f)
                         val canvasH = size.height.toFloat().coerceAtLeast(1f)
-                        val pageRect = computePageRectPx(page, canvasW, canvasH, viewportRectPx, settings.scale, topInsetPx)
+                        val pageRect = computePageRectPx(page, canvasW, canvasH, viewportRectPx, settings.scale, cutoutInsets)
                         geometries = computeDescriptorGeometries(page, pageRect)
                     }
                 }
@@ -169,7 +187,11 @@ fun RetroArchOverlayLayer(
                     activePointers.forEach { (pointerId, pos) ->
                         val prevHeld = pointerHits[pointerId].orEmpty()
                         val matched = findMatchingDescriptors(geometries, pos, prevHeld)
-                        pointerHits[pointerId] = matched.mapTo(HashSet()) { it.descriptor.index }
+                        if (matched.isNotEmpty()) {
+                            pointerHits[pointerId] = matched.mapTo(HashSet()) { it.descriptor.index }
+                        } else {
+                            pointerHits.remove(pointerId)
+                        }
 
                         matched.forEach { geom ->
                             val desc = geom.descriptor
@@ -214,33 +236,29 @@ fun RetroArchOverlayLayer(
                             }
                         }
 
-                        if (pointerId in analogLeftPointer && leftAxis == null) {
-                            val geom = analogLeftPointer[pointerId]!!
-                            if (isPointInsideDescriptor(geom, pos, held = true)) {
+                        analogLeftPointer[pointerId]?.let { geom ->
+                            if (leftAxis == null) {
                                 nextPressed.add(geom.descriptor.index)
                                 leftAxis = computeAnalogAxes(geom, pos)
                                 if (geom.descriptor.movable) {
                                     nextMovable[geom.descriptor.index] = computeClampedOffset(geom, pos)
                                 }
-                            } else {
-                                analogLeftPointer.remove(pointerId)
                             }
                         }
-                        if (pointerId in analogRightPointer && rightAxis == null) {
-                            val geom = analogRightPointer[pointerId]!!
-                            if (isPointInsideDescriptor(geom, pos, held = true)) {
+                        analogRightPointer[pointerId]?.let { geom ->
+                            if (rightAxis == null) {
                                 nextPressed.add(geom.descriptor.index)
                                 rightAxis = computeAnalogAxes(geom, pos)
                                 if (geom.descriptor.movable) {
                                     nextMovable[geom.descriptor.index] = computeClampedOffset(geom, pos)
                                 }
-                            } else {
-                                analogRightPointer.remove(pointerId)
                             }
                         }
                     }
 
-                    val stalePointers = pointerHits.keys.filter { it !in activePointers }
+                    val stalePointers =
+                        (pointerHits.keys + analogLeftPointer.keys + analogRightPointer.keys)
+                            .filter { it !in activePointers }
                     stalePointers.forEach { id ->
                         pointerHits.remove(id)
                         analogLeftPointer.remove(id)
@@ -286,7 +304,7 @@ fun RetroArchOverlayLayer(
                     while (true) {
                         val event = awaitPointerEvent()
                         ensureGeometries()
-                        val previouslyOwned = pointerHits.keys.toSet()
+                        val previouslyOwned = pointerHits.keys + analogLeftPointer.keys + analogRightPointer.keys
                         val activePointers = HashMap<PointerId, Offset>()
                         event.changes.forEach { change ->
                             if (change.pressed) {
@@ -326,7 +344,8 @@ fun RetroArchOverlayLayer(
             Modifier
         }
 
-    val baseAlpha = settings.opacity.coerceIn(OverlaySettings.MIN_OPACITY, OverlaySettings.MAX_OPACITY)
+    val rawAlpha = if (isEffectLayer) settings.effectOpacity else settings.opacity
+    val baseAlpha = rawAlpha.coerceIn(OverlaySettings.MIN_OPACITY, OverlaySettings.MAX_OPACITY)
     val layerModifier =
         if (baseAlpha < 0.999f) {
             Modifier.graphicsLayer {
@@ -343,13 +362,72 @@ fun RetroArchOverlayLayer(
         val bitmaps = loadedBitmaps ?: return@Canvas
         val canvasW = size.width.coerceAtLeast(1f)
         val canvasH = size.height.coerceAtLeast(1f)
-        val pageRect = computePageRectPx(page, canvasW, canvasH, viewportRectPx, settings.scale, topInsetPx)
+
+        if (isEffectLayer) {
+            val targetRect =
+                viewportRectPx?.takeIf { it.width > 1f && it.height > 1f }
+                    ?: computeSafeCanvasRect(canvasW, canvasH, cutoutInsets)
+            val filterQuality =
+                if (bitmaps.backgroundHasFineScanlines || bitmaps.backgroundIsTileablePattern) {
+                    FilterQuality.None
+                } else {
+                    FilterQuality.Medium
+                }
+            bitmaps.background?.let { bgBitmap ->
+                if (bitmaps.backgroundIsTileablePattern && bgBitmap.width >= 32 && bgBitmap.height >= 32) {
+                    drawTiledEffectBitmap(
+                        bitmap = bgBitmap,
+                        targetRect = targetRect,
+                        filterQuality = filterQuality,
+                    )
+                } else {
+                    clipRect(targetRect.left, targetRect.top, targetRect.right, targetRect.bottom) {
+                        drawBitmapIntoRect(
+                            bitmap = bgBitmap,
+                            rect = targetRect,
+                            alpha = 1f,
+                            filterQuality = filterQuality,
+                        )
+                    }
+                }
+            }
+            if (bitmaps.descriptorBitmaps.isNotEmpty()) {
+                clipRect(targetRect.left, targetRect.top, targetRect.right, targetRect.bottom) {
+                    computeDescriptorGeometries(page, targetRect).forEach { geom ->
+                        val descBitmap = bitmaps.descriptorBitmaps[geom.descriptor.index] ?: return@forEach
+                        val descRect =
+                            Rect(
+                                left = geom.centerX - geom.halfW,
+                                top = geom.centerY - geom.halfH,
+                                right = geom.centerX + geom.halfW,
+                                bottom = geom.centerY + geom.halfH,
+                            )
+                        drawBitmapIntoRect(
+                            bitmap = descBitmap,
+                            rect = descRect,
+                            alpha = 1f,
+                            filterQuality = FilterQuality.Medium,
+                        )
+                    }
+                }
+            }
+            return@Canvas
+        }
+
+        val pageRect = computePageRectPx(page, canvasW, canvasH, viewportRectPx, settings.scale, cutoutInsets)
+        val bgFilterQuality =
+            if (bitmaps.backgroundHasFineScanlines) {
+                FilterQuality.None
+            } else {
+                FilterQuality.Medium
+            }
 
         bitmaps.background?.let { bgBitmap ->
             drawBitmapIntoRect(
                 bitmap = bgBitmap,
                 rect = pageRect,
                 alpha = 1f,
+                filterQuality = bgFilterQuality,
             )
         }
 
@@ -377,6 +455,7 @@ fun RetroArchOverlayLayer(
                     bitmap = descBitmap,
                     rect = descRect,
                     alpha = effectiveAlpha,
+                    filterQuality = FilterQuality.Medium,
                 )
             } else if (isPressed && desc.isInteractive && desc.alphaMod != 1f) {
                 val highlightAlpha = 0.22f
@@ -398,10 +477,54 @@ fun RetroArchOverlayLayer(
     }
 }
 
+private fun DrawScope.drawTiledEffectBitmap(
+    bitmap: ImageBitmap,
+    targetRect: Rect,
+    filterQuality: FilterQuality,
+) {
+    val startLeft = targetRect.left.roundToInt()
+    val startTop = targetRect.top.roundToInt()
+    val targetWidthPx = targetRect.width.roundToInt().coerceAtLeast(1)
+    val targetHeightPx = targetRect.height.roundToInt().coerceAtLeast(1)
+
+    val ratio = minOf(targetRect.width / bitmap.width.toFloat(), targetRect.height / bitmap.height.toFloat())
+    val integerScale = max(1, ratio.roundToInt()).coerceAtMost(4)
+    val tileW = (bitmap.width * integerScale).coerceAtLeast(32)
+    val tileH = (bitmap.height * integerScale).coerceAtLeast(32)
+    val srcSize = IntSize(bitmap.width, bitmap.height)
+    val dstSize = IntSize(tileW, tileH)
+
+    clipRect(
+        left = targetRect.left,
+        top = targetRect.top,
+        right = targetRect.right,
+        bottom = targetRect.bottom,
+    ) {
+        var y = 0
+        while (y < targetHeightPx) {
+            var x = 0
+            while (x < targetWidthPx) {
+                drawImage(
+                    image = bitmap,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = srcSize,
+                    dstOffset = IntOffset(startLeft + x, startTop + y),
+                    dstSize = dstSize,
+                    alpha = 1f,
+                    filterQuality = filterQuality,
+                )
+                x += tileW
+            }
+            y += tileH
+        }
+    }
+}
+
 private fun DrawScope.drawBitmapIntoRect(
     bitmap: ImageBitmap,
     rect: Rect,
     alpha: Float,
+    filterQuality: FilterQuality = FilterQuality.Medium,
 ) {
     val dstLeft = rect.left.roundToInt()
     val dstTop = rect.top.roundToInt()
@@ -426,8 +549,20 @@ private fun DrawScope.drawBitmapIntoRect(
         dstSize = IntSize(dstWidth, dstHeight),
         alpha = drawAlpha,
         colorFilter = colorFilter,
-        filterQuality = FilterQuality.Medium,
+        filterQuality = filterQuality,
     )
+}
+
+private fun computeSafeCanvasRect(
+    canvasW: Float,
+    canvasH: Float,
+    cutoutInsets: DisplayCutoutInsetsPx,
+): Rect {
+    val safeLeft = cutoutInsets.left.coerceIn(0f, canvasW * 0.25f)
+    val safeTop = cutoutInsets.top.coerceIn(0f, canvasH * 0.25f)
+    val safeRight = (canvasW - cutoutInsets.right.coerceIn(0f, canvasW * 0.25f)).coerceAtLeast(safeLeft + 1f)
+    val safeBottom = (canvasH - cutoutInsets.bottom.coerceIn(0f, canvasH * 0.25f)).coerceAtLeast(safeTop + 1f)
+    return Rect(safeLeft, safeTop, safeRight, safeBottom)
 }
 
 internal fun computePageRectPx(
@@ -436,13 +571,22 @@ internal fun computePageRectPx(
     canvasH: Float,
     viewportRectPx: Rect?,
     scale: Float,
-    topInsetPx: Float = 0f,
+    cutoutInsets: DisplayCutoutInsetsPx = DisplayCutoutInsetsPx.Zero,
 ): Rect {
+    val safeCanvasRect = computeSafeCanvasRect(canvasW, canvasH, cutoutInsets)
     val baseRect =
         if (page.fullScreen || viewportRectPx == null || viewportRectPx.width <= 1f || viewportRectPx.height <= 1f) {
-            Rect(0f, 0f, canvasW, canvasH)
+            safeCanvasRect
         } else {
-            viewportRectPx
+            val clampedLeft = maxOf(viewportRectPx.left, safeCanvasRect.left)
+            val clampedTop = maxOf(viewportRectPx.top, safeCanvasRect.top)
+            val clampedRight = minOf(viewportRectPx.right, safeCanvasRect.right)
+            val clampedBottom = minOf(viewportRectPx.bottom, safeCanvasRect.bottom)
+            if (clampedRight - clampedLeft > 1f && clampedBottom - clampedTop > 1f) {
+                Rect(clampedLeft, clampedTop, clampedRight, clampedBottom)
+            } else {
+                viewportRectPx
+            }
         }
 
     val subLeft = baseRect.left + page.rect.left * baseRect.width
@@ -464,24 +608,21 @@ internal fun computePageRectPx(
 
     if (page.autoScale && targetAspect != null && targetAspect > 0.05f && fittedRect.width > 1f && fittedRect.height > 1f) {
         val isLandscapeBezel = isBezel && targetAspect > 1.05f
-        if (isPortraitCanvas && isLandscapeBezel && page.fullScreen) {
-            val safeTop = topInsetPx.coerceIn(0f, canvasH * 0.15f)
-            val availH = (canvasH - safeTop).coerceAtLeast(1f)
-            val fitH = (canvasW / targetAspect).coerceAtMost(availH)
-            val fitW = fitH * targetAspect
-            val dx = (canvasW - fitW) * 0.5f
-            fittedRect = Rect(dx, safeTop, dx + fitW, safeTop + fitH)
-        } else {
-            val currentAspect = fittedRect.width / fittedRect.height
-            if (currentAspect > targetAspect * 1.01f) {
-                val newW = fittedRect.height * targetAspect
-                val dx = (fittedRect.width - newW) * 0.5f
-                fittedRect = Rect(fittedRect.left + dx, fittedRect.top, fittedRect.left + dx + newW, fittedRect.bottom)
-            } else if (currentAspect < targetAspect * 0.99f) {
-                val newH = fittedRect.width / targetAspect
-                val dy = (fittedRect.height - newH) * 0.5f
-                fittedRect = Rect(fittedRect.left, fittedRect.top + dy, fittedRect.right, fittedRect.top + dy + newH)
-            }
+        val currentAspect = fittedRect.width / fittedRect.height
+        val aspectTolerance = if (isPortraitCanvas && page.fullScreen && cutoutInsets.top > 0f) 1.07f else 1.01f
+        if (currentAspect > targetAspect * aspectTolerance) {
+            val newW = fittedRect.height * targetAspect
+            val dx = (fittedRect.width - newW) * 0.5f
+            fittedRect = Rect(fittedRect.left + dx, fittedRect.top, fittedRect.left + dx + newW, fittedRect.bottom)
+        } else if (currentAspect < targetAspect / aspectTolerance) {
+            val newH = fittedRect.width / targetAspect
+            val top =
+                if (isPortraitCanvas && page.fullScreen && (isLandscapeBezel || isBezel)) {
+                    fittedRect.top
+                } else {
+                    fittedRect.top + (fittedRect.height - newH) * 0.5f
+                }
+            fittedRect = Rect(fittedRect.left, top, fittedRect.right, top + newH)
         }
     }
 
@@ -646,9 +787,86 @@ private fun computeClampedOffset(
     }
 }
 
+private fun inspectBitmapFeatures(
+    bitmap: Bitmap,
+    checkTileable: Boolean,
+): Pair<Boolean, Boolean> {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w < 8 || h < 8) return false to false
+
+    val stripLen = minOf(64, h)
+    val yStart = ((h - stripLen) / 2).coerceAtLeast(0)
+    var hasFineScanlines = false
+    for (sampleX in intArrayOf(w / 4, w / 2, (3 * w) / 4)) {
+        val x = sampleX.coerceIn(0, w - 1)
+        var transitions = 0
+        var prevAlpha = (bitmap.getPixel(x, yStart) ushr 24) and 0xFF
+        for (y in (yStart + 1) until (yStart + stripLen)) {
+            val a = (bitmap.getPixel(x, y) ushr 24) and 0xFF
+            if (abs(a - prevAlpha) >= 36) {
+                transitions++
+            }
+            prevAlpha = a
+        }
+        if (transitions >= 8) {
+            hasFineScanlines = true
+            break
+        }
+    }
+
+    var isTileable = false
+    if (checkTileable && w in 32..256 && h in 32..256) {
+        val patch = 16
+        val blockOffsets =
+            arrayOf(
+                0 to 0,
+                w - patch to 0,
+                0 to h - patch,
+                w - patch to h - patch,
+                (w - patch) / 2 to (h - patch) / 2,
+            )
+        var minAlpha = 255f
+        var maxAlpha = 0f
+        var minLuma = 255f
+        var maxLuma = 0f
+        val blockPixels = IntArray(patch * patch)
+        for ((bx, by) in blockOffsets) {
+            bitmap.getPixels(blockPixels, 0, patch, bx, by, patch, patch)
+            var aSum = 0L
+            var lSum = 0L
+            for (px in blockPixels) {
+                val a = (px ushr 24) and 0xFF
+                val r = (px ushr 16) and 0xFF
+                val g = (px ushr 8) and 0xFF
+                val b = px and 0xFF
+                aSum += a
+                lSum += (r + g + b) / 3
+            }
+            val avgA = aSum.toFloat() / blockPixels.size
+            val avgL = lSum.toFloat() / blockPixels.size
+            minAlpha = minOf(minAlpha, avgA)
+            maxAlpha = maxOf(maxAlpha, avgA)
+            minLuma = minOf(minLuma, avgL)
+            maxLuma = maxOf(maxLuma, avgL)
+        }
+        isTileable = (maxAlpha - minAlpha) <= 18f && (maxLuma - minLuma) <= 22f
+    }
+
+    return hasFineScanlines to isTileable
+}
+
 private suspend fun loadPageBitmaps(page: OverlayPage): LoadedOverlayBitmaps =
     withContext(Dispatchers.IO) {
-        val bg = page.backgroundImageFile?.let { decodeSampledImageBitmap(it, 2560) }
+        val rawBg = page.backgroundImageFile?.let { decodeSampledBitmap(it, 2560) }
+        val (hasFineScanlines, isTileable) =
+            if (rawBg != null) {
+                inspectBitmapFeatures(rawBg, checkTileable = !page.hasInteractiveInputs)
+            } else {
+                false to false
+            }
+        val bg = rawBg?.asImageBitmap()
+
         val descMap = HashMap<Int, ImageBitmap>()
         val fileCache = HashMap<String, ImageBitmap?>()
         page.descriptors.forEach { desc ->
@@ -658,7 +876,7 @@ private suspend fun loadPageBitmaps(page: OverlayPage): LoadedOverlayBitmaps =
                 if (fileCache.containsKey(path)) {
                     fileCache[path]
                 } else {
-                    val decoded = decodeSampledImageBitmap(file, 1024)
+                    val decoded = decodeSampledBitmap(file, 1024)?.asImageBitmap()
                     fileCache[path] = decoded
                     decoded
                 }
@@ -668,14 +886,16 @@ private suspend fun loadPageBitmaps(page: OverlayPage): LoadedOverlayBitmaps =
         }
         LoadedOverlayBitmaps(
             background = bg,
+            backgroundHasFineScanlines = hasFineScanlines,
+            backgroundIsTileablePattern = isTileable,
             descriptorBitmaps = descMap,
         )
     }
 
-private fun decodeSampledImageBitmap(
+private fun decodeSampledBitmap(
     file: File,
     maxDimension: Int,
-): ImageBitmap? {
+): Bitmap? {
     if (!file.exists() || !file.isFile) return null
     return runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -688,6 +908,6 @@ private fun decodeSampledImageBitmap(
             sampleSize *= 2
         }
         val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
+        BitmapFactory.decodeFile(file.absolutePath, opts)
     }.getOrNull()
 }

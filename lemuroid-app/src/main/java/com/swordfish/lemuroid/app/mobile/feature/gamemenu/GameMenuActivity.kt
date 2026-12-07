@@ -73,6 +73,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
@@ -124,6 +125,8 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         val casSharpening: Boolean,
         val showFps: Boolean,
         val aspectRatioMode: String,
+        val overscanCrop: OverscanCropConfig,
+        val avoidDisplayCutout: Boolean,
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -195,6 +198,11 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                 casSharpening = extras?.getBoolean(GameMenuContract.EXTRA_CAS_SHARPENING, false) ?: false,
                 showFps = extras?.getBoolean(GameMenuContract.EXTRA_SHOW_FPS, false) ?: false,
                 aspectRatioMode = extras?.getString(GameMenuContract.EXTRA_ASPECT_RATIO_MODE) ?: "original",
+                overscanCrop =
+                    OverscanCropConfig.parse(
+                        extras?.getString(GameMenuContract.EXTRA_OVERSCAN_CROP),
+                    ),
+                avoidDisplayCutout = extras?.getBoolean(GameMenuContract.EXTRA_AVOID_DISPLAY_CUTOUT, true) ?: true,
             )
 
         setContent {

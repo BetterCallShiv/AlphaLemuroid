@@ -189,6 +189,7 @@ fun buildBaselineCustomSettings(
     gameAspectRatio: Float? = null,
     viewportAlignment: String = "center",
     topInsetFraction: Float = 0f,
+    bottomInsetFraction: Float = 0f,
     leftInsetFraction: Float = 0f,
     rightInsetFraction: Float = 0f,
     includeFpsCounter: Boolean = false,
@@ -220,6 +221,7 @@ fun buildBaselineCustomSettings(
                 screenAspectRatio = screenAspect,
                 viewportAlignment = viewportAlignment,
                 topInsetFraction = topInsetFraction,
+                bottomInsetFraction = bottomInsetFraction,
                 leftInsetFraction = leftInsetFraction,
                 rightInsetFraction = rightInsetFraction,
             )
@@ -3060,13 +3062,30 @@ private fun applyHudDragAtRawPosition(
 
             val (finalW, finalH) =
                 if (lockGameScreenAspect && gameAspectRatio != null && gameAspectRatio > 0f && gameAspectRatio.isFinite()) {
-                    var lockedW = candidateW
-                    var lockedH = lockedW / gameAspectRatio
+                    val prevW = cur.widthFraction * safeW
+                    val prevH = cur.heightFraction * safeH
+                    val horizontalDelta = kotlin.math.abs(candidateW - prevW)
+                    val verticalProjectedDelta = kotlin.math.abs(candidateH - prevH) * gameAspectRatio
+                    var lockedW: Float
+                    var lockedH: Float
+                    if (verticalProjectedDelta > horizontalDelta) {
+                        lockedH = candidateH
+                        lockedW = lockedH * gameAspectRatio
+                    } else {
+                        lockedW = candidateW
+                        lockedH = lockedW / gameAspectRatio
+                    }
+                    if (lockedW > maxW) {
+                        lockedW = maxW
+                        lockedH = lockedW / gameAspectRatio
+                    } else if (lockedW < minW) {
+                        lockedW = minW
+                        lockedH = lockedW / gameAspectRatio
+                    }
                     if (lockedH > maxH) {
                         lockedH = maxH
                         lockedW = (lockedH * gameAspectRatio).coerceIn(minW, maxW)
-                    }
-                    if (lockedH < minH) {
+                    } else if (lockedH < minH) {
                         lockedH = minH
                         lockedW = (lockedH * gameAspectRatio).coerceIn(minW, maxW)
                     }

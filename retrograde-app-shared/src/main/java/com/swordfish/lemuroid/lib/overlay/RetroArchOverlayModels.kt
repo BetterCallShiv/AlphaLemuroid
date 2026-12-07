@@ -4,6 +4,7 @@ import java.io.File
 
 enum class OverlayKind {
     BEZEL,
+    EFFECT,
     INTERACTIVE,
 }
 
@@ -92,6 +93,9 @@ data class OverlayPage(
     val hasInteractiveInputs: Boolean
         get() = descriptors.any { it.isInteractive }
 
+    val hasRenderableContent: Boolean
+        get() = backgroundImageFile != null || hasInteractiveInputs || descriptors.any { it.overlayImageFile != null }
+
     val hasMenuToggle: Boolean
         get() =
             descriptors.any { desc ->
@@ -106,9 +110,13 @@ data class OverlayConfig(
     val cfgFile: File,
     val pages: List<OverlayPage>,
     val explicitViewport: NormalizedRect?,
+    val visualKind: OverlayKind = OverlayKind.BEZEL,
 ) {
     val kind: OverlayKind
-        get() = if (pages.any { it.hasInteractiveInputs }) OverlayKind.INTERACTIVE else OverlayKind.BEZEL
+        get() = if (pages.any { it.hasInteractiveInputs }) OverlayKind.INTERACTIVE else visualKind
+
+    val hasRenderableContent: Boolean
+        get() = pages.any { it.hasRenderableContent }
 
     val hasMenuToggle: Boolean
         get() = pages.any { it.hasMenuToggle }

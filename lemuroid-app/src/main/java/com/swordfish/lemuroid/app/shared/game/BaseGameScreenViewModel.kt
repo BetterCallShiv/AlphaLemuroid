@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.shared.game
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.media.AudioManager
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,6 +28,7 @@ import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
+import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
@@ -42,6 +44,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.overlay.NormalizedRect
 import com.swordfish.lemuroid.lib.overlay.OverlayConfig
+import com.swordfish.lemuroid.lib.overlay.OverlayKind
 import com.swordfish.lemuroid.lib.overlay.OverlayPreferences
 import com.swordfish.lemuroid.lib.overlay.OverlayRepository
 import com.swordfish.lemuroid.lib.overlay.OverlaySettings
@@ -83,7 +86,7 @@ class BaseGameScreenViewModel(
     controllerConfigsManager: ControllerConfigsManager,
     system: GameSystem,
     private val systemCoreConfig: SystemCoreConfig,
-    sharedPreferences: SharedPreferences,
+    private val sharedPreferences: SharedPreferences,
     savesManager: SavesManager,
     statesManager: StatesManager,
     statesPreviewManager: StatesPreviewManager,
@@ -168,14 +171,18 @@ class BaseGameScreenViewModel(
     private var rewindEventsJob: Job? = null
     private val overlayPreferences = OverlayPreferences(sharedPreferences)
     private val overlayRepository = OverlayRepository(appContext, DirectoriesManager(appContext))
+    private val avoidDisplayCutoutState =
+        MutableStateFlow(
+            sharedPreferences.getBoolean(
+                appContext.getString(R.string.pref_key_avoid_display_cutout),
+                true,
+            ),
+        )
     private var overlaySelectedStateSlot: Int? = null
     private val activeOverlayState =
         MutableStateFlow(
             ActiveOverlayState(
-                overlayId = null,
-                config = null,
                 settings = overlayPreferences.getSettings(),
-                detectedCutoutsByPage = emptyMap(),
             ),
         )
     @Volatile
@@ -184,15 +191,28 @@ class BaseGameScreenViewModel(
     var hasRenderedFrame: Boolean = false
         private set
 
-    data class ActiveOverlayState(
-        val overlayId: String?,
-        val config: OverlayConfig?,
-        val settings: OverlaySettings,
-        val detectedCutoutsByPage: Map<Int, NormalizedRect>,
+    data class ActiveOverlayLayer(
+        val overlayId: String,
+        val config: OverlayConfig,
+        val detectedCutoutsByPage: Map<Int, NormalizedRect> = emptyMap(),
     ) {
         fun cutoutForPage(pageIndex: Int): NormalizedRect? {
-            return detectedCutoutsByPage[pageIndex] ?: detectedCutoutsByPage[0]
+            return detectedCutoutsByPage[pageIndex]
         }
+    }
+
+    data class ActiveOverlayState(
+        val touchLayer: ActiveOverlayLayer? = null,
+        val bezelLayer: ActiveOverlayLayer? = null,
+        val effectLayer: ActiveOverlayLayer? = null,
+        val settings: OverlaySettings,
+    ) {
+        fun displayNames(): List<String> =
+            listOfNotNull(
+                touchLayer?.config?.displayName,
+                bezelLayer?.config?.displayName,
+                effectLayer?.config?.displayName,
+            )
     }
 
     val overlayActionHandler: RetroArchOverlayActionHandler =
@@ -324,9 +344,20 @@ class BaseGameScreenViewModel(
             override fun onOverlayExitEmulator() {
                 requestFinish()
             }
+
+            override fun onOverlayVolumeDelta(delta: Int) {
+                val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+                val direction = if (delta >= 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+                audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+            }
         }
 
     init {
+        viewModelScope.launch {
+            settingsManager.avoidDisplayCutoutFlow().collect { enabled ->
+                avoidDisplayCutoutState.value = enabled
+            }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             OverlayPreferences.revision.collect {
                 reloadActiveOverlay()
@@ -567,7 +598,19 @@ class BaseGameScreenViewModel(
 
     fun getAspectRatioModeFlow(): StateFlow<String> = retroGameView.getAspectRatioModeFlow()
 
-    fun getAvoidDisplayCutoutFlow(): Flow<Boolean> = settingsManager.avoidDisplayCutoutFlow()
+    fun getOverscanCropFlow(): StateFlow<OverscanCropConfig> = retroGameView.getOverscanCropFlow()
+
+    fun isAvoidDisplayCutoutEnabled(): Boolean = avoidDisplayCutoutState.value
+
+    fun getAvoidDisplayCutoutFlow(): StateFlow<Boolean> = avoidDisplayCutoutState
+
+    fun updateAvoidDisplayCutout(enabled: Boolean) {
+        avoidDisplayCutoutState.value = enabled
+        sharedPreferences
+            .edit()
+            .putBoolean(appContext.getString(R.string.pref_key_avoid_display_cutout), enabled)
+            .apply()
+    }
 
     fun areSaveStatesSupported(): Boolean = saves.areSaveStatesSupported()
 
@@ -862,7 +905,9 @@ class BaseGameScreenViewModel(
 
     fun getActiveOverlayDisplayName(): String? {
         val state = activeOverlayState.value
-        return if (state.settings.enabled) state.config?.displayName else null
+        if (!state.settings.enabled) return null
+        val names = state.displayNames()
+        return if (names.isEmpty()) null else names.joinToString(" + ")
     }
 
     fun refreshOverlayState() {
@@ -875,17 +920,14 @@ class BaseGameScreenViewModel(
         sideEffects.showToast(appContext.getString(R.string.game_toast_overlay_back_for_menu))
     }
 
-    private suspend fun reloadActiveOverlay() {
-        val resolved = overlayPreferences.resolveForGame(game.id, game.systemId)
-        val overlayId = resolved.overlayId
-        val config =
-            if (overlayId != null) {
-                runCatching { overlayRepository.loadOverlay(overlayId) }.getOrNull()
-            } else {
-                null
-            }
+    private suspend fun loadOverlayLayer(
+        overlayId: String?,
+        detectCutouts: Boolean,
+    ): ActiveOverlayLayer? {
+        if (overlayId.isNullOrBlank()) return null
+        val config = runCatching { overlayRepository.loadOverlay(overlayId) }.getOrNull() ?: return null
         val cutoutsByPage =
-            if (config != null) {
+            if (detectCutouts && config.kind != OverlayKind.EFFECT) {
                 buildMap {
                     config.pages.forEach { page ->
                         runCatching { overlayRepository.resolveCutout(config, page.index) }
@@ -896,12 +938,25 @@ class BaseGameScreenViewModel(
             } else {
                 emptyMap()
             }
+        return ActiveOverlayLayer(
+            overlayId = overlayId,
+            config = config,
+            detectedCutoutsByPage = cutoutsByPage,
+        )
+    }
+
+    private suspend fun reloadActiveOverlay() {
+        overlayRepository.ensureMigrated(overlayPreferences)
+        val resolved = overlayPreferences.resolveStackForGame(game.id, game.systemId)
+        val touchLayer = loadOverlayLayer(resolved.touchOverlayId, detectCutouts = true)
+        val bezelLayer = loadOverlayLayer(resolved.bezelOverlayId, detectCutouts = true)
+        val effectLayer = loadOverlayLayer(resolved.effectOverlayId, detectCutouts = false)
         activeOverlayState.value =
             ActiveOverlayState(
-                overlayId = overlayId,
-                config = config,
+                touchLayer = touchLayer,
+                bezelLayer = bezelLayer,
+                effectLayer = effectLayer,
                 settings = resolved.settings,
-                detectedCutoutsByPage = cutoutsByPage,
             )
     }
 
@@ -923,6 +978,14 @@ class BaseGameScreenViewModel(
     fun updateAspectRatioMode(mode: String) {
         touchControls.clearCustomViewportIfSet()
         retroGameView.updateAspectRatioMode(mode)
+    }
+
+    fun getOverscanCrop(): OverscanCropConfig {
+        return retroGameView.getOverscanCrop()
+    }
+
+    fun updateOverscanCrop(crop: OverscanCropConfig) {
+        retroGameView.updateOverscanCrop(crop)
     }
 
     fun resetCoreVariablesToDefaults() {
@@ -1019,6 +1082,11 @@ class BaseGameScreenViewModel(
 
     override fun onResume(owner: LifecycleOwner) {
         super.onResume(owner)
+        avoidDisplayCutoutState.value =
+            sharedPreferences.getBoolean(
+                appContext.getString(R.string.pref_key_avoid_display_cutout),
+                true,
+            )
         saves.markGameplayActive()
         viewModelScope.launch {
             saves.refreshAutoSavePreference()

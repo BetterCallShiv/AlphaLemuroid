@@ -97,28 +97,27 @@ object GameScreenLayout {
         screenAspectRatio: Float = if (isLandscape) 16f / 9f else 9f / 16f,
         viewportAlignment: String = "center",
         topInsetFraction: Float = 0f,
+        bottomInsetFraction: Float = 0f,
         leftInsetFraction: Float = 0f,
         rightInsetFraction: Float = 0f,
     ): TouchControllerSettingsManager.HudViewportRect {
-        val safeTop =
-            if (!isLandscape) {
-                topInsetFraction.coerceIn(0f, 0.25f)
-            } else {
-                topInsetFraction.coerceIn(0f, 0.15f)
-            }
-        val safeLeft = if (isLandscape) leftInsetFraction.coerceIn(0f, 0.25f) else 0f
-        val safeRight = if (isLandscape) rightInsetFraction.coerceIn(0f, 0.25f) else 0f
+        val safeTop = topInsetFraction.coerceIn(0f, 0.25f)
+        val safeBottom = bottomInsetFraction.coerceIn(0f, 0.25f)
+        val safeLeft = leftInsetFraction.coerceIn(0f, 0.25f)
+        val safeRight = rightInsetFraction.coerceIn(0f, 0.25f)
+        val rightBound = (1f - safeRight).coerceAtLeast(safeLeft + 0.20f)
+        val bottomBound = (1f - safeBottom).coerceAtLeast(safeTop + 0.20f)
         val availableNorm =
             when {
-                !isLandscape -> Rect(0f, safeTop, 1f, 0.62f.coerceAtLeast(safeTop + 0.20f))
-                allowTouchOverlay -> {
-                    val rightBound = (1f - safeRight).coerceAtLeast(safeLeft + 0.20f)
-                    Rect(safeLeft, safeTop, rightBound, 1f)
+                !isLandscape -> {
+                    val portraitBottom = minOf(0.62f, bottomBound).coerceAtLeast(safeTop + 0.20f)
+                    Rect(safeLeft, safeTop, rightBound, portraitBottom)
                 }
+                allowTouchOverlay -> Rect(safeLeft, safeTop, rightBound, bottomBound)
                 else -> {
                     val leftBound = maxOf(0.22f, safeLeft)
-                    val rightBound = minOf(0.78f, 1f - safeRight).coerceAtLeast(leftBound + 0.20f)
-                    Rect(leftBound, safeTop, rightBound, 1f)
+                    val horizRightBound = minOf(0.78f, rightBound).coerceAtLeast(leftBound + 0.20f)
+                    Rect(leftBound, safeTop, horizRightBound, bottomBound)
                 }
             }
         val fitted =
@@ -196,6 +195,7 @@ object GameScreenLayout {
         screenAspectRatio: Float = if (isLandscape) 16f / 9f else 9f / 16f,
         viewportAlignment: String = "center",
         topInsetFraction: Float = 0f,
+        bottomInsetFraction: Float = 0f,
         leftInsetFraction: Float = 0f,
         rightInsetFraction: Float = 0f,
     ): ConstraintSet {
@@ -211,6 +211,7 @@ object GameScreenLayout {
                         screenAspectRatio = screenAspectRatio,
                         viewportAlignment = viewportAlignment,
                         topInsetFraction = topInsetFraction,
+                        bottomInsetFraction = bottomInsetFraction,
                         leftInsetFraction = leftInsetFraction,
                         rightInsetFraction = rightInsetFraction,
                     )
@@ -304,14 +305,13 @@ object GameScreenLayout {
                     this.bottom.linkTo(bottomGuideline)
                 }
             } else {
-                val safeLeft = if (isLandscape) leftInsetFraction.coerceIn(0f, 0.25f) else 0f
-                val safeRight =
-                    if (isLandscape) {
-                        (1f - rightInsetFraction.coerceIn(0f, 0.25f)).coerceAtLeast(safeLeft + 0.20f)
-                    } else {
-                        1f
-                    }
-                val usesFullWidth = !hasVisibleTouchControls || (isLandscape && allowTouchOverlay)
+                val safeTop = topInsetFraction.coerceIn(0f, 0.25f)
+                val safeBottom = (1f - bottomInsetFraction.coerceIn(0f, 0.25f)).coerceAtLeast(safeTop + 0.20f)
+                val safeLeft = leftInsetFraction.coerceIn(0f, 0.25f)
+                val safeRight = (1f - rightInsetFraction.coerceIn(0f, 0.25f)).coerceAtLeast(safeLeft + 0.20f)
+                val usesFullWidth = !hasVisibleTouchControls || !isLandscape || allowTouchOverlay
+                val topCutoutGuideline = if (safeTop > 0f) createGuidelineFromTop(safeTop) else null
+                val bottomCutoutGuideline = if (safeBottom < 1f) createGuidelineFromTop(safeBottom) else null
                 val leftCutoutGuideline =
                     if (usesFullWidth && safeLeft > 0f) createGuidelineFromAbsoluteLeft(safeLeft) else null
                 val rightCutoutGuideline =
@@ -320,27 +320,27 @@ object GameScreenLayout {
                 constrain(gameView) {
                     width = Dimension.fillToConstraints
                     height = Dimension.fillToConstraints
-                    top.linkTo(parent.top)
+                    top.linkTo(topCutoutGuideline ?: parent.top)
                     when {
                         !hasVisibleTouchControls -> {
                             absoluteLeft.linkTo(leftCutoutGuideline ?: parent.absoluteLeft)
                             absoluteRight.linkTo(rightCutoutGuideline ?: parent.absoluteRight)
-                            bottom.linkTo(parent.bottom)
+                            bottom.linkTo(bottomCutoutGuideline ?: parent.bottom)
                         }
                         !isLandscape -> {
-                            absoluteLeft.linkTo(parent.absoluteLeft)
-                            absoluteRight.linkTo(parent.absoluteRight)
+                            absoluteLeft.linkTo(leftCutoutGuideline ?: parent.absoluteLeft)
+                            absoluteRight.linkTo(rightCutoutGuideline ?: parent.absoluteRight)
                             bottom.linkTo(leftPad.top)
                         }
                         allowTouchOverlay -> {
                             absoluteLeft.linkTo(leftCutoutGuideline ?: parent.absoluteLeft)
                             absoluteRight.linkTo(rightCutoutGuideline ?: parent.absoluteRight)
-                            bottom.linkTo(parent.bottom)
+                            bottom.linkTo(bottomCutoutGuideline ?: parent.bottom)
                         }
                         else -> {
                             absoluteLeft.linkTo(leftPad.absoluteRight)
                             absoluteRight.linkTo(rightPad.absoluteLeft)
-                            bottom.linkTo(parent.bottom)
+                            bottom.linkTo(bottomCutoutGuideline ?: parent.bottom)
                         }
                     }
                 }

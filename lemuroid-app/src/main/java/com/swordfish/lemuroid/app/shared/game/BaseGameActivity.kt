@@ -45,6 +45,7 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
@@ -162,6 +163,11 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         }
 
         baseGameScreenViewModel = viewModel
+        if (intent.hasExtra(EXTRA_AVOID_DISPLAY_CUTOUT)) {
+            baseGameScreenViewModel.updateAvoidDisplayCutout(
+                intent.getBooleanExtra(EXTRA_AVOID_DISPLAY_CUTOUT, true),
+            )
+        }
 
         lifecycle.addObserver(baseGameScreenViewModel)
 
@@ -339,6 +345,14 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 this.putExtra(GameMenuContract.EXTRA_CAS_SHARPENING, displayFilterState.casSharpening)
                 this.putExtra(GameMenuContract.EXTRA_SHOW_FPS, baseGameScreenViewModel.isShowFpsCounterEnabled())
                 this.putExtra(GameMenuContract.EXTRA_ASPECT_RATIO_MODE, baseGameScreenViewModel.getAspectRatioMode())
+                this.putExtra(
+                    GameMenuContract.EXTRA_OVERSCAN_CROP,
+                    baseGameScreenViewModel.getOverscanCrop().serialize(),
+                )
+                this.putExtra(
+                    GameMenuContract.EXTRA_AVOID_DISPLAY_CUTOUT,
+                    baseGameScreenViewModel.isAvoidDisplayCutoutEnabled(),
+                )
             }
         startActivityForResult(intent, DIALOG_REQUEST)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
@@ -655,6 +669,19 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     baseGameScreenViewModel.updateAspectRatioMode(newMode)
                 }
             }
+            if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_OVERSCAN_CROP) == true) {
+                val rawCrop = data.getStringExtra(GameMenuContract.RESULT_CHANGE_OVERSCAN_CROP)
+                if (rawCrop != null) {
+                    baseGameScreenViewModel.updateOverscanCrop(
+                        com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig.parse(rawCrop),
+                    )
+                }
+            }
+            if (data?.hasExtra(GameMenuContract.RESULT_AVOID_DISPLAY_CUTOUT) == true) {
+                baseGameScreenViewModel.updateAvoidDisplayCutout(
+                    data.getBooleanExtra(GameMenuContract.RESULT_AVOID_DISPLAY_CUTOUT, true),
+                )
+            }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, false) == true) {
                 baseGameScreenViewModel.resetCoreVariablesToDefaults()
             }
@@ -674,6 +701,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         private const val PREF_MIC_PERMISSION_PROMPTED = "pref_key_nds_mic_permission_prompted"
         private const val EXTRA_LEANBACK = "LEANBACK"
         private const val EXTRA_SYSTEM_CORE_CONFIG = "EXTRA_SYSTEM_CORE_CONFIG"
+        private const val EXTRA_AVOID_DISPLAY_CUTOUT = "EXTRA_AVOID_DISPLAY_CUTOUT"
 
         const val REQUEST_PLAY_GAME = 1001
         const val PLAY_GAME_RESULT_SESSION_DURATION = "PLAY_GAME_RESULT_SESSION_DURATION"
@@ -700,12 +728,18 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 } else {
                     GameActivity::class.java
                 }
+            val avoidCutout =
+                SharedPreferencesHelper.getSharedPreferences(activity).getBoolean(
+                    activity.getString(R.string.pref_key_avoid_display_cutout),
+                    true,
+                )
             activity.startActivityForResult(
                 Intent(activity, gameActivity).apply {
                     putExtra(EXTRA_GAME, game)
                     putExtra(EXTRA_LOAD_SAVE, loadSave)
                     putExtra(EXTRA_LEANBACK, useLeanback)
                     putExtra(EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
+                    putExtra(EXTRA_AVOID_DISPLAY_CUTOUT, avoidCutout)
                 },
                 REQUEST_PLAY_GAME,
             )

@@ -31,6 +31,8 @@ object RetroArchOverlayParser {
             "exit_emulator",
             "toggle_slowmotion",
             "hold_slowmotion",
+            "volume_up",
+            "volume_down",
         )
 
     private val BUTTON_ALIASES =
@@ -203,7 +205,7 @@ object RetroArchOverlayParser {
             )
         }
 
-        if (pages.isEmpty()) return null
+        if (pages.isEmpty() || pages.none { it.hasRenderableContent }) return null
         val explicitViewport = parseExplicitViewport(values, pages.firstOrNull()?.backgroundImageFile)
         val displayName = formatDisplayName(cfgFile.nameWithoutExtension)
 

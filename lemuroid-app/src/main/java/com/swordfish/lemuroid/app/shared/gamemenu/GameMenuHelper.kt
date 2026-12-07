@@ -12,12 +12,14 @@ import androidx.preference.SwitchPreference
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.graphics.GraphicsUtils
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.SaveStateSupportMode
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.saves.SaveInfo
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import java.text.SimpleDateFormat
@@ -49,6 +51,9 @@ object GameMenuHelper {
         screenFilter: String,
         casSharpening: Boolean = false,
         showFps: Boolean = false,
+        aspectRatioMode: String = "original",
+        overscanCrop: OverscanCropConfig = OverscanCropConfig(),
+        game: Game? = null,
     ) {
         val context = screen.context
         val isGles3 = context.getGLSLVersion() >= 3
@@ -91,6 +96,64 @@ object GameMenuHelper {
                 val resultIntent =
                     Intent().apply {
                         putExtra(GameMenuContract.RESULT_ENABLE_FPS_COUNTER, newValue as Boolean)
+                    }
+                setResultAndFinish(activity, resultIntent)
+                true
+            }
+        }
+
+        val aspectPref = screen.findPreference<ListPreference>(context.getString(R.string.pref_key_aspect_ratio_mode))
+        if (aspectPref != null) {
+            aspectPref.value = aspectRatioMode
+            aspectPref.setOnPreferenceChangeListener { _, newValue ->
+                val resultIntent =
+                    Intent().apply {
+                        putExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE, newValue as String)
+                    }
+                setResultAndFinish(activity, resultIntent)
+                true
+            }
+        }
+
+        val overscanPref = screen.findPreference<ListPreference>("pref_game_overscan_crop")
+        if (overscanPref != null) {
+            overscanPref.isPersistent = false
+            val presets = listOf(0, 2, 4, 5, 6, 8, 10, 12, 15)
+            overscanPref.entries =
+                presets.map { pct ->
+                    if (pct == 0) {
+                        context.getString(R.string.overscan_crop_off)
+                    } else {
+                        context.getString(R.string.overscan_crop_summary_uniform, pct)
+                    }
+                }.toTypedArray()
+            overscanPref.entryValues = presets.map { "$it,$it,$it,$it" }.toTypedArray()
+            val serialized = overscanCrop.serialize()
+            overscanPref.value =
+                if (overscanPref.entryValues.any { it.toString() == serialized }) {
+                    serialized
+                } else {
+                    null
+                }
+            overscanPref.summaryProvider =
+                Preference.SummaryProvider<ListPreference> { pref ->
+                    val current = OverscanCropConfig.parse(pref.value ?: serialized)
+                    current.formatShortSummary() ?: context.getString(R.string.overscan_crop_off)
+                }
+            overscanPref.setOnPreferenceChangeListener { _, newValue ->
+                val raw = newValue as String
+                val parsed = OverscanCropConfig.parse(raw)
+                if (game != null) {
+                    OverscanCropConfig.saveForGame(
+                        SharedPreferencesHelper.getSharedPreferences(context),
+                        game.id,
+                        game.systemId,
+                        parsed,
+                    )
+                }
+                val resultIntent =
+                    Intent().apply {
+                        putExtra(GameMenuContract.RESULT_CHANGE_OVERSCAN_CROP, parsed.serialize())
                     }
                 setResultAndFinish(activity, resultIntent)
                 true

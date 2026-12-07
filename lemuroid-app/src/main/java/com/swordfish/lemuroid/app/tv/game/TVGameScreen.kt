@@ -11,8 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -21,7 +25,6 @@ import com.swordfish.lemuroid.app.mobile.feature.game.overlay.RetroArchOverlayLa
 import com.swordfish.lemuroid.app.mobile.feature.game.overlay.computePageRectPx
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
-import com.swordfish.lemuroid.lib.overlay.OverlayKind
 import com.swordfish.touchinput.radial.layouts.FpsCounterHudBadge
 
 @Composable
@@ -31,13 +34,15 @@ fun TVGameScreen(viewModel: BaseGameScreenViewModel) {
     val showFpsCounter by viewModel.getShowFpsCounterFlow().collectAsState()
     val currentFps by viewModel.getCurrentFpsFlow().collectAsState()
     val activeOverlayState by viewModel.getActiveOverlayStateFlow().collectAsState()
-    val overlayConfig = activeOverlayState.config
     val overlaySettings = activeOverlayState.settings
-    val showTvBezel =
-        overlayConfig != null &&
-            overlayConfig.kind == OverlayKind.BEZEL &&
-            overlaySettings.enabled &&
-            overlaySettings.showOnTv
+    val aspectRatioMode by viewModel.getAspectRatioModeFlow().collectAsState()
+    val overscanCrop by viewModel.getOverscanCropFlow().collectAsState()
+    val bezelLayer = if (overlaySettings.enabled) activeOverlayState.bezelLayer else null
+    val effectLayer = if (overlaySettings.enabled) activeOverlayState.effectLayer else null
+    val bezelPageIndex = bezelLayer?.config?.selectInitialPageIndex(isLandscape = true) ?: 0
+    val effectPageIndex = effectLayer?.config?.selectInitialPageIndex(isLandscape = true) ?: 0
+    val showTvBezel = bezelLayer != null && overlaySettings.showOnTv
+    val showTvEffect = effectLayer != null && overlaySettings.showOnTv
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val canvasW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -50,36 +55,63 @@ fun TVGameScreen(viewModel: BaseGameScreenViewModel) {
             },
         )
 
+        var renderedViewportPx by remember { mutableStateOf<Rect?>(null) }
+        var bezelAutoFitted by remember { mutableStateOf(false) }
+
         LaunchedEffect(
             showTvBezel,
             overlaySettings.autoFitCutout,
             overlaySettings.scale,
-            activeOverlayState.detectedCutoutsByPage,
-            overlayConfig?.id,
+            aspectRatioMode,
+            overscanCrop,
+            bezelLayer,
+            bezelPageIndex,
             canvasW,
             canvasH,
         ) {
             val gameView = viewModel.retroGameView.retroGameViewFlow()
-            val cutout = activeOverlayState.cutoutForPage(0)
-            val page = overlayConfig?.pages?.firstOrNull()
-            if (showTvBezel && overlaySettings.autoFitCutout && cutout != null && page != null) {
-                val pageRect = computePageRectPx(page, canvasW, canvasH, null, overlaySettings.scale)
-                val left = ((pageRect.left + cutout.left * pageRect.width) / canvasW).coerceIn(0f, 1f)
-                val top = ((pageRect.top + cutout.top * pageRect.height) / canvasH).coerceIn(0f, 1f)
-                val right = ((pageRect.left + cutout.right * pageRect.width) / canvasW).coerceIn(0f, 1f)
-                val bottom = ((pageRect.top + cutout.bottom * pageRect.height) / canvasH).coerceIn(0f, 1f)
-                gameView.viewport = RectF(left, top, right, bottom)
-            } else {
-                gameView.viewport = RectF(0f, 0f, 1f, 1f)
-            }
+            val page = bezelLayer?.config?.let { cfg -> cfg.pages.getOrNull(bezelPageIndex) ?: cfg.pages.firstOrNull() }
+            val cutout = page?.let { bezelLayer.cutoutForPage(it.index) }
+            val isAutoFittedCutout = showTvBezel && overlaySettings.autoFitCutout && page != null && cutout != null
+            val viewportRect =
+                if (isAutoFittedCutout) {
+                    val pageRect = computePageRectPx(page!!, canvasW, canvasH, null, overlaySettings.scale)
+                    val left = ((pageRect.left + cutout!!.left * pageRect.width) / canvasW).coerceIn(0f, 1f)
+                    val top = ((pageRect.top + cutout.top * pageRect.height) / canvasH).coerceIn(0f, 1f)
+                    val right = ((pageRect.left + cutout.right * pageRect.width) / canvasW).coerceIn(0f, 1f)
+                    val bottom = ((pageRect.top + cutout.bottom * pageRect.height) / canvasH).coerceIn(0f, 1f)
+                    gameView.viewport = RectF(left, top, right, bottom)
+                    Rect(left * canvasW, top * canvasH, right * canvasW, bottom * canvasH)
+                } else {
+                    gameView.viewport = RectF(0f, 0f, 1f, 1f)
+                    Rect(0f, 0f, canvasW, canvasH)
+                }
+            bezelAutoFitted = isAutoFittedCutout
+            renderedViewportPx = viewportRect
+        }
+
+        if (showTvEffect) {
+            RetroArchOverlayLayer(
+                config = effectLayer!!.config,
+                pageIndex = effectPageIndex,
+                settings = overlaySettings,
+                viewportRectPx = renderedViewportPx,
+                isEffectLayer = true,
+                interactiveEnabled = false,
+                hapticFeedbackMode = HapticFeedbackMode.NONE,
+                inputBridge = null,
+                onPageSelected = {},
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
         if (showTvBezel) {
             RetroArchOverlayLayer(
-                config = overlayConfig!!,
-                pageIndex = 0,
+                config = bezelLayer!!.config,
+                pageIndex = bezelPageIndex,
                 settings = overlaySettings,
-                viewportRectPx = null,
+                viewportRectPx = if (bezelAutoFitted) null else renderedViewportPx,
+                isEffectLayer = false,
                 interactiveEnabled = false,
                 hapticFeedbackMode = HapticFeedbackMode.NONE,
                 inputBridge = null,

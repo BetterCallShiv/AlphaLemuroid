@@ -82,7 +82,9 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperManualEntry
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -178,7 +180,11 @@ private class PdfRenderSession(
     val renderer: PdfRenderer,
     val mutex: Mutex = Mutex(),
 ) {
+    @Volatile
+    var isClosed: Boolean = false
+
     fun close() {
+        isClosed = true
         runCatching { renderer.close() }
         runCatching { pfd.close() }
     }
@@ -218,7 +224,15 @@ fun ManualPdfViewerDialog(
 
         onDispose {
             renderedPages.clear()
-            opened?.close()
+            session = null
+            opened?.let { renderSession ->
+                renderSession.isClosed = true
+                CoroutineScope(Dispatchers.IO).launch {
+                    renderSession.mutex.withLock {
+                        renderSession.close()
+                    }
+                }
+            }
         }
     }
 
@@ -485,6 +499,7 @@ private suspend fun renderPdfPageBitmap(
     targetWidthPx: Int,
 ): Bitmap? = withContext(Dispatchers.IO) {
     session.mutex.withLock {
+        if (session.isClosed) return@withLock null
         runCatching {
             session.renderer.openPage(pageIndex).use { page ->
                 val aspectRatio = page.height.toFloat() / page.width.coerceAtLeast(1).toFloat()

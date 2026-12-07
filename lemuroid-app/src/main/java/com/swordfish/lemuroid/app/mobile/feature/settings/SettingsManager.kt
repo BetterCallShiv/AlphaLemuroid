@@ -9,7 +9,10 @@ import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
 import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
+import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.common.math.Fraction
+import com.swordfish.lemuroid.lib.scraper.MediaQuality
+import com.swordfish.lemuroid.lib.scraper.MediaQualityConfig
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
 import com.swordfish.lemuroid.lib.storage.cache.CacheCleaner
 import com.swordfish.touchinput.radial.HudVisualStyle
@@ -72,6 +75,15 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     fun aspectRatioModeFlow(): Flow<String> =
         sharedPreferences.getString(getString(R.string.pref_key_aspect_ratio_mode), "original").asFlow()
+
+    suspend fun overscanCrop(
+        gameId: Int,
+        systemId: String,
+    ): OverscanCropConfig =
+        withContext(Dispatchers.IO) {
+            val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+            OverscanCropConfig.resolve(prefs, gameId, systemId)
+        }
 
     suspend fun avoidDisplayCutout() = booleanPreference(R.string.pref_key_avoid_display_cutout, true)
 
@@ -188,6 +200,20 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     suspend fun screenScraperDevPassword() = stringPreference(R.string.pref_key_screenscraper_devpassword, "")
 
     suspend fun screenScraperBoxArtFormat() = stringPreference(R.string.pref_key_screenscraper_box_art_format, "2D")
+
+    private suspend fun readMediaQuality(keyResId: Int): MediaQuality =
+        MediaQuality.fromPreference(stringPreference(keyResId, MediaQuality.MAX.prefValue))
+
+    suspend fun mediaQualityConfig(): MediaQualityConfig =
+        MediaQualityConfig(
+            boxArt = readMediaQuality(R.string.pref_key_box_art_quality),
+            banner = readMediaQuality(R.string.pref_key_banner_quality),
+            logo = readMediaQuality(R.string.pref_key_logo_quality),
+            screenshots = readMediaQuality(R.string.pref_key_screenshot_quality),
+            titles = readMediaQuality(R.string.pref_key_title_screen_quality),
+            fanart = readMediaQuality(R.string.pref_key_fanart_quality),
+            video = readMediaQuality(R.string.pref_key_video_quality),
+        )
 
     suspend fun scraperPriority() = stringPreference(R.string.pref_key_scraper_priority, "MIXED")
 

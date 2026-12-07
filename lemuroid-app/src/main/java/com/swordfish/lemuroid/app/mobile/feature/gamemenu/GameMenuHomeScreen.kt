@@ -26,15 +26,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Deblur
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -69,6 +74,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
@@ -133,16 +139,12 @@ fun GameMenuHomeScreen(
         key1 = gameMenuRequest.game.id,
         key2 = overlayRevision,
     ) {
-        val prefs = OverlayPreferences(context.applicationContext)
-        val resolved = prefs.resolveForGame(gameMenuRequest.game.id, gameMenuRequest.game.systemId)
-        val overlayId = resolved.overlayId
         value =
-            if (resolved.settings.enabled && overlayId != null) {
-                val repo = OverlayRepository(context.applicationContext, DirectoriesManager(context.applicationContext))
-                repo.loadOverlay(overlayId)?.displayName
-            } else {
-                null
-            }
+            resolveActiveOverlaySummary(
+                context = context,
+                gameId = gameMenuRequest.game.id,
+                systemId = gameMenuRequest.game.systemId,
+            )
     }
 
     val activeFilterOption = DisplayFilterCatalog.resolveOption(gameMenuRequest.screenFilter, isGles3)
@@ -172,6 +174,7 @@ fun GameMenuHomeScreen(
                 add(activeOverlayName!!)
             }
             add(aspectLabel)
+            gameMenuRequest.overscanCrop.formatShortSummary()?.let { add(it) }
         }.joinToString(" · ")
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -857,6 +860,26 @@ private fun QuickMenuToggleTile(
     }
 }
 
+private suspend fun resolveActiveOverlaySummary(
+    context: android.content.Context,
+    gameId: Int,
+    systemId: String,
+): String? {
+    val appContext = context.applicationContext
+    val prefs = OverlayPreferences(appContext)
+    val repo = OverlayRepository(appContext, DirectoriesManager(appContext))
+    repo.ensureMigrated(prefs)
+    val resolved = prefs.resolveStackForGame(gameId, systemId)
+    if (!resolved.settings.enabled || resolved.activeIds.isEmpty()) {
+        return null
+    }
+    val names =
+        resolved.activeIds.mapNotNull { id ->
+            repo.loadOverlay(id)?.displayName
+        }
+    return names.takeIf { it.isNotEmpty() }?.joinToString(" + ")
+}
+
 @Composable
 fun GameMenuDisplayScreen(
     navController: NavController,
@@ -867,26 +890,25 @@ fun GameMenuDisplayScreen(
     val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
     var showDisplayFilterSheet by remember { mutableStateOf(false) }
     var showAspectRatioDialog by remember { mutableStateOf(false) }
+    var showOverscanCropDialog by remember { mutableStateOf(false) }
     var currentFilterKey by remember { mutableStateOf(gameMenuRequest.screenFilter) }
     var currentCasSharpening by remember { mutableStateOf(gameMenuRequest.casSharpening) }
     var currentShowFps by remember { mutableStateOf(gameMenuRequest.showFps) }
     var currentAspectRatioMode by remember { mutableStateOf(gameMenuRequest.aspectRatioMode) }
+    var currentOverscanCrop by remember { mutableStateOf(gameMenuRequest.overscanCrop) }
+    var currentAvoidDisplayCutout by remember { mutableStateOf(gameMenuRequest.avoidDisplayCutout) }
     val overlayRevision by OverlayPreferences.revision.collectAsState()
     val activeOverlayLabel by produceState<String?>(
         initialValue = null,
         key1 = gameMenuRequest.game.id,
         key2 = overlayRevision,
     ) {
-        val prefs = OverlayPreferences(context.applicationContext)
-        val resolved = prefs.resolveForGame(gameMenuRequest.game.id, gameMenuRequest.game.systemId)
-        val overlayId = resolved.overlayId
         value =
-            if (resolved.settings.enabled && overlayId != null) {
-                val repo = OverlayRepository(context.applicationContext, DirectoriesManager(context.applicationContext))
-                repo.loadOverlay(overlayId)?.displayName
-            } else {
-                null
-            }
+            resolveActiveOverlaySummary(
+                context = context,
+                gameId = gameMenuRequest.game.id,
+                systemId = gameMenuRequest.game.systemId,
+            )
     }
 
     Column(
@@ -958,6 +980,53 @@ fun GameMenuDisplayScreen(
                 )
             },
             onClick = { showAspectRatioDialog = true },
+        )
+
+        val overscanSummary =
+            when {
+                currentOverscanCrop.isZero -> stringResource(R.string.overscan_crop_off)
+                currentOverscanCrop.isUniform ->
+                    stringResource(R.string.overscan_crop_summary_uniform, currentOverscanCrop.left)
+                else ->
+                    stringResource(
+                        R.string.overscan_crop_summary_edges,
+                        currentOverscanCrop.left,
+                        currentOverscanCrop.top,
+                        currentOverscanCrop.right,
+                        currentOverscanCrop.bottom,
+                    )
+            }
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.game_menu_overscan_crop)) },
+            subtitle = { Text(text = overscanSummary) },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Crop,
+                    contentDescription = stringResource(id = R.string.game_menu_overscan_crop),
+                )
+            },
+            onClick = { showOverscanCropDialog = true },
+        )
+
+        val avoidCutoutState = rememberMemoryBooleanSettingState(currentAvoidDisplayCutout)
+        LemuroidSettingsSwitch(
+            state = avoidCutoutState,
+            title = { Text(text = stringResource(id = R.string.settings_title_avoid_display_cutout)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_avoid_display_cutout)) },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.FitScreen,
+                    contentDescription = stringResource(id = R.string.settings_title_avoid_display_cutout),
+                )
+            },
+            onCheckedChange = { enabled ->
+                currentAvoidDisplayCutout = enabled
+                SharedPreferencesHelper.getSharedPreferences(context)
+                    .edit()
+                    .putBoolean(context.getString(R.string.pref_key_avoid_display_cutout), enabled)
+                    .apply()
+                onResult { putExtra(GameMenuContract.RESULT_AVOID_DISPLAY_CUTOUT, enabled) }
+            },
         )
 
         val fpsState = rememberMemoryBooleanSettingState(currentShowFps)
@@ -1071,6 +1140,202 @@ fun GameMenuDisplayScreen(
                     Text(text = stringResource(R.string.ok))
                 }
             },
+        )
+    }
+
+    if (showOverscanCropDialog) {
+        OverscanCropDialog(
+            initialCrop = currentOverscanCrop,
+            systemId = gameMenuRequest.game.systemId,
+            onDismiss = { showOverscanCropDialog = false },
+            onApply = { updated, applyToSystem ->
+                currentOverscanCrop = updated
+                showOverscanCropDialog = false
+                val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+                if (applyToSystem) {
+                    OverscanCropConfig.saveForSystem(prefs, gameMenuRequest.game.systemId, updated)
+                }
+                OverscanCropConfig.saveForGame(
+                    prefs,
+                    gameMenuRequest.game.id,
+                    gameMenuRequest.game.systemId,
+                    updated,
+                )
+                onResult {
+                    putExtra(GameMenuContract.RESULT_CHANGE_OVERSCAN_CROP, updated.serialize())
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun OverscanCropDialog(
+    initialCrop: OverscanCropConfig,
+    systemId: String,
+    onDismiss: () -> Unit,
+    onApply: (OverscanCropConfig, Boolean) -> Unit,
+) {
+    var linkEdges by remember(initialCrop) {
+        mutableStateOf(initialCrop.isUniform)
+    }
+    var left by remember(initialCrop) { mutableIntStateOf(initialCrop.left) }
+    var top by remember(initialCrop) { mutableIntStateOf(initialCrop.top) }
+    var right by remember(initialCrop) { mutableIntStateOf(initialCrop.right) }
+    var bottom by remember(initialCrop) { mutableIntStateOf(initialCrop.bottom) }
+    var applyToSystem by remember { mutableStateOf(false) }
+
+    val currentConfig =
+        OverscanCropConfig(left = left, top = top, right = right, bottom = bottom).clamped()
+    val onToggleLink: (Boolean) -> Unit = { checked ->
+        linkEdges = checked
+        if (checked) {
+            val unified = maxOf(left, top, right, bottom)
+            left = unified
+            top = unified
+            right = unified
+            bottom = unified
+        }
+    }
+
+    LemuroidAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.game_menu_overscan_crop)) },
+        text = {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.overscan_crop_dialog_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onToggleLink(!linkEdges) }
+                            .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.overscan_crop_link_edges),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Switch(
+                        checked = linkEdges,
+                        onCheckedChange = onToggleLink,
+                    )
+                }
+
+                if (linkEdges) {
+                    OverscanEdgeSlider(
+                        label = stringResource(R.string.overscan_crop_all_edges_label, left),
+                        value = left,
+                        onValueChange = { v ->
+                            left = v
+                            top = v
+                            right = v
+                            bottom = v
+                        },
+                    )
+                } else {
+                    OverscanEdgeSlider(
+                        label = stringResource(R.string.overscan_crop_top_label, top),
+                        value = top,
+                        onValueChange = { top = it },
+                    )
+                    OverscanEdgeSlider(
+                        label = stringResource(R.string.overscan_crop_bottom_label, bottom),
+                        value = bottom,
+                        onValueChange = { bottom = it },
+                    )
+                    OverscanEdgeSlider(
+                        label = stringResource(R.string.overscan_crop_left_label, left),
+                        value = left,
+                        onValueChange = { left = it },
+                    )
+                    OverscanEdgeSlider(
+                        label = stringResource(R.string.overscan_crop_right_label, right),
+                        value = right,
+                        onValueChange = { right = it },
+                    )
+                }
+
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { applyToSystem = !applyToSystem }
+                            .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = applyToSystem,
+                        onCheckedChange = { applyToSystem = it },
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text =
+                            stringResource(
+                                R.string.overscan_crop_apply_system,
+                                systemId.uppercase(),
+                            ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(
+                    onClick = {
+                        left = 0
+                        top = 0
+                        right = 0
+                        bottom = 0
+                    },
+                ) {
+                    Text(text = stringResource(R.string.overscan_crop_reset))
+                }
+                Button(onClick = { onApply(currentConfig, applyToSystem) }) {
+                    Text(text = stringResource(R.string.ok))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun OverscanEdgeSlider(
+    label: String,
+    value: Int,
+    onValueChange: (Int) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+        )
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(kotlin.math.round(it).toInt().coerceIn(0, OverscanCropConfig.MAX_CROP_PERCENT)) },
+            valueRange = 0f..OverscanCropConfig.MAX_CROP_PERCENT.toFloat(),
+            steps = OverscanCropConfig.MAX_CROP_PERCENT - 1,
         )
     }
 }
