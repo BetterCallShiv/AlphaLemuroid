@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -35,11 +36,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,12 +55,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
+import com.swordfish.lemuroid.app.mobile.feature.gamemenu.SettingsScopeSelector
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
@@ -64,6 +70,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import java.util.Locale
 import kotlin.reflect.KFunction1
@@ -73,10 +80,64 @@ fun GameMenuCoreOptionsScreen(
     viewModel: GameMenuCoreOptionsViewModel,
     gameMenuRequest: GameMenuActivity.GameMenuRequest,
     onResult: KFunction1<Intent.() -> Unit, Unit>,
+    onProfileChanged: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val prefs = remember { SharedPreferencesHelper.getSharedPreferences(context) }
+    val gameId = gameMenuRequest.game.id
+    val systemId = gameMenuRequest.game.systemId
+    val systemLabel =
+        remember(systemId) {
+            GameSystem.findById(systemId)
+        }?.let { stringResource(it.shortTitleResId) } ?: systemId.uppercase()
+    val systemDefaultMap =
+        remember(gameMenuRequest) {
+            gameMenuRequest.coreConfig.defaultSettings.associate { it.key to it.value }
+        }
     val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
     val connectedGamePads by viewModel.connectedGamePads.collectAsState(0)
+
+    var selectedScope by rememberSaveable { mutableStateOf(SettingsScope.GAME) }
+    var coreRevision by remember { mutableIntStateOf(0) }
+    var resetRevision by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(prefs) {
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                if (changedKey != null && changedKey.startsWith("cv_")) {
+                    coreRevision++
+                    onProfileChanged()
+                }
+            }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
+    val hasGameOverride =
+        remember(coreRevision, gameId) {
+            CoreVariablesManager.hasGameOverrides(prefs, gameId)
+        }
+    val hasSystemOverride =
+        remember(coreRevision, systemId) {
+            CoreVariablesManager.hasSystemOverrides(prefs, systemId)
+        }
+    val statusLabel =
+        when (selectedScope) {
+            SettingsScope.GAME ->
+                when {
+                    hasGameOverride -> stringResource(R.string.profile_status_custom_game)
+                    hasSystemOverride -> stringResource(R.string.profile_status_inherit_system, systemLabel)
+                    else -> stringResource(R.string.profile_status_inherit_core)
+                }
+            else ->
+                if (hasSystemOverride) {
+                    stringResource(R.string.profile_status_custom_system, systemLabel)
+                } else {
+                    stringResource(R.string.profile_status_inherit_core)
+                }
+        }
 
     val curatedOptions =
         remember(gameMenuRequest) {
@@ -98,7 +159,80 @@ fun GameMenuCoreOptionsScreen(
                 ),
         )
 
-        CoreOptions(gameMenuRequest.game.systemId, curatedOptions, context)
+        if (curatedOptions.isNotEmpty() || extraOptions.isNotEmpty()) {
+            SettingsScopeSelector(
+                selectedScope = selectedScope,
+                availableScopes = listOf(SettingsScope.GAME, SettingsScope.SYSTEM),
+                systemLabel = systemLabel,
+                hasGameOverride = hasGameOverride,
+                hasSystemOverride = hasSystemOverride,
+                statusLabel = statusLabel,
+                onSelectScope = { selectedScope = it },
+                onApplyToSystem =
+                    if (selectedScope == SettingsScope.GAME && hasGameOverride) {
+                        {
+                            CoreVariablesManager.promoteGameOverridesToSystem(prefs, systemId, gameId)
+                            resetRevision++
+                            coreRevision++
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.profile_applied_toast, systemLabel),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    } else {
+                        null
+                    },
+                onClearScope =
+                    when {
+                        selectedScope == SettingsScope.GAME && hasGameOverride -> {
+                            {
+                                CoreVariablesManager.clearCustomCoreVariables(
+                                    prefs,
+                                    systemId,
+                                    gameId,
+                                    SettingsScope.GAME,
+                                )
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.profile_cleared_toast),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                onResult { putExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, true) }
+                            }
+                        }
+                        selectedScope == SettingsScope.SYSTEM && hasSystemOverride -> {
+                            {
+                                CoreVariablesManager.clearCustomCoreVariables(
+                                    prefs,
+                                    systemId,
+                                    gameId,
+                                    SettingsScope.SYSTEM,
+                                )
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.profile_cleared_toast),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                onResult { putExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, true) }
+                            }
+                        }
+                        else -> null
+                    },
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+            )
+        }
+
+        CoreOptions(
+            systemID = systemId,
+            gameId = gameId,
+            scope = selectedScope,
+            resetRevision = resetRevision,
+            systemDefaultMap = systemDefaultMap,
+            prefs = prefs,
+            coreOptions = curatedOptions,
+            context = context,
+        )
         ControllersOptions(gameMenuRequest, maxOf(1, connectedGamePads), context)
 
         if (extraOptions.isNotEmpty()) {
@@ -161,7 +295,15 @@ fun GameMenuCoreOptionsScreen(
                         }
                     }
 
-                RawCoreOptions(gameMenuRequest.game.systemId, filteredExtraOptions)
+                RawCoreOptions(
+                    systemID = systemId,
+                    gameId = gameId,
+                    scope = selectedScope,
+                    resetRevision = resetRevision,
+                    systemDefaultMap = systemDefaultMap,
+                    prefs = prefs,
+                    coreOptions = filteredExtraOptions,
+                )
             }
         }
 
@@ -204,8 +346,10 @@ fun GameMenuCoreOptionsScreen(
                     onClick = {
                         showResetConfirm = false
                         CoreVariablesManager.clearCustomCoreVariables(
-                            SharedPreferencesHelper.getSharedPreferences(context),
-                            gameMenuRequest.game.systemId,
+                            prefs,
+                            systemId,
+                            gameId,
+                            selectedScope,
                         )
                         Toast.makeText(
                             context,
@@ -319,9 +463,24 @@ private fun AllCoreOptionsHeader(
     }
 }
 
+private fun readPrefCoreValue(
+    prefs: SharedPreferences,
+    prefKey: String,
+): String? =
+    when (val value = prefs.all[prefKey]) {
+        is Boolean -> if (value) "enabled" else "disabled"
+        is String -> value
+        else -> null
+    }
+
 @Composable
 private fun CoreOptions(
     systemID: String,
+    gameId: Int,
+    scope: SettingsScope,
+    resetRevision: Int,
+    systemDefaultMap: Map<String, String>,
+    prefs: SharedPreferences,
     coreOptions: List<LemuroidCoreOption>,
     context: Context,
 ) {
@@ -330,29 +489,37 @@ private fun CoreOptions(
     }
 
     for (coreOption in coreOptions) {
-        key(coreOption.getKey()) {
+        val rawKey = coreOption.getKey()
+        key(scope, resetRevision, rawKey) {
+            val prefKey = CoreVariablesManager.computeSharedPreferenceKey(rawKey, systemID, gameId, scope)
+            val systemPrefKey = CoreVariablesManager.computeSharedPreferenceKey(rawKey, systemID)
+            val gamePrefKey = CoreVariablesManager.computeSharedPreferenceKey(rawKey, systemID, gameId, SettingsScope.GAME)
+            val hasGameKeyOverride = readPrefCoreValue(prefs, gamePrefKey) != null
+            val baseDefault =
+                systemDefaultMap[rawKey]
+                    ?: (if (!hasGameKeyOverride) coreOption.getCurrentValue().takeIf { it.isNotEmpty() } else null)
+                    ?: coreOption.getEntriesValues().firstOrNull()
+                    ?: ""
+            val fallbackValue =
+                if (scope == SettingsScope.GAME) {
+                    readPrefCoreValue(prefs, systemPrefKey) ?: baseDefault
+                } else {
+                    baseDefault
+                }
+
             if (coreOption.getEntriesValues().toSet() == CoreOptionsPreferenceHelper.BOOLEAN_SET) {
                 LemuroidSettingsSwitch(
-                    state =
-                        booleanPreferenceState(
-                            CoreVariablesManager.computeSharedPreferenceKey(coreOption.getKey(), systemID),
-                            coreOption.getCurrentValue() == "enabled",
-                        ),
+                    state = booleanPreferenceState(prefKey, fallbackValue == "enabled"),
                     title = { Text(text = coreOption.getDisplayName(context)) },
                 )
             } else {
                 val entriesValues = coreOption.getEntriesValues()
                 if (entriesValues.isNotEmpty()) {
-                    val defaultValue = coreOption.getCurrentValue().takeIf { it in entriesValues } ?: entriesValues.first()
+                    val defaultValue = fallbackValue.takeIf { it in entriesValues } ?: entriesValues.first()
                     LemuroidSettingsList(
                         title = { Text(text = coreOption.getDisplayName(context)) },
                         items = coreOption.getEntries(context),
-                        state =
-                            indexPreferenceState(
-                                CoreVariablesManager.computeSharedPreferenceKey(coreOption.getKey(), systemID),
-                                defaultValue,
-                                entriesValues,
-                            ),
+                        state = indexPreferenceState(prefKey, defaultValue, entriesValues),
                     )
                 }
             }
@@ -363,24 +530,40 @@ private fun CoreOptions(
 @Composable
 private fun RawCoreOptions(
     systemID: String,
+    gameId: Int,
+    scope: SettingsScope,
+    resetRevision: Int,
+    systemDefaultMap: Map<String, String>,
+    prefs: SharedPreferences,
     coreOptions: List<CoreOption>,
 ) {
     for (coreOption in coreOptions) {
         val entriesValues = coreOption.optionValues
         if (entriesValues.size < 2) continue
-        key(coreOption.variable.key) {
-            val prefKey = CoreVariablesManager.computeSharedPreferenceKey(coreOption.variable.key, systemID)
+        val rawKey = coreOption.variable.key
+        key(scope, resetRevision, rawKey) {
+            val prefKey = CoreVariablesManager.computeSharedPreferenceKey(rawKey, systemID, gameId, scope)
+            val systemPrefKey = CoreVariablesManager.computeSharedPreferenceKey(rawKey, systemID)
+            val gamePrefKey = CoreVariablesManager.computeSharedPreferenceKey(rawKey, systemID, gameId, SettingsScope.GAME)
+            val hasGameKeyOverride = readPrefCoreValue(prefs, gamePrefKey) != null
+            val baseDefault =
+                systemDefaultMap[rawKey]
+                    ?: (if (!hasGameKeyOverride) coreOption.variable.value.takeIf { it.isNotEmpty() } else null)
+                    ?: entriesValues.first()
+            val fallbackValue =
+                if (scope == SettingsScope.GAME) {
+                    readPrefCoreValue(prefs, systemPrefKey) ?: baseDefault
+                } else {
+                    baseDefault
+                }
+
             if (entriesValues.toSet() == CoreOptionsPreferenceHelper.BOOLEAN_SET) {
                 LemuroidSettingsSwitch(
-                    state =
-                        booleanPreferenceState(
-                            prefKey,
-                            coreOption.variable.value == "enabled",
-                        ),
+                    state = booleanPreferenceState(prefKey, fallbackValue == "enabled"),
                     title = { Text(text = coreOption.name) },
                 )
             } else {
-                val defaultValue = coreOption.variable.value.takeIf { it in entriesValues } ?: entriesValues.first()
+                val defaultValue = fallbackValue.takeIf { it in entriesValues } ?: entriesValues.first()
                 val formattedItems =
                     remember(entriesValues) {
                         entriesValues.map { raw ->
@@ -392,12 +575,7 @@ private fun RawCoreOptions(
                 LemuroidSettingsList(
                     title = { Text(text = coreOption.name) },
                     items = formattedItems,
-                    state =
-                        indexPreferenceState(
-                            prefKey,
-                            defaultValue,
-                            entriesValues,
-                        ),
+                    state = indexPreferenceState(prefKey, defaultValue, entriesValues),
                 )
             }
         }

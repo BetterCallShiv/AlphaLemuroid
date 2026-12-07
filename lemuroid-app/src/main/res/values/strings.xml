@@ -1109,4 +1109,19 @@
     <string name="settings_title_autoplay_video_preview">Autoplay gameplay video</string>
     <string name="settings_description_autoplay_video_preview">Automatically play scraped gameplay preview videos when opening a game</string>
 
+    <!-- Per-Game / Per-System / Global Settings Profiles -->
+    <string name="profile_scope_game">This Game</string>
+    <string name="profile_scope_global">Global</string>
+    <string name="profile_apply_to_system">Apply to %1$s</string>
+    <string name="profile_apply_to_global">Apply to Global</string>
+    <string name="profile_clear_overrides">Clear overrides</string>
+    <string name="profile_applied_toast">Applied to %1$s</string>
+    <string name="profile_cleared_toast">Overrides cleared</string>
+    <string name="profile_status_custom_game">Custom for this game</string>
+    <string name="profile_status_inherit_system">Using %1$s defaults</string>
+    <string name="profile_status_inherit_global">Using Global defaults</string>
+    <string name="profile_status_inherit_core">Using core defaults</string>
+    <string name="profile_status_custom_system">Custom for %1$s</string>
+    <string name="profile_tv_scope_title">Edit Scope</string>
+
 </resources>

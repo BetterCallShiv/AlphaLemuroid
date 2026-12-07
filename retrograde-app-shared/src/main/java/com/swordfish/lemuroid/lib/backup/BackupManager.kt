@@ -309,7 +309,7 @@ class BackupManager(
                     }
                 }
 
-                val allGames = if (options.includeUserData || options.includeCheats) {
+                val allGames = if (options.includeUserData || options.includeCheats || options.includeSettings) {
                     retrogradeDatabase.gameDao().selectAllGames()
                 } else {
                     emptyList()
@@ -450,7 +450,7 @@ class BackupManager(
 
                 if (options.includeSettings) {
                     reportProgress(stepSavesAndData)
-                    val settingsJson = exportSettingsToJson(options.includeCredentials)
+                    val settingsJson = exportSettingsToJson(options.includeCredentials, gameIdToGame)
                     val stBytes = addTextToZip(settingsJson, BackupManifest.SETTINGS_FILE_NAME, zipOut)
                     reportProgress(stepSavesAndData, stBytes)
                 }
@@ -665,7 +665,8 @@ class BackupManager(
                 !userDataJson.isNullOrEmpty() ||
                 !gameDetailsJson.isNullOrEmpty() ||
                 !collectionsJson.isNullOrEmpty() ||
-                !cheatsJson.isNullOrEmpty()
+                !cheatsJson.isNullOrEmpty() ||
+                !settingsJson.isNullOrEmpty()
             ) {
                 retrogradeDatabase.gameDao().selectAllGames()
             } else {
@@ -909,11 +910,18 @@ class BackupManager(
                 }
             }
             if (!settingsJson.isNullOrEmpty()) {
-                settingsRestored = restoreSettingsFromJson(settingsJson!!)
+                settingsRestored =
+                    restoreSettingsFromJson(
+                        jsonStr = settingsJson!!,
+                        gameLookup = gameLookup,
+                        hasTargetLibrary = allGames.isNotEmpty(),
+                    )
             }
 
             if (overlaysRestored > 0) {
                 BezelCutoutDetector.clearCache()
+            }
+            if (overlaysRestored > 0 || settingsRestored) {
                 OverlayPreferences.notifyChanged()
             }
 
@@ -1084,12 +1092,11 @@ class BackupManager(
     ): Pair<JsonObject, JsonObject> =
         encodePrefsMap(prefs.all, includeCredentials)
 
-    private fun applyJsonObjectToEditor(
-        jsonObject: JsonObject,
-        typesObject: JsonObject?,
+    private fun writeDecodedPrefsToEditor(
+        prefs: Map<String, Any>,
         editor: SharedPreferences.Editor,
     ) {
-        decodePrefsJsonObject(jsonObject, typesObject).forEach { (key, decoded) ->
+        prefs.forEach { (key, decoded) ->
             when (decoded) {
                 is Boolean -> editor.putBoolean(key, decoded)
                 is Int -> editor.putInt(key, decoded)
@@ -1101,27 +1108,89 @@ class BackupManager(
         }
     }
 
-    private fun exportSettingsToJson(includeCredentials: Boolean): String {
+    private fun exportSettingsToJson(
+        includeCredentials: Boolean,
+        gameIdToGame: Map<Int, Game> = emptyMap(),
+    ): String {
         val harmonyPrefs = SharedPreferencesHelper.getSharedPreferences(appContext)
         val legacyPrefs = SharedPreferencesHelper.getLegacySharedPreferences(appContext)
 
         val (harmonyValues, harmonyTypes) = prefsToJsonObjects(harmonyPrefs, includeCredentials)
         val (legacyValues, legacyTypes) = prefsToJsonObjects(legacyPrefs, includeCredentials)
 
+        val referencedGameIds = linkedSetOf<Int>()
+        (harmonyValues.keys + legacyValues.keys).forEach { key ->
+            parseGameScopedPrefKey(key)?.first?.let { referencedGameIds.add(it) }
+        }
+        val exportedGameIdMap =
+            referencedGameIds.mapNotNull { id ->
+                val game = gameIdToGame[id] ?: return@mapNotNull null
+                ExportedGameIdEntry(
+                    gameId = id,
+                    fileName = game.fileName,
+                    baseName = game.fileName.substringBeforeLast('.'),
+                    systemId = game.systemId,
+                    title = game.title,
+                )
+            }
+
         val root = buildJsonObject {
             put(HARMONY_PREFS_SECTION, harmonyValues)
             put(LEGACY_PREFS_SECTION, legacyValues)
             put(HARMONY_TYPES_SECTION, harmonyTypes)
             put(LEGACY_TYPES_SECTION, legacyTypes)
+            if (exportedGameIdMap.isNotEmpty()) {
+                put(
+                    GAME_ID_MAP_SECTION,
+                    json.encodeToJsonElement(
+                        ListSerializer(ExportedGameIdEntry.serializer()),
+                        exportedGameIdMap,
+                    ),
+                )
+            }
         }
         return json.encodeToString(JsonObject.serializer(), root)
     }
 
-    private fun restoreSettingsFromJson(jsonStr: String): Boolean {
+    private fun buildGameIdRemap(
+        jsonObject: JsonObject,
+        gameLookup: GameLookupIndex?,
+    ): Map<Int, Int?> {
+        val rawMap = jsonObject[GAME_ID_MAP_SECTION] ?: return emptyMap()
+        val entries =
+            runCatching {
+                json.decodeFromJsonElement(
+                    ListSerializer(ExportedGameIdEntry.serializer()),
+                    rawMap,
+                )
+            }.getOrDefault(emptyList())
+        if (entries.isEmpty()) return emptyMap()
+
+        val remap = HashMap<Int, Int?>(entries.size)
+        for (entry in entries) {
+            val match =
+                gameLookup?.find(
+                    fileName = entry.fileName,
+                    systemId = entry.systemId,
+                    baseName = entry.baseName,
+                    title = entry.title,
+                    allowNormalized = true,
+                )
+            remap[entry.gameId] = match?.id
+        }
+        return remap
+    }
+
+    private fun restoreSettingsFromJson(
+        jsonStr: String,
+        gameLookup: GameLookupIndex? = null,
+        hasTargetLibrary: Boolean = false,
+    ): Boolean {
         return runCatching {
             val jsonObject = json.decodeFromString(JsonObject.serializer(), jsonStr)
             val harmonyPrefs = SharedPreferencesHelper.getSharedPreferences(appContext)
             val legacyPrefs = SharedPreferencesHelper.getLegacySharedPreferences(appContext)
+            val gameIdRemap = buildGameIdRemap(jsonObject, gameLookup)
 
             val harmonySection = jsonObject[HARMONY_PREFS_SECTION] as? JsonObject
             val legacySection = jsonObject[LEGACY_PREFS_SECTION] as? JsonObject
@@ -1130,13 +1199,17 @@ class BackupManager(
 
             if (harmonySection != null || legacySection != null) {
                 harmonySection?.let {
+                    val decoded = decodePrefsJsonObject(it, harmonyTypes)
+                    val remapped = remapGameScopedPrefKeys(decoded, gameIdRemap, hasTargetLibrary)
                     harmonyPrefs.edit().also { editor ->
-                        applyJsonObjectToEditor(it, harmonyTypes, editor)
+                        writeDecodedPrefsToEditor(remapped, editor)
                     }.apply()
                 }
                 legacySection?.let {
+                    val decoded = decodePrefsJsonObject(it, legacyTypes)
+                    val remapped = remapGameScopedPrefKeys(decoded, gameIdRemap, hasTargetLibrary)
                     legacyPrefs.edit().also { editor ->
-                        applyJsonObjectToEditor(it, legacyTypes, editor)
+                        writeDecodedPrefsToEditor(remapped, editor)
                     }.apply()
                 }
             } else {
@@ -1146,17 +1219,12 @@ class BackupManager(
                 )
                 val harmonyEditor = harmonyPrefs.edit()
                 val legacyEditor = legacyPrefs.edit()
-                decodePrefsJsonObject(jsonObject, null).forEach { (key, decoded) ->
-                    val editor = if (key in legacyKeys) legacyEditor else harmonyEditor
-                    when (decoded) {
-                        is Boolean -> editor.putBoolean(key, decoded)
-                        is Int -> editor.putInt(key, decoded)
-                        is Long -> editor.putLong(key, decoded)
-                        is Float -> editor.putFloat(key, decoded)
-                        is String -> editor.putString(key, decoded)
-                        is Set<*> -> editor.putStringSet(key, decoded.map { it.toString() }.toSet())
-                    }
-                }
+                val decoded = decodePrefsJsonObject(jsonObject, null)
+                val remapped = remapGameScopedPrefKeys(decoded, gameIdRemap, hasTargetLibrary)
+                val (legacyDecoded, harmonyDecoded) =
+                    remapped.entries.partition { it.key in legacyKeys }
+                writeDecodedPrefsToEditor(harmonyDecoded.associate { it.toPair() }, harmonyEditor)
+                writeDecodedPrefsToEditor(legacyDecoded.associate { it.toPair() }, legacyEditor)
                 harmonyEditor.apply()
                 legacyEditor.apply()
             }
@@ -1173,12 +1241,87 @@ class BackupManager(
         private const val LEGACY_PREFS_SECTION = "__legacy__"
         private const val HARMONY_TYPES_SECTION = "__harmony_types__"
         private const val LEGACY_TYPES_SECTION = "__legacy_types__"
+        private const val GAME_ID_MAP_SECTION = "__game_id_map__"
         private const val TYPE_BOOLEAN = "boolean"
         private const val TYPE_INT = "int"
         private const val TYPE_LONG = "long"
         private const val TYPE_FLOAT = "float"
         private const val TYPE_STRING = "string"
         private const val TYPE_STRING_SET = "string_set"
+        private val GAME_ID_MIDFIX_PREFIXES = listOf(
+            "profile_display_game_",
+            "profile_gameplay_game_",
+            "cv_game_",
+        )
+        private val GAME_ID_SUFFIX_PREFIXES = listOf(
+            "overscan_crop_game_",
+            "pref_overlay_game_",
+            "pref_overlay_touch_game_",
+            "pref_overlay_bezel_game_",
+            "pref_overlay_effect_game_",
+            "pref_key_game_patches_",
+            "pref_key_game_auto_cht_hash_",
+        )
+
+        private fun isDigitsOnlyId(raw: String): Boolean =
+            raw.isNotEmpty() && raw.all { it in '0'..'9' }
+
+        internal fun parseGameScopedPrefKey(key: String): Pair<Int, (Int) -> String>? {
+            for (prefix in GAME_ID_MIDFIX_PREFIXES) {
+                if (key.startsWith(prefix)) {
+                    val rest = key.removePrefix(prefix)
+                    val underscoreIdx = rest.indexOf('_')
+                    if (underscoreIdx > 0) {
+                        val idPart = rest.substring(0, underscoreIdx)
+                        if (isDigitsOnlyId(idPart)) {
+                            val id = idPart.toIntOrNull() ?: return null
+                            val tail = rest.substring(underscoreIdx)
+                            return id to { newId -> "$prefix$newId$tail" }
+                        }
+                    }
+                    return null
+                }
+            }
+            for (prefix in GAME_ID_SUFFIX_PREFIXES) {
+                if (key.startsWith(prefix)) {
+                    val idPart = key.removePrefix(prefix)
+                    if (isDigitsOnlyId(idPart)) {
+                        val id = idPart.toIntOrNull() ?: return null
+                        return id to { newId -> "$prefix$newId" }
+                    }
+                    return null
+                }
+            }
+            return null
+        }
+
+        internal fun remapGameScopedPrefKeys(
+            decoded: Map<String, Any>,
+            gameIdRemap: Map<Int, Int?>,
+            hasTargetLibrary: Boolean,
+        ): Map<String, Any> {
+            if (gameIdRemap.isEmpty()) return decoded
+            val result = LinkedHashMap<String, Any>(decoded.size)
+            decoded.forEach { (key, value) ->
+                val parsed = parseGameScopedPrefKey(key)
+                if (parsed == null) {
+                    result[key] = value
+                } else {
+                    val (oldId, rebuildKey) = parsed
+                    if (oldId in gameIdRemap) {
+                        val newId = gameIdRemap[oldId]
+                        if (newId != null) {
+                            result[rebuildKey(newId)] = value
+                        } else if (!hasTargetLibrary) {
+                            result[key] = value
+                        }
+                    } else {
+                        result[key] = value
+                    }
+                }
+            }
+            return result
+        }
         private val NEVER_BACKED_UP_PREF_KEYS = setOf(
             "cfg_x9k4m2_v1",
             "cfg_p7r3q8_ts",

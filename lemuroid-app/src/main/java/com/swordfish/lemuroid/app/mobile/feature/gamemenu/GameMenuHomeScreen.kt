@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.mobile.feature.gamemenu
 
 import android.content.Intent
 import android.text.format.Formatter
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Deblur
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.Hd
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
@@ -47,10 +49,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,17 +73,21 @@ import com.alorma.compose.settings.storage.memory.rememberMemoryBooleanSettingSt
 import com.alorma.compose.settings.storage.memory.rememberMemoryIntSettingState
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.tilt.TiltConfigurationMenuEntry
+import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.DisplayFilterSheet
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.overlay.OverlayPreferences
 import com.swordfish.lemuroid.lib.overlay.OverlayRepository
 import com.swordfish.lemuroid.lib.patch.PatchManager
@@ -97,8 +105,15 @@ fun GameMenuHomeScreen(
     navController: NavController,
     gameMenuRequest: GameMenuActivity.GameMenuRequest,
     onResult: KFunction1<Intent.() -> Unit, Unit>,
+    onProfileChanged: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val prefs = remember { SharedPreferencesHelper.getSharedPreferences(context) }
+    val gameplayKeys = remember { SettingsManager.globalGameplayKeys(context) }
+    val systemLabel =
+        remember(gameMenuRequest.game.systemId) {
+            GameSystem.findById(gameMenuRequest.game.systemId)
+        }?.let { stringResource(it.shortTitleResId) } ?: gameMenuRequest.game.systemId.uppercase()
     val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showRewindOptionsDialog by remember { mutableStateOf(false) }
@@ -462,6 +477,22 @@ fun GameMenuHomeScreen(
     }
 
     if (showSpeedDialog) {
+        val gameId = gameMenuRequest.game.id
+        val systemId = gameMenuRequest.game.systemId
+        var ffScope by remember(showSpeedDialog) { mutableStateOf(SettingsScope.GAME) }
+        var ffRevision by remember(showSpeedDialog) { mutableIntStateOf(0) }
+        val resolvedSpeed =
+            remember(ffScope, ffRevision, showSpeedDialog) {
+                GameProfileConfig.resolveGameplay(prefs, ffScope, gameId, systemId, gameplayKeys).fastForwardSpeed
+            }
+        val hasGameOverride =
+            remember(ffRevision, showSpeedDialog) {
+                GameProfileConfig.hasFastForwardSpeedOverride(prefs, SettingsScope.GAME, gameId, systemId)
+            }
+        val hasSystemOverride =
+            remember(ffRevision, showSpeedDialog) {
+                GameProfileConfig.hasFastForwardSpeedOverride(prefs, SettingsScope.SYSTEM, gameId, systemId)
+            }
         val speedOptions =
             listOf(
                 2 to stringResource(R.string.fast_forward_speed_2x),
@@ -474,7 +505,117 @@ fun GameMenuHomeScreen(
             onDismissRequest = { showSpeedDialog = false },
             title = { Text(text = stringResource(R.string.settings_title_fast_forward_speed)) },
             text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsScopeSelector(
+                        selectedScope = ffScope,
+                        systemLabel = systemLabel,
+                        hasGameOverride = hasGameOverride,
+                        hasSystemOverride = hasSystemOverride,
+                        compact = true,
+                        onSelectScope = { ffScope = it },
+                        onApplyToSystem =
+                            if (ffScope == SettingsScope.GAME) {
+                                {
+                                    GameProfileConfig.saveFastForwardSpeed(
+                                        prefs,
+                                        SettingsScope.SYSTEM,
+                                        gameId,
+                                        systemId,
+                                        gameplayKeys.fastForwardSpeedKey,
+                                        resolvedSpeed,
+                                    )
+                                    ffRevision++
+                                    onProfileChanged()
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.profile_applied_toast, systemLabel),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            } else {
+                                null
+                            },
+                        onApplyToGlobal =
+                            if (ffScope != SettingsScope.GLOBAL) {
+                                {
+                                    GameProfileConfig.saveFastForwardSpeed(
+                                        prefs,
+                                        SettingsScope.GLOBAL,
+                                        gameId,
+                                        systemId,
+                                        gameplayKeys.fastForwardSpeedKey,
+                                        resolvedSpeed,
+                                    )
+                                    ffRevision++
+                                    onProfileChanged()
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            R.string.profile_applied_toast,
+                                            context.getString(R.string.profile_scope_global),
+                                        ),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            } else {
+                                null
+                            },
+                        onClearScope =
+                            when {
+                                ffScope == SettingsScope.GAME && hasGameOverride -> {
+                                    {
+                                        GameProfileConfig.clearFastForwardSpeedOverride(
+                                            prefs,
+                                            SettingsScope.GAME,
+                                            gameId,
+                                            systemId,
+                                        )
+                                        currentSpeed =
+                                            GameProfileConfig.resolveGameplay(
+                                                prefs,
+                                                SettingsScope.GAME,
+                                                gameId,
+                                                systemId,
+                                                gameplayKeys,
+                                            ).fastForwardSpeed
+                                        showSpeedDialog = false
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.profile_cleared_toast),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                                    }
+                                }
+                                ffScope == SettingsScope.SYSTEM && hasSystemOverride -> {
+                                    {
+                                        GameProfileConfig.clearFastForwardSpeedOverride(
+                                            prefs,
+                                            SettingsScope.SYSTEM,
+                                            gameId,
+                                            systemId,
+                                        )
+                                        currentSpeed =
+                                            GameProfileConfig.resolveGameplay(
+                                                prefs,
+                                                SettingsScope.GAME,
+                                                gameId,
+                                                systemId,
+                                                gameplayKeys,
+                                            ).fastForwardSpeed
+                                        showSpeedDialog = false
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.profile_cleared_toast),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                                    }
+                                }
+                                else -> null
+                            },
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
                     speedOptions.forEach { (speedValue, label) ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -482,24 +623,35 @@ fun GameMenuHomeScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 38.dp)
                                 .selectable(
-                                    selected = currentSpeed == speedValue,
+                                    selected = resolvedSpeed == speedValue,
                                     onClick = {
-                                        currentSpeed = speedValue
-                                        val prefs = SharedPreferencesHelper.getSharedPreferences(context)
-                                        prefs.edit()
-                                            .putInt(context.getString(R.string.pref_key_fast_forward_speed), speedValue)
-                                            .apply()
-                                        onResult {
-                                            putExtra(GameMenuContract.RESULT_CHANGE_FAST_FORWARD_SPEED, speedValue)
-                                        }
+                                        GameProfileConfig.saveFastForwardSpeed(
+                                            prefs,
+                                            ffScope,
+                                            gameId,
+                                            systemId,
+                                            gameplayKeys.fastForwardSpeedKey,
+                                            speedValue,
+                                        )
+                                        currentSpeed =
+                                            GameProfileConfig.resolveGameplay(
+                                                prefs,
+                                                SettingsScope.GAME,
+                                                gameId,
+                                                systemId,
+                                                gameplayKeys,
+                                            ).fastForwardSpeed
                                         showSpeedDialog = false
+                                        onResult {
+                                            putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true)
+                                        }
                                     },
                                     role = Role.RadioButton,
                                 )
                                 .padding(vertical = 4.dp, horizontal = 4.dp),
                         ) {
                             RadioButton(
-                                selected = currentSpeed == speedValue,
+                                selected = resolvedSpeed == speedValue,
                                 onClick = null,
                             )
                             Text(
@@ -519,6 +671,22 @@ fun GameMenuHomeScreen(
     }
 
     if (showRewindOptionsDialog) {
+        val gameId = gameMenuRequest.game.id
+        val systemId = gameMenuRequest.game.systemId
+        var rewindScope by remember(showRewindOptionsDialog) { mutableStateOf(SettingsScope.GAME) }
+        var rewindRevision by remember(showRewindOptionsDialog) { mutableIntStateOf(0) }
+        val resolvedRewind =
+            remember(rewindScope, rewindRevision, showRewindOptionsDialog) {
+                GameProfileConfig.resolveGameplay(prefs, rewindScope, gameId, systemId, gameplayKeys)
+            }
+        val hasGameOverride =
+            remember(rewindRevision, showRewindOptionsDialog) {
+                GameProfileConfig.hasRewindOverride(prefs, SettingsScope.GAME, gameId, systemId)
+            }
+        val hasSystemOverride =
+            remember(rewindRevision, showRewindOptionsDialog) {
+                GameProfileConfig.hasRewindOverride(prefs, SettingsScope.SYSTEM, gameId, systemId)
+            }
         val rewindSpeeds =
             listOf(
                 1 to stringResource(R.string.rewind_speed_1x),
@@ -532,82 +700,218 @@ fun GameMenuHomeScreen(
             )
 
         LemuroidAlertDialog(
-            onDismissRequest = { showRewindOptionsDialog = false },
+            onDismissRequest = {
+                showRewindOptionsDialog = false
+                val effectiveRewind =
+                    GameProfileConfig.resolveGameplay(
+                        prefs,
+                        SettingsScope.GAME,
+                        gameId,
+                        systemId,
+                        gameplayKeys,
+                    )
+                currentRewindMode = effectiveRewind.rewindMode
+                currentRewindSpeed = effectiveRewind.rewindSpeed
+            },
             title = { Text(text = stringResource(R.string.game_menu_rewind_options_title)) },
             text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(
-                        text = stringResource(R.string.settings_title_rewind_mode),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 4.dp),
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsScopeSelector(
+                        selectedScope = rewindScope,
+                        systemLabel = systemLabel,
+                        hasGameOverride = hasGameOverride,
+                        hasSystemOverride = hasSystemOverride,
+                        compact = true,
+                        onSelectScope = { rewindScope = it },
+                        onApplyToSystem =
+                            if (rewindScope == SettingsScope.GAME) {
+                                {
+                                    GameProfileConfig.saveRewindSpeed(
+                                        prefs,
+                                        SettingsScope.SYSTEM,
+                                        gameId,
+                                        systemId,
+                                        gameplayKeys.rewindSpeedKey,
+                                        resolvedRewind.rewindSpeed,
+                                    )
+                                    GameProfileConfig.saveRewindMode(
+                                        prefs,
+                                        SettingsScope.SYSTEM,
+                                        gameId,
+                                        systemId,
+                                        gameplayKeys.rewindModeKey,
+                                        resolvedRewind.rewindMode,
+                                    )
+                                    rewindRevision++
+                                    onProfileChanged()
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.profile_applied_toast, systemLabel),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            } else {
+                                null
+                            },
+                        onApplyToGlobal =
+                            if (rewindScope != SettingsScope.GLOBAL) {
+                                {
+                                    GameProfileConfig.saveRewindSpeed(
+                                        prefs,
+                                        SettingsScope.GLOBAL,
+                                        gameId,
+                                        systemId,
+                                        gameplayKeys.rewindSpeedKey,
+                                        resolvedRewind.rewindSpeed,
+                                    )
+                                    GameProfileConfig.saveRewindMode(
+                                        prefs,
+                                        SettingsScope.GLOBAL,
+                                        gameId,
+                                        systemId,
+                                        gameplayKeys.rewindModeKey,
+                                        resolvedRewind.rewindMode,
+                                    )
+                                    rewindRevision++
+                                    onProfileChanged()
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            R.string.profile_applied_toast,
+                                            context.getString(R.string.profile_scope_global),
+                                        ),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            } else {
+                                null
+                            },
+                        onClearScope =
+                            when {
+                                rewindScope == SettingsScope.GAME && hasGameOverride -> {
+                                    {
+                                        GameProfileConfig.clearRewindOverrides(
+                                            prefs,
+                                            SettingsScope.GAME,
+                                            gameId,
+                                            systemId,
+                                        )
+                                        rewindRevision++
+                                        onProfileChanged()
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.profile_cleared_toast),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                                }
+                                rewindScope == SettingsScope.SYSTEM && hasSystemOverride -> {
+                                    {
+                                        GameProfileConfig.clearRewindOverrides(
+                                            prefs,
+                                            SettingsScope.SYSTEM,
+                                            gameId,
+                                            systemId,
+                                        )
+                                        rewindRevision++
+                                        onProfileChanged()
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.profile_cleared_toast),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                                }
+                                else -> null
+                            },
+                        modifier = Modifier.padding(bottom = 8.dp),
                     )
-                    rewindModes.forEach { (modeValue, label) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 36.dp)
-                                .selectable(
-                                    selected = currentRewindMode == modeValue,
-                                    onClick = {
-                                        currentRewindMode = modeValue
-                                        val prefs = SharedPreferencesHelper.getSharedPreferences(context)
-                                        prefs.edit()
-                                            .putString(context.getString(R.string.pref_key_rewind_mode), modeValue)
-                                            .apply()
-                                    },
-                                    role = Role.RadioButton,
-                                )
-                                .padding(vertical = 4.dp, horizontal = 4.dp),
-                        ) {
-                            RadioButton(
-                                selected = currentRewindMode == modeValue,
-                                onClick = null,
-                            )
-                            Text(
-                                text = label,
-                                modifier = Modifier.padding(start = 16.dp),
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = stringResource(R.string.settings_title_rewind_speed),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
-                    )
-                    rewindSpeeds.forEach { (speedValue, label) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 36.dp)
-                                .selectable(
-                                    selected = currentRewindSpeed == speedValue,
-                                    onClick = {
-                                        currentRewindSpeed = speedValue
-                                        val prefs = SharedPreferencesHelper.getSharedPreferences(context)
-                                        prefs.edit()
-                                            .putString(
-                                                context.getString(R.string.pref_key_rewind_speed),
-                                                speedValue.toString(),
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_title_rewind_mode),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                        rewindModes.forEach { (modeValue, label) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 34.dp)
+                                    .selectable(
+                                        selected = resolvedRewind.rewindMode == modeValue,
+                                        onClick = {
+                                            GameProfileConfig.saveRewindMode(
+                                                prefs,
+                                                rewindScope,
+                                                gameId,
+                                                systemId,
+                                                gameplayKeys.rewindModeKey,
+                                                modeValue,
                                             )
-                                            .apply()
-                                    },
-                                    role = Role.RadioButton,
+                                            rewindRevision++
+                                            onProfileChanged()
+                                        },
+                                        role = Role.RadioButton,
+                                    )
+                                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                            ) {
+                                RadioButton(
+                                    selected = resolvedRewind.rewindMode == modeValue,
+                                    onClick = null,
                                 )
-                                .padding(vertical = 4.dp, horizontal = 4.dp),
-                        ) {
-                            RadioButton(
-                                selected = currentRewindSpeed == speedValue,
-                                onClick = null,
-                            )
-                            Text(
-                                text = label,
-                                modifier = Modifier.padding(start = 16.dp),
-                            )
+                                Text(
+                                    text = label,
+                                    modifier = Modifier.padding(start = 16.dp),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.settings_title_rewind_speed),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                        )
+                        rewindSpeeds.forEach { (speedValue, label) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 34.dp)
+                                    .selectable(
+                                        selected = resolvedRewind.rewindSpeed == speedValue,
+                                        onClick = {
+                                            GameProfileConfig.saveRewindSpeed(
+                                                prefs,
+                                                rewindScope,
+                                                gameId,
+                                                systemId,
+                                                gameplayKeys.rewindSpeedKey,
+                                                speedValue,
+                                            )
+                                            rewindRevision++
+                                            onProfileChanged()
+                                        },
+                                        role = Role.RadioButton,
+                                    )
+                                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                            ) {
+                                RadioButton(
+                                    selected = resolvedRewind.rewindSpeed == speedValue,
+                                    onClick = null,
+                                )
+                                Text(
+                                    text = label,
+                                    modifier = Modifier.padding(start = 16.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -616,9 +920,18 @@ fun GameMenuHomeScreen(
                 TextButton(
                     onClick = {
                         showRewindOptionsDialog = false
+                        val effectiveRewind =
+                            GameProfileConfig.resolveGameplay(
+                                prefs,
+                                SettingsScope.GAME,
+                                gameId,
+                                systemId,
+                                gameplayKeys,
+                            )
+                        currentRewindMode = effectiveRewind.rewindMode
+                        currentRewindSpeed = effectiveRewind.rewindSpeed
                         onResult {
-                            putExtra(GameMenuContract.RESULT_CHANGE_REWIND_MODE, currentRewindMode)
-                            putExtra(GameMenuContract.RESULT_CHANGE_REWIND_SPEED, currentRewindSpeed)
+                            putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true)
                         }
                     },
                 ) {
@@ -885,29 +1198,65 @@ fun GameMenuDisplayScreen(
     navController: NavController,
     gameMenuRequest: GameMenuActivity.GameMenuRequest,
     onResult: KFunction1<Intent.() -> Unit, Unit>,
+    onProfileChanged: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val prefs = remember { SharedPreferencesHelper.getSharedPreferences(context) }
+    val globalKeys = remember { SettingsManager.globalDisplayKeys(context) }
+    val gameId = gameMenuRequest.game.id
+    val systemId = gameMenuRequest.game.systemId
+    val systemLabel =
+        remember(systemId) {
+            GameSystem.findById(systemId)
+        }?.let { stringResource(it.shortTitleResId) } ?: systemId.uppercase()
     val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
+    var selectedScope by rememberSaveable { mutableStateOf(SettingsScope.GAME) }
+    var profileRevision by remember { mutableIntStateOf(0) }
     var showDisplayFilterSheet by remember { mutableStateOf(false) }
     var showAspectRatioDialog by remember { mutableStateOf(false) }
     var showOverscanCropDialog by remember { mutableStateOf(false) }
-    var currentFilterKey by remember { mutableStateOf(gameMenuRequest.screenFilter) }
-    var currentCasSharpening by remember { mutableStateOf(gameMenuRequest.casSharpening) }
-    var currentShowFps by remember { mutableStateOf(gameMenuRequest.showFps) }
-    var currentAspectRatioMode by remember { mutableStateOf(gameMenuRequest.aspectRatioMode) }
     var currentOverscanCrop by remember { mutableStateOf(gameMenuRequest.overscanCrop) }
-    var currentAvoidDisplayCutout by remember { mutableStateOf(gameMenuRequest.avoidDisplayCutout) }
+
+    val hasGameOverride =
+        remember(profileRevision, gameId) {
+            GameProfileConfig.hasAnyDisplayOverride(prefs, SettingsScope.GAME, gameId, systemId)
+        }
+    val hasSystemOverride =
+        remember(profileRevision, systemId) {
+            GameProfileConfig.hasAnyDisplayOverride(prefs, SettingsScope.SYSTEM, gameId, systemId)
+        }
+    val scopeValues =
+        remember(selectedScope, profileRevision) {
+            GameProfileConfig.resolveDisplay(prefs, selectedScope, gameId, systemId, globalKeys)
+        }
+    val statusLabel =
+        when (selectedScope) {
+            SettingsScope.GAME ->
+                when {
+                    hasGameOverride -> stringResource(R.string.profile_status_custom_game)
+                    hasSystemOverride -> stringResource(R.string.profile_status_inherit_system, systemLabel)
+                    else -> stringResource(R.string.profile_status_inherit_global)
+                }
+            SettingsScope.SYSTEM ->
+                if (hasSystemOverride) {
+                    stringResource(R.string.profile_status_custom_system, systemLabel)
+                } else {
+                    stringResource(R.string.profile_status_inherit_global)
+                }
+            SettingsScope.GLOBAL -> null
+        }
+
     val overlayRevision by OverlayPreferences.revision.collectAsState()
     val activeOverlayLabel by produceState<String?>(
         initialValue = null,
-        key1 = gameMenuRequest.game.id,
+        key1 = gameId,
         key2 = overlayRevision,
     ) {
         value =
             resolveActiveOverlaySummary(
                 context = context,
-                gameId = gameMenuRequest.game.id,
-                systemId = gameMenuRequest.game.systemId,
+                gameId = gameId,
+                systemId = systemId,
             )
     }
 
@@ -917,168 +1266,287 @@ fun GameMenuDisplayScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
     ) {
-        val activeFilterOption = DisplayFilterCatalog.resolveOption(currentFilterKey, isGles3)
-        LemuroidSettingsMenuLink(
-            enabled = !gameMenuRequest.hdMode,
-            title = { Text(text = stringResource(id = R.string.game_menu_display_filter)) },
-            subtitle = {
-                Text(
-                    text =
-                        if (gameMenuRequest.hdMode) {
-                            stringResource(id = R.string.game_menu_display_filter_hd_disabled)
-                        } else {
-                            "${stringResource(id = activeFilterOption.labelRes)} " +
-                                "(${stringResource(id = activeFilterOption.category.titleRes)})"
-                        },
-                )
-            },
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.AutoAwesome,
-                    contentDescription = stringResource(id = R.string.game_menu_display_filter),
-                )
-            },
-            onClick = { showDisplayFilterSheet = true },
+        SettingsScopeSelector(
+            selectedScope = selectedScope,
+            systemLabel = systemLabel,
+            hasGameOverride = hasGameOverride,
+            hasSystemOverride = hasSystemOverride,
+            statusLabel = statusLabel,
+            onSelectScope = { selectedScope = it },
+            onApplyToSystem =
+                if (selectedScope == SettingsScope.GAME) {
+                    {
+                        GameProfileConfig.promoteDisplayToScope(
+                            prefs,
+                            SettingsScope.SYSTEM,
+                            systemId,
+                            globalKeys,
+                            scopeValues,
+                        )
+                        profileRevision++
+                        onProfileChanged()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.profile_applied_toast, systemLabel),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                } else {
+                    null
+                },
+            onApplyToGlobal =
+                if (selectedScope != SettingsScope.GLOBAL) {
+                    {
+                        GameProfileConfig.promoteDisplayToScope(
+                            prefs,
+                            SettingsScope.GLOBAL,
+                            systemId,
+                            globalKeys,
+                            scopeValues,
+                        )
+                        profileRevision++
+                        onProfileChanged()
+                        Toast.makeText(
+                            context,
+                            context.getString(
+                                R.string.profile_applied_toast,
+                                context.getString(R.string.profile_scope_global),
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                } else {
+                    null
+                },
+            onClearScope =
+                when {
+                    selectedScope == SettingsScope.GAME && hasGameOverride -> {
+                        {
+                            GameProfileConfig.clearDisplayOverrides(prefs, SettingsScope.GAME, gameId, systemId)
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.profile_cleared_toast),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                        }
+                    }
+                    selectedScope == SettingsScope.SYSTEM && hasSystemOverride -> {
+                        {
+                            GameProfileConfig.clearDisplayOverrides(prefs, SettingsScope.SYSTEM, gameId, systemId)
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.profile_cleared_toast),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                        }
+                    }
+                    else -> null
+                },
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
         )
 
-        if (isGles3) {
-            val casState = rememberMemoryBooleanSettingState(currentCasSharpening)
+        key(selectedScope, profileRevision) {
+            val hdModeState = rememberMemoryBooleanSettingState(scopeValues.hdMode)
             LemuroidSettingsSwitch(
-                state = casState,
-                title = { Text(text = stringResource(id = R.string.settings_title_cas_sharpening)) },
+                state = hdModeState,
+                title = { Text(text = stringResource(id = R.string.settings_title_hd_mode)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_hd_mode)) },
                 icon = {
                     Icon(
-                        imageVector = Icons.Outlined.Deblur,
-                        contentDescription = stringResource(id = R.string.settings_title_cas_sharpening),
+                        imageVector = Icons.Outlined.Hd,
+                        contentDescription = stringResource(id = R.string.settings_title_hd_mode),
                     )
                 },
                 onCheckedChange = { enabled ->
-                    currentCasSharpening = enabled
-                    SharedPreferencesHelper.getSharedPreferences(context)
-                        .edit()
-                        .putBoolean(context.getString(R.string.pref_key_cas_sharpening), enabled)
-                        .apply()
-                    onResult { putExtra(GameMenuContract.RESULT_ENABLE_CAS_SHARPENING, enabled) }
+                    GameProfileConfig.saveHdMode(
+                        prefs,
+                        selectedScope,
+                        gameId,
+                        systemId,
+                        globalKeys.hdModeKey,
+                        enabled,
+                    )
+                    onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
                 },
             )
-        }
 
-        val aspectRatioSubtitleRes =
-            when (currentAspectRatioMode) {
-                "stretch" -> R.string.aspect_ratio_mode_stretch
-                "4_3" -> R.string.aspect_ratio_mode_4_3
-                "16_9" -> R.string.aspect_ratio_mode_16_9
-                else -> R.string.aspect_ratio_mode_original
-            }
-        LemuroidSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.game_menu_aspect_ratio)) },
-            subtitle = { Text(text = stringResource(id = aspectRatioSubtitleRes)) },
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.AspectRatio,
-                    contentDescription = stringResource(id = R.string.game_menu_aspect_ratio),
-                )
-            },
-            onClick = { showAspectRatioDialog = true },
-        )
-
-        val overscanSummary =
-            when {
-                currentOverscanCrop.isZero -> stringResource(R.string.overscan_crop_off)
-                currentOverscanCrop.isUniform ->
-                    stringResource(R.string.overscan_crop_summary_uniform, currentOverscanCrop.left)
-                else ->
-                    stringResource(
-                        R.string.overscan_crop_summary_edges,
-                        currentOverscanCrop.left,
-                        currentOverscanCrop.top,
-                        currentOverscanCrop.right,
-                        currentOverscanCrop.bottom,
+            val activeFilterOption = DisplayFilterCatalog.resolveOption(scopeValues.shader, isGles3)
+            LemuroidSettingsMenuLink(
+                enabled = !scopeValues.hdMode,
+                title = { Text(text = stringResource(id = R.string.game_menu_display_filter)) },
+                subtitle = {
+                    Text(
+                        text =
+                            if (scopeValues.hdMode) {
+                                stringResource(id = R.string.game_menu_display_filter_hd_disabled)
+                            } else {
+                                "${stringResource(id = activeFilterOption.labelRes)} " +
+                                    "(${stringResource(id = activeFilterOption.category.titleRes)})"
+                            },
                     )
+                },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = stringResource(id = R.string.game_menu_display_filter),
+                    )
+                },
+                onClick = { showDisplayFilterSheet = true },
+            )
+
+            if (isGles3) {
+                val casState = rememberMemoryBooleanSettingState(scopeValues.casSharpening)
+                LemuroidSettingsSwitch(
+                    state = casState,
+                    title = { Text(text = stringResource(id = R.string.settings_title_cas_sharpening)) },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Deblur,
+                            contentDescription = stringResource(id = R.string.settings_title_cas_sharpening),
+                        )
+                    },
+                    onCheckedChange = { enabled ->
+                        GameProfileConfig.saveCas(
+                            prefs,
+                            selectedScope,
+                            gameId,
+                            systemId,
+                            globalKeys.casKey,
+                            enabled,
+                        )
+                        onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                    },
+                )
             }
-        LemuroidSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.game_menu_overscan_crop)) },
-            subtitle = { Text(text = overscanSummary) },
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.Crop,
-                    contentDescription = stringResource(id = R.string.game_menu_overscan_crop),
-                )
-            },
-            onClick = { showOverscanCropDialog = true },
-        )
 
-        val avoidCutoutState = rememberMemoryBooleanSettingState(currentAvoidDisplayCutout)
-        LemuroidSettingsSwitch(
-            state = avoidCutoutState,
-            title = { Text(text = stringResource(id = R.string.settings_title_avoid_display_cutout)) },
-            subtitle = { Text(text = stringResource(id = R.string.settings_description_avoid_display_cutout)) },
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.FitScreen,
-                    contentDescription = stringResource(id = R.string.settings_title_avoid_display_cutout),
-                )
-            },
-            onCheckedChange = { enabled ->
-                currentAvoidDisplayCutout = enabled
-                SharedPreferencesHelper.getSharedPreferences(context)
-                    .edit()
-                    .putBoolean(context.getString(R.string.pref_key_avoid_display_cutout), enabled)
-                    .apply()
-                onResult { putExtra(GameMenuContract.RESULT_AVOID_DISPLAY_CUTOUT, enabled) }
-            },
-        )
+            val aspectRatioSubtitleRes =
+                when (scopeValues.aspectRatioMode) {
+                    "stretch" -> R.string.aspect_ratio_mode_stretch
+                    "4_3" -> R.string.aspect_ratio_mode_4_3
+                    "16_9" -> R.string.aspect_ratio_mode_16_9
+                    else -> R.string.aspect_ratio_mode_original
+                }
+            LemuroidSettingsMenuLink(
+                title = { Text(text = stringResource(id = R.string.game_menu_aspect_ratio)) },
+                subtitle = { Text(text = stringResource(id = aspectRatioSubtitleRes)) },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.AspectRatio,
+                        contentDescription = stringResource(id = R.string.game_menu_aspect_ratio),
+                    )
+                },
+                onClick = { showAspectRatioDialog = true },
+            )
 
-        val fpsState = rememberMemoryBooleanSettingState(currentShowFps)
-        LemuroidSettingsSwitch(
-            state = fpsState,
-            title = { Text(text = stringResource(id = R.string.settings_title_show_fps)) },
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.Speed,
-                    contentDescription = stringResource(id = R.string.settings_title_show_fps),
-                )
-            },
-            onCheckedChange = { enabled ->
-                currentShowFps = enabled
-                SharedPreferencesHelper.getSharedPreferences(context)
-                    .edit()
-                    .putBoolean(context.getString(R.string.pref_key_show_fps), enabled)
-                    .apply()
-                onResult { putExtra(GameMenuContract.RESULT_ENABLE_FPS_COUNTER, enabled) }
-            },
-        )
+            val overscanSummary =
+                when {
+                    currentOverscanCrop.isZero -> stringResource(R.string.overscan_crop_off)
+                    currentOverscanCrop.isUniform ->
+                        stringResource(R.string.overscan_crop_summary_uniform, currentOverscanCrop.left)
+                    else ->
+                        stringResource(
+                            R.string.overscan_crop_summary_edges,
+                            currentOverscanCrop.left,
+                            currentOverscanCrop.top,
+                            currentOverscanCrop.right,
+                            currentOverscanCrop.bottom,
+                        )
+                }
+            LemuroidSettingsMenuLink(
+                title = { Text(text = stringResource(id = R.string.game_menu_overscan_crop)) },
+                subtitle = { Text(text = overscanSummary) },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Crop,
+                        contentDescription = stringResource(id = R.string.game_menu_overscan_crop),
+                    )
+                },
+                onClick = { showOverscanCropDialog = true },
+            )
 
-        LemuroidSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.game_menu_overlay)) },
-            subtitle = {
-                Text(
-                    text = activeOverlayLabel ?: stringResource(id = R.string.overlay_none),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.Layers,
-                    contentDescription = stringResource(id = R.string.game_menu_overlay),
-                )
-            },
-            onClick = { navController.navigateToRoute(GameMenuRoute.OVERLAY) },
-        )
+            val avoidCutoutState = rememberMemoryBooleanSettingState(scopeValues.avoidDisplayCutout)
+            LemuroidSettingsSwitch(
+                state = avoidCutoutState,
+                title = { Text(text = stringResource(id = R.string.settings_title_avoid_display_cutout)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_avoid_display_cutout)) },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.FitScreen,
+                        contentDescription = stringResource(id = R.string.settings_title_avoid_display_cutout),
+                    )
+                },
+                onCheckedChange = { enabled ->
+                    GameProfileConfig.saveAvoidCutout(
+                        prefs,
+                        selectedScope,
+                        gameId,
+                        systemId,
+                        globalKeys.avoidCutoutKey,
+                        enabled,
+                    )
+                    onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                },
+            )
+
+            val fpsState = rememberMemoryBooleanSettingState(scopeValues.showFps)
+            LemuroidSettingsSwitch(
+                state = fpsState,
+                title = { Text(text = stringResource(id = R.string.settings_title_show_fps)) },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Speed,
+                        contentDescription = stringResource(id = R.string.settings_title_show_fps),
+                    )
+                },
+                onCheckedChange = { enabled ->
+                    GameProfileConfig.saveShowFps(
+                        prefs,
+                        selectedScope,
+                        gameId,
+                        systemId,
+                        globalKeys.showFpsKey,
+                        enabled,
+                    )
+                    onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                },
+            )
+
+            LemuroidSettingsMenuLink(
+                title = { Text(text = stringResource(id = R.string.game_menu_overlay)) },
+                subtitle = {
+                    Text(
+                        text = activeOverlayLabel ?: stringResource(id = R.string.overlay_none),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Layers,
+                        contentDescription = stringResource(id = R.string.game_menu_overlay),
+                    )
+                },
+                onClick = { navController.navigateToRoute(GameMenuRoute.OVERLAY) },
+            )
+        }
     }
 
     if (showDisplayFilterSheet) {
         DisplayFilterSheet(
-            selectedKey = DisplayFilterCatalog.resolveOption(currentFilterKey, isGles3).key,
+            selectedKey = DisplayFilterCatalog.resolveOption(scopeValues.shader, isGles3).key,
             isGles3 = isGles3,
             onSelect = { selectedKey ->
-                currentFilterKey = selectedKey
-                SharedPreferencesHelper.getSharedPreferences(context)
-                    .edit()
-                    .putString(context.getString(R.string.pref_key_shader_filter), selectedKey)
-                    .apply()
-                onResult { putExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER, selectedKey) }
+                GameProfileConfig.saveShader(
+                    prefs,
+                    selectedScope,
+                    gameId,
+                    systemId,
+                    globalKeys.shaderKey,
+                    selectedKey,
+                )
+                onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
             },
             onDismiss = { showDisplayFilterSheet = false },
         )
@@ -1105,16 +1573,19 @@ fun GameMenuDisplayScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
                                     .selectable(
-                                        selected = currentAspectRatioMode == modeValue,
+                                        selected = scopeValues.aspectRatioMode == modeValue,
                                         onClick = {
-                                            currentAspectRatioMode = modeValue
                                             showAspectRatioDialog = false
-                                            SharedPreferencesHelper.getSharedPreferences(context)
-                                                .edit()
-                                                .putString(context.getString(R.string.pref_key_aspect_ratio_mode), modeValue)
-                                                .apply()
+                                            GameProfileConfig.saveAspectRatio(
+                                                prefs,
+                                                selectedScope,
+                                                gameId,
+                                                systemId,
+                                                globalKeys.aspectRatioKey,
+                                                modeValue,
+                                            )
                                             onResult {
-                                                putExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE, modeValue)
+                                                putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true)
                                             }
                                         },
                                         role = Role.RadioButton,
@@ -1123,7 +1594,7 @@ fun GameMenuDisplayScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(
-                                selected = currentAspectRatioMode == modeValue,
+                                selected = scopeValues.aspectRatioMode == modeValue,
                                 onClick = null,
                             )
                             Spacer(modifier = Modifier.width(12.dp))
@@ -1146,19 +1617,18 @@ fun GameMenuDisplayScreen(
     if (showOverscanCropDialog) {
         OverscanCropDialog(
             initialCrop = currentOverscanCrop,
-            systemId = gameMenuRequest.game.systemId,
+            systemId = systemId,
             onDismiss = { showOverscanCropDialog = false },
             onApply = { updated, applyToSystem ->
                 currentOverscanCrop = updated
                 showOverscanCropDialog = false
-                val prefs = SharedPreferencesHelper.getSharedPreferences(context)
                 if (applyToSystem) {
-                    OverscanCropConfig.saveForSystem(prefs, gameMenuRequest.game.systemId, updated)
+                    OverscanCropConfig.saveForSystem(prefs, systemId, updated)
                 }
                 OverscanCropConfig.saveForGame(
                     prefs,
-                    gameMenuRequest.game.id,
-                    gameMenuRequest.game.systemId,
+                    gameId,
+                    systemId,
                     updated,
                 )
                 onResult {

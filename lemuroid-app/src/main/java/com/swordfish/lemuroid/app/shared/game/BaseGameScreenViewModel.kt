@@ -28,9 +28,11 @@ import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
-import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
+import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.graphics.takeScreenshot
 import com.swordfish.lemuroid.common.longAnimationDuration
@@ -84,7 +86,7 @@ class BaseGameScreenViewModel(
     private val settingsManager: SettingsManager,
     inputDeviceManager: InputDeviceManager,
     controllerConfigsManager: ControllerConfigsManager,
-    system: GameSystem,
+    private val system: GameSystem,
     private val systemCoreConfig: SystemCoreConfig,
     private val sharedPreferences: SharedPreferences,
     savesManager: SavesManager,
@@ -171,13 +173,33 @@ class BaseGameScreenViewModel(
     private var rewindEventsJob: Job? = null
     private val overlayPreferences = OverlayPreferences(sharedPreferences)
     private val overlayRepository = OverlayRepository(appContext, DirectoriesManager(appContext))
-    private val avoidDisplayCutoutState =
-        MutableStateFlow(
-            sharedPreferences.getBoolean(
-                appContext.getString(R.string.pref_key_avoid_display_cutout),
-                true,
-            ),
+
+    private fun globalDisplayKeys(): GameProfileConfig.GlobalDisplayKeys =
+        SettingsManager.globalDisplayKeys(appContext)
+
+    private fun globalGameplayKeys(): GameProfileConfig.GlobalGameplayKeys =
+        SettingsManager.globalGameplayKeys(appContext)
+
+    private fun resolvedDisplaySync(): GameProfileConfig.DisplayProfileValues =
+        GameProfileConfig.resolveDisplay(
+            prefs = sharedPreferences,
+            scope = SettingsScope.GAME,
+            gameId = game.id,
+            systemId = game.systemId,
+            globalKeys = globalDisplayKeys(),
         )
+
+    private fun resolvedGameplaySync(): GameProfileConfig.GameplayProfileValues =
+        GameProfileConfig.resolveGameplay(
+            prefs = sharedPreferences,
+            scope = SettingsScope.GAME,
+            gameId = game.id,
+            systemId = game.systemId,
+            globalKeys = globalGameplayKeys(),
+        )
+
+    private val avoidDisplayCutoutState =
+        MutableStateFlow(resolvedDisplaySync().avoidDisplayCutout)
     private var overlaySelectedStateSlot: Int? = null
     private val activeOverlayState =
         MutableStateFlow(
@@ -290,11 +312,16 @@ class BaseGameScreenViewModel(
                 val currentIdx = options.indexOfFirst { it.key == resolved.key }.coerceAtLeast(0)
                 val nextIdx = ((currentIdx + delta) % options.size + options.size) % options.size
                 val nextOption = options[nextIdx]
-                SharedPreferencesHelper.getSharedPreferences(appContext)
-                    .edit()
-                    .putString(appContext.getString(R.string.pref_key_shader_filter), nextOption.key)
-                    .apply()
-                updateDisplayFilter(nextOption.key)
+                val activeScope = GameProfileConfig.activeDisplayScope(sharedPreferences, game.id, game.systemId)
+                GameProfileConfig.saveShader(
+                    prefs = sharedPreferences,
+                    scope = activeScope,
+                    gameId = game.id,
+                    systemId = game.systemId,
+                    globalKey = appContext.getString(R.string.pref_key_shader_filter),
+                    value = nextOption.key,
+                )
+                updateDisplayFilter(resolvedDisplaySync().shader)
                 sideEffects.showToast(appContext.getString(nextOption.labelRes))
             }
 
@@ -314,11 +341,16 @@ class BaseGameScreenViewModel(
 
             override fun onOverlayToggleFps() {
                 val next = !isShowFpsCounterEnabled()
-                SharedPreferencesHelper.getSharedPreferences(appContext)
-                    .edit()
-                    .putBoolean(appContext.getString(R.string.pref_key_show_fps), next)
-                    .apply()
-                updateShowFpsCounter(next)
+                val activeScope = GameProfileConfig.activeDisplayScope(sharedPreferences, game.id, game.systemId)
+                GameProfileConfig.saveShowFps(
+                    prefs = sharedPreferences,
+                    scope = activeScope,
+                    gameId = game.id,
+                    systemId = game.systemId,
+                    globalKey = appContext.getString(R.string.pref_key_show_fps),
+                    value = next,
+                )
+                updateShowFpsCounter(resolvedDisplaySync().showFps)
             }
 
             override fun onOverlayDiskDelta(delta: Int) {
@@ -354,8 +386,8 @@ class BaseGameScreenViewModel(
 
     init {
         viewModelScope.launch {
-            settingsManager.avoidDisplayCutoutFlow().collect { enabled ->
-                avoidDisplayCutoutState.value = enabled
+            settingsManager.avoidDisplayCutoutFlow().collect {
+                avoidDisplayCutoutState.value = resolvedDisplaySync().avoidDisplayCutout
             }
         }
         viewModelScope.launch(Dispatchers.IO) {
@@ -604,13 +636,22 @@ class BaseGameScreenViewModel(
 
     fun getAvoidDisplayCutoutFlow(): StateFlow<Boolean> = avoidDisplayCutoutState
 
-    fun updateAvoidDisplayCutout(enabled: Boolean) {
-        avoidDisplayCutoutState.value = enabled
-        sharedPreferences
-            .edit()
-            .putBoolean(appContext.getString(R.string.pref_key_avoid_display_cutout), enabled)
-            .apply()
+    fun updateAvoidDisplayCutout(
+        enabled: Boolean,
+        scope: SettingsScope = SettingsScope.GAME,
+    ) {
+        GameProfileConfig.saveAvoidCutout(
+            prefs = sharedPreferences,
+            scope = scope,
+            gameId = game.id,
+            systemId = game.systemId,
+            globalKey = appContext.getString(R.string.pref_key_avoid_display_cutout),
+            value = enabled,
+        )
+        avoidDisplayCutoutState.value = resolvedDisplaySync().avoidDisplayCutout
     }
+
+    fun getSystemTitleResId(): Int = system.shortTitleResId
 
     fun areSaveStatesSupported(): Boolean = saves.areSaveStatesSupported()
 
@@ -701,13 +742,24 @@ class BaseGameScreenViewModel(
 
     fun getRewindSpeed(): Int = rewindSpeedState.value
 
+    fun getRewindSpeed(scope: SettingsScope): Int {
+        return GameProfileConfig.resolveGameplay(
+            prefs = sharedPreferences,
+            scope = scope,
+            gameId = game.id,
+            systemId = game.systemId,
+            globalKeys = globalGameplayKeys(),
+        ).rewindSpeed
+    }
+
     fun refreshRewindConfiguration() {
         viewModelScope.launch {
             val hardcore = isHardcoreActive()
-            val prefEnabled = settingsManager.rewindEnabled()
-            val speed = settingsManager.rewindSpeed()
+            val resolvedGameplay = settingsManager.resolveGameplay(game.id, game.systemId)
+            val prefEnabled = resolvedGameplay.rewindEnabled
+            val speed = resolvedGameplay.rewindSpeed
             val bufferMb = settingsManager.rewindBufferMb()
-            cachedRewindMode = settingsManager.rewindMode()
+            cachedRewindMode = resolvedGameplay.rewindMode
             rewindSpeedState.value = speed
 
             val effectiveEnabled = systemCoreConfig.rewindSupported && prefEnabled && !hardcore
@@ -725,29 +777,60 @@ class BaseGameScreenViewModel(
         }
     }
 
-    fun setRewindEnabledFromMenu(enabled: Boolean) {
+    fun setRewindEnabledFromMenu(
+        enabled: Boolean,
+        scope: SettingsScope = SettingsScope.GAME,
+    ) {
         if (enabled && isHardcoreActive()) {
             sideEffects.showToast(appContext.getString(R.string.game_menu_disabled_in_hardcore))
             return
         }
-        settingsManager.setRewindEnabled(enabled)
+        GameProfileConfig.saveRewindEnabled(
+            prefs = sharedPreferences,
+            scope = scope,
+            gameId = game.id,
+            systemId = game.systemId,
+            globalKey = appContext.getString(R.string.pref_key_rewind_enabled),
+            enabled = enabled,
+        )
         refreshRewindConfiguration()
         val msgRes = if (enabled) R.string.game_toast_rewind_enabled else R.string.game_toast_rewind_disabled
         sideEffects.showToast(appContext.getString(msgRes))
     }
 
-    fun setRewindSpeedFromMenu(speed: Int) {
+    fun setRewindSpeedFromMenu(
+        speed: Int,
+        scope: SettingsScope = SettingsScope.GAME,
+    ) {
         val clamped = speed.coerceIn(1, 3)
-        settingsManager.setRewindSpeed(clamped)
-        rewindSpeedState.value = clamped
+        GameProfileConfig.saveRewindSpeed(
+            prefs = sharedPreferences,
+            scope = scope,
+            gameId = game.id,
+            systemId = game.systemId,
+            globalKey = appContext.getString(R.string.pref_key_rewind_speed),
+            speed = clamped,
+        )
+        val activeSpeed = resolvedGameplaySync().rewindSpeed
+        rewindSpeedState.value = activeSpeed
         if (isRewindActive.value) {
-            retroGameView.retroGameView?.setRewinding(true, clamped)
+            retroGameView.retroGameView?.setRewinding(true, activeSpeed)
         }
     }
 
-    fun setRewindModeFromMenu(mode: String) {
-        cachedRewindMode = mode
-        settingsManager.setRewindMode(mode)
+    fun setRewindModeFromMenu(
+        mode: String,
+        scope: SettingsScope = SettingsScope.GAME,
+    ) {
+        GameProfileConfig.saveRewindMode(
+            prefs = sharedPreferences,
+            scope = scope,
+            gameId = game.id,
+            systemId = game.systemId,
+            globalKey = appContext.getString(R.string.pref_key_rewind_mode),
+            mode = mode,
+        )
+        cachedRewindMode = resolvedGameplaySync().rewindMode
         setRewindActive(false)
     }
 
@@ -816,25 +899,53 @@ class BaseGameScreenViewModel(
         }
     }
 
-    fun updateFastForwardSpeed(speed: Int) {
-        val prefs = SharedPreferencesHelper.getSharedPreferences(appContext)
-        val prefKey = appContext.getString(R.string.pref_key_fast_forward_speed)
-        prefs.edit().putInt(prefKey, speed).apply()
-        setFastForwardSpeed(speed)
+    fun updateFastForwardSpeed(
+        speed: Int,
+        scope: SettingsScope = SettingsScope.GAME,
+    ) {
+        GameProfileConfig.saveFastForwardSpeed(
+            prefs = sharedPreferences,
+            scope = scope,
+            gameId = game.id,
+            systemId = game.systemId,
+            globalKey = appContext.getString(R.string.pref_key_fast_forward_speed),
+            speed = speed,
+        )
+        setFastForwardSpeed(resolvedGameplaySync().fastForwardSpeed)
         showFastForwardSpeedDialog.value = false
         val msg = appContext.getString(R.string.game_toast_fast_forward_speed_set, speed)
         sideEffects.showToast(msg)
     }
 
-    fun updateRewindSpeed(speed: Int) {
+    fun updateRewindSpeed(
+        speed: Int,
+        scope: SettingsScope = SettingsScope.GAME,
+    ) {
         val clamped = speed.coerceIn(1, 3)
-        settingsManager.setRewindSpeed(clamped)
-        rewindSpeedState.value = clamped
+        GameProfileConfig.saveRewindSpeed(
+            prefs = sharedPreferences,
+            scope = scope,
+            gameId = game.id,
+            systemId = game.systemId,
+            globalKey = appContext.getString(R.string.pref_key_rewind_speed),
+            speed = clamped,
+        )
+        val activeSpeed = resolvedGameplaySync().rewindSpeed
+        rewindSpeedState.value = activeSpeed
         if (isRewindActive.value) {
-            retroGameView.retroGameView?.setRewinding(true, clamped)
+            retroGameView.retroGameView?.setRewinding(true, activeSpeed)
         }
         showRewindSpeedDialog.value = false
         sideEffects.showToast(appContext.getString(R.string.game_toast_rewind_speed_set, clamped))
+    }
+
+    fun reloadFromProfile() {
+        avoidDisplayCutoutState.value = resolvedDisplaySync().avoidDisplayCutout
+        viewModelScope.launch {
+            retroGameView.reloadDisplayAndCoreFromProfile(game)
+        }
+        refreshRewindConfiguration()
+        setFastForwardSpeed(resolvedGameplaySync().fastForwardSpeed)
     }
 
     fun getDisplayFilterState(): GameViewModelRetroGameView.DisplayFilterState {
@@ -1001,13 +1112,17 @@ class BaseGameScreenViewModel(
     }
 
     fun getFastForwardSpeed(): Int {
-        val prefs = SharedPreferencesHelper.getSharedPreferences(appContext)
-        val prefKey = appContext.getString(R.string.pref_key_fast_forward_speed)
-        val asInt = runCatching { prefs.getInt(prefKey, 2) }.getOrNull()
-        if (asInt != null) return asInt.coerceIn(2, 5)
-        val asStr = runCatching { prefs.getString(prefKey, null) }.getOrNull()
-        val parsed = asStr?.toIntOrNull() ?: 2
-        return parsed.coerceIn(2, 5)
+        return resolvedGameplaySync().fastForwardSpeed
+    }
+
+    fun getFastForwardSpeed(scope: SettingsScope): Int {
+        return GameProfileConfig.resolveGameplay(
+            prefs = sharedPreferences,
+            scope = scope,
+            gameId = game.id,
+            systemId = game.systemId,
+            globalKeys = globalGameplayKeys(),
+        ).fastForwardSpeed
     }
 
     suspend fun reset() =
@@ -1082,11 +1197,7 @@ class BaseGameScreenViewModel(
 
     override fun onResume(owner: LifecycleOwner) {
         super.onResume(owner)
-        avoidDisplayCutoutState.value =
-            sharedPreferences.getBoolean(
-                appContext.getString(R.string.pref_key_avoid_display_cutout),
-                true,
-            )
+        avoidDisplayCutoutState.value = resolvedDisplaySync().avoidDisplayCutout
         saves.markGameplayActive()
         viewModelScope.launch {
             saves.refreshAutoSavePreference()

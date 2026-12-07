@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.lib.core
 
 import android.content.SharedPreferences
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -16,10 +17,20 @@ class CoreVariablesManager(
     suspend fun getOptionsForCore(
         systemID: SystemID,
         systemCoreConfig: SystemCoreConfig,
+        gameId: Int? = null,
     ): List<CoreVariable> {
         val defaultMap = resolveDefaultSettings(systemID, systemCoreConfig)
-        val coreVariables = retrieveCustomCoreVariables(systemID, systemCoreConfig)
-        val coreVariablesMap = defaultMap + convertCoreVariablesToMap(coreVariables)
+        val systemVariables = retrieveCustomCoreVariables(computeSharedPreferencesPrefix(systemID.dbname))
+        val gameVariables =
+            if (gameId != null) {
+                retrieveCustomCoreVariables(computeGameSharedPreferencesPrefix(gameId))
+            } else {
+                emptyList()
+            }
+        val coreVariablesMap =
+            defaultMap +
+                convertCoreVariablesToMap(systemVariables) +
+                convertCoreVariablesToMap(gameVariables)
         return convertMapToCoreVariables(coreVariablesMap)
     }
 
@@ -56,12 +67,8 @@ class CoreVariablesManager(
         return coreVariables.associate { it.key to it.value }
     }
 
-    private suspend fun retrieveCustomCoreVariables(
-        systemID: SystemID,
-        systemCoreConfig: SystemCoreConfig,
-    ): List<CoreVariable> =
+    private suspend fun retrieveCustomCoreVariables(prefix: String): List<CoreVariable> =
         withContext(Dispatchers.IO) {
-            val prefix = computeSharedPreferencesPrefix(systemID.dbname)
             sharedPreferences.get().all
                 .filterKeys { it.startsWith(prefix) }
                 .mapNotNull { (key, value) ->
@@ -71,7 +78,7 @@ class CoreVariablesManager(
                             is String -> value
                             else -> return@mapNotNull null
                         }
-                    CoreVariable(computeOriginalKey(key, systemID.dbname), result)
+                    CoreVariable(key.removePrefix(prefix), result)
                 }
         }
 
@@ -91,8 +98,14 @@ class CoreVariablesManager(
         fun computeSharedPreferenceKey(
             retroVariableName: String,
             systemID: String,
+            gameId: Int? = null,
+            scope: SettingsScope = SettingsScope.SYSTEM,
         ): String {
-            return "${computeSharedPreferencesPrefix(systemID)}$retroVariableName"
+            return if (scope == SettingsScope.GAME && gameId != null) {
+                "${computeGameSharedPreferencesPrefix(gameId)}$retroVariableName"
+            } else {
+                "${computeSharedPreferencesPrefix(systemID)}$retroVariableName"
+            }
         }
 
         fun computeOriginalKey(
@@ -102,11 +115,54 @@ class CoreVariablesManager(
             return sharedPreferencesKey.removePrefix(computeSharedPreferencesPrefix(systemID))
         }
 
+        fun hasGameOverrides(
+            sharedPreferences: SharedPreferences,
+            gameId: Int,
+        ): Boolean {
+            val prefix = computeGameSharedPreferencesPrefix(gameId)
+            return sharedPreferences.all.keys.any { it.startsWith(prefix) }
+        }
+
+        fun hasSystemOverrides(
+            sharedPreferences: SharedPreferences,
+            systemID: String,
+        ): Boolean {
+            val prefix = computeSharedPreferencesPrefix(systemID)
+            return sharedPreferences.all.keys.any { it.startsWith(prefix) }
+        }
+
+        fun promoteGameOverridesToSystem(
+            sharedPreferences: SharedPreferences,
+            systemID: String,
+            gameId: Int,
+        ): Boolean {
+            val gamePrefix = computeGameSharedPreferencesPrefix(gameId)
+            val entries = sharedPreferences.all.filterKeys { it.startsWith(gamePrefix) }
+            if (entries.isEmpty()) return false
+            val editor = sharedPreferences.edit()
+            entries.forEach { (key, value) ->
+                val rawKey = key.removePrefix(gamePrefix)
+                val targetKey = computeSharedPreferenceKey(rawKey, systemID)
+                when (value) {
+                    is Boolean -> editor.putBoolean(targetKey, value)
+                    is String -> editor.putString(targetKey, value)
+                }
+            }
+            return editor.commit()
+        }
+
         fun clearCustomCoreVariables(
             sharedPreferences: SharedPreferences,
             systemID: String,
+            gameId: Int? = null,
+            scope: SettingsScope = SettingsScope.SYSTEM,
         ) {
-            val prefix = computeSharedPreferencesPrefix(systemID)
+            val prefix =
+                if (scope == SettingsScope.GAME && gameId != null) {
+                    computeGameSharedPreferencesPrefix(gameId)
+                } else {
+                    computeSharedPreferencesPrefix(systemID)
+                }
             val keysToRemove = sharedPreferences.all.keys.filter { it.startsWith(prefix) }
             if (keysToRemove.isEmpty()) return
             val editor = sharedPreferences.edit()
@@ -116,6 +172,10 @@ class CoreVariablesManager(
 
         private fun computeSharedPreferencesPrefix(systemID: String): String {
             return "${RETRO_OPTION_PREFIX}_${systemID}_"
+        }
+
+        private fun computeGameSharedPreferencesPrefix(gameId: Int): String {
+            return "${RETRO_OPTION_PREFIX}_game_${gameId}_"
         }
     }
 }

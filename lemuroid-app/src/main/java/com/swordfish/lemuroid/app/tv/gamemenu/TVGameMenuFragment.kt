@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.tv.gamemenu
 
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.leanback.preference.LeanbackPreferenceFragmentCompat
@@ -7,13 +9,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.gamemenu.GameMenuHelper
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
+import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -41,6 +46,9 @@ class TVGameMenuFragment(
     private val aspectRatioMode: String = "original",
     private val overscanCrop: OverscanCropConfig = OverscanCropConfig(),
 ) : LeanbackPreferenceFragmentCompat() {
+    private var coreOptionsScope: SettingsScope = SettingsScope.GAME
+    private var lastConnectedGamePads: Int = 0
+
     override fun onCreatePreferences(
         savedInstanceState: Bundle?,
         rootKey: String?,
@@ -90,6 +98,7 @@ class TVGameMenuFragment(
     }
 
     private fun setupCoreOptions(connectedGamePads: Int) {
+        lastConnectedGamePads = connectedGamePads
         val coreOptionsScreen =
             findPreference<PreferenceScreen>(GameMenuHelper.SECTION_CORE_OPTIONS)
                 ?: return
@@ -97,10 +106,29 @@ class TVGameMenuFragment(
         coreOptionsScreen.removeAll()
 
         CoreOptionsPreferenceHelper.addPreferences(
-            coreOptionsScreen,
-            game.systemId,
-            coreOptions.toList(),
-            advancedCoreOptions.toList(),
+            preferenceScreen = coreOptionsScreen,
+            systemID = game.systemId,
+            baseOptions = coreOptions.toList(),
+            advancedOptions = advancedCoreOptions.toList(),
+            gameId = game.id,
+            scope = coreOptionsScope,
+            onScopeChanged = { newScope ->
+                coreOptionsScope = newScope
+                setupCoreOptions(lastConnectedGamePads)
+            },
+            onClearScope = {
+                CoreVariablesManager.clearCustomCoreVariables(
+                    SharedPreferencesHelper.getSharedPreferences(requireContext()),
+                    game.systemId,
+                    game.id,
+                    coreOptionsScope,
+                )
+                activity?.setResult(
+                    Activity.RESULT_OK,
+                    Intent().putExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, true),
+                )
+                setupCoreOptions(lastConnectedGamePads)
+            },
         )
 
         CoreOptionsPreferenceHelper.addControllers(

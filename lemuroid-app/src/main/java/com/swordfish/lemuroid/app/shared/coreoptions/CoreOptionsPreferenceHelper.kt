@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.coreoptions
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
@@ -9,9 +10,12 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreference
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 
 object CoreOptionsPreferenceHelper {
     val BOOLEAN_SET = setOf("enabled", "disabled")
@@ -21,18 +25,65 @@ object CoreOptionsPreferenceHelper {
         systemID: String,
         baseOptions: List<LemuroidCoreOption>,
         advancedOptions: List<LemuroidCoreOption>,
+        gameId: Int? = null,
+        scope: SettingsScope = SettingsScope.GAME,
+        onScopeChanged: ((SettingsScope) -> Unit)? = null,
+        onClearScope: (() -> Unit)? = null,
     ) {
         if (baseOptions.isEmpty() && advancedOptions.isEmpty()) {
             return
         }
 
         val context = preferenceScreen.context
+        val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+
+        if (gameId != null && onScopeChanged != null) {
+            val systemLabel =
+                GameSystem.findById(systemID)
+                    ?.let { context.getString(it.shortTitleResId) }
+                    ?: systemID.uppercase()
+            val scopePref = ListPreference(context).apply {
+                key = "pref_tv_core_options_scope"
+                title = context.getString(R.string.profile_tv_scope_title)
+                entries = arrayOf(context.getString(R.string.profile_scope_game), systemLabel)
+                entryValues = arrayOf(SettingsScope.GAME.name, SettingsScope.SYSTEM.name)
+                value = scope.name
+                isPersistent = false
+                isIconSpaceReserved = false
+                summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
+                setOnPreferenceChangeListener { _, newValue ->
+                    onScopeChanged(SettingsScope.valueOf(newValue as String))
+                    true
+                }
+            }
+            preferenceScreen.addPreference(scopePref)
+
+            val hasOverrides =
+                if (scope == SettingsScope.GAME) {
+                    CoreVariablesManager.hasGameOverrides(prefs, gameId)
+                } else {
+                    CoreVariablesManager.hasSystemOverrides(prefs, systemID)
+                }
+            if (hasOverrides && onClearScope != null) {
+                val clearPref = Preference(context).apply {
+                    key = "pref_tv_core_options_clear"
+                    title = context.getString(R.string.profile_clear_overrides)
+                    isPersistent = false
+                    isIconSpaceReserved = false
+                    setOnPreferenceClickListener {
+                        onClearScope()
+                        true
+                    }
+                }
+                preferenceScreen.addPreference(clearPref)
+            }
+        }
 
         val title = context.getString(R.string.core_settings_category_preferences)
         val preferencesCategory = createCategory(preferenceScreen.context, preferenceScreen, title)
 
-        addPreferences(context, preferencesCategory, baseOptions, systemID)
-        addPreferences(context, preferencesCategory, advancedOptions, systemID)
+        addPreferences(context, preferencesCategory, baseOptions, systemID, gameId, scope, prefs)
+        addPreferences(context, preferencesCategory, advancedOptions, systemID, gameId, scope, prefs)
     }
 
     fun addControllers(
@@ -67,9 +118,12 @@ object CoreOptionsPreferenceHelper {
         preferenceGroup: PreferenceGroup,
         options: List<LemuroidCoreOption>,
         systemID: String,
+        gameId: Int?,
+        scope: SettingsScope,
+        prefs: SharedPreferences,
     ) {
         options
-            .map { convertToPreference(context, it, systemID) }
+            .map { convertToPreference(context, it, systemID, gameId, scope, prefs) }
             .forEach { preferenceGroup.addPreference(it) }
     }
 
@@ -77,26 +131,56 @@ object CoreOptionsPreferenceHelper {
         context: Context,
         it: LemuroidCoreOption,
         systemID: String,
+        gameId: Int?,
+        scope: SettingsScope,
+        prefs: SharedPreferences,
     ): Preference {
         return if (it.getEntriesValues().toSet() == BOOLEAN_SET) {
-            buildSwitchPreference(context, it, systemID)
+            buildSwitchPreference(context, it, systemID, gameId, scope, prefs)
         } else {
-            buildListPreference(context, it, systemID)
+            buildListPreference(context, it, systemID, gameId, scope, prefs)
         }
     }
+
+    private fun readPrefCoreValue(
+        prefs: SharedPreferences,
+        prefKey: String,
+    ): String? =
+        when (val value = prefs.all[prefKey]) {
+            is Boolean -> if (value) "enabled" else "disabled"
+            is String -> value
+            else -> null
+        }
 
     private fun buildListPreference(
         context: Context,
         it: LemuroidCoreOption,
         systemID: String,
+        gameId: Int?,
+        scope: SettingsScope,
+        prefs: SharedPreferences,
     ): ListPreference {
+        val prefKey = CoreVariablesManager.computeSharedPreferenceKey(it.getKey(), systemID, gameId, scope)
+        val systemKey = CoreVariablesManager.computeSharedPreferenceKey(it.getKey(), systemID)
+        val gameKey = gameId?.let { id ->
+            CoreVariablesManager.computeSharedPreferenceKey(it.getKey(), systemID, id, SettingsScope.GAME)
+        }
+        val hasGameKeyOverride = gameKey != null && readPrefCoreValue(prefs, gameKey) != null
+        val entryValuesList = it.getEntriesValues()
+        val fallbackValue =
+            readPrefCoreValue(prefs, prefKey)
+                ?: (if (scope == SettingsScope.GAME) readPrefCoreValue(prefs, systemKey) else null)
+                ?: (if (!hasGameKeyOverride) it.getCurrentValue().takeIf { v -> v.isNotEmpty() } else null)
+                ?: entryValuesList.first()
+        val resolvedDefault = fallbackValue.takeIf { v -> v in entryValuesList } ?: entryValuesList.first()
+
         val preference = ListPreference(context)
-        preference.key = CoreVariablesManager.computeSharedPreferenceKey(it.getKey(), systemID)
+        preference.key = prefKey
         preference.title = it.getDisplayName(context)
         preference.entries = it.getEntries(context).toTypedArray()
-        preference.entryValues = it.getEntriesValues().toTypedArray()
-        preference.setDefaultValue(it.getCurrentValue())
-        preference.setValueIndex(it.getCurrentIndex())
+        preference.entryValues = entryValuesList.toTypedArray()
+        preference.setDefaultValue(resolvedDefault)
+        preference.setValueIndex(entryValuesList.indexOf(resolvedDefault).coerceAtLeast(0))
         preference.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
         preference.isIconSpaceReserved = false
         return preference
@@ -106,12 +190,28 @@ object CoreOptionsPreferenceHelper {
         context: Context,
         it: LemuroidCoreOption,
         systemID: String,
+        gameId: Int?,
+        scope: SettingsScope,
+        prefs: SharedPreferences,
     ): SwitchPreference {
+        val prefKey = CoreVariablesManager.computeSharedPreferenceKey(it.getKey(), systemID, gameId, scope)
+        val systemKey = CoreVariablesManager.computeSharedPreferenceKey(it.getKey(), systemID)
+        val gameKey = gameId?.let { id ->
+            CoreVariablesManager.computeSharedPreferenceKey(it.getKey(), systemID, id, SettingsScope.GAME)
+        }
+        val hasGameKeyOverride = gameKey != null && readPrefCoreValue(prefs, gameKey) != null
+        val fallbackValue =
+            readPrefCoreValue(prefs, prefKey)
+                ?: (if (scope == SettingsScope.GAME) readPrefCoreValue(prefs, systemKey) else null)
+                ?: (if (!hasGameKeyOverride) it.getCurrentValue().takeIf { v -> v.isNotEmpty() } else null)
+                ?: "disabled"
+        val isEnabled = fallbackValue == "enabled"
+
         val preference = SwitchPreference(context)
-        preference.key = CoreVariablesManager.computeSharedPreferenceKey(it.getKey(), systemID)
+        preference.key = prefKey
         preference.title = it.getDisplayName(context)
-        preference.setDefaultValue(it.getCurrentValue() == "enabled")
-        preference.isChecked = it.getCurrentValue() == "enabled"
+        preference.setDefaultValue(isEnabled)
+        preference.isChecked = isEnabled
         preference.isIconSpaceReserved = false
         return preference
     }

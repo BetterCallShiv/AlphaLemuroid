@@ -8,8 +8,10 @@ import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
 import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.common.math.Fraction
 import com.swordfish.lemuroid.lib.scraper.MediaQuality
 import com.swordfish.lemuroid.lib.scraper.MediaQualityConfig
@@ -371,7 +373,53 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
                 .filter { it.isNotEmpty() }
         }.getOrDefault(emptyList())
 
+    suspend fun resolveDisplay(
+        gameId: Int,
+        systemId: String,
+    ): GameProfileConfig.DisplayProfileValues =
+        withContext(Dispatchers.IO) {
+            GameProfileConfig.resolveDisplay(
+                prefs = SharedPreferencesHelper.getSharedPreferences(context),
+                scope = SettingsScope.GAME,
+                gameId = gameId,
+                systemId = systemId,
+                globalKeys = globalDisplayKeys(context),
+            )
+        }
+
+    suspend fun resolveGameplay(
+        gameId: Int,
+        systemId: String,
+    ): GameProfileConfig.GameplayProfileValues =
+        withContext(Dispatchers.IO) {
+            GameProfileConfig.resolveGameplay(
+                prefs = SharedPreferencesHelper.getSharedPreferences(context),
+                scope = SettingsScope.GAME,
+                gameId = gameId,
+                systemId = systemId,
+                globalKeys = globalGameplayKeys(context),
+            )
+        }
     companion object {
+        fun globalDisplayKeys(context: Context): GameProfileConfig.GlobalDisplayKeys =
+            GameProfileConfig.GlobalDisplayKeys(
+                shaderKey = context.getString(R.string.pref_key_shader_filter),
+                defaultShader = context.resources.getStringArray(R.array.pref_key_shader_filter_values).first(),
+                hdModeKey = context.getString(R.string.pref_key_hd_mode),
+                casKey = context.getString(R.string.pref_key_cas_sharpening),
+                aspectRatioKey = context.getString(R.string.pref_key_aspect_ratio_mode),
+                showFpsKey = context.getString(R.string.pref_key_show_fps),
+                avoidCutoutKey = context.getString(R.string.pref_key_avoid_display_cutout),
+            )
+
+        fun globalGameplayKeys(context: Context): GameProfileConfig.GlobalGameplayKeys =
+            GameProfileConfig.GlobalGameplayKeys(
+                fastForwardSpeedKey = context.getString(R.string.pref_key_fast_forward_speed),
+                rewindEnabledKey = context.getString(R.string.pref_key_rewind_enabled),
+                rewindSpeedKey = context.getString(R.string.pref_key_rewind_speed),
+                rewindModeKey = context.getString(R.string.pref_key_rewind_mode),
+            )
+
         private const val MAX_RECENT_SEARCHES = 10
         private val RECENT_SEARCHES_SERIALIZER = ListSerializer(String.serializer())
     }

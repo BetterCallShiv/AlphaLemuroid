@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
 import android.graphics.RectF
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layoutId
@@ -76,6 +80,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
@@ -91,6 +96,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchControls.Companion.MENU_LOADING_ANIMATION_MILLIS
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
@@ -1000,14 +1006,21 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         }
 
+        val systemLabel = stringResource(viewModel.getSystemTitleResId())
+
         val showSpeedDialog = viewModel.showFastForwardSpeedDialog.collectAsState().value
         if (showSpeedDialog) {
+            var selectedScope by remember(showSpeedDialog) { mutableStateOf(SettingsScope.GAME) }
+            val currentSpeed = remember(selectedScope, showSpeedDialog) { viewModel.getFastForwardSpeed(selectedScope) }
             SpeedSelectorDialog(
                 title = stringResource(com.swordfish.lemuroid.R.string.settings_title_fast_forward_speed),
                 speeds = listOf(2, 3, 4, 5),
-                selectedSpeed = viewModel.getFastForwardSpeed(),
+                selectedSpeed = currentSpeed,
+                selectedScope = selectedScope,
+                systemLabel = systemLabel,
+                onSelectScope = { selectedScope = it },
                 onSelectSpeed = { speed ->
-                    viewModel.updateFastForwardSpeed(speed)
+                    viewModel.updateFastForwardSpeed(speed, selectedScope)
                     viewModel.showFastForwardSpeedDialog.value = false
                 },
                 onDismiss = { viewModel.showFastForwardSpeedDialog.value = false },
@@ -1016,13 +1029,17 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
         val showRewindSpeedDialog = viewModel.showRewindSpeedDialog.collectAsState().value
         if (showRewindSpeedDialog) {
-            val currentRewindSpeed = viewModel.rewindSpeedState.collectAsState().value
+            var selectedScope by remember(showRewindSpeedDialog) { mutableStateOf(SettingsScope.GAME) }
+            val currentRewindSpeed = remember(selectedScope, showRewindSpeedDialog) { viewModel.getRewindSpeed(selectedScope) }
             SpeedSelectorDialog(
                 title = stringResource(com.swordfish.lemuroid.R.string.settings_title_rewind_speed),
                 speeds = listOf(1, 2, 3),
                 selectedSpeed = currentRewindSpeed,
+                selectedScope = selectedScope,
+                systemLabel = systemLabel,
+                onSelectScope = { selectedScope = it },
                 onSelectSpeed = { speed ->
-                    viewModel.updateRewindSpeed(speed)
+                    viewModel.updateRewindSpeed(speed, selectedScope)
                 },
                 onDismiss = { viewModel.showRewindSpeedDialog.value = false },
             )
@@ -1037,6 +1054,9 @@ private fun SpeedSelectorDialog(
     title: String,
     speeds: List<Int>,
     selectedSpeed: Int,
+    selectedScope: SettingsScope,
+    systemLabel: String,
+    onSelectScope: (SettingsScope) -> Unit,
     onSelectSpeed: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1050,6 +1070,49 @@ private fun SpeedSelectorDialog(
                     .verticalScroll(rememberScrollState())
                     .selectableGroup(),
             ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        SettingsScope.entries.forEach { scopeOption ->
+                            val scopeLabel = when (scopeOption) {
+                                SettingsScope.GAME -> stringResource(com.swordfish.lemuroid.R.string.profile_scope_game)
+                                SettingsScope.SYSTEM -> systemLabel
+                                SettingsScope.GLOBAL -> stringResource(com.swordfish.lemuroid.R.string.profile_scope_global)
+                            }
+                            val isScopeSelected = selectedScope == scopeOption
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isScopeSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onSelectScope(scopeOption) },
+                            ) {
+                                Text(
+                                    text = scopeLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isScopeSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isScopeSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
                 speeds.forEach { speed ->
                     val isSelected = (selectedSpeed == speed)
                     Row(

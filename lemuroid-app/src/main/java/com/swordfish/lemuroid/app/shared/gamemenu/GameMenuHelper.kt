@@ -10,12 +10,16 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreference
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.graphics.GraphicsUtils
 import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SaveStateSupportMode
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -57,62 +61,216 @@ object GameMenuHelper {
     ) {
         val context = screen.context
         val isGles3 = context.getGLSLVersion() >= 3
+        val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+        val globalKeys = SettingsManager.globalDisplayKeys(context)
 
+        val hdModePref = screen.findPreference<SwitchPreference>(context.getString(R.string.pref_key_hd_mode))
         val filterPref = screen.findPreference<ListPreference>(context.getString(R.string.pref_key_shader_filter))
-        if (filterPref != null) {
-            filterPref.isEnabled = !hdMode
-            if (hdMode) {
-                filterPref.summary = context.getString(R.string.game_menu_display_filter_hd_disabled)
-            }
-            DisplayFilterCatalog.applyDeviceFilter(filterPref, isGles3, screenFilter)
-            filterPref.setOnPreferenceChangeListener { _, newValue ->
-                val resultIntent =
-                    Intent().apply {
-                        putExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER, newValue as String)
-                    }
-                setResultAndFinish(activity, resultIntent)
-                true
-            }
-        }
-
         val casPref = screen.findPreference<SwitchPreference>(context.getString(R.string.pref_key_cas_sharpening))
-        if (casPref != null) {
-            casPref.isVisible = isGles3
-            casPref.isChecked = casSharpening
-            casPref.setOnPreferenceChangeListener { _, newValue ->
-                val resultIntent =
-                    Intent().apply {
-                        putExtra(GameMenuContract.RESULT_ENABLE_CAS_SHARPENING, newValue as Boolean)
-                    }
-                setResultAndFinish(activity, resultIntent)
-                true
-            }
-        }
-
         val fpsPref = screen.findPreference<SwitchPreference>(context.getString(R.string.pref_key_show_fps))
-        if (fpsPref != null) {
-            fpsPref.isChecked = showFps
-            fpsPref.setOnPreferenceChangeListener { _, newValue ->
-                val resultIntent =
-                    Intent().apply {
-                        putExtra(GameMenuContract.RESULT_ENABLE_FPS_COUNTER, newValue as Boolean)
+        val aspectPref = screen.findPreference<ListPreference>(context.getString(R.string.pref_key_aspect_ratio_mode))
+        val scopePref = screen.findPreference<ListPreference>("pref_game_display_scope")
+        val clearPref = screen.findPreference<Preference>("pref_game_display_clear")
+
+        var selectedScope = SettingsScope.GAME
+
+        fun syncPrefsForScope(scope: SettingsScope) {
+            val values =
+                if (game != null) {
+                    GameProfileConfig.resolveDisplay(prefs, scope, game.id, game.systemId, globalKeys)
+                } else {
+                    GameProfileConfig.DisplayProfileValues(
+                        shader = screenFilter,
+                        hdMode = hdMode,
+                        casSharpening = casSharpening,
+                        aspectRatioMode = aspectRatioMode,
+                        showFps = showFps,
+                        avoidDisplayCutout = true,
+                    )
+                }
+
+            hdModePref?.let {
+                it.isPersistent = false
+                it.isVisible = game != null
+                it.isChecked = values.hdMode
+            }
+            filterPref?.let {
+                it.isPersistent = false
+                it.isEnabled = !values.hdMode
+                DisplayFilterCatalog.applyDeviceFilter(it, isGles3, values.shader)
+                it.summaryProvider =
+                    Preference.SummaryProvider<ListPreference> { pref ->
+                        if (values.hdMode) {
+                            context.getString(R.string.game_menu_display_filter_hd_disabled)
+                        } else {
+                            ListPreference.SimpleSummaryProvider.getInstance().provideSummary(pref)
+                        }
                     }
-                setResultAndFinish(activity, resultIntent)
-                true
+            }
+            casPref?.let {
+                it.isPersistent = false
+                it.isVisible = isGles3
+                it.isChecked = values.casSharpening
+            }
+            fpsPref?.let {
+                it.isPersistent = false
+                it.isChecked = values.showFps
+            }
+            aspectPref?.let {
+                it.isPersistent = false
+                it.value = values.aspectRatioMode
+            }
+            clearPref?.let {
+                it.isPersistent = false
+                it.isVisible =
+                    game != null &&
+                    scope != SettingsScope.GLOBAL &&
+                    GameProfileConfig.hasAnyDisplayOverride(prefs, scope, game.id, game.systemId)
             }
         }
 
-        val aspectPref = screen.findPreference<ListPreference>(context.getString(R.string.pref_key_aspect_ratio_mode))
-        if (aspectPref != null) {
-            aspectPref.value = aspectRatioMode
-            aspectPref.setOnPreferenceChangeListener { _, newValue ->
+        if (scopePref != null) {
+            if (game != null) {
+                val systemLabel =
+                    GameSystem.findById(game.systemId)
+                        ?.let { context.getString(it.shortTitleResId) }
+                        ?: game.systemId.uppercase()
+                scopePref.isPersistent = false
+                scopePref.isVisible = true
+                scopePref.entries =
+                    arrayOf(
+                        context.getString(R.string.profile_scope_game),
+                        systemLabel,
+                        context.getString(R.string.profile_scope_global),
+                    )
+                scopePref.entryValues =
+                    arrayOf(
+                        SettingsScope.GAME.name,
+                        SettingsScope.SYSTEM.name,
+                        SettingsScope.GLOBAL.name,
+                    )
+                scopePref.value = selectedScope.name
+                scopePref.setOnPreferenceChangeListener { _, newValue ->
+                    selectedScope = SettingsScope.valueOf(newValue as String)
+                    syncPrefsForScope(selectedScope)
+                    true
+                }
+            } else {
+                scopePref.isVisible = false
+            }
+        }
+
+        syncPrefsForScope(selectedScope)
+
+        clearPref?.setOnPreferenceClickListener {
+            if (game != null && selectedScope != SettingsScope.GLOBAL) {
+                GameProfileConfig.clearDisplayOverrides(prefs, selectedScope, game.id, game.systemId)
                 val resultIntent =
                     Intent().apply {
-                        putExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE, newValue as String)
+                        putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true)
                     }
                 setResultAndFinish(activity, resultIntent)
-                true
             }
+            true
+        }
+
+        hdModePref?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            if (game != null) {
+                GameProfileConfig.saveHdMode(
+                    prefs,
+                    selectedScope,
+                    game.id,
+                    game.systemId,
+                    globalKeys.hdModeKey,
+                    enabled,
+                )
+                setResultAndFinish(
+                    activity,
+                    Intent().apply { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) },
+                )
+            }
+            true
+        }
+
+        filterPref?.setOnPreferenceChangeListener { _, newValue ->
+            val selected = newValue as String
+            val resultIntent =
+                if (game != null) {
+                    GameProfileConfig.saveShader(
+                        prefs,
+                        selectedScope,
+                        game.id,
+                        game.systemId,
+                        globalKeys.shaderKey,
+                        selected,
+                    )
+                    Intent().apply { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                } else {
+                    Intent().apply { putExtra(GameMenuContract.RESULT_CHANGE_SCREEN_FILTER, selected) }
+                }
+            setResultAndFinish(activity, resultIntent)
+            true
+        }
+
+        casPref?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            val resultIntent =
+                if (game != null) {
+                    GameProfileConfig.saveCas(
+                        prefs,
+                        selectedScope,
+                        game.id,
+                        game.systemId,
+                        globalKeys.casKey,
+                        enabled,
+                    )
+                    Intent().apply { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                } else {
+                    Intent().apply { putExtra(GameMenuContract.RESULT_ENABLE_CAS_SHARPENING, enabled) }
+                }
+            setResultAndFinish(activity, resultIntent)
+            true
+        }
+
+        fpsPref?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            val resultIntent =
+                if (game != null) {
+                    GameProfileConfig.saveShowFps(
+                        prefs,
+                        selectedScope,
+                        game.id,
+                        game.systemId,
+                        globalKeys.showFpsKey,
+                        enabled,
+                    )
+                    Intent().apply { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                } else {
+                    Intent().apply { putExtra(GameMenuContract.RESULT_ENABLE_FPS_COUNTER, enabled) }
+                }
+            setResultAndFinish(activity, resultIntent)
+            true
+        }
+
+        aspectPref?.setOnPreferenceChangeListener { _, newValue ->
+            val mode = newValue as String
+            val resultIntent =
+                if (game != null) {
+                    GameProfileConfig.saveAspectRatio(
+                        prefs,
+                        selectedScope,
+                        game.id,
+                        game.systemId,
+                        globalKeys.aspectRatioKey,
+                        mode,
+                    )
+                    Intent().apply { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                } else {
+                    Intent().apply { putExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE, mode) }
+                }
+            setResultAndFinish(activity, resultIntent)
+            true
         }
 
         val overscanPref = screen.findPreference<ListPreference>("pref_game_overscan_crop")

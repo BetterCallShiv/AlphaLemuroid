@@ -129,8 +129,17 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         val avoidDisplayCutout: Boolean,
     )
 
+    private var pendingProfileChanged = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingProfileChanged = savedInstanceState?.getBoolean(KEY_PENDING_PROFILE_CHANGED, false) ?: false
+        if (pendingProfileChanged) {
+            setResult(
+                RESULT_OK,
+                Intent().putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true),
+            )
+        }
 
         enableEdgeToEdge(
             SystemBarStyle.dark(Color.TRANSPARENT),
@@ -318,7 +327,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     exitTransition = { fadeOut() },
                 ) {
                     composable(GameMenuRoute.HOME) {
-                        GameMenuHomeScreen(navController, gameMenuRequest, ::onResult)
+                        GameMenuHomeScreen(navController, gameMenuRequest, ::onResult, ::markProfileChanged)
                     }
                     composable(GameMenuRoute.SAVE) {
                         GameMenuStatesScreen(
@@ -355,7 +364,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                         )
                     }
                     composable(GameMenuRoute.DISPLAY) {
-                        GameMenuDisplayScreen(navController, gameMenuRequest, ::onResult)
+                        GameMenuDisplayScreen(navController, gameMenuRequest, ::onResult, ::markProfileChanged)
                     }
                     composable(GameMenuRoute.OVERLAY) {
                         OverlayManagerPanel(
@@ -371,6 +380,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                             ),
                             gameMenuRequest,
                             ::onResult,
+                            ::markProfileChanged,
                         )
                     }
                     composable(GameMenuRoute.CHEATS) {
@@ -465,11 +475,31 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_PENDING_PROFILE_CHANGED, pendingProfileChanged)
+    }
+
+    private fun markProfileChanged() {
+        pendingProfileChanged = true
+        setResult(
+            RESULT_OK,
+            Intent().putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true),
+        )
+    }
+
     private fun onResult(block: Intent.() -> Unit) {
         val resultIntent = Intent()
+        if (pendingProfileChanged) {
+            resultIntent.putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true)
+        }
         resultIntent.block()
         setResult(RESULT_OK, resultIntent)
         finish()
+    }
+
+    companion object {
+        private const val KEY_PENDING_PROFILE_CHANGED = "pending_profile_changed"
     }
 
     @dagger.Module

@@ -43,6 +43,15 @@ data class BackupStats(
 )
 
 @Serializable
+data class ExportedGameIdEntry(
+    val gameId: Int,
+    val fileName: String,
+    val baseName: String,
+    val systemId: String,
+    val title: String,
+)
+
+@Serializable
 data class ExportedGameUserData(
     val fileName: String,
     val baseName: String,

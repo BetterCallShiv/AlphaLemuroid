@@ -163,11 +163,6 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         }
 
         baseGameScreenViewModel = viewModel
-        if (intent.hasExtra(EXTRA_AVOID_DISPLAY_CUTOUT)) {
-            baseGameScreenViewModel.updateAvoidDisplayCutout(
-                intent.getBooleanExtra(EXTRA_AVOID_DISPLAY_CUTOUT, true),
-            )
-        }
 
         lifecycle.addObserver(baseGameScreenViewModel)
 
@@ -681,6 +676,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 baseGameScreenViewModel.updateAvoidDisplayCutout(
                     data.getBooleanExtra(GameMenuContract.RESULT_AVOID_DISPLAY_CUTOUT, true),
                 )
+            }
+            if (data?.getBooleanExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, false) == true) {
+                baseGameScreenViewModel.reloadFromProfile()
             }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, false) == true) {
                 baseGameScreenViewModel.resetCoreVariablesToDefaults()

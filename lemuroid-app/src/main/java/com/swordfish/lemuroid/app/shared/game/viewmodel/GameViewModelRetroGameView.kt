@@ -92,6 +92,7 @@ class GameViewModelRetroGameView(
     private var activeScreenFilter: String = "auto"
     private var activeMotionBlur: Boolean = false
     private var activeCasSharpening: Boolean = false
+    private var currentGameId: Int? = null
     private val aspectRatioModeFlow = MutableStateFlow("original")
     private val overscanCropFlow = MutableStateFlow(OverscanCropConfig())
     private val showFpsCounterFlow = MutableStateFlow(false)
@@ -176,13 +177,15 @@ class GameViewModelRetroGameView(
     ) {
         val currentState = gameState.value
         if (currentState != GameState.Uninitialized) return
+        currentGameId = game.id
 
         val autoSaveEnabled = settingsManager.autoSave()
-        val filter = settingsManager.screenFilter()
+        val resolvedDisplay = settingsManager.resolveDisplay(game.id, game.systemId)
+        val filter = resolvedDisplay.shader
         val motionBlur = settingsManager.motionBlurMixFrames()
-        val casSharpening = settingsManager.casSharpening()
-        val showFps = settingsManager.showFpsCounter()
-        val hdMode = settingsManager.hdMode()
+        val casSharpening = resolvedDisplay.casSharpening
+        val showFps = resolvedDisplay.showFps
+        val hdMode = resolvedDisplay.hdMode
         val hdModeQuality = settingsManager.hdModeQuality()
         activeHdMode = hdMode
         activeHdModeQuality = hdModeQuality
@@ -191,7 +194,7 @@ class GameViewModelRetroGameView(
         activeCasSharpening = casSharpening
         showFpsCounterFlow.value = showFps
         val alignment = settingsManager.viewportAlignment()
-        val aspectRatioMode = settingsManager.aspectRatioMode()
+        val aspectRatioMode = resolvedDisplay.aspectRatioMode
         aspectRatioModeFlow.value = aspectRatioMode
         val overscanCrop = settingsManager.overscanCrop(game.id, game.systemId)
         overscanCropFlow.value = overscanCrop
@@ -519,11 +522,23 @@ class GameViewModelRetroGameView(
     private suspend fun initializeCoreVariablesFlow() {
         try {
             waitRetroGameViewInitialized()
-            val options = coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig)
+            val options = coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig, currentGameId)
             updateCoreVariables(options)
         } catch (e: Exception) {
             Timber.e(e)
         }
+    }
+
+    suspend fun reloadDisplayAndCoreFromProfile(game: Game) {
+        currentGameId = game.id
+        val resolvedDisplay = settingsManager.resolveDisplay(game.id, game.systemId)
+        activeHdMode = resolvedDisplay.hdMode
+        activeScreenFilter = resolvedDisplay.shader
+        activeCasSharpening = resolvedDisplay.casSharpening
+        applyActiveShader()
+        updateAspectRatioMode(resolvedDisplay.aspectRatioMode)
+        updateShowFpsCounter(resolvedDisplay.showFps)
+        initializeCoreVariablesFlow()
     }
 
     private suspend fun initializeRumbleFlow() {
@@ -569,6 +584,9 @@ class GameViewModelRetroGameView(
             }.toTypedArray()
         if (resetVariables.isNotEmpty()) {
             gameView.updateVariables(*resetVariables)
+        }
+        scope.launch {
+            initializeCoreVariablesFlow()
         }
     }
 

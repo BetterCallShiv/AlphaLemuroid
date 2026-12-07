@@ -1,0 +1,478 @@
+package com.swordfish.lemuroid.app.shared.settings
+
+import android.content.SharedPreferences
+
+/**
+ * 3-tier settings override resolver and storage helper supporting:
+ * This Game (GAME) -> Console (SYSTEM) -> Global (GLOBAL).
+ */
+object GameProfileConfig {
+    private const val DISPLAY_GAME_PREFIX = "profile_display_game_"
+    private const val DISPLAY_SYSTEM_PREFIX = "profile_display_system_"
+    private const val GAMEPLAY_GAME_PREFIX = "profile_gameplay_game_"
+    private const val GAMEPLAY_SYSTEM_PREFIX = "profile_gameplay_system_"
+
+    private const val FIELD_SHADER = "shader"
+    private const val FIELD_HD_MODE = "hd_mode"
+    private const val FIELD_CAS = "cas"
+    private const val FIELD_ASPECT_RATIO = "aspect_ratio"
+    private const val FIELD_SHOW_FPS = "show_fps"
+    private const val FIELD_AVOID_CUTOUT = "avoid_cutout"
+
+    private const val FIELD_FF_SPEED = "ff_speed"
+    private const val FIELD_REWIND_ENABLED = "rewind_enabled"
+    private const val FIELD_REWIND_SPEED = "rewind_speed"
+    private const val FIELD_REWIND_MODE = "rewind_mode"
+
+    private val DISPLAY_FIELDS =
+        listOf(
+            FIELD_SHADER,
+            FIELD_HD_MODE,
+            FIELD_CAS,
+            FIELD_ASPECT_RATIO,
+            FIELD_SHOW_FPS,
+            FIELD_AVOID_CUTOUT,
+        )
+
+    private val GAMEPLAY_FIELDS =
+        listOf(
+            FIELD_FF_SPEED,
+            FIELD_REWIND_ENABLED,
+            FIELD_REWIND_SPEED,
+            FIELD_REWIND_MODE,
+        )
+
+    data class GlobalDisplayKeys(
+        val shaderKey: String,
+        val defaultShader: String,
+        val hdModeKey: String,
+        val casKey: String,
+        val aspectRatioKey: String,
+        val showFpsKey: String,
+        val avoidCutoutKey: String,
+    )
+
+    data class DisplayProfileValues(
+        val shader: String,
+        val hdMode: Boolean,
+        val casSharpening: Boolean,
+        val aspectRatioMode: String,
+        val showFps: Boolean,
+        val avoidDisplayCutout: Boolean,
+    )
+
+    data class GlobalGameplayKeys(
+        val fastForwardSpeedKey: String,
+        val rewindEnabledKey: String,
+        val rewindSpeedKey: String,
+        val rewindModeKey: String,
+    )
+
+    data class GameplayProfileValues(
+        val fastForwardSpeed: Int,
+        val rewindEnabled: Boolean,
+        val rewindSpeed: Int,
+        val rewindMode: String,
+    )
+
+    private fun displayPrefix(
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ): String? =
+        when (scope) {
+            SettingsScope.GAME -> gameId?.let { "$DISPLAY_GAME_PREFIX${it}_" }
+            SettingsScope.SYSTEM -> systemId?.let { "$DISPLAY_SYSTEM_PREFIX${it}_" }
+            SettingsScope.GLOBAL -> null
+        }
+
+    private fun gameplayPrefix(
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ): String? =
+        when (scope) {
+            SettingsScope.GAME -> gameId?.let { "$GAMEPLAY_GAME_PREFIX${it}_" }
+            SettingsScope.SYSTEM -> systemId?.let { "$GAMEPLAY_SYSTEM_PREFIX${it}_" }
+            SettingsScope.GLOBAL -> null
+        }
+
+    private fun scopedDisplayKey(
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        field: String,
+        globalKey: String,
+    ): String = displayPrefix(scope, gameId, systemId)?.let { "$it$field" } ?: globalKey
+
+    private fun scopedGameplayKey(
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        field: String,
+        globalKey: String,
+    ): String = gameplayPrefix(scope, gameId, systemId)?.let { "$it$field" } ?: globalKey
+
+    private fun readStringChain(
+        prefs: SharedPreferences,
+        keys: List<String>,
+        defaultValue: String,
+    ): String {
+        for (key in keys) {
+            if (prefs.contains(key)) {
+                val value = runCatching { prefs.getString(key, null) }.getOrNull()
+                if (!value.isNullOrBlank()) return value
+            }
+        }
+        return defaultValue
+    }
+
+    private fun readBooleanChain(
+        prefs: SharedPreferences,
+        keys: List<String>,
+        defaultValue: Boolean,
+    ): Boolean {
+        for (key in keys) {
+            if (prefs.contains(key)) {
+                return runCatching { prefs.getBoolean(key, defaultValue) }.getOrDefault(defaultValue)
+            }
+        }
+        return defaultValue
+    }
+
+    private fun readIntOrStringIntChain(
+        prefs: SharedPreferences,
+        keys: List<String>,
+        defaultValue: Int,
+    ): Int {
+        for (key in keys) {
+            if (!prefs.contains(key)) continue
+            val asInt = runCatching { prefs.getInt(key, Int.MIN_VALUE) }.getOrNull()
+            if (asInt != null && asInt != Int.MIN_VALUE) return asInt
+            val asStr = runCatching { prefs.getString(key, null) }.getOrNull()?.toIntOrNull()
+            if (asStr != null) return asStr
+        }
+        return defaultValue
+    }
+
+    private fun scopesForRead(targetScope: SettingsScope): List<SettingsScope> =
+        when (targetScope) {
+            SettingsScope.GAME -> listOf(SettingsScope.GAME, SettingsScope.SYSTEM, SettingsScope.GLOBAL)
+            SettingsScope.SYSTEM -> listOf(SettingsScope.SYSTEM, SettingsScope.GLOBAL)
+            SettingsScope.GLOBAL -> listOf(SettingsScope.GLOBAL)
+        }
+
+    fun resolveDisplay(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKeys: GlobalDisplayKeys,
+    ): DisplayProfileValues {
+        val tiers = scopesForRead(scope)
+        val shaderKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_SHADER, globalKeys.shaderKey) }
+        val hdModeKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_HD_MODE, globalKeys.hdModeKey) }
+        val casKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_CAS, globalKeys.casKey) }
+        val aspectKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_ASPECT_RATIO, globalKeys.aspectRatioKey) }
+        val fpsKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_SHOW_FPS, globalKeys.showFpsKey) }
+        val cutoutKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_AVOID_CUTOUT, globalKeys.avoidCutoutKey) }
+
+        return DisplayProfileValues(
+            shader = readStringChain(prefs, shaderKeys, globalKeys.defaultShader),
+            hdMode = readBooleanChain(prefs, hdModeKeys, false),
+            casSharpening = readBooleanChain(prefs, casKeys, false),
+            aspectRatioMode = readStringChain(prefs, aspectKeys, "original"),
+            showFps = readBooleanChain(prefs, fpsKeys, false),
+            avoidDisplayCutout = readBooleanChain(prefs, cutoutKeys, true),
+        )
+    }
+
+    fun resolveGameplay(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKeys: GlobalGameplayKeys,
+    ): GameplayProfileValues {
+        val tiers = scopesForRead(scope)
+        val ffKeys = tiers.map { scopedGameplayKey(it, gameId, systemId, FIELD_FF_SPEED, globalKeys.fastForwardSpeedKey) }
+        val rewindEnKeys = tiers.map { scopedGameplayKey(it, gameId, systemId, FIELD_REWIND_ENABLED, globalKeys.rewindEnabledKey) }
+        val rewindSpKeys = tiers.map { scopedGameplayKey(it, gameId, systemId, FIELD_REWIND_SPEED, globalKeys.rewindSpeedKey) }
+        val rewindMdKeys = tiers.map { scopedGameplayKey(it, gameId, systemId, FIELD_REWIND_MODE, globalKeys.rewindModeKey) }
+
+        return GameplayProfileValues(
+            fastForwardSpeed = readIntOrStringIntChain(prefs, ffKeys, 2).coerceIn(2, 5),
+            rewindEnabled = readBooleanChain(prefs, rewindEnKeys, false),
+            rewindSpeed = readIntOrStringIntChain(prefs, rewindSpKeys, 1).coerceIn(1, 3),
+            rewindMode = readStringChain(prefs, rewindMdKeys, "hold"),
+        )
+    }
+
+    fun saveShader(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        value: String,
+    ) {
+        prefs.edit().putString(scopedDisplayKey(scope, gameId, systemId, FIELD_SHADER, globalKey), value).apply()
+    }
+
+    fun saveHdMode(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        enabled: Boolean,
+    ) {
+        prefs.edit().putBoolean(scopedDisplayKey(scope, gameId, systemId, FIELD_HD_MODE, globalKey), enabled).apply()
+    }
+
+    fun saveCas(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        value: Boolean,
+    ) {
+        prefs.edit().putBoolean(scopedDisplayKey(scope, gameId, systemId, FIELD_CAS, globalKey), value).apply()
+    }
+
+    fun saveAspectRatio(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        value: String,
+    ) {
+        prefs.edit().putString(scopedDisplayKey(scope, gameId, systemId, FIELD_ASPECT_RATIO, globalKey), value).apply()
+    }
+
+    fun saveShowFps(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        value: Boolean,
+    ) {
+        prefs.edit().putBoolean(scopedDisplayKey(scope, gameId, systemId, FIELD_SHOW_FPS, globalKey), value).apply()
+    }
+
+    fun saveAvoidCutout(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        value: Boolean,
+    ) {
+        prefs.edit().putBoolean(scopedDisplayKey(scope, gameId, systemId, FIELD_AVOID_CUTOUT, globalKey), value).apply()
+    }
+
+    fun saveFastForwardSpeed(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        speed: Int,
+    ) {
+        prefs.edit()
+            .putInt(scopedGameplayKey(scope, gameId, systemId, FIELD_FF_SPEED, globalKey), speed.coerceIn(2, 5))
+            .apply()
+    }
+
+    fun saveRewindEnabled(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        enabled: Boolean,
+    ) {
+        prefs.edit().putBoolean(scopedGameplayKey(scope, gameId, systemId, FIELD_REWIND_ENABLED, globalKey), enabled).apply()
+    }
+
+    fun saveRewindSpeed(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        speed: Int,
+    ) {
+        val key = scopedGameplayKey(scope, gameId, systemId, FIELD_REWIND_SPEED, globalKey)
+        val clamped = speed.coerceIn(1, 3)
+        // Global rewind speed uses String preference in SettingsManager; scoped overrides work identically via Int or String.
+        if (scope == SettingsScope.GLOBAL) {
+            prefs.edit().putString(key, clamped.toString()).apply()
+        } else {
+            prefs.edit().putInt(key, clamped).apply()
+        }
+    }
+
+    fun saveRewindMode(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        mode: String,
+    ) {
+        prefs.edit().putString(scopedGameplayKey(scope, gameId, systemId, FIELD_REWIND_MODE, globalKey), mode).apply()
+    }
+
+    fun promoteDisplayToScope(
+        prefs: SharedPreferences,
+        targetScope: SettingsScope,
+        systemId: String?,
+        globalKeys: GlobalDisplayKeys,
+        values: DisplayProfileValues,
+    ) {
+        prefs.edit().apply {
+            putString(scopedDisplayKey(targetScope, null, systemId, FIELD_SHADER, globalKeys.shaderKey), values.shader)
+            putBoolean(scopedDisplayKey(targetScope, null, systemId, FIELD_HD_MODE, globalKeys.hdModeKey), values.hdMode)
+            putBoolean(scopedDisplayKey(targetScope, null, systemId, FIELD_CAS, globalKeys.casKey), values.casSharpening)
+            putString(scopedDisplayKey(targetScope, null, systemId, FIELD_ASPECT_RATIO, globalKeys.aspectRatioKey), values.aspectRatioMode)
+            putBoolean(scopedDisplayKey(targetScope, null, systemId, FIELD_SHOW_FPS, globalKeys.showFpsKey), values.showFps)
+            putBoolean(scopedDisplayKey(targetScope, null, systemId, FIELD_AVOID_CUTOUT, globalKeys.avoidCutoutKey), values.avoidDisplayCutout)
+        }.apply()
+    }
+
+    fun promoteGameplayToScope(
+        prefs: SharedPreferences,
+        targetScope: SettingsScope,
+        systemId: String?,
+        globalKeys: GlobalGameplayKeys,
+        values: GameplayProfileValues,
+    ) {
+        val rewindSpeedKey = scopedGameplayKey(targetScope, null, systemId, FIELD_REWIND_SPEED, globalKeys.rewindSpeedKey)
+        prefs.edit().apply {
+            putInt(scopedGameplayKey(targetScope, null, systemId, FIELD_FF_SPEED, globalKeys.fastForwardSpeedKey), values.fastForwardSpeed.coerceIn(2, 5))
+            putBoolean(scopedGameplayKey(targetScope, null, systemId, FIELD_REWIND_ENABLED, globalKeys.rewindEnabledKey), values.rewindEnabled)
+            if (targetScope == SettingsScope.GLOBAL) {
+                putString(rewindSpeedKey, values.rewindSpeed.coerceIn(1, 3).toString())
+            } else {
+                putInt(rewindSpeedKey, values.rewindSpeed.coerceIn(1, 3))
+            }
+            putString(scopedGameplayKey(targetScope, null, systemId, FIELD_REWIND_MODE, globalKeys.rewindModeKey), values.rewindMode)
+        }.apply()
+    }
+
+    fun clearDisplayOverrides(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ) {
+        val prefix = displayPrefix(scope, gameId, systemId) ?: return
+        prefs.edit().apply {
+            DISPLAY_FIELDS.forEach { remove("$prefix$it") }
+        }.apply()
+    }
+
+    fun clearGameplayOverrides(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ) {
+        val prefix = gameplayPrefix(scope, gameId, systemId) ?: return
+        prefs.edit().apply {
+            GAMEPLAY_FIELDS.forEach { remove("$prefix$it") }
+        }.apply()
+    }
+
+    fun hasAnyDisplayOverride(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ): Boolean {
+        val prefix = displayPrefix(scope, gameId, systemId) ?: return false
+        return DISPLAY_FIELDS.any { prefs.contains("$prefix$it") }
+    }
+
+    fun hasAnyGameplayOverride(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ): Boolean {
+        val prefix = gameplayPrefix(scope, gameId, systemId) ?: return false
+        return GAMEPLAY_FIELDS.any { prefs.contains("$prefix$it") }
+    }
+
+    fun activeDisplayScope(
+        prefs: SharedPreferences,
+        gameId: Int,
+        systemId: String,
+    ): SettingsScope =
+        when {
+            hasAnyDisplayOverride(prefs, SettingsScope.GAME, gameId, systemId) -> SettingsScope.GAME
+            hasAnyDisplayOverride(prefs, SettingsScope.SYSTEM, gameId, systemId) -> SettingsScope.SYSTEM
+            else -> SettingsScope.GLOBAL
+        }
+
+    fun activeGameplayScope(
+        prefs: SharedPreferences,
+        gameId: Int,
+        systemId: String,
+    ): SettingsScope =
+        when {
+            hasAnyGameplayOverride(prefs, SettingsScope.GAME, gameId, systemId) -> SettingsScope.GAME
+            hasAnyGameplayOverride(prefs, SettingsScope.SYSTEM, gameId, systemId) -> SettingsScope.SYSTEM
+            else -> SettingsScope.GLOBAL
+        }
+
+    fun hasFastForwardSpeedOverride(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ): Boolean {
+        val prefix = gameplayPrefix(scope, gameId, systemId) ?: return false
+        return prefs.contains("$prefix$FIELD_FF_SPEED")
+    }
+
+    fun clearFastForwardSpeedOverride(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ) {
+        val prefix = gameplayPrefix(scope, gameId, systemId) ?: return
+        prefs.edit().remove("$prefix$FIELD_FF_SPEED").apply()
+    }
+
+    fun clearRewindOverrides(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ) {
+        val prefix = gameplayPrefix(scope, gameId, systemId) ?: return
+        prefs.edit()
+            .remove("$prefix$FIELD_REWIND_ENABLED")
+            .remove("$prefix$FIELD_REWIND_SPEED")
+            .remove("$prefix$FIELD_REWIND_MODE")
+            .apply()
+    }
+
+    fun hasRewindOverride(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ): Boolean {
+        val prefix = gameplayPrefix(scope, gameId, systemId) ?: return false
+        return prefs.contains("$prefix$FIELD_REWIND_ENABLED") ||
+            prefs.contains("$prefix$FIELD_REWIND_SPEED") ||
+            prefs.contains("$prefix$FIELD_REWIND_MODE")
+    }
+}

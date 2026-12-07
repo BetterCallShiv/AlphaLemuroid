@@ -34,8 +34,22 @@
         app:icon="@drawable/ic_menu_fast_forward"/>
 
     <ListPreference
+        android:key="pref_game_display_scope"
+        android:title="@string/profile_tv_scope_title"
+        android:persistent="false"
+        app:useSimpleSummaryProvider="true"/>
+
+    <SwitchPreference
+        android:key="@string/pref_key_hd_mode"
+        android:title="@string/settings_title_hd_mode"
+        android:summary="@string/settings_description_hd_mode"
+        android:persistent="false"
+        android:defaultValue="false"/>
+
+    <ListPreference
         android:key="@string/pref_key_shader_filter"
         android:title="@string/game_menu_display_filter"
+        android:persistent="false"
         app:useSimpleSummaryProvider="true"
         android:entries="@array/pref_key_shader_filter_display_names"
         app:entryValues="@array/pref_key_shader_filter_values"
@@ -44,20 +58,29 @@
     <SwitchPreference
         android:key="@string/pref_key_cas_sharpening"
         android:title="@string/settings_title_cas_sharpening"
+        android:persistent="false"
         android:defaultValue="false"/>
 
     <SwitchPreference
         android:key="@string/pref_key_show_fps"
         android:title="@string/settings_title_show_fps"
+        android:persistent="false"
         android:defaultValue="false"/>
 
     <ListPreference
         android:key="@string/pref_key_aspect_ratio_mode"
         android:title="@string/game_menu_aspect_ratio"
+        android:persistent="false"
         app:useSimpleSummaryProvider="true"
         android:entries="@array/pref_key_aspect_ratio_mode_display_names"
         app:entryValues="@array/pref_key_aspect_ratio_mode_values"
         android:defaultValue="original"/>
+
+    <Preference
+        android:key="pref_game_display_clear"
+        android:title="@string/profile_clear_overrides"
+        android:persistent="false"
+        app:isPreferenceVisible="false"/>
 
     <ListPreference
         android:key="pref_game_overscan_crop"
