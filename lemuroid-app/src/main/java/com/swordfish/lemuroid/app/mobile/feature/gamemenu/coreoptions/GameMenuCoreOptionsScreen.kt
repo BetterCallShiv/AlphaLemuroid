@@ -1,46 +1,321 @@
 package com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions
 
 import android.content.Context
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
+import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import java.util.Locale
+import kotlin.reflect.KFunction1
 
 @Composable
 fun GameMenuCoreOptionsScreen(
     viewModel: GameMenuCoreOptionsViewModel,
     gameMenuRequest: GameMenuActivity.GameMenuRequest,
+    onResult: KFunction1<Intent.() -> Unit, Unit>,
 ) {
     val context = LocalContext.current
-
+    val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
     val connectedGamePads by viewModel.connectedGamePads.collectAsState(0)
 
-    val allOptions =
+    val curatedOptions =
         remember(gameMenuRequest) {
             gameMenuRequest.coreOptions + gameMenuRequest.advancedCoreOptions
         }
+    val extraOptions = gameMenuRequest.allCoreOptions
+    var showAllCoreOptions by remember(curatedOptions.isEmpty()) {
+        mutableStateOf(curatedOptions.isEmpty() && extraOptions.isNotEmpty())
+    }
+    var searchQuery by remember { mutableStateOf("") }
+    var showResetConfirm by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-        CoreOptions(gameMenuRequest.game.systemId, allOptions, context)
+        ActiveCoreBanner(
+            coreDisplayName = gameMenuRequest.coreConfig.coreID.coreDisplayName,
+            rendererLabel =
+                stringResource(
+                    if (isGles3) R.string.core_settings_renderer_gles3 else R.string.core_settings_renderer_gles2,
+                ),
+        )
+
+        CoreOptions(gameMenuRequest.game.systemId, curatedOptions, context)
         ControllersOptions(gameMenuRequest, maxOf(1, connectedGamePads), context)
+
+        if (extraOptions.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 14.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+            AllCoreOptionsHeader(
+                count = extraOptions.size,
+                expanded = showAllCoreOptions,
+                onToggle = { showAllCoreOptions = !showAllCoreOptions },
+            )
+            if (showAllCoreOptions) {
+                if (extraOptions.size >= 8) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        singleLine = true,
+                        placeholder = { Text(text = stringResource(R.string.core_settings_search_hint)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        trailingIcon =
+                            if (searchQuery.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+
+                val trimmedQuery = searchQuery.trim()
+                val filteredExtraOptions =
+                    remember(extraOptions, trimmedQuery) {
+                        if (trimmedQuery.isEmpty()) {
+                            extraOptions
+                        } else {
+                            extraOptions.filter { option ->
+                                option.name.contains(trimmedQuery, ignoreCase = true) ||
+                                    option.variable.key.contains(trimmedQuery, ignoreCase = true)
+                            }
+                        }
+                    }
+
+                RawCoreOptions(gameMenuRequest.game.systemId, filteredExtraOptions)
+            }
+        }
+
+        if (curatedOptions.isNotEmpty() || extraOptions.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { showResetConfirm = true },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.RestartAlt,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = stringResource(R.string.core_settings_reset_defaults))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+
+    if (showResetConfirm) {
+        LemuroidAlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            title = { Text(text = stringResource(R.string.core_settings_reset_confirm_title)) },
+            text = {
+                Text(
+                    text =
+                        stringResource(
+                            R.string.core_settings_reset_confirm_message,
+                            gameMenuRequest.coreConfig.coreID.coreDisplayName,
+                        ),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showResetConfirm = false
+                        CoreVariablesManager.clearCustomCoreVariables(
+                            SharedPreferencesHelper.getSharedPreferences(context),
+                            gameMenuRequest.game.systemId,
+                        )
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.core_settings_reset_toast),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        onResult { putExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, true) }
+                    },
+                ) {
+                    Text(text = stringResource(R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetConfirm = false }) {
+                    Text(text = stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ActiveCoreBanner(
+    coreDisplayName: String,
+    rendererLabel: String,
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Memory,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.core_settings_active_core_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = coreDisplayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+            ) {
+                Text(
+                    text = rendererLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AllCoreOptionsHeader(
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.core_settings_all_options_title, count),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(R.string.core_settings_all_options_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -55,29 +330,76 @@ private fun CoreOptions(
     }
 
     for (coreOption in coreOptions) {
-        if (coreOption.getEntriesValues().toSet() == CoreOptionsPreferenceHelper.BOOLEAN_SET) {
-            LemuroidSettingsSwitch(
-                state =
-                    booleanPreferenceState(
-                        CoreVariablesManager.computeSharedPreferenceKey(coreOption.getKey(), systemID),
-                        coreOption.getCurrentValue() == "enabled",
-                    ),
-                title = { Text(text = coreOption.getDisplayName(context)) },
-            )
-        } else {
-            val entriesValues = coreOption.getEntriesValues()
-            if (entriesValues.isEmpty()) continue
-            val defaultValue = coreOption.getCurrentValue().takeIf { it in entriesValues } ?: entriesValues.first()
-            LemuroidSettingsList(
-                title = { Text(text = coreOption.getDisplayName(context)) },
-                items = coreOption.getEntries(context),
-                state =
-                    indexPreferenceState(
-                        CoreVariablesManager.computeSharedPreferenceKey(coreOption.getKey(), systemID),
-                        defaultValue,
-                        entriesValues,
-                    ),
-            )
+        key(coreOption.getKey()) {
+            if (coreOption.getEntriesValues().toSet() == CoreOptionsPreferenceHelper.BOOLEAN_SET) {
+                LemuroidSettingsSwitch(
+                    state =
+                        booleanPreferenceState(
+                            CoreVariablesManager.computeSharedPreferenceKey(coreOption.getKey(), systemID),
+                            coreOption.getCurrentValue() == "enabled",
+                        ),
+                    title = { Text(text = coreOption.getDisplayName(context)) },
+                )
+            } else {
+                val entriesValues = coreOption.getEntriesValues()
+                if (entriesValues.isNotEmpty()) {
+                    val defaultValue = coreOption.getCurrentValue().takeIf { it in entriesValues } ?: entriesValues.first()
+                    LemuroidSettingsList(
+                        title = { Text(text = coreOption.getDisplayName(context)) },
+                        items = coreOption.getEntries(context),
+                        state =
+                            indexPreferenceState(
+                                CoreVariablesManager.computeSharedPreferenceKey(coreOption.getKey(), systemID),
+                                defaultValue,
+                                entriesValues,
+                            ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RawCoreOptions(
+    systemID: String,
+    coreOptions: List<CoreOption>,
+) {
+    for (coreOption in coreOptions) {
+        val entriesValues = coreOption.optionValues
+        if (entriesValues.size < 2) continue
+        key(coreOption.variable.key) {
+            val prefKey = CoreVariablesManager.computeSharedPreferenceKey(coreOption.variable.key, systemID)
+            if (entriesValues.toSet() == CoreOptionsPreferenceHelper.BOOLEAN_SET) {
+                LemuroidSettingsSwitch(
+                    state =
+                        booleanPreferenceState(
+                            prefKey,
+                            coreOption.variable.value == "enabled",
+                        ),
+                    title = { Text(text = coreOption.name) },
+                )
+            } else {
+                val defaultValue = coreOption.variable.value.takeIf { it in entriesValues } ?: entriesValues.first()
+                val formattedItems =
+                    remember(entriesValues) {
+                        entriesValues.map { raw ->
+                            raw.replace('_', ' ').replaceFirstChar { ch ->
+                                if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
+                            }
+                        }
+                    }
+                LemuroidSettingsList(
+                    title = { Text(text = coreOption.name) },
+                    items = formattedItems,
+                    state =
+                        indexPreferenceState(
+                            prefKey,
+                            defaultValue,
+                            entriesValues,
+                        ),
+                )
+            }
         }
     }
 }

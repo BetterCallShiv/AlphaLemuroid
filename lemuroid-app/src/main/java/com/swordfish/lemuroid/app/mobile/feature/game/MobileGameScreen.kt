@@ -221,7 +221,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val retroViewState by viewModel.getRetroGameViewFlow().collectAsState()
         val gameAspectRatio = retroViewState?.getGameAspectRatio()?.collectAsState()?.value
         val viewportAlignment by viewModel.getViewportAlignmentFlow().collectAsState("center")
-        val aspectRatioMode by viewModel.getAspectRatioModeFlow().collectAsState("original")
+        val aspectRatioMode by viewModel.getAspectRatioModeFlow().collectAsState()
         val effectiveAspectRatio =
             when (aspectRatioMode) {
                 "stretch" -> null
@@ -662,7 +662,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                         density = density,
                                         isLandscape = isLandscape,
                                         allowTouchOverlay = currentControllerConfig.allowTouchOverlay,
-                                        gameAspectRatio = gameAspectRatio,
+                                        gameAspectRatio = effectiveAspectRatio,
                                         viewportAlignment = viewportAlignment,
                                         topInsetFraction = topCutoutFraction,
                                         leftInsetFraction = leftCutoutFraction,
@@ -842,7 +842,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 isLandscape = isLandscape,
                 screenWidthDp = screenWidthDp.roundToInt(),
                 screenHeightDp = screenHeightDp.roundToInt(),
-                gameAspectRatio = gameAspectRatio,
+                gameAspectRatio = effectiveAspectRatio,
                 draft = activeDraft,
                 baseline = activeBaseline,
                 showHiddenInEditor = showHiddenInEditor,

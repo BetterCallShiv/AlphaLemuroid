@@ -565,7 +565,7 @@ class BaseGameScreenViewModel(
 
     fun getViewportAlignmentFlow(): Flow<String> = settingsManager.viewportAlignmentFlow()
 
-    fun getAspectRatioModeFlow(): Flow<String> = settingsManager.aspectRatioModeFlow()
+    fun getAspectRatioModeFlow(): StateFlow<String> = retroGameView.getAspectRatioModeFlow()
 
     fun getAvoidDisplayCutoutFlow(): Flow<Boolean> = settingsManager.avoidDisplayCutoutFlow()
 
@@ -921,7 +921,12 @@ class BaseGameScreenViewModel(
     }
 
     fun updateAspectRatioMode(mode: String) {
+        touchControls.clearCustomViewportIfSet()
         retroGameView.updateAspectRatioMode(mode)
+    }
+
+    fun resetCoreVariablesToDefaults() {
+        retroGameView.resetCoreVariablesToDefaults()
     }
 
     fun setFastForwardSpeed(speed: Int) {

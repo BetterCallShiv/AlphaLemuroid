@@ -268,10 +268,17 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             systemCoreConfig.exposedAdvancedSettings
                 .mapNotNull { transformExposedSetting(it, coreOptions) }
 
+        val curatedKeys = (options + advancedOptions).map { it.getKey() }.toSet()
+        val extraCoreOptions =
+            coreOptions.filter { option ->
+                option.variable.key !in curatedKeys && option.optionValues.size >= 2
+            }
+
         val intent =
             Intent(this, getDialogClass()).apply {
                 this.putExtra(GameMenuContract.EXTRA_CORE_OPTIONS, options.toTypedArray())
                 this.putExtra(GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS, advancedOptions.toTypedArray())
+                this.putExtra(GameMenuContract.EXTRA_ALL_CORE_OPTIONS, extraCoreOptions.toTypedArray())
                 this.putExtra(
                     GameMenuContract.EXTRA_CURRENT_DISK,
                     if (system.hasMultiDiskSupport) {
@@ -647,6 +654,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 if (newMode != null) {
                     baseGameScreenViewModel.updateAspectRatioMode(newMode)
                 }
+            }
+            if (data?.getBooleanExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, false) == true) {
+                baseGameScreenViewModel.resetCoreVariablesToDefaults()
             }
         }
     }

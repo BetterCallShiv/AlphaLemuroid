@@ -91,7 +91,7 @@ class GameViewModelRetroGameView(
     private var activeScreenFilter: String = "auto"
     private var activeMotionBlur: Boolean = false
     private var activeCasSharpening: Boolean = false
-    private var activeAspectRatioMode: String = "original"
+    private val aspectRatioModeFlow = MutableStateFlow("original")
     private val showFpsCounterFlow = MutableStateFlow(false)
 
     fun getShowFpsCounterFlow(): StateFlow<Boolean> = showFpsCounterFlow.asStateFlow()
@@ -109,10 +109,12 @@ class GameViewModelRetroGameView(
             casSharpening = activeCasSharpening,
         )
 
-    fun getAspectRatioMode(): String = activeAspectRatioMode
+    fun getAspectRatioModeFlow(): StateFlow<String> = aspectRatioModeFlow.asStateFlow()
+
+    fun getAspectRatioMode(): String = aspectRatioModeFlow.value
 
     fun updateAspectRatioMode(mode: String) {
-        activeAspectRatioMode = mode
+        aspectRatioModeFlow.value = mode
         retroGameView?.aspectRatioMode = parseAspectRatioMode(mode)
     }
 
@@ -178,7 +180,7 @@ class GameViewModelRetroGameView(
         showFpsCounterFlow.value = showFps
         val alignment = settingsManager.viewportAlignment()
         val aspectRatioMode = settingsManager.aspectRatioMode()
-        activeAspectRatioMode = aspectRatioMode
+        aspectRatioModeFlow.value = aspectRatioMode
         val lowLatencyAudio = settingsManager.lowLatencyAudio()
         val enableRumble = settingsManager.enableRumble()
         val directLoad = settingsManager.allowDirectGameLoad()
@@ -529,6 +531,28 @@ class GameViewModelRetroGameView(
         }
 
         retroGameView?.updateVariables(*updatedVariables)
+    }
+
+    fun resetCoreVariablesToDefaults() {
+        val gameView = retroGameView ?: return
+        val systemDefaults = systemCoreConfig.defaultSettings.associate { it.key to it.value }
+        val resetVariables =
+            gameView.getVariables().mapNotNull { variable ->
+                val key = variable.key ?: return@mapNotNull null
+                val defaultValue =
+                    systemDefaults[key]
+                        ?: variable.description
+                            ?.substringAfter(';', "")
+                            ?.trim()
+                            ?.substringBefore('|')
+                            ?.trim()
+                            ?.takeIf { it.isNotEmpty() }
+                        ?: return@mapNotNull null
+                Variable(key, defaultValue)
+            }.toTypedArray()
+        if (resetVariables.isNotEmpty()) {
+            gameView.updateVariables(*resetVariables)
+        }
     }
 
     private fun handleRetroViewError(errorCode: Int) {

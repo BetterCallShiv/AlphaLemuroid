@@ -47,10 +47,20 @@
     <string name="setting_mupen64plus_pak2">Player 2 Pak</string>
     <string name="setting_pcsx_rearmed_frameskip">Frameskip</string>
     <string name="setting_pcsx_rearmed_neon_enhancement_enable">Enhanced resolution (2x)</string>
+    <string name="setting_pcsx_rearmed_psxclock" formatted="false">CPU clock speed (%)</string>
+    <string name="setting_pcsx_rearmed_screen_centering">Screen centering / Borderless</string>
+    <string name="setting_pcsx_rearmed_show_overscan">Horizontal overscan</string>
+    <string name="setting_pcsx_rearmed_dithering">Dithering</string>
     <string name="setting_pcsx_rearmed_drc">Dynamic recompiler</string>
     <string name="setting_pcsx_rearmed_show_bios_bootlogo">Show BIOS boot logo</string>
     <string name="setting_pcsx_rearmed_neon_enhancement_no_main">Enhanced resolution speed hack</string>
     <string name="setting_pcsx_rearmed_neon_enhancement_tex_adj_v2">Enhanced resolution texture fix</string>
+    <string name="setting_pcsx_rearmed_neon_interlace_enable_v2">Enhanced resolution interlace</string>
+    <string name="setting_pcsx_rearmed_cd_readahead">CD read-ahead</string>
+    <string name="setting_pcsx_rearmed_cd_turbo">CD-ROM turbo</string>
+    <string name="setting_pcsx_rearmed_spu_interpolation">Sound interpolation</string>
+    <string name="setting_pcsx_rearmed_spu_reverb">Sound reverb</string>
+    <string name="setting_pcsx_rearmed_vibration">Vibration</string>
     <string name="setting_ppsspp_auto_frameskip">Auto frameskip</string>
     <string name="setting_ppsspp_frameskip">Frameskip</string>
     <string name="setting_ppsspp_cpu_core">Dynamic recompiler</string>

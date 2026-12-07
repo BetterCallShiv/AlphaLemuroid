@@ -283,7 +283,7 @@ fun mergeMissingHudOverrides(
         }
     return current.copy(
         customHudEnabled = true,
-        customViewport = current.customViewport ?: baseline.customViewport,
+        customViewport = current.customViewport,
         controlOverrides = mergedControls,
     )
 }
@@ -298,6 +298,18 @@ private fun Float?.approxEqualsNullable(other: Float?): Boolean =
         this != null && other != null -> this.approxEquals(other)
         else -> false
     }
+
+internal fun areHudViewportRectsEqual(
+    first: TouchControllerSettingsManager.HudViewportRect?,
+    second: TouchControllerSettingsManager.HudViewportRect?,
+): Boolean {
+    if (first == null && second == null) return true
+    if (first == null || second == null) return false
+    return first.xFraction.approxEquals(second.xFraction) &&
+        first.yFraction.approxEquals(second.yFraction) &&
+        first.widthFraction.approxEquals(second.widthFraction) &&
+        first.heightFraction.approxEquals(second.heightFraction)
+}
 
 internal fun areHudControlOverridesEqual(
     first: Map<String, TouchControllerSettingsManager.HudControlOverride>,
@@ -348,15 +360,23 @@ fun finalizeHudEditorSettings(
             hasComboButtons ||
             !areHudControlOverridesEqual(draftOverridesForCheck, baselineOverridesForCheck)
 
+    val resolvedViewport =
+        when {
+            draft.customViewport == null -> null
+            initialSettings.customViewport == null &&
+                areHudViewportRectsEqual(draft.customViewport, baseline.customViewport) -> null
+            else -> draft.customViewport
+        }
+
     return if (buttonsCustomized) {
         draft.copy(
             customHudEnabled = true,
-            customViewport = draft.customViewport ?: baseline.customViewport,
+            customViewport = resolvedViewport,
         )
     } else {
         draft.copy(
             customHudEnabled = false,
-            customViewport = draft.customViewport,
+            customViewport = resolvedViewport,
             controlOverrides = emptyMap(),
             comboButtons = emptyList(),
         )

@@ -17,7 +17,7 @@ fun rememberSafePreferenceBooleanSettingState(
     defaultValue: Boolean,
     preferences: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(LocalContext.current),
 ): SafeBooleanPreferenceSettingValueState {
-    return remember {
+    return remember(preferences, key, defaultValue) {
         SafeBooleanPreferenceSettingValueState(
             preferences = preferences,
             key = key,

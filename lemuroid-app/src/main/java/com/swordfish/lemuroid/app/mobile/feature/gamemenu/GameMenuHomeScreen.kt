@@ -397,9 +397,14 @@ fun GameMenuHomeScreen(
                 )
             }
 
-            if (gameMenuRequest.advancedCoreOptions.isNotEmpty() || gameMenuRequest.coreOptions.isNotEmpty()) {
+            if (
+                gameMenuRequest.advancedCoreOptions.isNotEmpty() ||
+                gameMenuRequest.coreOptions.isNotEmpty() ||
+                gameMenuRequest.allCoreOptions.isNotEmpty()
+            ) {
                 LemuroidSettingsMenuLink(
                     title = { Text(text = stringResource(id = R.string.game_menu_settings)) },
+                    subtitle = { Text(text = gameMenuRequest.coreConfig.coreID.coreDisplayName) },
                     icon = {
                         Icon(
                             painterResource(R.drawable.ic_menu_settings),

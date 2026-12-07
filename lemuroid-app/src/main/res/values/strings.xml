@@ -291,6 +291,16 @@
     <string name="core_settings_category_preferences">Preferences</string>
     <string name="core_settings_category_controllers">Controllers</string>
     <string name="core_settings_controller">Controller %1$s</string>
+    <string name="core_settings_active_core_label">Active Core</string>
+    <string name="core_settings_renderer_gles3">OpenGL ES 3.0</string>
+    <string name="core_settings_renderer_gles2">OpenGL ES 2.0</string>
+    <string name="core_settings_all_options_title">All Core Options (%1$d)</string>
+    <string name="core_settings_all_options_subtitle">Show all available settings for this core</string>
+    <string name="core_settings_search_hint">Search core options…</string>
+    <string name="core_settings_reset_defaults">Reset Core Options to Defaults</string>
+    <string name="core_settings_reset_confirm_title">Reset Core Options?</string>
+    <string name="core_settings_reset_confirm_message">Restore all settings for %1$s back to their default values?</string>
+    <string name="core_settings_reset_toast">Core options reset to defaults</string>
 
     <string name="game_menu_title">Game menu</string>
 

@@ -789,12 +789,28 @@ data class GameSystem(
                             exposedSettings =
                                 listOf(
                                     ExposedSetting(
-                                        "pcsx_rearmed_frameskip",
-                                        R.string.setting_pcsx_rearmed_frameskip,
-                                    ),
-                                    ExposedSetting(
                                         "pcsx_rearmed_neon_enhancement_enable",
                                         R.string.setting_pcsx_rearmed_neon_enhancement_enable,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_psxclock",
+                                        R.string.setting_pcsx_rearmed_psxclock,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_screen_centering",
+                                        R.string.setting_pcsx_rearmed_screen_centering,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_show_overscan",
+                                        R.string.setting_pcsx_rearmed_show_overscan,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_dithering",
+                                        R.string.setting_pcsx_rearmed_dithering,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_frameskip",
+                                        R.string.setting_pcsx_rearmed_frameskip,
                                     ),
                                 ),
                             exposedAdvancedSettings =
@@ -814,6 +830,30 @@ data class GameSystem(
                                     ExposedSetting(
                                         "pcsx_rearmed_neon_enhancement_tex_adj_v2",
                                         R.string.setting_pcsx_rearmed_neon_enhancement_tex_adj_v2,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_neon_interlace_enable_v2",
+                                        R.string.setting_pcsx_rearmed_neon_interlace_enable_v2,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_cd_readahead",
+                                        R.string.setting_pcsx_rearmed_cd_readahead,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_cd_turbo",
+                                        R.string.setting_pcsx_rearmed_cd_turbo,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_spu_interpolation",
+                                        R.string.setting_pcsx_rearmed_spu_interpolation,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_spu_reverb",
+                                        R.string.setting_pcsx_rearmed_spu_reverb,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_vibration",
+                                        R.string.setting_pcsx_rearmed_vibration,
                                     ),
                                 ),
                             defaultSettings =

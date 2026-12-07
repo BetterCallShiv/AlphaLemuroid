@@ -8,7 +8,6 @@ import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.security.InvalidParameterException
 
 class CoreVariablesManager(
     private val sharedPreferences: Lazy<SharedPreferences>,
@@ -62,20 +61,15 @@ class CoreVariablesManager(
         systemCoreConfig: SystemCoreConfig,
     ): List<CoreVariable> =
         withContext(Dispatchers.IO) {
-            val exposedKeys = systemCoreConfig.exposedSettings
-            val exposedAdvancedKeys = systemCoreConfig.exposedAdvancedSettings
-
-            val requestedKeys =
-                (exposedKeys + exposedAdvancedKeys).map { it.key }
-                    .map { computeSharedPreferenceKey(it, systemID.dbname) }
-
-            sharedPreferences.get().all.filter { it.key in requestedKeys }
-                .map { (key, value) ->
+            val prefix = computeSharedPreferencesPrefix(systemID.dbname)
+            sharedPreferences.get().all
+                .filterKeys { it.startsWith(prefix) }
+                .mapNotNull { (key, value) ->
                     val result =
-                        when (value!!) {
-                            is Boolean -> if (value as Boolean) "enabled" else "disabled"
-                            is String -> value as String
-                            else -> throw InvalidParameterException("Invalid setting in SharedPreferences")
+                        when (value) {
+                            is Boolean -> if (value) "enabled" else "disabled"
+                            is String -> value
+                            else -> return@mapNotNull null
                         }
                     CoreVariable(computeOriginalKey(key, systemID.dbname), result)
                 }
@@ -105,7 +99,19 @@ class CoreVariablesManager(
             sharedPreferencesKey: String,
             systemID: String,
         ): String {
-            return sharedPreferencesKey.replace(computeSharedPreferencesPrefix(systemID), "")
+            return sharedPreferencesKey.removePrefix(computeSharedPreferencesPrefix(systemID))
+        }
+
+        fun clearCustomCoreVariables(
+            sharedPreferences: SharedPreferences,
+            systemID: String,
+        ) {
+            val prefix = computeSharedPreferencesPrefix(systemID)
+            val keysToRemove = sharedPreferences.all.keys.filter { it.startsWith(prefix) }
+            if (keysToRemove.isEmpty()) return
+            val editor = sharedPreferences.edit()
+            keysToRemove.forEach { editor.remove(it) }
+            editor.commit()
         }
 
         private fun computeSharedPreferencesPrefix(systemID: String): String {

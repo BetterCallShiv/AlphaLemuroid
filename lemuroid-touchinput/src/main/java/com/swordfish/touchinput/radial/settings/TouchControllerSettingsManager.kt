@@ -145,6 +145,19 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         return cachedStateFlow.map { it ?: defaultSettings }
     }
 
+    fun getStoredSettings(
+        touchControllerID: TouchControllerID,
+        orientation: Orientation,
+    ): Settings? {
+        val cacheKey = getPreferenceString(touchControllerID, orientation)
+        cachedSettings[cacheKey]?.let { return it.value }
+        return sharedPreferences.getString(cacheKey, null)?.let { raw ->
+            runCatching { json.decodeFromString(Settings.serializer(), raw) }
+                .onFailure { Timber.w(it, "Failed to decode touch controller settings for $cacheKey") }
+                .getOrNull()
+        }
+    }
+
     fun updateCachedSettings(
         touchControllerID: TouchControllerID,
         orientation: Orientation,

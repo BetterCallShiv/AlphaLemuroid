@@ -49,7 +49,7 @@ enum class CoreID(
     ),
     PCSX_REARMED(
         "pcsx_rearmed",
-        "PCSXReARMed",
+        "PCSX-ReARMed",
         "libpcsx_rearmed_libretro_android.so",
     ),
     PPSSPP(

@@ -178,6 +178,14 @@ class GameViewModelTouchControls(
         }
     }
 
+    fun clearCustomViewportIfSet() {
+        val controller = touchControlId.value
+        val orientation = screenOrientation.value
+        val current = touchControllerSettingsManager.getStoredSettings(controller, orientation) ?: return
+        if (current.customViewport == null) return
+        updateTouchControllerSettings(current.copy(customViewport = null))
+    }
+
     fun updateScreenOrientation(orientation: TouchControllerSettingsManager.Orientation) {
         if (screenOrientation.value != orientation) {
             resetVirtualDirections()

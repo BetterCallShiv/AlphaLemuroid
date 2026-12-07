@@ -73,6 +73,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.common.kotlin.serializable
@@ -102,6 +103,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
     data class GameMenuRequest(
         val coreOptions: List<LemuroidCoreOption>,
         val advancedCoreOptions: List<LemuroidCoreOption>,
+        val allCoreOptions: List<CoreOption>,
         val game: Game,
         val coreConfig: SystemCoreConfig,
         val statesSupported: Boolean,
@@ -148,6 +150,10 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     intent.serializable<Array<LemuroidCoreOption>>(GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS)
                         ?.toList()
                         ?: throw InvalidParameterException("Missing EXTRA_ADVANCED_CORE_OPTIONS"),
+                allCoreOptions =
+                    intent.serializable<Array<CoreOption>>(GameMenuContract.EXTRA_ALL_CORE_OPTIONS)
+                        ?.toList()
+                        ?: emptyList(),
                 game =
                     intent.serializable<Game>(GameMenuContract.EXTRA_GAME)
                         ?: throw InvalidParameterException("Missing EXTRA_GAME"),
@@ -356,6 +362,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                                 factory = GameMenuCoreOptionsViewModel.Factory(inputDeviceManager),
                             ),
                             gameMenuRequest,
+                            ::onResult,
                         )
                     }
                     composable(GameMenuRoute.CHEATS) {
