@@ -208,8 +208,13 @@ fun GameDetailScreen(
     val isLandscape = layoutConfig.isLandscape
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
 
-    val bannerUrl = details?.bannerUrl ?: details?.boxArtFrontUrl ?: game.coverFrontUrl
-    val frontCoverUrl = details?.boxArtFrontUrl ?: game.coverFrontUrl
+    // Hide any old Libretro thumbnail URLs cached in existing DB rows.
+    val safeFrontCoverUrl = game.resolvedCoverFrontUrl()
+    val safeDetailsBoxArt = details?.boxArtFrontUrl?.takeUnless {
+        com.swordfish.lemuroid.lib.library.db.entity.Game.isLibretroThumbnailUrl(it)
+    }
+    val bannerUrl = details?.bannerUrl ?: safeDetailsBoxArt ?: safeFrontCoverUrl
+    val frontCoverUrl = safeDetailsBoxArt ?: safeFrontCoverUrl
     val coverReloadKey = details?.lastScrapedAt ?: 0L
     val backCoverUrl = details?.boxArtBackUrl?.takeIf { it.isNotBlank() }
     val coverImages = listOfNotNull(frontCoverUrl?.takeIf { it.isNotBlank() }, backCoverUrl)
@@ -436,8 +441,8 @@ fun GameDetailScreen(
                     item(key = "game_video_preview") {
                         val thumbnailBackdrop = validScreenshots.firstOrNull()
                             ?: details?.bannerUrl
-                            ?: details?.boxArtFrontUrl
-                            ?: game.coverFrontUrl
+                            ?: safeDetailsBoxArt
+                            ?: safeFrontCoverUrl
                         InlineGameplayVideoCard(
                             videoUrl = videoUrl,
                             thumbnailUrl = thumbnailBackdrop,
@@ -643,14 +648,15 @@ fun GameDetailScreen(
                         value = com.swordfish.lemuroid.app.utils.games.PlayTimeFormatter.format(game.totalPlayTimeMs),
                     )
                 }
-                if (!details?.scraperSource.isNullOrBlank()) {
+                val isCustomMarker = details?.scraperSource == "Custom"
+                if (!details?.scraperSource.isNullOrBlank() && !isCustomMarker) {
                     DetailInfoRow(
                         label = stringResource(R.string.game_details_source),
                         value = details?.scraperSource.orEmpty(),
                     )
                 }
                 val lastScrapedAt = details?.lastScrapedAt
-                if (lastScrapedAt != null && lastScrapedAt > 0) {
+                if (!isCustomMarker && lastScrapedAt != null && lastScrapedAt > 0) {
                     DetailInfoRow(
                         label = stringResource(R.string.game_details_last_updated),
                         value = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(lastScrapedAt)),
@@ -804,45 +810,47 @@ fun GameDetailScreen(
                                     }
                                 }
 
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Color.Black.copy(alpha = 0.48f),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                                ) {
-                                    IconButton(
-                                        onClick = {
-                                            if (state.isScraping) {
-                                                viewModel.cancelScrape()
-                                            } else {
-                                                viewModel.rescrape()
-                                            }
-                                        },
-                                        modifier = Modifier.size(38.dp),
+                                if (state.scrapingEnabled || state.isScraping) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color.Black.copy(alpha = 0.48f),
+                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
                                     ) {
-                                        if (state.isScraping) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier.size(20.dp),
-                                            ) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    color = Color.White,
-                                                    strokeWidth = 2.dp,
-                                                )
+                                        IconButton(
+                                            onClick = {
+                                                if (state.isScraping) {
+                                                    viewModel.cancelScrape()
+                                                } else {
+                                                    viewModel.rescrape()
+                                                }
+                                            },
+                                            modifier = Modifier.size(38.dp),
+                                        ) {
+                                            if (state.isScraping) {
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier.size(20.dp),
+                                                ) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        color = Color.White,
+                                                        strokeWidth = 2.dp,
+                                                    )
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Close,
+                                                        contentDescription = stringResource(R.string.content_desc_cancel_scraping),
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(11.dp),
+                                                    )
+                                                }
+                                            } else {
                                                 Icon(
-                                                    imageVector = Icons.Filled.Close,
-                                                    contentDescription = stringResource(R.string.content_desc_cancel_scraping),
+                                                    imageVector = Icons.Filled.Refresh,
+                                                    contentDescription = stringResource(R.string.content_desc_refresh_metadata),
                                                     tint = Color.White,
-                                                    modifier = Modifier.size(11.dp),
+                                                    modifier = Modifier.size(20.dp),
                                                 )
                                             }
-                                        } else {
-                                            Icon(
-                                                imageVector = Icons.Filled.Refresh,
-                                                contentDescription = stringResource(R.string.content_desc_refresh_metadata),
-                                                tint = Color.White,
-                                                modifier = Modifier.size(20.dp),
-                                            )
                                         }
                                     }
                                 }
@@ -1338,42 +1346,44 @@ fun GameDetailScreen(
                         }
                     }
 
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.55f),
-                    ) {
-                        IconButton(
-                            onClick = {
-                                if (state.isScraping) {
-                                    viewModel.cancelScrape()
-                                } else {
-                                    viewModel.rescrape()
-                                }
-                            },
+                    if (state.scrapingEnabled || state.isScraping) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.Black.copy(alpha = 0.55f),
                         ) {
-                            if (state.isScraping) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.size(24.dp),
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.fillMaxSize(),
-                                        color = Color.White,
-                                        strokeWidth = 2.dp,
-                                    )
+                            IconButton(
+                                onClick = {
+                                    if (state.isScraping) {
+                                        viewModel.cancelScrape()
+                                    } else {
+                                        viewModel.rescrape()
+                                    }
+                                },
+                            ) {
+                                if (state.isScraping) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.size(24.dp),
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.fillMaxSize(),
+                                            color = Color.White,
+                                            strokeWidth = 2.dp,
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Filled.Close,
+                                            contentDescription = stringResource(R.string.content_desc_cancel_scraping),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                    }
+                                } else {
                                     Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = stringResource(R.string.content_desc_cancel_scraping),
+                                        imageVector = Icons.Filled.Refresh,
+                                        contentDescription = stringResource(R.string.content_desc_refresh_metadata),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp),
                                     )
                                 }
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Filled.Refresh,
-                                    contentDescription = stringResource(R.string.content_desc_refresh_metadata),
-                                    tint = Color.White,
-                                )
                             }
                         }
                     }

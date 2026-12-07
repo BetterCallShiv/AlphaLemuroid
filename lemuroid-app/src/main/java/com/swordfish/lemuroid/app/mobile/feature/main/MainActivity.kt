@@ -329,6 +329,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
             val sortOrderKey by settingsManager.gameSortOrderFlow()
                 .collectAsState(initial = GameSortOrder.NAME_ASC.name)
+            val scraperMode by settingsManager.scraperModeFlow()
+                .collectAsState(initial = SettingsManager.SCRAPER_MODE_AUTOMATIC)
+            val isScrapingEnabled = !scraperMode.equals(SettingsManager.SCRAPER_MODE_DISABLED, ignoreCase = true)
             val currentSortOrder = remember(sortOrderKey) {
                 GameSortOrder.fromKey(sortOrderKey)
             }
@@ -518,6 +521,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 settingsManager.setOriginalCoverGrid(!layoutConfig.originalCoverGrid)
                             },
                             onGridColumnsPressed = { showGridColumnsDialog = true },
+                            isScrapingEnabled = isScrapingEnabled,
                         )
                     }
                 },
@@ -935,6 +939,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         TextButton(
                             onClick = {
                                 showBatchScrapeDialog = false
+                                if (!isScrapingEnabled) {
+                                    Toast.makeText(
+                                        applicationContext,
+                                        getString(R.string.toast_scraper_disabled),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    return@TextButton
+                                }
                                 BatchScraperScheduler.scheduleBatchScrape(
                                     applicationContext = applicationContext,
                                     metaSystemID = meta,
@@ -997,6 +1009,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         TextButton(
                             onClick = {
                                 showBatchScrapeAllDialog = false
+                                if (!isScrapingEnabled) {
+                                    Toast.makeText(
+                                        applicationContext,
+                                        getString(R.string.toast_scraper_disabled),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    return@TextButton
+                                }
                                 BatchScraperScheduler.scheduleBatchScrapeAll(
                                     applicationContext = applicationContext,
                                     overwrite = overwriteExistingScrape,

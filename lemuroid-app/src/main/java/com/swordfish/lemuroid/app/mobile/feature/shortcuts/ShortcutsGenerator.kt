@@ -58,7 +58,8 @@ class ShortcutsGenerator(
                         val inputStream = appContext.contentResolver.openInputStream(uri)
                         BitmapFactory.decodeStream(inputStream).cropToSquare()
                     } else {
-                        val response = thumbnailsApi.downloadThumbnail(game.coverFrontUrl!!)
+                        val coverUrl = game.resolvedCoverFrontUrl() ?: return@runCatching retrieveFallbackBitmap(game)
+                        val response = thumbnailsApi.downloadThumbnail(coverUrl)
                         BitmapFactory.decodeStream(response.body()).cropToSquare()
                     }
                 }

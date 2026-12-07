@@ -14,7 +14,8 @@ import java.util.Locale
 class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
     GameMetadataProvider {
     companion object {
-        private val THUMB_REPLACE = Regex("[&*/:`<>?\\\\|]")
+        // Unused now that Libretro box-art URL building is disabled
+        // private val THUMB_REPLACE = Regex("[&*/:`<>?\\\\|]")
         private val NORMALIZE_FOLDER_REGEX = Regex("[\\-_]+|\\s+")
 
         private val SYSTEM_FOLDER_ALIASES =
@@ -124,11 +125,12 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
     }
 
     private fun convertToGameMetadata(rom: LibretroRom): GameMetadata {
-        val system = GameSystem.findById(rom.system!!)
         return GameMetadata(
             name = rom.name,
             romName = rom.romName,
-            thumbnail = computeCoverUrl(system, rom.name),
+            // Skip Libretro thumbnail URLs -- they often grab low-res or wrong box art and hit the network even when users only want custom covers.
+            // thumbnail = computeCoverUrl(GameSystem.findById(rom.system!!), rom.name),
+            thumbnail = null,
             system = rom.system,
             developer = rom.developer,
         )
@@ -347,25 +349,27 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         return GameSystem.findById(rom.system!!)
     }
 
-    private fun computeCoverUrl(
-        system: GameSystem,
-        name: String?,
-    ): String? {
-        var systemName = system.libretroFullName
-
-        // Specific mame version don't have any thumbnails in Libretro database
-        if (system.id == SystemID.MAME2003PLUS) {
-            systemName = "MAME"
-        }
-
-        if (name == null) {
-            return null
-        }
-
-        val imageType = "Named_Boxarts"
-
-        val thumbGameName = name.replace(THUMB_REPLACE, "_")
-
-        return "https://raw.githubusercontent.com/libretro/libretro-thumbnails/master/$systemName/$imageType/$thumbGameName.png"
-    }
+    // Disabled Libretro box-art scraping (raw.githubusercontent.com/libretro/libretro-thumbnails)
+    // to stop fetching low-res/wrong thumbnails on scan; system/title/developer matching still uses LibretroDB.
+    // private fun computeCoverUrl(
+    //     system: GameSystem,
+    //     name: String?,
+    // ): String? {
+    //     var systemName = system.libretroFullName
+    //
+    //     // Specific mame version don't have any thumbnails in Libretro database
+    //     if (system.id == SystemID.MAME2003PLUS) {
+    //         systemName = "MAME"
+    //     }
+    //
+    //     if (name == null) {
+    //         return null
+    //     }
+    //
+    //     val imageType = "Named_Boxarts"
+    //
+    //     val thumbGameName = name.replace(THUMB_REPLACE, "_")
+    //
+    //     return "https://raw.githubusercontent.com/libretro/libretro-thumbnails/master/$systemName/$imageType/$thumbGameName.png"
+    // }
 }

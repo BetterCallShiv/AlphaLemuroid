@@ -48,8 +48,14 @@ interface GameDetailsDao {
     @Update
     suspend fun update(details: GameDetails)
 
+    @Query("SELECT COUNT(*) FROM game_details WHERE scraperSource IS NULL OR scraperSource NOT IN ('None', 'Custom')")
+    suspend fun countAllDetails(): Int
+
     @Query("DELETE FROM game_details WHERE gameId = :gameId")
     suspend fun deleteDetailsForGame(gameId: Int)
+
+    @Query("DELETE FROM game_details WHERE scraperSource IS NULL OR scraperSource != 'Custom'")
+    suspend fun deleteAllDetails()
 
     @Query("UPDATE game_details SET crc32 = :crc32 WHERE gameId = :gameId")
     suspend fun updateCrc32(gameId: Int, crc32: String)

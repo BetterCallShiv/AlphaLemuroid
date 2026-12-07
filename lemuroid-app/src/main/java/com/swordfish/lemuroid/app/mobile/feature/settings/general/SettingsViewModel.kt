@@ -482,6 +482,13 @@ class SettingsViewModel(
         _dataFolderUiState.value = _dataFolderUiState.value.copy(errorMessage = null)
     }
 
+    suspend fun countScrapedMetadata(): Int =
+        runCatching { lemuroidLibrary.countScrapedMetadata() }.getOrDefault(0)
+
+    suspend fun clearScrapedMetadata() {
+        lemuroidLibrary.clearScrapedMetadata()
+    }
+
     fun consumeSuccessMessage() {
         _dataFolderUiState.value = _dataFolderUiState.value.copy(successMessage = null)
     }

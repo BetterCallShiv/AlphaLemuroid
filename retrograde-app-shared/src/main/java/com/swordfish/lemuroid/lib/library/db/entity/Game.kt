@@ -55,9 +55,19 @@ data class Game(
 ) : Serializable {
 
     fun displayName(): String = customName ?: title
-    fun displayCoverUrl(): String? = customCoverUri ?: coverFrontUrl
+
+    // Ignore old Libretro thumbnail URLs still sitting in existing DBs so ScreenScraper/IGDB or custom art is used instead.
+    fun resolvedCoverFrontUrl(): String? = coverFrontUrl?.takeUnless { isLibretroThumbnailUrl(it) }
+
+    fun displayCoverUrl(): String? = customCoverUri ?: resolvedCoverFrontUrl()
 
     companion object {
+        const val LIBRETRO_THUMBNAILS_URL_PREFIX =
+            "https://raw.githubusercontent.com/libretro/libretro-thumbnails/"
+
+        fun isLibretroThumbnailUrl(url: String?): Boolean =
+            url?.startsWith(LIBRETRO_THUMBNAILS_URL_PREFIX, ignoreCase = true) == true
+
         val DIFF_CALLBACK =
             object : DiffUtil.ItemCallback<Game>() {
                 override fun areItemsTheSame(

@@ -145,6 +145,9 @@ class BatchScraperManager(
         metaSystemID: MetaSystemID,
         overwrite: Boolean = false,
     ): Int = withContext(Dispatchers.IO) {
+        if (settingsManager.scraperMode().equals(SettingsManager.SCRAPER_MODE_DISABLED, ignoreCase = true)) {
+            return@withContext 0
+        }
         if (_scrapeProgress.value.inProgress) return@withContext 0
 
         currentJob = coroutineContext[Job]
@@ -248,6 +251,9 @@ class BatchScraperManager(
     suspend fun scrapeAllPlatforms(
         overwrite: Boolean = false,
     ): Int = withContext(Dispatchers.IO) {
+        if (settingsManager.scraperMode().equals(SettingsManager.SCRAPER_MODE_DISABLED, ignoreCase = true)) {
+            return@withContext 0
+        }
         if (_scrapeProgress.value.inProgress) return@withContext 0
 
         currentJob = coroutineContext[Job]
@@ -409,7 +415,8 @@ class BatchScraperManager(
         details: GameDetails?,
         mediaSources: Set<String>,
     ): Boolean {
-        if (details == null || details.lastScrapedAt == 0L) return true
+        if (details == null || details.lastScrapedAt == null || details.lastScrapedAt == 0L) return true
+        if (details.scraperSource == "Custom") return false
         if (!mediaStorageManager.isMediaUriValid(details.boxArtFrontUrl)) return true
 
         val romBasename = game.fileName.substringBeforeLast('.')
@@ -621,7 +628,7 @@ class BatchScraperManager(
                 screenScraperData = screenScraperData,
                 alphaLemuroidData = alphaLemuroidData,
                 screenshotUrls = distinctScreenshots,
-                fallbackCoverUrl = game.coverFrontUrl,
+                fallbackCoverUrl = game.resolvedCoverFrontUrl(),
                 existingBanner = existingBanner,
                 existingLogo = existingLogo,
                 existingVideo = existingVideo,
@@ -703,7 +710,7 @@ class BatchScraperManager(
                     isTopStaff = screenScraperData?.isTopStaff ?: (existingDetails?.isTopStaff == true),
                     bannerUrl = finalBannerUri,
                     logoUrl = finalLogoUri,
-                    boxArtFrontUrl = finalBoxArtUri ?: existingBoxArt ?: game.coverFrontUrl,
+                    boxArtFrontUrl = finalBoxArtUri ?: existingBoxArt ?: game.resolvedCoverFrontUrl(),
                     boxArtBackUrl = finalBackBoxArtUri ?: if (overwrite) (screenScraperData?.boxArtBackUrl ?: existingBackBoxArt) else (existingBackBoxArt ?: screenScraperData?.boxArtBackUrl),
                     screenshotUrlsJson = screenScraperClient.serializeScreenshots(mergedScreenshotUris),
                     videoUrl = finalVideoUri,
@@ -719,12 +726,15 @@ class BatchScraperManager(
                 retrogradeDb.gameDetailsDao().insertOrUpdate(details)
 
                 val shouldUpdateTitle = cleanTitle.isNotBlank() && cleanTitle != game.title
-                val shouldUpdateCover = finalBoxArtUri != null && finalBoxArtUri != game.coverFrontUrl
+                val resolvedExistingCover = game.resolvedCoverFrontUrl()
+                val shouldUpdateCover =
+                    (finalBoxArtUri != null && finalBoxArtUri != game.coverFrontUrl) ||
+                        resolvedExistingCover != game.coverFrontUrl
 
                 if (shouldUpdateTitle || shouldUpdateCover) {
                     val updatedGame = game.copy(
                         title = if (shouldUpdateTitle) cleanTitle else game.title,
-                        coverFrontUrl = if (shouldUpdateCover) finalBoxArtUri else game.coverFrontUrl,
+                        coverFrontUrl = if (finalBoxArtUri != null) finalBoxArtUri else resolvedExistingCover,
                     )
                     retrogradeDb.gameDao().update(listOf(updatedGame))
                 }
@@ -751,7 +761,7 @@ class BatchScraperManager(
                     rating = null,
                     bannerUrl = null,
                     logoUrl = null,
-                    boxArtFrontUrl = game.coverFrontUrl,
+                    boxArtFrontUrl = game.resolvedCoverFrontUrl(),
                     boxArtBackUrl = null,
                     screenshotUrlsJson = "[]",
                     crc32 = normalizedCrc,

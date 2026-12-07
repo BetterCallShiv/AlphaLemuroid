@@ -739,6 +739,10 @@ class MediaStorageManager(
 
     fun isMediaUriValid(uriString: String?): Boolean {
         if (uriString.isNullOrBlank()) return false
+        // Ignore old Libretro thumbnail URLs so they get replaced cleanly instead of blocking ScreenScraper/IGDB.
+        if (com.swordfish.lemuroid.lib.library.db.entity.Game.isLibretroThumbnailUrl(uriString)) {
+            return false
+        }
         return if (uriString.startsWith("file://")) {
             runCatching {
                 val path = Uri.parse(uriString).path

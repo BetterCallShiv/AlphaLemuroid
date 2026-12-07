@@ -110,6 +110,7 @@ fun MainTopBar(
     isOriginalCoverGrid: Boolean = false,
     onToggleOriginalCoverGrid: (() -> Unit)? = null,
     onGridColumnsPressed: (() -> Unit)? = null,
+    isScrapingEnabled: Boolean = true,
 ) {
     Column {
         LemuroidTopAppBar(
@@ -141,6 +142,7 @@ fun MainTopBar(
             isOriginalCoverGrid = isOriginalCoverGrid,
             onToggleOriginalCoverGrid = onToggleOriginalCoverGrid,
             onGridColumnsPressed = onGridColumnsPressed,
+            isScrapingEnabled = isScrapingEnabled,
         )
 
         AnimatedVisibility(mainUIState.operationInProgress) {
@@ -180,6 +182,7 @@ fun LemuroidTopAppBar(
     isOriginalCoverGrid: Boolean = false,
     onToggleOriginalCoverGrid: (() -> Unit)? = null,
     onGridColumnsPressed: (() -> Unit)? = null,
+    isScrapingEnabled: Boolean = true,
 ) {
     val context = LocalContext.current
     val useInlineNavTabs = showTopNavigationTabs && route.showBottomNavigation
@@ -346,6 +349,7 @@ fun LemuroidTopAppBar(
             isOriginalCoverGrid = isOriginalCoverGrid,
             onToggleOriginalCoverGrid = onToggleOriginalCoverGrid,
             onGridColumnsPressed = onGridColumnsPressed,
+            isScrapingEnabled = isScrapingEnabled,
         )
     }
 
@@ -478,6 +482,7 @@ fun LemuroidTopBarActions(
     isOriginalCoverGrid: Boolean = false,
     onToggleOriginalCoverGrid: (() -> Unit)? = null,
     onGridColumnsPressed: (() -> Unit)? = null,
+    isScrapingEnabled: Boolean = true,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (route == MainRoute.SYSTEM_GAMES) {
@@ -491,36 +496,38 @@ fun LemuroidTopBarActions(
                     )
                 }
             }
-            IconButton(
-                onClick = {
+            if (isScrapingEnabled || operationsInProgress) {
+                IconButton(
+                    onClick = {
+                        if (operationsInProgress) {
+                            onCancelScrapePlatform?.invoke()
+                        } else {
+                            onScrapePlatformPressed?.invoke()
+                        }
+                    },
+                ) {
                     if (operationsInProgress) {
-                        onCancelScrapePlatform?.invoke()
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(24.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                strokeWidth = 2.dp,
+                            )
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                modifier = Modifier.size(12.dp),
+                            )
+                        }
                     } else {
-                        onScrapePlatformPressed?.invoke()
-                    }
-                },
-            ) {
-                if (operationsInProgress) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(24.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 2.dp,
-                        )
                         Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.cancel),
-                            modifier = Modifier.size(12.dp),
+                            Icons.Filled.Refresh,
+                            stringResource(R.string.scrape_platform_games),
                         )
                     }
-                } else {
-                    Icon(
-                        Icons.Filled.Refresh,
-                        stringResource(R.string.scrape_platform_games),
-                    )
                 }
             }
         } else if (route == MainRoute.HOME && !showTopNavigationTabs) {
@@ -555,36 +562,38 @@ fun LemuroidTopBarActions(
                     )
                 }
             }
-            IconButton(
-                onClick = {
+            if (isScrapingEnabled || operationsInProgress) {
+                IconButton(
+                    onClick = {
+                        if (operationsInProgress) {
+                            onCancelScrapePlatform?.invoke()
+                        } else {
+                            onScrapeAllPlatformsPressed?.invoke()
+                        }
+                    },
+                ) {
                     if (operationsInProgress) {
-                        onCancelScrapePlatform?.invoke()
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(24.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                strokeWidth = 2.dp,
+                            )
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                modifier = Modifier.size(12.dp),
+                            )
+                        }
                     } else {
-                        onScrapeAllPlatformsPressed?.invoke()
-                    }
-                },
-            ) {
-                if (operationsInProgress) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(24.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 2.dp,
-                        )
                         Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.cancel),
-                            modifier = Modifier.size(12.dp),
+                            Icons.Filled.Refresh,
+                            stringResource(R.string.scrape_all_platforms),
                         )
                     }
-                } else {
-                    Icon(
-                        Icons.Filled.Refresh,
-                        stringResource(R.string.scrape_all_platforms),
-                    )
                 }
             }
         } else if (route == MainRoute.FAVORITES) {

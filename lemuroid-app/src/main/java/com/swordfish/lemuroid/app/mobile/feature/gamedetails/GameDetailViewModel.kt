@@ -83,6 +83,7 @@ class GameDetailViewModel(
         val actualFileName: String? = null,
         val fileSizeFormatted: String? = null,
         val manualState: ManualUiState = ManualUiState(),
+        val scrapingEnabled: Boolean = true,
     )
 
     private val retroAchievementsRepository = RetroAchievementsRepository(appContext, retrogradeDb.dataFileDao())
@@ -154,26 +155,42 @@ class GameDetailViewModel(
         )
     }
 
-    val uiState: StateFlow<UiState> = combine(
+    private val detailInternalFlow = combine(
         gameWithDetailsFlow,
         cheatCountFlow,
         isScrapingFlow,
         fileMetadataFlow,
         manualUiStateFlow,
     ) { gameWithDetails, cheats, isScraping, fileMeta, manualState ->
-        val screenshots = gameWithDetails?.details?.screenshotUrlsJson?.let {
+        DetailSnapshot(gameWithDetails, cheats.size, isScraping, fileMeta, manualState)
+    }
+
+    private data class DetailSnapshot(
+        val gameWithDetails: GameWithDetails?,
+        val cheatCount: Int,
+        val isScraping: Boolean,
+        val fileMeta: FileMetadata,
+        val manualState: ManualUiState,
+    )
+
+    val uiState: StateFlow<UiState> = combine(
+        detailInternalFlow,
+        settingsManager.scraperModeFlow(),
+    ) { snap, scraperMode ->
+        val screenshots = snap.gameWithDetails?.details?.screenshotUrlsJson?.let {
             screenScraperClient.deserializeScreenshots(it)
         } ?: emptyList()
 
         UiState(
-            gameWithDetails = gameWithDetails,
-            cheatCount = cheats.size,
-            isScraping = isScraping,
+            gameWithDetails = snap.gameWithDetails,
+            cheatCount = snap.cheatCount,
+            isScraping = snap.isScraping,
             screenshotUrls = screenshots,
-            crc32 = fileMeta.crc32 ?: gameWithDetails?.details?.crc32?.takeIf { it.isNotBlank() && it != "0" },
-            actualFileName = fileMeta.actualFileName,
-            fileSizeFormatted = fileMeta.fileSizeFormatted,
-            manualState = manualState,
+            crc32 = snap.fileMeta.crc32 ?: snap.gameWithDetails?.details?.crc32?.takeIf { it.isNotBlank() && it != "0" },
+            actualFileName = snap.fileMeta.actualFileName,
+            fileSizeFormatted = snap.fileMeta.fileSizeFormatted,
+            manualState = snap.manualState,
+            scrapingEnabled = !scraperMode.equals(SettingsManager.SCRAPER_MODE_DISABLED, ignoreCase = true),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -254,9 +271,12 @@ class GameDetailViewModel(
         }
 
         scrapeJob = viewModelScope.launch {
+            if (!settingsManager.scraperMode().equals(SettingsManager.SCRAPER_MODE_AUTOMATIC, ignoreCase = true)) {
+                return@launch
+            }
             val gameWithDetails = gameWithDetailsFlow.first()
             val details = gameWithDetails?.details
-            val isNeverScraped = details == null || details.lastScrapedAt == 0L
+            val isNeverScraped = details == null || details.lastScrapedAt == null || details.lastScrapedAt == 0L
             if (gameWithDetails != null && isNeverScraped && !hasAttemptedInitialScrape) {
                 hasAttemptedInitialScrape = true
                 scrapeGame(gameWithDetails.game, force = false)
@@ -296,6 +316,9 @@ class GameDetailViewModel(
         refreshAchievements()
         val previousJob = scrapeJob
         scrapeJob = viewModelScope.launch {
+            if (settingsManager.scraperMode().equals(SettingsManager.SCRAPER_MODE_DISABLED, ignoreCase = true)) {
+                return@launch
+            }
             previousJob?.cancelAndJoin()
             scrapeGame(game, force = true)
         }
@@ -512,7 +535,7 @@ class GameDetailViewModel(
                 screenScraperData = screenScraperData,
                 alphaLemuroidData = alphaLemuroidData,
                 screenshotUrls = distinctScreenshots,
-                fallbackCoverUrl = game.coverFrontUrl,
+                fallbackCoverUrl = game.resolvedCoverFrontUrl(),
                 existingBanner = existingBanner,
                 existingLogo = existingLogo,
                 existingVideo = existingVideo,
@@ -594,7 +617,7 @@ class GameDetailViewModel(
                     isTopStaff = screenScraperData?.isTopStaff ?: (existingDetails?.isTopStaff == true),
                     bannerUrl = finalBannerUri,
                     logoUrl = finalLogoUri,
-                    boxArtFrontUrl = finalBoxArtUri ?: existingBoxArt ?: game.coverFrontUrl,
+                    boxArtFrontUrl = finalBoxArtUri ?: existingBoxArt ?: game.resolvedCoverFrontUrl(),
                     boxArtBackUrl = finalBackBoxArtUri ?: if (force) (screenScraperData?.boxArtBackUrl ?: existingBackBoxArt) else (existingBackBoxArt ?: screenScraperData?.boxArtBackUrl),
                     screenshotUrlsJson = screenScraperClient.serializeScreenshots(mergedScreenshotUris),
                     videoUrl = finalVideoUri,
@@ -610,12 +633,15 @@ class GameDetailViewModel(
                 retrogradeDb.gameDetailsDao().insertOrUpdate(details)
 
                 val shouldUpdateTitle = cleanTitle.isNotBlank() && cleanTitle != game.title
-                val shouldUpdateCover = finalBoxArtUri != null && finalBoxArtUri != game.coverFrontUrl
+                val resolvedExistingCover = game.resolvedCoverFrontUrl()
+                val shouldUpdateCover =
+                    (finalBoxArtUri != null && finalBoxArtUri != game.coverFrontUrl) ||
+                        resolvedExistingCover != game.coverFrontUrl
 
                 if (shouldUpdateTitle || shouldUpdateCover) {
                     val updatedGame = game.copy(
                         title = if (shouldUpdateTitle) cleanTitle else game.title,
-                        coverFrontUrl = if (shouldUpdateCover) finalBoxArtUri else game.coverFrontUrl,
+                        coverFrontUrl = if (finalBoxArtUri != null) finalBoxArtUri else resolvedExistingCover,
                     )
                     retrogradeDb.gameDao().update(listOf(updatedGame))
                 }
@@ -637,7 +663,7 @@ class GameDetailViewModel(
                     rating = null,
                     bannerUrl = null,
                     logoUrl = null,
-                    boxArtFrontUrl = game.coverFrontUrl,
+                    boxArtFrontUrl = game.resolvedCoverFrontUrl(),
                     boxArtBackUrl = null,
                     screenshotUrlsJson = "[]",
                     crc32 = normalizedCrc,

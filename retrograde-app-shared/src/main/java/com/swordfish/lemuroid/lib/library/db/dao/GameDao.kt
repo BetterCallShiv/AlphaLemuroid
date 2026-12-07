@@ -249,7 +249,7 @@ interface GameDao {
             (SELECT COUNT(DISTINCT systemId) FROM games) AS totalSystems,
             (SELECT COUNT(*) FROM games WHERE lastPlayedAt IS NOT NULL) AS playedGames,
             (SELECT COUNT(*) FROM games WHERE isFavorite = 1) AS favoriteGames,
-            (SELECT COUNT(*) FROM game_details WHERE lastScrapedAt IS NOT NULL AND lastScrapedAt > 0 AND (scraperSource IS NULL OR scraperSource != 'None')) AS scrapedGames,
+            (SELECT COUNT(*) FROM game_details WHERE lastScrapedAt IS NOT NULL AND lastScrapedAt > 0 AND (scraperSource IS NULL OR scraperSource NOT IN ('None', 'Custom'))) AS scrapedGames,
             (SELECT COALESCE(SUM(totalPlayTimeMs), 0) FROM games) AS totalPlayTimeMs
         """,
     )
@@ -266,6 +266,9 @@ interface GameDao {
 
     @Query("SELECT * FROM games WHERE coverFrontUrl IS NOT NULL OR customCoverUri IS NOT NULL")
     suspend fun selectGamesWithUrls(): List<Game>
+
+    @Query("UPDATE games SET coverFrontUrl = NULL WHERE coverFrontUrl IS NOT NULL")
+    suspend fun clearAllScrapedFrontCovers()
 
     @Insert
     fun insert(games: List<Game>): List<Long>

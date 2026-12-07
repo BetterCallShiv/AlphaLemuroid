@@ -217,6 +217,12 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
             video = readMediaQuality(R.string.pref_key_video_quality),
         )
 
+    fun scraperModeFlow(): Flow<String> =
+        sharedPreferences.getString(getString(R.string.pref_key_scraper_mode), SCRAPER_MODE_AUTOMATIC).asFlow()
+
+    suspend fun scraperMode(): String =
+        stringPreference(R.string.pref_key_scraper_mode, SCRAPER_MODE_AUTOMATIC)
+
     suspend fun scraperPriority() = stringPreference(R.string.pref_key_scraper_priority, "MIXED")
 
     fun enableGameManualsFlow(): Flow<Boolean> =
@@ -401,6 +407,10 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
             )
         }
     companion object {
+        const val SCRAPER_MODE_AUTOMATIC = "AUTOMATIC"
+        const val SCRAPER_MODE_MANUAL = "MANUAL"
+        const val SCRAPER_MODE_DISABLED = "DISABLED"
+
         fun globalDisplayKeys(context: Context): GameProfileConfig.GlobalDisplayKeys =
             GameProfileConfig.GlobalDisplayKeys(
                 shaderKey = context.getString(R.string.pref_key_shader_filter),

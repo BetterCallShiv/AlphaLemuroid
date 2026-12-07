@@ -32,6 +32,10 @@ class BatchScraperWork(context: Context, workerParams: WorkerParameters) :
     override suspend fun doWork(): Result {
         AndroidWorkerInjection.inject(this)
 
+        if (settingsManager.scraperMode().equals(SettingsManager.SCRAPER_MODE_DISABLED, ignoreCase = true)) {
+            return Result.success()
+        }
+
         val metaSystemName = inputData.getString(KEY_META_SYSTEM_ID) ?: return Result.failure()
         val isAllPlatforms = metaSystemName == ALL_SYSTEMS_KEY
         val metaSystemID = if (isAllPlatforms) null else runCatching { MetaSystemID.valueOf(metaSystemName) }.getOrNull()

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
@@ -58,6 +60,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -87,10 +90,12 @@ import com.swordfish.lemuroid.app.mobile.feature.main.GridColumnsHelper
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
+import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.DisplayFilterSheet
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import com.swordfish.lemuroid.app.shared.scraper.BatchScraperScheduler
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
@@ -221,7 +226,10 @@ fun SettingsScreen(
         )
         AppearanceSettings()
         GeneralSettings(navController)
-        ScraperSettings(customDataFolderPath = state.customDataFolderPath)
+        ScraperSettings(
+            customDataFolderPath = state.customDataFolderPath,
+            viewModel = viewModel,
+        )
         RetroAchievementsSettings()
         InputSettings(navController = navController)
         MiscSettings(
@@ -444,7 +452,10 @@ private val MEDIA_QUALITY_ITEMS = listOf(
 )
 
 @Composable
-private fun ScraperSettings(customDataFolderPath: String?) {
+private fun ScraperSettings(
+    customDataFolderPath: String?,
+    viewModel: SettingsViewModel,
+) {
     val context = LocalContext.current
     val prefs = remember { SharedPreferencesHelper.getSharedPreferences(context) }
     var username by remember {
@@ -469,6 +480,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
     val mediaStorageManager = remember { MediaStorageManager(context.applicationContext) }
     val coroutineScope = rememberCoroutineScope()
     var storageStats by remember { mutableStateOf(MediaStorageManager.MediaStorageStats()) }
+    var scrapedMetadataCount by remember { mutableIntStateOf(0) }
     var statsLoaded by remember { mutableStateOf(false) }
     var isCalculatingStorage by remember { mutableStateOf(true) }
     var isClearingMedia by remember { mutableStateOf(false) }
@@ -488,6 +500,8 @@ private fun ScraperSettings(customDataFolderPath: String?) {
                         withContext(Dispatchers.IO) {
                             mediaStorageManager.hasAnyMedia()
                         }
+                    val dbCount = viewModel.countScrapedMetadata()
+                    scrapedMetadataCount = dbCount
                     hasMediaFiles = quickHasMedia
                     if (!quickHasMedia) {
                         storageStats = MediaStorageManager.MediaStorageStats()
@@ -497,6 +511,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
                     val updatedStats = mediaStorageManager.calculateStorageStatsAsync()
                     storageStats = updatedStats
                     hasMediaFiles = updatedStats.fileCount > 0
+                    scrapedMetadataCount = viewModel.countScrapedMetadata()
                     statsLoaded = true
                 } finally {
                     if (storageScanJob == kotlin.coroutines.coroutineContext[Job]) {
@@ -530,10 +545,40 @@ private fun ScraperSettings(customDataFolderPath: String?) {
         refreshStorageStats(force = true)
     }
 
+    val scraperModeValues =
+        listOf(
+            SettingsManager.SCRAPER_MODE_AUTOMATIC,
+            SettingsManager.SCRAPER_MODE_MANUAL,
+            SettingsManager.SCRAPER_MODE_DISABLED,
+        )
+    val scraperModeState =
+        indexPreferenceState(
+            R.string.pref_key_scraper_mode,
+            SettingsManager.SCRAPER_MODE_AUTOMATIC,
+            scraperModeValues,
+        )
+    val scraperEnabled = scraperModeState.value != 2
+
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_category_scraper)) },
     ) {
         LemuroidSettingsList(
+            state = scraperModeState,
+            title = { Text(text = stringResource(id = R.string.settings_title_scraper_mode)) },
+            items = listOf(
+                stringResource(id = R.string.settings_scraper_mode_automatic),
+                stringResource(id = R.string.settings_scraper_mode_manual),
+                stringResource(id = R.string.settings_scraper_mode_disabled),
+            ),
+            onItemSelected = { index, _ ->
+                if (index == 2) {
+                    BatchScraperScheduler.cancelBatchScrape(context.applicationContext)
+                }
+            },
+        )
+
+        LemuroidSettingsList(
+            enabled = scraperEnabled,
             state = indexPreferenceState(
                 R.string.pref_key_scraper_priority,
                 "MIXED",
@@ -548,6 +593,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
         )
 
         LemuroidSettingsMenuLink(
+            enabled = scraperEnabled,
             title = { Text(text = stringResource(id = R.string.settings_title_screenscraper_account)) },
             subtitle = {
                 val threadCount = threads.toIntOrNull() ?: ScreenScraperClient.DEFAULT_API_THREADS
@@ -564,6 +610,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
         )
 
         LemuroidSettingsList(
+            enabled = scraperEnabled,
             state = indexPreferenceState(
                 R.string.pref_key_screenscraper_box_art_format,
                 "2D",
@@ -616,6 +663,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
             }
 
         LemuroidSettingsMenuLink(
+            enabled = scraperEnabled,
             title = { Text(text = stringResource(id = R.string.settings_title_media_quality)) },
             subtitle = { Text(text = mediaQualitySummary) },
             onClick = { showMediaQualityDialog = true },
@@ -634,6 +682,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
             emptySet(),
         )
         LemuroidSettingsListMultiSelect(
+            enabled = scraperEnabled,
             state = mediaState,
             title = { Text(text = stringResource(id = R.string.settings_title_media_sources)) },
             subtitle = {
@@ -650,6 +699,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
         )
 
         LemuroidSettingsSwitch(
+            enabled = scraperEnabled,
             state = booleanPreferenceState(R.string.pref_key_autoplay_video_preview, false),
             title = { Text(text = stringResource(id = R.string.settings_title_autoplay_video_preview)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_autoplay_video_preview)) },
@@ -657,6 +707,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
 
         val enableGameManuals = booleanPreferenceState(R.string.pref_key_enable_game_manuals, true)
         LemuroidSettingsSwitch(
+            enabled = scraperEnabled,
             state = enableGameManuals,
             title = { Text(text = stringResource(id = R.string.settings_title_game_manuals)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_game_manuals)) },
@@ -675,7 +726,7 @@ private fun ScraperSettings(customDataFolderPath: String?) {
             stringResource(id = R.string.settings_manual_lang_dutch),
         )
         LemuroidSettingsList(
-            enabled = enableGameManuals.value,
+            enabled = scraperEnabled && enableGameManuals.value,
             state = indexPreferenceState(
                 R.string.pref_key_manual_language,
                 "auto_en",
@@ -697,6 +748,11 @@ private fun ScraperSettings(customDataFolderPath: String?) {
                                 id = R.string.settings_media_storage_summary,
                                 Formatter.formatShortFileSize(context, storageStats.totalBytes),
                                 storageStats.fileCount,
+                            )
+                        scrapedMetadataCount > 0 ->
+                            stringResource(
+                                id = R.string.settings_media_storage_metadata_present,
+                                scrapedMetadataCount,
                             )
                         else -> stringResource(id = R.string.settings_media_storage_empty)
                     }
@@ -756,14 +812,20 @@ private fun ScraperSettings(customDataFolderPath: String?) {
                             Spacer(modifier = Modifier.height(10.dp))
                         }
                         Text(
-                            text = if (storageStats.fileCount > 0) {
-                                stringResource(
-                                    R.string.settings_media_storage_summary,
-                                    totalFormatted,
-                                    storageStats.fileCount,
-                                )
-                            } else {
-                                stringResource(R.string.settings_media_storage_empty)
+                            text = when {
+                                storageStats.fileCount > 0 ->
+                                    stringResource(
+                                        R.string.settings_media_storage_summary,
+                                        totalFormatted,
+                                        storageStats.fileCount,
+                                    )
+                                scrapedMetadataCount > 0 ->
+                                    stringResource(
+                                        R.string.settings_media_storage_metadata_present,
+                                        scrapedMetadataCount,
+                                    )
+                                else ->
+                                    stringResource(R.string.settings_media_storage_empty)
                             },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
@@ -904,7 +966,8 @@ private fun ScraperSettings(customDataFolderPath: String?) {
                 }
             },
             dismissButton = {
-                if (!isClearingMedia && (storageStats.fileCount > 0 || hasMediaFiles)) {
+                val hasFiles = storageStats.fileCount > 0 || hasMediaFiles
+                if (!isClearingMedia && (hasFiles || scrapedMetadataCount > 0)) {
                     TextButton(
                         onClick = {
                             showMediaStorageDialog = false
@@ -912,7 +975,13 @@ private fun ScraperSettings(customDataFolderPath: String?) {
                         },
                     ) {
                         Text(
-                            text = stringResource(R.string.settings_media_storage_clear_all),
+                            text = stringResource(
+                                if (hasFiles) {
+                                    R.string.settings_media_storage_clear_all
+                                } else {
+                                    R.string.settings_media_storage_clear_metadata_only
+                                },
+                            ),
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
@@ -922,6 +991,10 @@ private fun ScraperSettings(customDataFolderPath: String?) {
     }
 
     if (showClearAllConfirmDialog) {
+        val hasFiles = storageStats.fileCount > 0 || hasMediaFiles
+        var alsoClearMetadata by remember(showClearAllConfirmDialog, hasFiles) {
+            mutableStateOf(!hasFiles)
+        }
         val totalFormatted =
             if (statsLoaded && storageStats.fileCount > 0) {
                 Formatter.formatShortFileSize(context, storageStats.totalBytes)
@@ -930,14 +1003,65 @@ private fun ScraperSettings(customDataFolderPath: String?) {
             }
         LemuroidAlertDialog(
             onDismissRequest = { showClearAllConfirmDialog = false },
-            title = { Text(text = stringResource(R.string.settings_media_storage_clear_confirm_title)) },
-            text = {
+            title = {
                 Text(
                     text = stringResource(
-                        R.string.settings_media_storage_clear_confirm_message,
-                        totalFormatted,
+                        if (hasFiles) {
+                            R.string.settings_media_storage_clear_confirm_title
+                        } else {
+                            R.string.settings_media_storage_clear_metadata_only
+                        },
                     ),
                 )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = if (hasFiles) {
+                            stringResource(
+                                R.string.settings_media_storage_clear_confirm_message,
+                                totalFormatted,
+                            )
+                        } else {
+                            stringResource(
+                                R.string.settings_media_storage_clear_metadata_confirm_message,
+                                scrapedMetadataCount,
+                            )
+                        },
+                    )
+                    if (hasFiles && scrapedMetadataCount > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .toggleable(
+                                    value = alsoClearMetadata,
+                                    role = Role.Checkbox,
+                                    onValueChange = { alsoClearMetadata = it },
+                                )
+                                .padding(vertical = 4.dp),
+                        ) {
+                            Checkbox(
+                                checked = alsoClearMetadata,
+                                onCheckedChange = null,
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_media_storage_also_clear_metadata),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_media_storage_also_clear_metadata_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
@@ -945,14 +1069,25 @@ private fun ScraperSettings(customDataFolderPath: String?) {
                         showClearAllConfirmDialog = false
                         showMediaStorageDialog = true
                         clearMediaWithFeedback {
-                            mediaStorageManager.clearAllMediaAsync()
+                            if (hasFiles) {
+                                mediaStorageManager.clearAllMediaAsync()
+                            }
                             context.imageLoader.memoryCache?.clear()
                             context.imageLoader.diskCache?.clear()
+                            if (alsoClearMetadata) {
+                                viewModel.clearScrapedMetadata()
+                            }
                         }
                     },
                 ) {
                     Text(
-                        text = stringResource(R.string.settings_media_storage_clear_all),
+                        text = stringResource(
+                            if (hasFiles) {
+                                R.string.settings_media_storage_clear_all
+                            } else {
+                                R.string.settings_media_storage_clear_metadata_only
+                            },
+                        ),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }

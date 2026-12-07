@@ -19,6 +19,7 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -81,9 +82,30 @@ class GameInteractor(
         return shortcutsGenerator.supportShortcuts()
     }
 
+    private suspend fun markGameCustomized(gameId: Int) {
+        val existingDetails = retrogradeDb.gameDetailsDao().getGameDetailsDirect(gameId)
+        val lastScraped = existingDetails?.lastScrapedAt
+        if (existingDetails == null || lastScraped == null || lastScraped == 0L) {
+            val now = System.currentTimeMillis()
+            retrogradeDb.gameDetailsDao().insertOrUpdate(
+                (
+                    existingDetails ?: GameDetails(
+                        gameId = gameId,
+                        scraperSource = "Custom",
+                        lastScrapedAt = now,
+                    )
+                ).copy(
+                    scraperSource = existingDetails?.scraperSource?.takeIf { it.isNotBlank() } ?: "Custom",
+                    lastScrapedAt = now,
+                ),
+            )
+        }
+    }
+
     fun onSetCustomName(game: Game, customName: String) {
-        GlobalScope.launch {
+        GlobalScope.launch(Dispatchers.IO) {
             retrogradeDb.gameDao().update(game.copy(customName = customName))
+            markGameCustomized(game.id)
         }
     }
 
@@ -94,11 +116,12 @@ class GameInteractor(
     }
 
     fun onSetCustomCoverUri(game: Game, sourceUri: String) {
-        GlobalScope.launch {
+        GlobalScope.launch(Dispatchers.IO) {
             val localUri = customCoverManager.importCover(game.id, Uri.parse(sourceUri))
             CoverAspectRatioCache.invalidate(game.customCoverUri)
             CoverAspectRatioCache.invalidate(localUri)
             retrogradeDb.gameDao().update(game.copy(customCoverUri = localUri))
+            markGameCustomized(game.id)
         }
     }
 

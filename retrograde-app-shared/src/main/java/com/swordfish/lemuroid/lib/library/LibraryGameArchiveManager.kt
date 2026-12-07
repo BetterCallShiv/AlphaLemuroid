@@ -485,7 +485,7 @@ class LibraryGameArchiveManager(
         lastScrapedAt: Long?,
         scraperSource: String?,
     ): Boolean {
-        return lastScrapedAt != null && lastScrapedAt > 0L && scraperSource != "None"
+        return lastScrapedAt != null && lastScrapedAt > 0L && scraperSource != "None" && scraperSource != "Custom"
     }
 
     private fun chooseRestoredTitle(
