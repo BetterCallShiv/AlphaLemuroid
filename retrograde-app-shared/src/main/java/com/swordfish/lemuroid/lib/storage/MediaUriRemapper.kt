@@ -34,11 +34,13 @@ object MediaUriRemapper {
 
         private val newUriBase: String = Uri.fromFile(newDir).toString().trimEnd('/')
 
-        fun remap(uriString: String?): String? {
-            if (uriString.isNullOrBlank()) return uriString
+        fun remap(uriString: String?): String? = remapIfMatched(uriString) ?: uriString
+
+        fun remapIfMatched(uriString: String?): String? {
+            if (uriString.isNullOrBlank()) return null
             val isSlash = uriString.startsWith("/")
             val isFileUri = !isSlash && uriString.startsWith("file:", ignoreCase = true)
-            if (!isSlash && !isFileUri) return uriString
+            if (!isSlash && !isFileUri) return null
 
             if (isFileUri) {
                 for (prefix in encodedOldUriPrefixes) {
@@ -71,7 +73,10 @@ object MediaUriRemapper {
                 }
             }
 
-            return remapFileUriPrefix(uriString, oldDir, newDir, oldPathBases)
+            val localPath = extractLocalFilePath(uriString) ?: return null
+            val relative = extractRelativePathUnder(localPath, oldDir, oldPathBases) ?: return null
+            val remappedFile = if (relative.isEmpty()) newDir else File(newDir, relative)
+            return Uri.fromFile(remappedFile).toString()
         }
     }
 
@@ -185,7 +190,21 @@ object MediaUriRemapper {
         val mappedCustomCover =
             when {
                 customCoverMapper != null -> customCoverMapper.remap(game.customCoverUri)
-                oldCustomCoversDir != null -> remapFileUriPrefix(game.customCoverUri, oldCustomCoversDir, newCustomCoversDir)
+                oldCustomCoversDir != null && !game.customCoverUri.isNullOrBlank() -> {
+                    val localPath = extractLocalFilePath(game.customCoverUri)
+                    val relative = localPath?.let { extractRelativePathUnder(it, oldCustomCoversDir) }
+                    if (relative != null) {
+                        val remappedFile =
+                            if (relative.isEmpty()) newCustomCoversDir else File(newCustomCoversDir, relative)
+                        if (onlyIfExistsOnTarget && !remappedFile.exists()) {
+                            null
+                        } else {
+                            Uri.fromFile(remappedFile).toString()
+                        }
+                    } else {
+                        game.customCoverUri
+                    }
+                }
                 else -> game.customCoverUri
             }
 
@@ -205,12 +224,37 @@ object MediaUriRemapper {
         newMediaDir: File,
         onlyIfExistsOnTarget: Boolean = false,
         mediaMapper: PrefixMapper? = null,
+        oldCustomCoversDir: File? = null,
+        newCustomCoversDir: File? = null,
+        customCoverMapper: PrefixMapper? = null,
     ): GameDetails {
-        val mapper: (String?) -> String? = { value ->
+        val mapNonCustomMedia: (String?) -> String? = { value ->
             when {
                 mediaMapper != null -> mediaMapper.remap(value)
                 oldMediaDir != null -> remapFileUriPrefix(value, oldMediaDir, newMediaDir)
                 else -> remapRestoredMediaUri(value, newMediaDir, onlyIfExistsOnTarget)
+            }
+        }
+        val mapper: (String?) -> String? = { value ->
+            val remappedCustom = customCoverMapper?.remapIfMatched(value)
+            if (remappedCustom != null) {
+                remappedCustom
+            } else if (oldCustomCoversDir != null && newCustomCoversDir != null && !value.isNullOrBlank()) {
+                val localPath = extractLocalFilePath(value)
+                val relative = localPath?.let { extractRelativePathUnder(it, oldCustomCoversDir) }
+                if (relative != null) {
+                    val remappedFile =
+                        if (relative.isEmpty()) newCustomCoversDir else File(newCustomCoversDir, relative)
+                    if (onlyIfExistsOnTarget && !remappedFile.exists()) {
+                        null
+                    } else {
+                        Uri.fromFile(remappedFile).toString()
+                    }
+                } else {
+                    mapNonCustomMedia(value)
+                }
+            } else {
+                mapNonCustomMedia(value)
             }
         }
         val mappedBanner = mapper(details.bannerUrl)

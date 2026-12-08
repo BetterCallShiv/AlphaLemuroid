@@ -127,9 +127,9 @@ class GameInteractor(
 
 
     fun onClearCustomCoverUri(game: Game) {
-        GlobalScope.launch {
+        GlobalScope.launch(Dispatchers.IO) {
             CoverAspectRatioCache.invalidate(game.customCoverUri)
-            customCoverManager.deleteCover(game.id)
+            customCoverManager.deleteFrontCover(game.id)
             retrogradeDb.gameDao().update(game.copy(customCoverUri = null))
         }
     }

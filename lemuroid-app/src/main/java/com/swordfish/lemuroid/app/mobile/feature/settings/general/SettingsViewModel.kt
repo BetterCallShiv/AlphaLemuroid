@@ -426,8 +426,13 @@ class SettingsViewModel(
                     plan = plan,
                     conflictResolution = conflictResolution,
                     isGameRunning = { GameProcessLock.isHeldByAnotherProcess(context) },
-                    archiveRemapper = { oldMediaDir, newMediaDir ->
-                        lemuroidLibrary.remapArchivedMediaUris(oldMediaDir, newMediaDir)
+                    archiveRemapper = { oldMediaDir, newMediaDir, oldCustomCoversDir, newCustomCoversDir ->
+                        lemuroidLibrary.remapArchivedMediaUris(
+                            oldMediaDir = oldMediaDir,
+                            newMediaDir = newMediaDir,
+                            oldCustomCoversDir = oldCustomCoversDir,
+                            newCustomCoversDir = newCustomCoversDir,
+                        )
                     },
                     isCancelled = { migrationCancelRequested.get() },
                     onProgress = { progress ->

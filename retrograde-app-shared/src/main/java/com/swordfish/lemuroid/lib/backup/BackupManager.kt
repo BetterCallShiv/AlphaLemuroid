@@ -146,24 +146,35 @@ class BackupManager(
             emptyList()
         }
         val userDataCount = if (options.includeUserData) allGames.size else 0
-        val gameDetailsCount = if (options.includeUserData) {
-            runCatching { retrogradeDatabase.gameDetailsDao().getAllDetails().size }.getOrDefault(0)
+        val allDetails = if (options.includeUserData) {
+            runCatching { retrogradeDatabase.gameDetailsDao().getAllDetails() }.getOrDefault(emptyList())
         } else {
-            0
+            emptyList()
         }
+        val gameDetailsCount = allDetails.size
         val collectionCount = if (options.includeUserData) {
             runCatching { retrogradeDatabase.collectionDao().getAllCollectionsSync().size }.getOrDefault(0)
         } else {
             0
         }
         if (options.includeUserData) {
+            val countedCoverNames = HashSet<String>()
             allGames.forEach { game ->
                 if (game.customCoverUri != null) {
                     val coverFile = customCoverManager.findCoverFileForGameId(game.id)
-                    if (coverFile != null) {
+                    if (coverFile != null && countedCoverNames.add(coverFile.name)) {
                         customCoverCount++
                         uncompressedBytes += coverFile.length()
                         estimatedCompressedBytes += (coverFile.length() * 0.98).toLong()
+                    }
+                }
+            }
+            allDetails.forEach { details ->
+                collectCustomDetailFiles(details).forEach { file ->
+                    if (countedCoverNames.add(file.name)) {
+                        customCoverCount++
+                        uncompressedBytes += file.length()
+                        estimatedCompressedBytes += (file.length() * 0.98).toLong()
                     }
                 }
             }
@@ -318,13 +329,16 @@ class BackupManager(
 
                 if (options.includeUserData) {
                     reportProgress(stepSavesAndData)
+                    val exportedCustomCoverNames = HashSet<String>()
                     val exportedUserData = allGames.map { game ->
                         val coverZipEntry = if (game.customCoverUri != null) {
                             customCoverManager.findCoverFileForGameId(game.id)?.let { coverFile ->
                                 val zipPath = "custom-covers/${coverFile.name}"
-                                val bytesWritten = addFileToZip(coverFile, zipPath, zipOut)
-                                customCoverCount++
-                                reportProgress(stepSavesAndData, bytesWritten)
+                                if (exportedCustomCoverNames.add(coverFile.name)) {
+                                    val bytesWritten = addFileToZip(coverFile, zipPath, zipOut)
+                                    customCoverCount++
+                                    reportProgress(stepSavesAndData, bytesWritten)
+                                }
                                 zipPath
                             }
                         } else {
@@ -357,6 +371,13 @@ class BackupManager(
                     val allDetails = retrogradeDatabase.gameDetailsDao().getAllDetails()
                     val exportedDetails = allDetails.mapNotNull { details ->
                         val game = gameIdToGame[details.gameId] ?: return@mapNotNull null
+                        collectCustomDetailFiles(details).forEach { customFile ->
+                            if (exportedCustomCoverNames.add(customFile.name)) {
+                                val bytesWritten = addFileToZip(customFile, "custom-covers/${customFile.name}", zipOut)
+                                customCoverCount++
+                                reportProgress(stepSavesAndData, bytesWritten)
+                            }
+                        }
                         ExportedGameDetails(
                             fileName = game.fileName,
                             systemId = game.systemId,
@@ -674,6 +695,8 @@ class BackupManager(
             }
             val gameLookup = GameLookupIndex(allGames)
 
+            val restoredFrontCoverGameIds = HashSet<Int>()
+
             if (!userDataJson.isNullOrEmpty()) {
                 val exportedData = runCatching {
                     json.decodeFromString(
@@ -702,6 +725,7 @@ class BackupManager(
                                     if (stagedFile?.exists() == true) {
                                         customCoverManager.importCoverFile(match.id, stagedFile)?.also {
                                             customCoversRestored++
+                                            restoredFrontCoverGameIds.add(match.id)
                                         }
                                     } else {
                                         null
@@ -751,6 +775,44 @@ class BackupManager(
                             allowNormalized = true,
                         )
                         if (match != null) {
+                            customCoverManager.deleteDetailMediaForGame(match.id)
+
+                            fun restoreCustomDetailUri(uriString: String?, slotHint: String?): String? {
+                                if (uriString.isNullOrBlank()) return uriString
+                                val normalizedUri = uriString.replace('\\', '/')
+                                if (!normalizedUri.contains("/${DirectoriesManager.DIR_CUSTOM_COVERS}/")) {
+                                    return uriString
+                                }
+                                val baseName = extractFileBaseName(uriString) ?: return null
+                                val stagedFile = resolveSafeZipTarget(stagingCoversDir, baseName)
+                                if (stagedFile?.exists() != true) {
+                                    return null
+                                }
+                                if (baseName.startsWith("cover_")) {
+                                    if (match.id in restoredFrontCoverGameIds) {
+                                        customCoverManager.findCoverFileForGameId(match.id)?.let {
+                                            return Uri.fromFile(it).toString()
+                                        }
+                                    }
+                                    return customCoverManager.importCoverFile(match.id, stagedFile)?.also {
+                                        customCoversRestored++
+                                        restoredFrontCoverGameIds.add(match.id)
+                                    }
+                                }
+                                return customCoverManager.importRestoredCustomDetailFile(
+                                    targetGameId = match.id,
+                                    stagedFile = stagedFile,
+                                    slotHint = slotHint,
+                                )?.also {
+                                    customCoversRestored++
+                                }
+                            }
+
+                            val customRestoredScreenshots =
+                                MediaUriRemapper.remapScreenshotsJson(item.screenshotUrlsJson) { uri ->
+                                    restoreCustomDetailUri(uri, CustomCoverManager.SLOT_SCREENSHOT)
+                                }
+
                             val rawDetails = GameDetails(
                                 gameId = match.id,
                                 synopsis = item.synopsis,
@@ -761,11 +823,11 @@ class BackupManager(
                                 rating = item.rating,
                                 ratingCount = item.ratingCount,
                                 isTopStaff = item.isTopStaff,
-                                bannerUrl = item.bannerUrl,
-                                logoUrl = item.logoUrl,
-                                boxArtFrontUrl = item.boxArtFrontUrl,
-                                boxArtBackUrl = item.boxArtBackUrl,
-                                screenshotUrlsJson = item.screenshotUrlsJson,
+                                bannerUrl = restoreCustomDetailUri(item.bannerUrl, CustomCoverManager.SLOT_BANNER),
+                                logoUrl = restoreCustomDetailUri(item.logoUrl, CustomCoverManager.SLOT_LOGO),
+                                boxArtFrontUrl = restoreCustomDetailUri(item.boxArtFrontUrl, null),
+                                boxArtBackUrl = restoreCustomDetailUri(item.boxArtBackUrl, CustomCoverManager.SLOT_BACK),
+                                screenshotUrlsJson = customRestoredScreenshots,
                                 videoUrl = item.videoUrl,
                                 families = item.families,
                                 manualUrlsJson = item.manualUrlsJson,
@@ -779,6 +841,8 @@ class BackupManager(
                                     oldMediaDir = null,
                                     newMediaDir = mediaDir,
                                     onlyIfExistsOnTarget = true,
+                                    oldCustomCoversDir = customCoverManager.getCoversDirectory(),
+                                    newCustomCoversDir = customCoverManager.getCoversDirectory(),
                                 ),
                             )
                             gameDetailsRestored++
@@ -1230,6 +1294,40 @@ class BackupManager(
             }
             true
         }.getOrDefault(false)
+    }
+
+    private fun collectCustomDetailFiles(details: GameDetails): List<File> {
+        val result = ArrayList<File>()
+        fun addIfOwned(uriString: String?) {
+            customCoverManager.resolveOwnedCustomFile(uriString)?.let { result.add(it) }
+        }
+        addIfOwned(details.bannerUrl)
+        addIfOwned(details.logoUrl)
+        addIfOwned(details.boxArtFrontUrl)
+        addIfOwned(details.boxArtBackUrl)
+        val shotsJson = details.screenshotUrlsJson
+        if (!shotsJson.isNullOrBlank()) {
+            runCatching {
+                val arr = json.parseToJsonElement(shotsJson) as? JsonArray
+                arr?.forEach { elem ->
+                    val uri = (elem as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    addIfOwned(uri)
+                }
+            }
+        }
+        return result
+    }
+
+    private fun extractFileBaseName(uriString: String): String? {
+        val path =
+            when {
+                uriString.startsWith("/") -> uriString
+                uriString.startsWith("file:", ignoreCase = true) ->
+                    runCatching { Uri.parse(uriString).path }.getOrNull()
+                else -> null
+            } ?: return null
+        val name = File(path).name
+        return name.takeIf { it.isNotBlank() }
     }
 
     companion object {

@@ -26,7 +26,7 @@ fun LemuroidSmallGameImage(
     val coverUrl = game.displayCoverUrl()
 
     val fallbackDrawable =
-        remember(game.id, game.title) {
+        remember(game.id, game.title, game.customName) {
             CoverUtils.getFallbackDrawable(game)
         }
 

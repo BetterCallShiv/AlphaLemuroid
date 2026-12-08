@@ -10,7 +10,13 @@ import android.os.Build
 import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,6 +62,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
@@ -82,9 +89,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -191,6 +200,7 @@ fun GameDetailScreen(
     var synopsisExpanded by remember { mutableStateOf(false) }
     var failedUrls by remember(state.screenshotUrls) { mutableStateOf(setOf<String>()) }
     var showManualLanguagePicker by remember { mutableStateOf(false) }
+    var showEditMetadataDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(manualState.error) {
         if (manualState.error != null) {
@@ -209,12 +219,13 @@ fun GameDetailScreen(
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
 
     // Hide any old Libretro thumbnail URLs cached in existing DB rows.
+    val customCoverUrl = game.customCoverUri?.takeIf { it.isNotBlank() }
     val safeFrontCoverUrl = game.resolvedCoverFrontUrl()
     val safeDetailsBoxArt = details?.boxArtFrontUrl?.takeUnless {
         com.swordfish.lemuroid.lib.library.db.entity.Game.isLibretroThumbnailUrl(it)
     }
-    val bannerUrl = details?.bannerUrl ?: safeDetailsBoxArt ?: safeFrontCoverUrl
-    val frontCoverUrl = safeDetailsBoxArt ?: safeFrontCoverUrl
+    val bannerUrl = details?.bannerUrl ?: customCoverUrl ?: safeDetailsBoxArt ?: safeFrontCoverUrl
+    val frontCoverUrl = customCoverUrl ?: safeDetailsBoxArt ?: safeFrontCoverUrl
     val coverReloadKey = details?.lastScrapedAt ?: 0L
     val backCoverUrl = details?.boxArtBackUrl?.takeIf { it.isNotBlank() }
     val coverImages = listOfNotNull(frontCoverUrl?.takeIf { it.isNotBlank() }, backCoverUrl)
@@ -556,6 +567,29 @@ fun GameDetailScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
+        if (!hasMedia && synopsis.isNullOrBlank() && !state.isScraping) {
+            OutlinedButton(
+                onClick = { showEditMetadataDialog = true },
+                shape = RoundedCornerShape(12.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.game_details_edit_button),
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         GameDetailAchievementsSection(
             achievementsState = achievementsState,
             isHardcore = isHardcore,
@@ -810,6 +844,24 @@ fun GameDetailScreen(
                                     }
                                 }
 
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.Black.copy(alpha = 0.48f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                                ) {
+                                    IconButton(
+                                        onClick = { showEditMetadataDialog = true },
+                                        modifier = Modifier.size(38.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Edit,
+                                            contentDescription = stringResource(R.string.content_desc_edit_game_metadata),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                }
+
                                 if (state.scrapingEnabled || state.isScraping) {
                                     Surface(
                                         shape = CircleShape,
@@ -975,7 +1027,7 @@ fun GameDetailScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = game.title.decodeHtmlEntities(),
+                                            text = game.displayName().decodeHtmlEntities(),
                                             style = MaterialTheme.typography.headlineSmall,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 2,
@@ -1120,7 +1172,7 @@ fun GameDetailScreen(
                     val headerTextPlaceable = subcompose("header_text") {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = game.title.decodeHtmlEntities(),
+                                text = game.displayName().decodeHtmlEntities(),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 3,
@@ -1305,6 +1357,10 @@ fun GameDetailScreen(
                 detailBodyContent(240.dp)
             }
 
+            val showTopRightActions by remember(scrollState) {
+                derivedStateOf { scrollState.value <= 24 }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1332,16 +1388,40 @@ fun GameDetailScreen(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AnimatedVisibility(
+                    visible = showTopRightActions,
+                    enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.92f, animationSpec = tween(150)),
+                    exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f, animationSpec = tween(150)),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         shape = CircleShape,
                         color = Color.Black.copy(alpha = 0.55f),
                     ) {
-                        IconButton(onClick = { viewModel.toggleFavorite() }) {
+                        IconButton(
+                            onClick = { viewModel.toggleFavorite() },
+                            enabled = showTopRightActions,
+                        ) {
                             Icon(
                                 imageVector = if (game.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                 contentDescription = stringResource(R.string.content_desc_favorite),
                                 tint = if (game.isFavorite) Color.Red else Color.White,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.55f),
+                    ) {
+                        IconButton(
+                            onClick = { showEditMetadataDialog = true },
+                            enabled = showTopRightActions,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = stringResource(R.string.content_desc_edit_game_metadata),
+                                tint = Color.White,
                             )
                         }
                     }
@@ -1352,6 +1432,7 @@ fun GameDetailScreen(
                             color = Color.Black.copy(alpha = 0.55f),
                         ) {
                             IconButton(
+                                enabled = showTopRightActions,
                                 onClick = {
                                     if (state.isScraping) {
                                         viewModel.cancelScrape()
@@ -1387,6 +1468,7 @@ fun GameDetailScreen(
                             }
                         }
                     }
+                }
                 }
             }
 
@@ -1562,6 +1644,17 @@ fun GameDetailScreen(
                     viewModel.openManual(entry)
                 },
                 onDismiss = { showManualLanguagePicker = false },
+            )
+        }
+
+        if (showEditMetadataDialog) {
+            EditGameMetadataDialog(
+                game = game,
+                details = details,
+                initialScreenshots = validScreenshots,
+                onSave = { edit -> viewModel.saveCustomMetadata(edit) },
+                onReset = { viewModel.clearCustomMetadata() },
+                onDismiss = { showEditMetadataDialog = false },
             )
         }
 
@@ -1947,6 +2040,7 @@ private fun GameDetailCoverCard(
     subtleBorder: Boolean = false,
 ) {
     var isTransparentBoxArt by remember(frontCoverUrl, coverReloadKey) { mutableStateOf(false) }
+    var coverLoadFailed by remember(frontCoverUrl, coverReloadKey) { mutableStateOf(false) }
     Card(
         modifier = modifier.clickable(enabled = clickable, onClick = onClick),
         shape = if (isTransparentBoxArt) RoundedCornerShape(0.dp) else RoundedCornerShape(12.dp),
@@ -1965,7 +2059,7 @@ private fun GameDetailCoverCard(
             defaultElevation = if (isTransparentBoxArt) 0.dp else 10.dp,
         ),
     ) {
-        if (!frontCoverUrl.isNullOrBlank()) {
+        if (!frontCoverUrl.isNullOrBlank() && !coverLoadFailed) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(frontCoverUrl)
@@ -1978,6 +2072,9 @@ private fun GameDetailCoverCard(
                 contentScale = if (isTransparentBoxArt) ContentScale.Fit else ContentScale.Crop,
                 onSuccess = { success ->
                     isTransparentBoxArt = hasTransparentCorners(success.result.drawable)
+                },
+                onError = {
+                    coverLoadFailed = true
                 },
             )
         } else {

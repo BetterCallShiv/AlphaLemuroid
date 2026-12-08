@@ -285,7 +285,14 @@ class DataFolderMigrationManager(
         plan: MigrationPlan,
         conflictResolution: ConflictResolution,
         isGameRunning: () -> Boolean,
-        archiveRemapper: (suspend (oldMediaDir: File, newMediaDir: File) -> Unit)? = null,
+        archiveRemapper: (
+            suspend (
+                oldMediaDir: File,
+                newMediaDir: File,
+                oldCustomCoversDir: File,
+                newCustomCoversDir: File,
+            ) -> Unit
+        )? = null,
         isCancelled: () -> Boolean = { false },
         onProgress: (MigrationProgress) -> Unit = {},
     ): MigrationResult =
@@ -604,9 +611,7 @@ class DataFolderMigrationManager(
                                 remapDatabaseAndArchiveUris(
                                     oldManaged = plan.destinationDirectories,
                                     newManaged = plan.sourceDirectories,
-                                    archiveRemapper = archiveRemapper?.let { remapper ->
-                                        { newMediaDir, oldMediaDir -> remapper(newMediaDir, oldMediaDir) }
-                                    },
+                                    archiveRemapper = archiveRemapper,
                                 )
                             }.onFailure { rollbackSucceeded = false }
                         }
@@ -1002,7 +1007,14 @@ class DataFolderMigrationManager(
     private suspend fun remapDatabaseAndArchiveUris(
         oldManaged: DirectoriesManager.ManagedDataDirectories,
         newManaged: DirectoriesManager.ManagedDataDirectories,
-        archiveRemapper: (suspend (oldMediaDir: File, newMediaDir: File) -> Unit)?,
+        archiveRemapper: (
+            suspend (
+                oldMediaDir: File,
+                newMediaDir: File,
+                oldCustomCoversDir: File,
+                newCustomCoversDir: File,
+            ) -> Unit
+        )?,
     ) {
         val gameDao = retrogradeDatabase.gameDao()
         val detailsDao = retrogradeDatabase.gameDetailsDao()
@@ -1036,6 +1048,9 @@ class DataFolderMigrationManager(
                             oldMediaDir = oldManaged.mediaDir,
                             newMediaDir = newManaged.mediaDir,
                             mediaMapper = mediaMapper,
+                            oldCustomCoversDir = oldManaged.customCoversDir,
+                            newCustomCoversDir = newManaged.customCoversDir,
+                            customCoverMapper = customCoverMapper,
                         )
                     updated.takeIf { it != details }
                 }
@@ -1044,7 +1059,12 @@ class DataFolderMigrationManager(
             }
         }
 
-        archiveRemapper?.invoke(oldManaged.mediaDir, newManaged.mediaDir)
+        archiveRemapper?.invoke(
+            oldManaged.mediaDir,
+            newManaged.mediaDir,
+            oldManaged.customCoversDir,
+            newManaged.customCoversDir,
+        )
     }
 
     private fun commitConfiguredPath(customPath: String?) {

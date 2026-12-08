@@ -165,10 +165,17 @@ class LibraryGameArchiveManager(
         )
         db.gameDao().update(updatedGame)
 
+        val migratedDetails =
+            snapshot.details?.let { rawDetails ->
+                toArchivedDetails(
+                    customCoverManager.migrateDetailMedia(oldGame.id, targetGame.id, rawDetails),
+                )
+            }
+
         restoreAssociatedEntities(
             targetGameId = targetGame.id,
             sameFileName = sameFileName,
-            details = snapshot.details?.let { toArchivedDetails(it) },
+            details = migratedDetails,
             cheats = snapshot.cheats,
             collectionIds = snapshot.collectionIds,
         )
@@ -290,6 +297,10 @@ class LibraryGameArchiveManager(
                 } else {
                     false
                 }
+                val archivedDetails =
+                    snapshot.details?.let { rawDetails ->
+                        toArchivedDetails(customCoverManager.archiveDetailMedia(archiveId, rawDetails))
+                    }
 
                 current.add(
                     ArchivedGameEntry(
@@ -306,7 +317,7 @@ class LibraryGameArchiveManager(
                         isFavorite = g.isFavorite,
                         customName = g.customName,
                         hasCustomCover = coverArchived,
-                        details = snapshot.details?.let { toArchivedDetails(it) },
+                        details = archivedDetails,
                         cheats = snapshot.cheats,
                         collectionIds = snapshot.collectionIds,
                         archivedAtMs = now,
@@ -363,6 +374,7 @@ class LibraryGameArchiveManager(
             details = matched.details,
             cheats = matched.cheats,
             collectionIds = matched.collectionIds,
+            archiveKey = matched.archiveId,
         )
 
         if (!sameFileName) {
@@ -382,9 +394,10 @@ class LibraryGameArchiveManager(
         details: ArchivedGameDetails?,
         cheats: List<ArchivedCheat>,
         collectionIds: List<Int>,
+        archiveKey: String? = null,
     ) {
         if (details != null && db.gameDetailsDao().getGameDetailsDirect(targetGameId) == null) {
-            db.gameDetailsDao().insertOrUpdate(
+            val baseDetails =
                 GameDetails(
                     gameId = targetGameId,
                     synopsis = details.synopsis,
@@ -406,8 +419,14 @@ class LibraryGameArchiveManager(
                     crc32 = if (sameFileName) details.crc32 else null,
                     scraperSource = details.scraperSource,
                     lastScrapedAt = details.lastScrapedAt,
-                ),
-            )
+                )
+            val restoredDetails =
+                if (archiveKey != null) {
+                    customCoverManager.restoreArchivedDetailMedia(archiveKey, targetGameId, baseDetails)
+                } else {
+                    baseDetails
+                }
+            db.gameDetailsDao().insertOrUpdate(restoredDetails)
         }
 
         if (cheats.isNotEmpty() && db.cheatDao().getCheatsForGameSync(targetGameId).isEmpty()) {
@@ -533,26 +552,37 @@ class LibraryGameArchiveManager(
     fun remapArchivedMediaUris(
         oldMediaDir: File,
         newMediaDir: File,
+        oldCustomCoversDir: File? = null,
+        newCustomCoversDir: File? = null,
     ) {
         synchronized(lock) {
             val entries = readArchiveLocked()
             if (entries.isEmpty()) return
-            val mapper = MediaUriRemapper.PrefixMapper(oldMediaDir, newMediaDir)
+            val mediaMapper = MediaUriRemapper.PrefixMapper(oldMediaDir, newMediaDir)
+            val customMapper =
+                if (oldCustomCoversDir != null && newCustomCoversDir != null) {
+                    MediaUriRemapper.PrefixMapper(oldCustomCoversDir, newCustomCoversDir)
+                } else {
+                    null
+                }
+            val mapUrl: (String?) -> String? = { value ->
+                customMapper?.remapIfMatched(value) ?: mediaMapper.remap(value)
+            }
             var changed = false
             val updated =
                 entries.map { entry ->
-                    val mappedCover = mapper.remap(entry.coverFrontUrl)
+                    val mappedCover = mapUrl(entry.coverFrontUrl)
                     val mappedDetails =
                         entry.details?.let { details ->
-                            val banner = mapper.remap(details.bannerUrl)
-                            val logo = mapper.remap(details.logoUrl)
-                            val boxFront = mapper.remap(details.boxArtFrontUrl)
-                            val boxBack = mapper.remap(details.boxArtBackUrl)
+                            val banner = mapUrl(details.bannerUrl)
+                            val logo = mapUrl(details.logoUrl)
+                            val boxFront = mapUrl(details.boxArtFrontUrl)
+                            val boxBack = mapUrl(details.boxArtBackUrl)
                             val shots =
                                 MediaUriRemapper.remapScreenshotsJson(details.screenshotUrlsJson) {
-                                    mapper.remap(it)
+                                    mapUrl(it)
                                 }
-                            val video = mapper.remap(details.videoUrl)
+                            val video = mapUrl(details.videoUrl)
                             if (
                                 banner == details.bannerUrl &&
                                 logo == details.logoUrl &&

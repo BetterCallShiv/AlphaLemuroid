@@ -108,6 +108,10 @@
   * Local Recalbox-style directory structure (`media/<system>/<type>/` inside your active Data Folder).
   * Interactive Media storage settings screen with collapsible per-system dropdowns to view and delete specific media categories individually.
 
+* **Custom Details & Artwork Editor:**
+  * Manually edit game titles, developer/publisher, release date, ratings, genres, franchise tags and synopsis directly from Game Details (great for homebrew ROMs, ROM hacks or when auto-scraping is disabled).
+  * Pick custom Front & Back Box Art, Hero Banners, Logos and up to 12 Screenshots stored locally inside custom-covers/ kept separate from scraper cache cleanup with full reset support.
+
 ---
 
 ### 🎮 4. System Games, Favorites & Search
@@ -149,7 +153,7 @@
     * **Overlays & Bezels:** Imported RetroArch `.cfg` overlay packs, animated handheld skins and custom bezel images.
     * **Cheats (`.cht`):** Discovered, imported and custom cheat codes.
     * **Custom Collections:** User-created collections and playlist entries.
-    * **Game Database & Metadata:** Cache of scraped titles, genres, ratings, developer info and play statistics.
+    * **Game Database & Metadata:** Cache of scraped titles, genres, ratings, developer info, play statistics, plus custom user-edited details & artwork.
     * **Application Settings:** Core configurations, touch controller and custom HUD layouts, and app preferences.
 
 ---

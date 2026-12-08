@@ -72,8 +72,10 @@ class LemuroidLibrary(
     fun remapArchivedMediaUris(
         oldMediaDir: java.io.File,
         newMediaDir: java.io.File,
+        oldCustomCoversDir: java.io.File? = null,
+        newCustomCoversDir: java.io.File? = null,
     ) {
-        archiveManager.remapArchivedMediaUris(oldMediaDir, newMediaDir)
+        archiveManager.remapArchivedMediaUris(oldMediaDir, newMediaDir, oldCustomCoversDir, newCustomCoversDir)
     }
 
     suspend fun indexLibrary() {

@@ -8,10 +8,13 @@ import androidx.lifecycle.ViewModel
 import java.io.File
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import coil.imageLoader
+import com.swordfish.lemuroid.app.mobile.feature.games.CoverAspectRatioCache
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfoForUri
 import com.swordfish.lemuroid.lib.cheats.cht.ChtDiscoveryManager
+import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
@@ -33,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -55,6 +59,7 @@ class GameDetailViewModel(
     private val screenScraperClient: ScreenScraperClient = ScreenScraperClient(appContext),
     private val alphaLemuroidClient: AlphaLemuroidClient = AlphaLemuroidClient(),
     private val mediaStorageManager: MediaStorageManager = MediaStorageManager(appContext),
+    private val customCoverManager: CustomCoverManager = CustomCoverManager(appContext),
 ) : ViewModel() {
 
     data class FileMetadata(
@@ -396,6 +401,216 @@ class GameDetailViewModel(
         manualErrorFlow.value = null
     }
 
+    data class CustomMetadataEdit(
+        val title: String,
+        val developer: String,
+        val releaseDate: String,
+        val genres: String,
+        val families: String,
+        val ratingText: String,
+        val preserveExistingRating: Boolean = false,
+        val synopsis: String,
+        val frontBoxArtUri: String?,
+        val bannerUri: String?,
+        val backBoxArtUri: String?,
+        val logoUri: String?,
+        val screenshotUris: List<String>,
+    )
+
+    suspend fun saveCustomMetadata(edit: CustomMetadataEdit): Boolean {
+        scrapeJob?.cancelAndJoin()
+        isScrapingFlow.value = false
+        return withContext(Dispatchers.IO + NonCancellable) {
+            val gwd = gameWithDetailsFlow.first() ?: return@withContext false
+            val game = gwd.game
+            val existing = gwd.details
+
+            val isContentUri: (String?) -> Boolean = { uri ->
+                uri != null && uri.startsWith("content:", ignoreCase = true)
+            }
+
+            val newCustomCoverUri: String?
+            val newCoverFrontUrl: String?
+            val newBoxArtFrontUrl: String?
+            when {
+                edit.frontBoxArtUri == null -> {
+                    customCoverManager.deleteFrontCover(game.id)
+                    newCustomCoverUri = null
+                    newCoverFrontUrl = null
+                    newBoxArtFrontUrl = null
+                }
+                isContentUri(edit.frontBoxArtUri) -> {
+                    val imported = customCoverManager.importCover(game.id, Uri.parse(edit.frontBoxArtUri))
+                    newCustomCoverUri = imported
+                    newCoverFrontUrl = game.coverFrontUrl
+                    newBoxArtFrontUrl = imported
+                }
+                else -> {
+                    val existingCoverValid =
+                        game.customCoverUri.takeIf { uri ->
+                            !uri.isNullOrBlank() && customCoverManager.resolveOwnedCustomFile(uri) != null
+                        }
+                    newCustomCoverUri = existingCoverValid
+                    newCoverFrontUrl = game.coverFrontUrl
+                    newBoxArtFrontUrl =
+                        if (edit.frontBoxArtUri == game.customCoverUri) {
+                            existing?.boxArtFrontUrl
+                        } else {
+                            edit.frontBoxArtUri
+                        }
+                }
+            }
+
+            suspend fun resolveDetailSlot(
+                pickedUri: String?,
+                oldUri: String?,
+                slot: String,
+            ): String? {
+                if (pickedUri.isNullOrBlank()) {
+                    if (oldUri != null) {
+                        customCoverManager.deleteOwnedCustomFile(oldUri)
+                    }
+                    return null
+                }
+                if (isContentUri(pickedUri)) {
+                    return customCoverManager.importDetailMedia(game.id, slot, Uri.parse(pickedUri))
+                }
+                return pickedUri
+            }
+
+            val finalBannerUri = resolveDetailSlot(edit.bannerUri, existing?.bannerUrl, CustomCoverManager.SLOT_BANNER)
+            val finalBackUri = resolveDetailSlot(edit.backBoxArtUri, existing?.boxArtBackUrl, CustomCoverManager.SLOT_BACK)
+            val finalLogoUri = resolveDetailSlot(edit.logoUri, existing?.logoUrl, CustomCoverManager.SLOT_LOGO)
+
+            val oldScreenshots =
+                existing?.screenshotUrlsJson?.let { screenScraperClient.deserializeScreenshots(it) }.orEmpty()
+            val finalScreenshots =
+                edit.screenshotUris
+                    .take(12)
+                    .mapNotNull { uriStr ->
+                        when {
+                            uriStr.isBlank() -> null
+                            isContentUri(uriStr) ->
+                                customCoverManager.importDetailMedia(
+                                    game.id,
+                                    CustomCoverManager.SLOT_SCREENSHOT,
+                                    Uri.parse(uriStr),
+                                )
+                            else -> uriStr
+                        }
+                    }
+                    .distinct()
+
+            val keptShotSet = finalScreenshots.toSet()
+            oldScreenshots.filter { it !in keptShotSet }.forEach { removed ->
+                customCoverManager.deleteOwnedCustomFile(removed)
+            }
+
+            val trimmedTitle = edit.title.trim()
+            val newCustomName = trimmedTitle.takeIf { it.isNotBlank() && it != game.title }
+            val trimmedDev = edit.developer.trim().takeIf { it.isNotBlank() }
+
+            fun normalizeTags(raw: String): String? =
+                raw.split(Regex("[,|/•]+"))
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .distinctBy { it.lowercase() }
+                    .joinToString(", ")
+                    .takeIf { it.isNotBlank() }
+
+            val parsedRating: Float?
+            val preservedRatingCount: Int?
+            if (edit.preserveExistingRating && existing?.rating != null && existing.rating!! > 0f) {
+                parsedRating = existing.rating
+                preservedRatingCount = existing.ratingCount
+            } else {
+                parsedRating =
+                    edit.ratingText.trim().replace(',', '.').toFloatOrNull()?.takeIf { !it.isNaN() }?.coerceIn(0f, 5f)
+                preservedRatingCount =
+                    if (parsedRating != null && parsedRating == existing?.rating) {
+                        existing.ratingCount
+                    } else {
+                        null
+                    }
+            }
+            val normalizedCrc =
+                fileMetadataFlow.value.crc32?.trim()?.uppercase()?.takeIf { it.isNotBlank() && it != "0" }
+                    ?: existing?.crc32
+
+            val updatedGame =
+                game.copy(
+                    customName = newCustomName,
+                    developer = trimmedDev,
+                    customCoverUri = newCustomCoverUri,
+                    coverFrontUrl = newCoverFrontUrl,
+                )
+            val updatedDetails =
+                (existing ?: GameDetails(gameId = game.id)).copy(
+                    synopsis = edit.synopsis.trim().takeIf { it.isNotBlank() },
+                    publisher = trimmedDev,
+                    releaseDate = edit.releaseDate.trim().takeIf { it.isNotBlank() },
+                    genres = normalizeTags(edit.genres),
+                    families = normalizeTags(edit.families),
+                    rating = parsedRating,
+                    ratingCount = preservedRatingCount,
+                    bannerUrl = finalBannerUri,
+                    logoUrl = finalLogoUri,
+                    boxArtFrontUrl = newBoxArtFrontUrl,
+                    boxArtBackUrl = finalBackUri,
+                    screenshotUrlsJson = screenScraperClient.serializeScreenshots(finalScreenshots),
+                    crc32 = normalizedCrc,
+                    scraperSource = "Custom",
+                    lastScrapedAt = System.currentTimeMillis(),
+                )
+
+            retrogradeDb.withTransaction {
+                retrogradeDb.gameDao().update(listOf(updatedGame))
+                retrogradeDb.gameDetailsDao().insertOrUpdate(updatedDetails)
+            }
+            CoverAspectRatioCache.invalidate(game.customCoverUri)
+            CoverAspectRatioCache.invalidate(newCustomCoverUri)
+            CoverAspectRatioCache.invalidate(game.coverFrontUrl)
+            CoverAspectRatioCache.invalidate(newCoverFrontUrl)
+            appContext.imageLoader.memoryCache?.clear()
+            true
+        }
+    }
+
+    suspend fun clearCustomMetadata(): Boolean {
+        scrapeJob?.cancelAndJoin()
+        isScrapingFlow.value = false
+        return withContext(Dispatchers.IO + NonCancellable) {
+            val gwd = gameWithDetailsFlow.first() ?: return@withContext false
+            val game = gwd.game
+            val existing = gwd.details
+
+            customCoverManager.deleteCover(game.id)
+            if (existing?.scraperSource == "Custom") {
+                customCoverManager.deleteOwnedCustomFile(existing.bannerUrl)
+                customCoverManager.deleteOwnedCustomFile(existing.logoUrl)
+                customCoverManager.deleteOwnedCustomFile(existing.boxArtBackUrl)
+                existing.screenshotUrlsJson?.let {
+                    screenScraperClient.deserializeScreenshots(it).forEach { shot ->
+                        customCoverManager.deleteOwnedCustomFile(shot)
+                    }
+                }
+            }
+
+            retrogradeDb.withTransaction {
+                retrogradeDb.gameDao().update(
+                    listOf(game.copy(customName = null, customCoverUri = null)),
+                )
+                if (existing?.scraperSource == "Custom") {
+                    retrogradeDb.gameDetailsDao().deleteDetailsForGame(game.id)
+                }
+            }
+            CoverAspectRatioCache.invalidate(game.customCoverUri)
+            CoverAspectRatioCache.invalidate(game.coverFrontUrl)
+            appContext.imageLoader.memoryCache?.clear()
+            true
+        }
+    }
+
     private suspend fun scrapeGame(game: Game, force: Boolean) = withContext(Dispatchers.IO) {
         if (isScrapingFlow.value) return@withContext
         isScrapingFlow.value = true
@@ -605,6 +820,12 @@ class GameDetailViewModel(
                 val normalizedCrc = crc?.trim()?.uppercase()?.takeIf { it.isNotBlank() && it != "0" }
                     ?: existingDetails?.crc32
 
+                val latestDetails = retrogradeDb.gameDetailsDao().getGameDetailsDirect(game.id)
+                if (!force && latestDetails?.scraperSource == "Custom") {
+                    return@withContext
+                }
+                val finalBack =
+                    finalBackBoxArtUri ?: if (force) (screenScraperData?.boxArtBackUrl ?: existingBackBoxArt) else (existingBackBoxArt ?: screenScraperData?.boxArtBackUrl)
                 val details = GameDetails(
                     gameId = game.id,
                     synopsis = effectiveSynopsis ?: existingDetails?.synopsis,
@@ -618,7 +839,7 @@ class GameDetailViewModel(
                     bannerUrl = finalBannerUri,
                     logoUrl = finalLogoUri,
                     boxArtFrontUrl = finalBoxArtUri ?: existingBoxArt ?: game.resolvedCoverFrontUrl(),
-                    boxArtBackUrl = finalBackBoxArtUri ?: if (force) (screenScraperData?.boxArtBackUrl ?: existingBackBoxArt) else (existingBackBoxArt ?: screenScraperData?.boxArtBackUrl),
+                    boxArtBackUrl = finalBack,
                     screenshotUrlsJson = screenScraperClient.serializeScreenshots(mergedScreenshotUris),
                     videoUrl = finalVideoUri,
                     families = screenScraperData?.families ?: existingDetails?.families,
@@ -632,15 +853,34 @@ class GameDetailViewModel(
                 )
                 retrogradeDb.gameDetailsDao().insertOrUpdate(details)
 
-                val shouldUpdateTitle = cleanTitle.isNotBlank() && cleanTitle != game.title
-                val resolvedExistingCover = game.resolvedCoverFrontUrl()
+                if (force) {
+                    if (existingDetails?.bannerUrl != null && existingDetails.bannerUrl != finalBannerUri) {
+                        customCoverManager.deleteOwnedCustomFile(existingDetails.bannerUrl)
+                    }
+                    if (existingDetails?.logoUrl != null && existingDetails.logoUrl != finalLogoUri) {
+                        customCoverManager.deleteOwnedCustomFile(existingDetails.logoUrl)
+                    }
+                    if (existingDetails?.boxArtBackUrl != null && existingDetails.boxArtBackUrl != finalBack) {
+                        customCoverManager.deleteOwnedCustomFile(existingDetails.boxArtBackUrl)
+                    }
+                    val mergedShotSet = mergedScreenshotUris.toSet()
+                    existingDetails?.screenshotUrlsJson?.let {
+                        screenScraperClient.deserializeScreenshots(it)
+                            .filter { shot -> shot !in mergedShotSet }
+                            .forEach { removed -> customCoverManager.deleteOwnedCustomFile(removed) }
+                    }
+                }
+
+                val latestGame = retrogradeDb.gameDao().selectById(game.id) ?: game
+                val shouldUpdateTitle = cleanTitle.isNotBlank() && cleanTitle != latestGame.title
+                val resolvedExistingCover = latestGame.resolvedCoverFrontUrl()
                 val shouldUpdateCover =
-                    (finalBoxArtUri != null && finalBoxArtUri != game.coverFrontUrl) ||
-                        resolvedExistingCover != game.coverFrontUrl
+                    (finalBoxArtUri != null && finalBoxArtUri != latestGame.coverFrontUrl) ||
+                        resolvedExistingCover != latestGame.coverFrontUrl
 
                 if (shouldUpdateTitle || shouldUpdateCover) {
-                    val updatedGame = game.copy(
-                        title = if (shouldUpdateTitle) cleanTitle else game.title,
+                    val updatedGame = latestGame.copy(
+                        title = if (shouldUpdateTitle) cleanTitle else latestGame.title,
                         coverFrontUrl = if (finalBoxArtUri != null) finalBoxArtUri else resolvedExistingCover,
                     )
                     retrogradeDb.gameDao().update(listOf(updatedGame))
@@ -651,6 +891,9 @@ class GameDetailViewModel(
             } else {
                 
                 val existing = retrogradeDb.gameDetailsDao().getGameDetailsDirect(game.id)
+                if (!force && existing?.scraperSource == "Custom") {
+                    return@withContext
+                }
                 val normalizedCrc = crc?.trim()?.uppercase()?.takeIf { it.isNotBlank() && it != "0" }
                     ?: existing?.crc32
                 val fallback = (existing ?: GameDetails(
