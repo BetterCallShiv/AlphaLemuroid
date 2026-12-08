@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.text.format.Formatter
+import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
+import com.swordfish.lemuroid.app.shared.scraper.BatchScraperScheduler
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
 import com.swordfish.lemuroid.app.shared.settings.StorageFrameworkPickerLauncher
 import com.swordfish.lemuroid.lib.backup.BackupManager
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
 class SettingsViewModel(
@@ -87,6 +90,13 @@ class SettingsViewModel(
         val successMessage: String? = null,
     )
 
+    data class MediaClearUiState(
+        val isClearing: Boolean = false,
+        val deletedFiles: Int = 0,
+        val totalFiles: Int = 0,
+        val clearCompletedTick: Int = 0,
+    )
+
     val indexingInProgress = PendingOperationsMonitor(context).anyLibraryOperationInProgress()
 
     val anyBackgroundOperationInProgress = PendingOperationsMonitor(context).anyOperationInProgress()
@@ -100,6 +110,8 @@ class SettingsViewModel(
 
     private val _dataFolderUiState = MutableStateFlow(DataFolderUiState())
     val dataFolderUiState: StateFlow<DataFolderUiState> = _dataFolderUiState.asStateFlow()
+    private val _mediaClearUiState = MutableStateFlow(MediaClearUiState())
+    val mediaClearUiState: StateFlow<MediaClearUiState> = _mediaClearUiState.asStateFlow()
     private var inspectJob: Job? = null
     private val migrationCancelRequested = AtomicBoolean(false)
 
@@ -487,6 +499,52 @@ class SettingsViewModel(
 
     suspend fun clearScrapedMetadata() {
         lemuroidLibrary.clearScrapedMetadata()
+    }
+
+    fun startMediaClear(
+        totalFilesHint: Int = 0,
+        cancelBackgroundScraper: Boolean = false,
+        action: suspend (onFilesDeleted: (Int) -> Unit) -> Boolean,
+    ) {
+        if (_mediaClearUiState.value.isClearing) return
+        if (cancelBackgroundScraper) {
+            BatchScraperScheduler.cancelBatchScrape(context.applicationContext)
+        }
+        _mediaClearUiState.update { state ->
+            state.copy(
+                isClearing = true,
+                deletedFiles = 0,
+                totalFiles = totalFilesHint.coerceAtLeast(0),
+            )
+        }
+        viewModelScope.launch {
+            var completedOk = true
+            try {
+                completedOk =
+                    withContext(Dispatchers.IO) {
+                        action { deleted ->
+                            _mediaClearUiState.update { state ->
+                                if (state.isClearing) state.copy(deletedFiles = deleted) else state
+                            }
+                        }
+                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                completedOk = false
+            } finally {
+                _mediaClearUiState.update { state ->
+                    state.copy(
+                        isClearing = false,
+                        deletedFiles = 0,
+                        totalFiles = 0,
+                        clearCompletedTick = state.clearCompletedTick + 1,
+                    )
+                }
+            }
+            val msgRes = if (completedOk) R.string.toast_media_cleared else R.string.toast_media_clear_failed
+            Toast.makeText(context, context.getString(msgRes), Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun consumeSuccessMessage() {

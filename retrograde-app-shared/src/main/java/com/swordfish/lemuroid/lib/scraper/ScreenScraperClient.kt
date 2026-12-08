@@ -803,8 +803,8 @@ class ScreenScraperClient(
         systemEid: Int,
         boxArtFormat: String = "2D",
         mediaSources: Set<String> = emptySet(),
-        logoQuality: MediaQuality = MediaQuality.MAX,
-        videoQuality: MediaQuality = MediaQuality.MAX,
+        logoQuality: MediaQuality = MediaQuality.DEFAULT,
+        videoQuality: MediaQuality = MediaQuality.DEFAULT,
     ): ScrapedGameData {
         val preferredRegions = listOf("us", "wor", "ss", "eu", "jp")
 

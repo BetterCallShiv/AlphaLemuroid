@@ -567,6 +567,8 @@
     <string name="settings_media_storage_empty">No cached media</string>
     <string name="settings_media_storage_calculating">Calculating media storage…</string>
     <string name="settings_media_storage_clearing">Clearing media…</string>
+    <string name="settings_media_storage_clearing_progress">Clearing media… (%1$d / %2$d files)</string>
+    <string name="settings_media_storage_clearing_count">Clearing media… (%1$d files removed)</string>
     <string name="settings_media_storage_updating">Updating storage breakdown…</string>
     <string name="settings_media_storage_all_cached">all cached files</string>
     <string name="settings_media_storage_summary">%1$s • %2$d files</string>
@@ -574,6 +576,7 @@
     <string name="settings_media_storage_clear_confirm_title">Clear all scraped media?</string>
     <string name="settings_media_storage_clear_confirm_message">This will delete all downloaded box art, banners, screenshots, fanart, videos and manuals (%1$s). Your ROMs, saves and text metadata will not be affected.</string>
     <string name="toast_media_cleared">Scraped media cleared</string>
+    <string name="toast_media_clear_failed">Could not clear all media files</string>
     <string name="game_details_play">Play game</string>
     <string name="scrape_platform_games">Scrape console games</string>
     <string name="scrape_all_platforms">Scrape all platforms</string>

@@ -9,8 +9,10 @@ enum class MediaQuality(
     ;
 
     companion object {
+        val DEFAULT = MEDIUM
+
         fun fromPreference(value: String?): MediaQuality {
-            return entries.firstOrNull { it.prefValue.equals(value, ignoreCase = true) } ?: MAX
+            return entries.firstOrNull { it.prefValue.equals(value, ignoreCase = true) } ?: DEFAULT
         }
     }
 }
@@ -26,13 +28,13 @@ enum class MediaQualityTarget {
 }
 
 data class MediaQualityConfig(
-    val boxArt: MediaQuality = MediaQuality.MAX,
-    val banner: MediaQuality = MediaQuality.MAX,
-    val logo: MediaQuality = MediaQuality.MAX,
-    val screenshots: MediaQuality = MediaQuality.MAX,
-    val titles: MediaQuality = MediaQuality.MAX,
-    val fanart: MediaQuality = MediaQuality.MAX,
-    val video: MediaQuality = MediaQuality.MAX,
+    val boxArt: MediaQuality = MediaQuality.DEFAULT,
+    val banner: MediaQuality = MediaQuality.DEFAULT,
+    val logo: MediaQuality = MediaQuality.DEFAULT,
+    val screenshots: MediaQuality = MediaQuality.DEFAULT,
+    val titles: MediaQuality = MediaQuality.DEFAULT,
+    val fanart: MediaQuality = MediaQuality.DEFAULT,
+    val video: MediaQuality = MediaQuality.DEFAULT,
 ) {
     fun qualityFor(target: MediaQualityTarget): MediaQuality {
         return when (target) {

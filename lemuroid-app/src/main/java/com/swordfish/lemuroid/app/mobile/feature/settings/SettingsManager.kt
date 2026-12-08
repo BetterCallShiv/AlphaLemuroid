@@ -209,7 +209,7 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     suspend fun screenScraperBoxArtFormat() = stringPreference(R.string.pref_key_screenscraper_box_art_format, "2D")
 
     private suspend fun readMediaQuality(keyResId: Int): MediaQuality =
-        MediaQuality.fromPreference(stringPreference(keyResId, MediaQuality.MAX.prefValue))
+        MediaQuality.fromPreference(stringPreference(keyResId, MediaQuality.DEFAULT.prefValue))
 
     suspend fun mediaQualityConfig(): MediaQualityConfig =
         MediaQualityConfig(

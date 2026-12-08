@@ -14,6 +14,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -29,7 +31,11 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 import kotlin.random.Random
 
@@ -212,7 +218,7 @@ class MediaStorageManager(
         downloadedUrlMap: MutableMap<String, File>,
         index: Int? = null,
         overwrite: Boolean = false,
-        quality: MediaQuality = MediaQuality.MAX,
+        quality: MediaQuality = MediaQuality.DEFAULT,
     ): File? =
         saveMediaFromCandidates(
             candidates = listOf(url),
@@ -233,7 +239,7 @@ class MediaStorageManager(
         downloadedUrlMap: MutableMap<String, File>,
         index: Int? = null,
         overwrite: Boolean = false,
-        quality: MediaQuality = MediaQuality.MAX,
+        quality: MediaQuality = MediaQuality.DEFAULT,
     ): File? = withContext(Dispatchers.IO) {
         val validCandidates = candidates.filter { it.isNotBlank() }.distinct()
         if (validCandidates.isEmpty()) return@withContext null
@@ -837,7 +843,7 @@ class MediaStorageManager(
                     systemDirs.map { systemDir ->
                         async(Dispatchers.IO) {
                             coroutineContext.ensureActive()
-                            scanSystemDirSinglePass(systemDir)
+                            scanSystemDirSinglePass(systemDir) { coroutineContext.isActive }
                         }
                     }.awaitAll()
                 }
@@ -856,7 +862,10 @@ class MediaStorageManager(
         return rootBytes to rootCount
     }
 
-    private fun scanSystemDirSinglePass(systemDir: File): SystemScanResult {
+    private fun scanSystemDirSinglePass(
+        systemDir: File,
+        isStillActive: () -> Boolean = { true },
+    ): SystemScanResult {
         var sysBytes = 0L
         var sysFiles = 0
         val typeBytes = linkedMapOf<MediaType, Long>()
@@ -868,10 +877,17 @@ class MediaStorageManager(
                 Files.walkFileTree(
                     rootPath,
                     object : SimpleFileVisitor<Path>() {
+                        override fun preVisitDirectory(
+                            dir: Path,
+                            attrs: BasicFileAttributes,
+                        ): FileVisitResult =
+                            if (isStillActive()) FileVisitResult.CONTINUE else FileVisitResult.TERMINATE
+
                         override fun visitFile(
                             file: Path,
                             attrs: BasicFileAttributes,
                         ): FileVisitResult {
+                            if (!isStillActive()) return FileVisitResult.TERMINATE
                             if (attrs.isRegularFile && file.fileName?.toString() != NomediaManager.NOMEDIA_FILE_NAME) {
                                 val len = attrs.size()
                                 sysBytes += len
@@ -890,13 +906,15 @@ class MediaStorageManager(
                         override fun visitFileFailed(
                             file: Path,
                             exc: java.io.IOException?,
-                        ): FileVisitResult = FileVisitResult.CONTINUE
+                        ): FileVisitResult =
+                            if (isStillActive()) FileVisitResult.CONTINUE else FileVisitResult.TERMINATE
                     },
                 )
             }
         } else {
             val stack = ArrayDeque<Pair<File, MediaType?>>()
             systemDir.listFiles()?.forEach { child ->
+                if (!isStillActive()) return@forEach
                 if (child.isDirectory) {
                     stack.addLast(child to typeByFolderName[child.name])
                 } else if (child.isFile && !NomediaManager.isNomediaFile(child)) {
@@ -904,10 +922,11 @@ class MediaStorageManager(
                     sysFiles++
                 }
             }
-            while (stack.isNotEmpty()) {
+            while (stack.isNotEmpty() && isStillActive()) {
                 val (dir, mediaType) = stack.removeLast()
                 val entries = dir.listFiles() ?: continue
                 for (entry in entries) {
+                    if (!isStillActive()) break
                     if (entry.isDirectory) {
                         stack.addLast(entry to mediaType)
                     } else if (entry.isFile && !NomediaManager.isNomediaFile(entry)) {
@@ -990,6 +1009,25 @@ class MediaStorageManager(
         return allDeleted
     }
 
+    suspend fun clearMediaTypeAsync(
+        systemId: String?,
+        type: MediaType,
+        onFilesDeleted: ((Int) -> Unit)? = null,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            val mediaRoot = rootMediaDir
+            if (!mediaRoot.exists()) return@withContext true
+            val systemDirs =
+                if (systemId != null) {
+                    listOf(File(mediaRoot, sanitizeFilename(systemId.lowercase())))
+                } else {
+                    mediaRoot.listFiles()?.filter { it.isDirectory }.orEmpty()
+                }
+            val typeDirs = systemDirs.map { File(it, type.folderName) }.filter { it.exists() }
+            if (typeDirs.isEmpty()) return@withContext true
+            deleteTreesParallelAsync(typeDirs, onFilesDeleted)
+        }
+
     fun clearAllMedia(): Boolean {
         val mediaRoot = rootMediaDir
         if (!mediaRoot.exists()) return true
@@ -1004,17 +1042,14 @@ class MediaStorageManager(
         return allDeleted
     }
 
-    suspend fun clearAllMediaAsync(): Boolean =
+    suspend fun clearAllMediaAsync(
+        onFilesDeleted: ((Int) -> Unit)? = null,
+    ): Boolean =
         withContext(Dispatchers.IO) {
             val mediaRoot = rootMediaDir
             if (!mediaRoot.exists()) return@withContext true
             val targets = mediaRoot.listFiles()?.filter { !NomediaManager.isNomediaFile(it) }.orEmpty()
-            val allDeleted =
-                coroutineScope {
-                    targets.map { child ->
-                        async(Dispatchers.IO) { child.deleteRecursively() }
-                    }.awaitAll().all { it }
-                }
+            val allDeleted = deleteTreesParallelAsync(targets, onFilesDeleted)
             NomediaManager.ensureNomediaInDirectory(mediaRoot)
             allDeleted
         }
@@ -1025,7 +1060,187 @@ class MediaStorageManager(
         return !systemDir.exists() || systemDir.deleteRecursively()
     }
 
+    suspend fun clearSystemMediaAsync(
+        systemId: String,
+        onFilesDeleted: ((Int) -> Unit)? = null,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            val cleanSystem = sanitizeFilename(systemId.lowercase())
+            val systemDir = File(rootMediaDir, cleanSystem)
+            if (!systemDir.exists()) return@withContext true
+            deleteTreesParallelAsync(listOf(systemDir), onFilesDeleted)
+        }
+
+    private suspend fun deleteTreesParallelAsync(
+        targets: List<File>,
+        onFilesDeleted: ((Int) -> Unit)?,
+    ): Boolean {
+        if (targets.isEmpty()) return true
+        val deletedFiles = AtomicInteger(0)
+        val lastReportedFiles = AtomicInteger(0)
+        val lastReportTimeMs = AtomicLong(0L)
+        val allDeleted = AtomicBoolean(true)
+
+        fun markFileDeleted() {
+            val count = deletedFiles.incrementAndGet()
+            if (onFilesDeleted == null) return
+            val prevCount = lastReportedFiles.get()
+            val now = System.currentTimeMillis()
+            val prevTime = lastReportTimeMs.get()
+            if ((count - prevCount >= 32 || now - prevTime >= 100L) &&
+                lastReportedFiles.compareAndSet(prevCount, count)
+            ) {
+                lastReportTimeMs.set(now)
+                onFilesDeleted(count)
+            }
+        }
+
+        val flatFiles = ArrayList<File>(256)
+        val leafDirs = ArrayList<File>(256)
+        val level1Dirs = ArrayList<File>(32)
+        val level0Dirs = ArrayList<File>(16)
+
+        for (target in targets) {
+            if (!target.exists()) continue
+            if (!target.isDirectory) {
+                flatFiles.add(target)
+                continue
+            }
+            level0Dirs.add(target)
+            val depth1Children = target.listFiles() ?: continue
+            for (child in depth1Children) {
+                if (!child.isDirectory) {
+                    flatFiles.add(child)
+                } else {
+                    level1Dirs.add(child)
+                    val depth2Children = child.listFiles() ?: continue
+                    for (grandchild in depth2Children) {
+                        if (!grandchild.isDirectory) {
+                            flatFiles.add(grandchild)
+                        } else {
+                            leafDirs.add(grandchild)
+                        }
+                    }
+                }
+            }
+        }
+
+        val queue = ConcurrentLinkedQueue<Pair<Boolean, List<File>>>()
+        flatFiles.chunked(DELETE_FILE_BATCH_SIZE).forEach { queue.add(false to it) }
+        leafDirs.chunked(DELETE_DIR_BATCH_SIZE).forEach { queue.add(true to it) }
+
+        val workerCount = minOf(MAX_DELETE_WORKERS, queue.size.coerceAtLeast(1))
+        coroutineScope {
+            val jobs =
+                List(workerCount) {
+                    launch(Dispatchers.IO) {
+                        while (isActive) {
+                            val batch = queue.poll() ?: break
+                            val (isDirBatch, entries) = batch
+                            for (entry in entries) {
+                                if (!isDirBatch) {
+                                    if (!entry.delete() && entry.exists()) {
+                                        allDeleted.set(false)
+                                    } else if (!NomediaManager.isNomediaFile(entry)) {
+                                        markFileDeleted()
+                                    }
+                                } else {
+                                    if (!deleteSubtreeIteratively(entry, ::markFileDeleted)) {
+                                        allDeleted.set(false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            jobs.forEach { it.join() }
+
+            // Delete emptied parent directories bottom-up (level 1, then level 0)
+            if (level1Dirs.isNotEmpty()) {
+                val parentQueue = ConcurrentLinkedQueue(level1Dirs)
+                val parentWorkers = minOf(MAX_DELETE_WORKERS, level1Dirs.size)
+                val parentJobs =
+                    List(parentWorkers) {
+                        launch(Dispatchers.IO) {
+                            while (isActive) {
+                                val dir = parentQueue.poll() ?: break
+                                if (!dir.delete() && dir.exists() && !deleteSubtreeIteratively(dir, ::markFileDeleted)) {
+                                    allDeleted.set(false)
+                                }
+                            }
+                        }
+                    }
+                parentJobs.forEach { it.join() }
+            }
+
+            if (level0Dirs.isNotEmpty()) {
+                val rootQueue = ConcurrentLinkedQueue(level0Dirs)
+                val rootWorkers = minOf(MAX_DELETE_WORKERS, level0Dirs.size)
+                val rootJobs =
+                    List(rootWorkers) {
+                        launch(Dispatchers.IO) {
+                            while (isActive) {
+                                val dir = rootQueue.poll() ?: break
+                                if (!dir.delete() && dir.exists() && !deleteSubtreeIteratively(dir, ::markFileDeleted)) {
+                                    allDeleted.set(false)
+                                }
+                            }
+                        }
+                    }
+                rootJobs.forEach { it.join() }
+            }
+        }
+
+        val finalCount = deletedFiles.get()
+        if (onFilesDeleted != null && finalCount > lastReportedFiles.get()) {
+            onFilesDeleted(finalCount)
+        }
+        return allDeleted.get()
+    }
+
+    private fun deleteSubtreeIteratively(
+        rootDir: File,
+        onFileDeleted: () -> Unit,
+    ): Boolean {
+        val stack = ArrayDeque<Pair<File, Boolean>>()
+        stack.addLast(rootDir to false)
+        var ok = true
+        while (stack.isNotEmpty()) {
+            val (current, childrenVisited) = stack.removeLast()
+            if (childrenVisited) {
+                if (!current.delete() && current.exists()) {
+                    ok = false
+                }
+                continue
+            }
+            val children = current.listFiles()
+            if (children == null || children.isEmpty()) {
+                if (!current.delete() && current.exists()) {
+                    ok = false
+                }
+                continue
+            }
+            stack.addLast(current to true)
+            for (child in children) {
+                if (child.isDirectory) {
+                    stack.addLast(child to false)
+                } else {
+                    if (!child.delete() && child.exists()) {
+                        ok = false
+                    } else if (!NomediaManager.isNomediaFile(child)) {
+                        onFileDeleted()
+                    }
+                }
+            }
+        }
+        return ok
+    }
+
     companion object {
+        private const val MAX_DELETE_WORKERS = 12
+        private const val DELETE_FILE_BATCH_SIZE = 32
+        private const val DELETE_DIR_BATCH_SIZE = 16
+
         internal fun detectImageExtension(bytes: ByteArray): String? {
             if (bytes.size >= 12 &&
                 bytes[0] == 'R'.code.toByte() &&

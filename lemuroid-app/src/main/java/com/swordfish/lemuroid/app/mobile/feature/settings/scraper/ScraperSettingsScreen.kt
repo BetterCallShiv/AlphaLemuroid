@@ -84,6 +84,8 @@ import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -185,11 +187,12 @@ fun ScraperSettingsScreen(
     var showClearAllConfirmDialog by remember { mutableStateOf(false) }
     val mediaStorageManager = remember { MediaStorageManager(context.applicationContext) }
     val coroutineScope = rememberCoroutineScope()
+    val mediaClearState = viewModel.mediaClearUiState.collectAsState().value
     var storageStats by remember { mutableStateOf(MediaStorageManager.MediaStorageStats()) }
     var scrapedMetadataCount by remember { mutableIntStateOf(0) }
     var statsLoaded by remember { mutableStateOf(false) }
     var isCalculatingStorage by remember { mutableStateOf(true) }
-    var isClearingMedia by remember { mutableStateOf(false) }
+    val isClearingMedia = mediaClearState.isClearing
     var hasMediaFiles by remember { mutableStateOf(false) }
     var storageScanJob by remember { mutableStateOf<Job?>(null) }
 
@@ -227,28 +230,35 @@ fun ScraperSettingsScreen(
             }
     }
 
-    fun clearMediaWithFeedback(action: suspend () -> Unit) {
+    fun clearMediaWithFeedback(
+        totalFilesHint: Int = 0,
+        cancelBackgroundScraper: Boolean = false,
+        resetDisplayedStats: Boolean = false,
+        clearMetadataInUi: Boolean = false,
+        action: suspend (onFilesDeleted: (Int) -> Unit) -> Boolean,
+    ) {
         if (isClearingMedia) return
-        isClearingMedia = true
-        coroutineScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    action()
-                }
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.toast_media_cleared),
-                    Toast.LENGTH_SHORT,
-                ).show()
-                refreshStorageStats(force = true)
-            } finally {
-                isClearingMedia = false
+        storageScanJob?.cancel()
+        isCalculatingStorage = false
+        if (resetDisplayedStats) {
+            storageStats = MediaStorageManager.MediaStorageStats()
+            hasMediaFiles = false
+            statsLoaded = true
+            if (clearMetadataInUi) {
+                scrapedMetadataCount = 0
             }
         }
+        viewModel.startMediaClear(
+            totalFilesHint = totalFilesHint,
+            cancelBackgroundScraper = cancelBackgroundScraper,
+            action = action,
+        )
     }
 
-    LaunchedEffect(customDataFolderPath) {
-        refreshStorageStats(force = true)
+    LaunchedEffect(customDataFolderPath, mediaClearState.clearCompletedTick) {
+        if (!mediaClearState.isClearing) {
+            refreshStorageStats(force = true)
+        }
     }
 
     val scraperModeValues =
@@ -349,7 +359,7 @@ fun ScraperSettingsScreen(
             }
             fun readMediaQualities(): List<MediaQuality> =
                 mediaQualityKeys.map { key ->
-                    MediaQuality.fromPreference(prefs.safeGetString(key, MediaQuality.MAX.prefValue))
+                    MediaQuality.fromPreference(prefs.safeGetString(key, MediaQuality.DEFAULT.prefValue))
                 }
             var selectedQualities by remember(prefs, mediaQualityKeys) {
                 mutableStateOf(readMediaQualities())
@@ -367,7 +377,7 @@ fun ScraperSettingsScreen(
                     prefs.unregisterOnSharedPreferenceChangeListener(listener)
                 }
             }
-            val firstQuality = selectedQualities.firstOrNull() ?: MediaQuality.MAX
+            val firstQuality = selectedQualities.firstOrNull() ?: MediaQuality.DEFAULT
             val mediaQualitySummary =
                 if (selectedQualities.all { it == firstQuality }) {
                     stringResource(
@@ -519,13 +529,38 @@ fun ScraperSettingsScreen(
                             .verticalScroll(rememberScrollState()),
                 ) {
                     if (isClearingMedia) {
+                        val clearingLabel =
+                            when {
+                                mediaClearState.totalFiles > 0 ->
+                                    stringResource(
+                                        R.string.settings_media_storage_clearing_progress,
+                                        mediaClearState.deletedFiles.coerceAtMost(mediaClearState.totalFiles),
+                                        mediaClearState.totalFiles,
+                                    )
+                                mediaClearState.deletedFiles > 0 ->
+                                    stringResource(
+                                        R.string.settings_media_storage_clearing_count,
+                                        mediaClearState.deletedFiles,
+                                    )
+                                else -> stringResource(R.string.settings_media_storage_clearing)
+                            }
                         Text(
-                            text = stringResource(R.string.settings_media_storage_clearing),
+                            text = clearingLabel,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(modifier = Modifier.height(10.dp))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        if (mediaClearState.totalFiles > 0) {
+                            LinearProgressIndicator(
+                                progress = {
+                                    (mediaClearState.deletedFiles.toFloat() / mediaClearState.totalFiles.toFloat())
+                                        .coerceIn(0f, 1f)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                     } else if (isCalculatingStorage && !statsLoaded) {
                         Text(
                             text = stringResource(R.string.settings_media_storage_calculating),
@@ -631,9 +666,10 @@ fun ScraperSettingsScreen(
                                         enabled = !isClearingMedia,
                                         onClick = {
                                             expandedSystems = expandedSystems - systemId
-                                            clearMediaWithFeedback {
-                                                mediaStorageManager.clearSystemMedia(systemId)
-                                                context.imageLoader.memoryCache?.clear()
+                                            clearMediaWithFeedback(cancelBackgroundScraper = true) { onDeleted ->
+                                                val ok = mediaStorageManager.clearSystemMediaAsync(systemId, onDeleted)
+                                                runCatching { context.imageLoader.memoryCache?.clear() }
+                                                ok
                                             }
                                         },
                                     ) {
@@ -675,9 +711,10 @@ fun ScraperSettingsScreen(
                                                 IconButton(
                                                     enabled = !isClearingMedia,
                                                     onClick = {
-                                                        clearMediaWithFeedback {
-                                                            mediaStorageManager.clearMediaType(systemId, type)
-                                                            context.imageLoader.memoryCache?.clear()
+                                                        clearMediaWithFeedback(cancelBackgroundScraper = true) { onDeleted ->
+                                                            val ok = mediaStorageManager.clearMediaTypeAsync(systemId, type, onDeleted)
+                                                            runCatching { context.imageLoader.memoryCache?.clear() }
+                                                            ok
                                                         }
                                                     },
                                                     modifier = Modifier.size(36.dp),
@@ -811,16 +848,41 @@ fun ScraperSettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        val totalFilesHint = if (hasFiles && statsLoaded) storageStats.fileCount else 0
+                        val shouldDeleteFiles = hasFiles
+                        val shouldClearMetadata = alsoClearMetadata
                         showClearAllConfirmDialog = false
                         showMediaStorageDialog = true
-                        clearMediaWithFeedback {
-                            if (hasFiles) {
-                                mediaStorageManager.clearAllMediaAsync()
-                            }
-                            context.imageLoader.memoryCache?.clear()
-                            context.imageLoader.diskCache?.clear()
-                            if (alsoClearMetadata) {
-                                viewModel.clearScrapedMetadata()
+                        clearMediaWithFeedback(
+                            totalFilesHint = totalFilesHint,
+                            cancelBackgroundScraper = true,
+                            resetDisplayedStats = shouldDeleteFiles,
+                            clearMetadataInUi = shouldClearMetadata,
+                        ) { onDeleted ->
+                            coroutineScope {
+                                val filesJob =
+                                    async {
+                                        if (shouldDeleteFiles) {
+                                            mediaStorageManager.clearAllMediaAsync(onDeleted)
+                                        } else {
+                                            true
+                                        }
+                                    }
+                                val metadataJob =
+                                    async {
+                                        if (shouldClearMetadata) {
+                                            viewModel.clearScrapedMetadata()
+                                        }
+                                    }
+                                val diskCacheJob =
+                                    async {
+                                        runCatching { context.imageLoader.diskCache?.clear() }
+                                    }
+                                runCatching { context.imageLoader.memoryCache?.clear() }
+                                val filesOk = filesJob.await()
+                                metadataJob.await()
+                                diskCacheJob.await()
+                                filesOk
                             }
                         }
                     },
@@ -1059,7 +1121,7 @@ private fun MediaQualityDialog(
 ) {
     fun readQualities(): List<MediaQuality> =
         keys.map { key ->
-            MediaQuality.fromPreference(prefs.safeGetString(key, MediaQuality.MAX.prefValue))
+            MediaQuality.fromPreference(prefs.safeGetString(key, MediaQuality.DEFAULT.prefValue))
         }
 
     var currentQualities by remember(prefs, keys) { mutableStateOf(readQualities()) }
@@ -1122,7 +1184,7 @@ private fun MediaQualityDialog(
                 HorizontalDivider()
                 MEDIA_QUALITY_ITEMS.forEachIndexed { index, item ->
                     val itemKey = keys[index]
-                    val selectedQuality = currentQualities.getOrElse(index) { MediaQuality.MAX }
+                    val selectedQuality = currentQualities.getOrElse(index) { MediaQuality.DEFAULT }
                     MediaQualitySettingRow(
                         title = stringResource(item.labelRes),
                         subtitle = stringResource(item.descRes),
