@@ -44,6 +44,7 @@ fun LemuroidSettingsPage(
 
 @Composable
 fun LemuroidSettingsSwitch(
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     state: SettingValueState<Boolean>,
     icon: @Composable (() -> Unit)? = null,
@@ -52,6 +53,7 @@ fun LemuroidSettingsSwitch(
     onCheckedChange: (Boolean) -> Unit = {},
 ) {
     SettingsSwitch(
+        modifier = modifier,
         enabled = enabled,
         state = state.value,
         icon = icon,

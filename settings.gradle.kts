@@ -47,7 +47,19 @@ if (usePlayDynamicFeatures()) {
         ":lemuroid_core_prosystem",
         ":lemuroid_core_snes9x",
         ":lemuroid_core_stella",
-        ":lemuroid_core_citra"
+        ":lemuroid_core_citra",
+        ":lemuroid_core_picodrive",
+        ":lemuroid_core_gearsystem",
+        ":lemuroid_core_mednafen_supergrafx",
+        ":lemuroid_core_mednafen_vb",
+        ":lemuroid_core_pokemini",
+        ":lemuroid_core_vecx",
+        ":lemuroid_core_flycast",
+        ":lemuroid_core_yabasanshiro",
+        ":lemuroid_core_gearcoleco",
+        ":lemuroid_core_a5200",
+        ":lemuroid_core_opera",
+        ":lemuroid_core_virtualjaguar"
     )
 
     project(":lemuroid_core_gambatte").projectDir = File("lemuroid-cores/lemuroid_core_gambatte")
@@ -70,4 +82,16 @@ if (usePlayDynamicFeatures()) {
     project(":lemuroid_core_mednafen_wswan").projectDir = File("lemuroid-cores/lemuroid_core_mednafen_wswan")
     project(":lemuroid_core_dosbox_pure").projectDir = File("lemuroid-cores/lemuroid_core_dosbox_pure")
     project(":lemuroid_core_citra").projectDir = File("lemuroid-cores/lemuroid_core_citra")
+    project(":lemuroid_core_picodrive").projectDir = File("lemuroid-cores/lemuroid_core_picodrive")
+    project(":lemuroid_core_gearsystem").projectDir = File("lemuroid-cores/lemuroid_core_gearsystem")
+    project(":lemuroid_core_mednafen_supergrafx").projectDir = File("lemuroid-cores/lemuroid_core_mednafen_supergrafx")
+    project(":lemuroid_core_mednafen_vb").projectDir = File("lemuroid-cores/lemuroid_core_mednafen_vb")
+    project(":lemuroid_core_pokemini").projectDir = File("lemuroid-cores/lemuroid_core_pokemini")
+    project(":lemuroid_core_vecx").projectDir = File("lemuroid-cores/lemuroid_core_vecx")
+    project(":lemuroid_core_flycast").projectDir = File("lemuroid-cores/lemuroid_core_flycast")
+    project(":lemuroid_core_yabasanshiro").projectDir = File("lemuroid-cores/lemuroid_core_yabasanshiro")
+    project(":lemuroid_core_gearcoleco").projectDir = File("lemuroid-cores/lemuroid_core_gearcoleco")
+    project(":lemuroid_core_a5200").projectDir = File("lemuroid-cores/lemuroid_core_a5200")
+    project(":lemuroid_core_opera").projectDir = File("lemuroid-cores/lemuroid_core_opera")
+    project(":lemuroid_core_virtualjaguar").projectDir = File("lemuroid-cores/lemuroid_core_virtualjaguar")
 }

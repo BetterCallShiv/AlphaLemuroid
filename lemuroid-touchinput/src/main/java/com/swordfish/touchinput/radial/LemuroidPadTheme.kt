@@ -277,3 +277,5 @@ val LocalComboPressedKeys = compositionLocalOf<Set<Id.Key>> { emptySet() }
 val LocalFpsCounterEnabled = compositionLocalOf { false }
 
 val LocalCurrentFps = compositionLocalOf { 0 }
+
+val LocalHideScreenshotButton = compositionLocalOf { false }

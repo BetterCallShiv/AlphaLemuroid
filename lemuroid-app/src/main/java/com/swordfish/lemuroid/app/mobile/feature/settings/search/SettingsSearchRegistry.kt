@@ -1,0 +1,643 @@
+package com.swordfish.lemuroid.app.mobile.feature.settings.search
+
+import android.content.Context
+import androidx.annotation.StringRes
+import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
+
+object SettingsSearchIds {
+    // Library & Storage
+    const val ROM_FOLDERS = "rom_folders"
+    const val ALL_FILES_ACCESS = "all_files_access"
+    const val RESCAN_LIBRARY = "rescan_library"
+    const val DATA_FOLDER = "data_folder"
+    const val CHANGE_DATA_FOLDER = "change_data_folder"
+    const val SAVE_SYNC = "save_sync"
+    const val BACKUP_RESTORE = "backup_restore"
+
+    // Appearance & Library UI
+    const val APP_THEME = "app_theme"
+    const val AMOLED_BLACK = "amoled_black"
+    const val HANDHELD_COMPACT_MODE = "handheld_compact_mode"
+    const val ORIGINAL_COVER_GRID = "original_cover_grid"
+    const val GRID_COLUMNS_PORTRAIT = "grid_columns_portrait"
+    const val GRID_COLUMNS_LANDSCAPE = "grid_columns_landscape"
+    const val UI_FULLSCREEN_MODE = "ui_fullscreen_mode"
+    const val HIDE_TOP_BAR_ON_SCROLL = "hide_top_bar_on_scroll"
+
+    // Gameplay & Saves
+    const val AUTOSAVE = "autosave"
+    const val DIRECT_PLAY_ON_TAP = "direct_play_on_tap"
+    const val GRID_QUICK_PLAY = "grid_quick_play"
+    const val FAST_FORWARD_SPEED = "fast_forward_speed"
+    const val REWIND_ENABLED = "rewind_enabled"
+    const val REWIND_MODE = "rewind_mode"
+    const val REWIND_SPEED = "rewind_speed"
+    const val REWIND_BUFFER = "rewind_buffer"
+
+    // Display & Video
+    const val IMMERSIVE_MODE = "immersive_mode"
+    const val HD_MODE = "hd_mode"
+    const val HD_QUALITY = "hd_quality"
+    const val DISPLAY_FILTER = "display_filter"
+    const val MOTION_BLUR = "motion_blur"
+    const val CAS_SHARPENING = "cas_sharpening"
+    const val SHOW_FPS = "show_fps"
+    const val VIEWPORT_ALIGNMENT = "viewport_alignment"
+    const val ASPECT_RATIO_MODE = "aspect_ratio_mode"
+    const val AVOID_DISPLAY_CUTOUT = "avoid_display_cutout"
+
+    // Controls & Overlays
+    const val TOUCH_HUD_STYLE = "touch_hud_style"
+    const val HAPTIC_FEEDBACK = "haptic_feedback"
+    const val HIDE_SCREENSHOT_BUTTON = "hide_screenshot_button"
+    const val OVERLAYS = "overlays"
+    const val GAMEPAD_INPUT = "gamepad_input"
+
+    // Media Scraper
+    const val SCRAPER_MODE = "scraper_mode"
+    const val SCRAPER_PRIORITY = "scraper_priority"
+    const val SCREENSCRAPER_ACCOUNT = "screenscraper_account"
+    const val BOX_ART_FORMAT = "box_art_format"
+    const val MEDIA_QUALITY = "media_quality"
+    const val MEDIA_SOURCES = "media_sources"
+    const val AUTOPLAY_VIDEO = "autoplay_video"
+    const val GAME_MANUALS = "game_manuals"
+    const val MANUAL_LANGUAGE = "manual_language"
+    const val MEDIA_STORAGE = "media_storage"
+
+    // RetroAchievements
+    const val RA_ENABLE = "ra_enable"
+    const val RA_ACCOUNT = "ra_account"
+    const val RA_HARDCORE = "ra_hardcore"
+
+    // System & Cores (+ Advanced sub-page)
+    const val CORES_SELECTION = "cores_selection"
+    const val BIOS_INFO = "bios_info"
+    const val ADVANCED_SETTINGS = "advanced_settings"
+    const val RUMBLE = "rumble"
+    const val DEVICE_RUMBLE = "device_rumble"
+    const val TILT_SENSITIVITY = "tilt_sensitivity"
+    const val LOW_LATENCY_AUDIO = "low_latency_audio"
+    const val MAX_CACHE_SIZE = "max_cache_size"
+    const val DIRECT_GAME_LOAD = "direct_game_load"
+    const val RESET_SETTINGS = "reset_settings"
+
+    // Updates & About (Root Hub + About sub-page)
+    const val CHECK_UPDATES = "check_updates"
+    const val AUTO_CHECK_UPDATES = "auto_check_updates"
+    const val ABOUT = "about"
+}
+
+data class SettingsSearchEntry(
+    val id: String,
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int? = null,
+    @StringRes val categoryTitleRes: Int,
+    val keywords: List<String> = emptyList(),
+    val targetRoute: MainRoute,
+    val requiresSaveSyncSupport: Boolean = false,
+)
+
+object SettingsSearchRegistry {
+    val entries: List<SettingsSearchEntry> =
+        listOf(
+            // Library & Storage
+            SettingsSearchEntry(
+                id = SettingsSearchIds.ROM_FOLDERS,
+                titleRes = R.string.roms,
+                categoryTitleRes = R.string.settings_category_library_storage,
+                keywords = listOf("folder", "folders", "directory", "path", "storage", "roms"),
+                targetRoute = MainRoute.SETTINGS_STORAGE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.ALL_FILES_ACCESS,
+                titleRes = R.string.settings_title_all_files_access,
+                subtitleRes = R.string.settings_description_all_files_access_granted,
+                categoryTitleRes = R.string.settings_category_library_storage,
+                keywords = listOf("permission", "storage", "files", "sd card", "access"),
+                targetRoute = MainRoute.SETTINGS_STORAGE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.RESCAN_LIBRARY,
+                titleRes = R.string.rescan,
+                categoryTitleRes = R.string.settings_category_library_storage,
+                keywords = listOf("scan", "refresh", "library", "index", "games"),
+                targetRoute = MainRoute.SETTINGS_STORAGE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.DATA_FOLDER,
+                titleRes = R.string.settings_title_data_folder,
+                subtitleRes = R.string.settings_data_folder_description,
+                categoryTitleRes = R.string.settings_category_library_storage,
+                keywords = listOf("saves", "states", "bios", "data", "directory", "migrate"),
+                targetRoute = MainRoute.SETTINGS_STORAGE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.CHANGE_DATA_FOLDER,
+                titleRes = R.string.settings_data_folder_change,
+                subtitleRes = R.string.settings_data_folder_change_subtitle,
+                categoryTitleRes = R.string.settings_category_library_storage,
+                keywords = listOf("move", "data folder", "sd", "external"),
+                targetRoute = MainRoute.SETTINGS_STORAGE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.SAVE_SYNC,
+                titleRes = R.string.settings_title_save_sync,
+                subtitleRes = R.string.settings_description_save_sync,
+                categoryTitleRes = R.string.settings_category_library_storage,
+                keywords = listOf("cloud", "google drive", "sync", "saves"),
+                targetRoute = MainRoute.SETTINGS_SAVE_SYNC,
+                requiresSaveSyncSupport = true,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.BACKUP_RESTORE,
+                titleRes = R.string.settings_title_backup_restore,
+                subtitleRes = R.string.settings_description_backup_restore,
+                categoryTitleRes = R.string.settings_category_library_storage,
+                keywords = listOf("export", "import", "zip", "backup", "restore", "saves", "states"),
+                targetRoute = MainRoute.SETTINGS_BACKUP_RESTORE,
+            ),
+            // Appearance & Library UI
+            SettingsSearchEntry(
+                id = SettingsSearchIds.APP_THEME,
+                titleRes = R.string.settings_title_app_theme,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("theme", "color", "palette", "material you", "dynamic", "dark", "light"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.AMOLED_BLACK,
+                titleRes = R.string.settings_title_amoled_black,
+                subtitleRes = R.string.settings_description_amoled_black,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("oled", "black", "dark", "pitch"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HANDHELD_COMPACT_MODE,
+                titleRes = R.string.settings_title_handheld_compact_mode,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("compact", "handheld", "layout", "cards"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.ORIGINAL_COVER_GRID,
+                titleRes = R.string.settings_title_original_cover_grid,
+                subtitleRes = R.string.settings_description_original_cover_grid,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("cover", "aspect", "grid", "box art"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.GRID_COLUMNS_PORTRAIT,
+                titleRes = R.string.settings_title_grid_columns_portrait,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("columns", "grid", "portrait"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.GRID_COLUMNS_LANDSCAPE,
+                titleRes = R.string.settings_title_grid_columns_landscape,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("columns", "grid", "landscape"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.UI_FULLSCREEN_MODE,
+                titleRes = R.string.settings_title_ui_fullscreen_mode,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("fullscreen", "navigation", "bars", "orientation"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HIDE_TOP_BAR_ON_SCROLL,
+                titleRes = R.string.settings_title_hide_top_bar_on_scroll,
+                subtitleRes = R.string.settings_description_hide_top_bar_on_scroll,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("toolbar", "top bar", "collapse", "scroll"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            // Gameplay & Saves
+            SettingsSearchEntry(
+                id = SettingsSearchIds.AUTOSAVE,
+                titleRes = R.string.settings_title_enable_autosave,
+                subtitleRes = R.string.settings_description_enable_autosave,
+                categoryTitleRes = R.string.settings_category_gameplay,
+                keywords = listOf("autosave", "auto save", "state", "resume"),
+                targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.DIRECT_PLAY_ON_TAP,
+                titleRes = R.string.settings_title_direct_play_on_tap,
+                subtitleRes = R.string.settings_description_direct_play_on_tap,
+                categoryTitleRes = R.string.settings_category_gameplay,
+                keywords = listOf("launch", "tap", "details", "quick"),
+                targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.GRID_QUICK_PLAY,
+                titleRes = R.string.settings_title_grid_quick_play,
+                subtitleRes = R.string.settings_description_grid_quick_play,
+                categoryTitleRes = R.string.settings_category_gameplay,
+                keywords = listOf("play button", "grid", "shortcut"),
+                targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.FAST_FORWARD_SPEED,
+                titleRes = R.string.settings_title_fast_forward_speed,
+                categoryTitleRes = R.string.settings_category_gameplay,
+                keywords = listOf("fast forward", "turbo", "speed", "2x", "3x", "4x", "5x"),
+                targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.REWIND_ENABLED,
+                titleRes = R.string.settings_title_enable_rewind,
+                subtitleRes = R.string.settings_description_enable_rewind,
+                categoryTitleRes = R.string.settings_category_gameplay,
+                keywords = listOf("rewind", "reverse", "undo"),
+                targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.REWIND_MODE,
+                titleRes = R.string.settings_title_rewind_mode,
+                categoryTitleRes = R.string.settings_category_gameplay,
+                keywords = listOf("rewind", "hold", "toggle"),
+                targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.REWIND_SPEED,
+                titleRes = R.string.settings_title_rewind_speed,
+                categoryTitleRes = R.string.settings_category_gameplay,
+                keywords = listOf("rewind", "speed"),
+                targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.REWIND_BUFFER,
+                titleRes = R.string.settings_title_rewind_buffer,
+                categoryTitleRes = R.string.settings_category_gameplay,
+                keywords = listOf("rewind", "memory", "ram", "buffer"),
+                targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+            ),
+            // Display & Video
+            SettingsSearchEntry(
+                id = SettingsSearchIds.IMMERSIVE_MODE,
+                titleRes = R.string.settings_title_immersive_mode,
+                subtitleRes = R.string.settings_description_immersive_mode,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("fullscreen", "status bar", "navigation bar", "immersive"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HD_MODE,
+                titleRes = R.string.settings_title_hd_mode,
+                subtitleRes = R.string.settings_description_hd_mode,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("hd", "resolution", "upscale", "internal"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HD_QUALITY,
+                titleRes = R.string.settings_title_hd_quality,
+                subtitleRes = R.string.settings_description_hd_quality,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("hd", "quality", "resolution", "scale"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.DISPLAY_FILTER,
+                titleRes = R.string.display_filter,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("shader", "crt", "lcd", "xbrz", "scalefx", "bilinear", "sharp"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.MOTION_BLUR,
+                titleRes = R.string.settings_title_motion_blur,
+                subtitleRes = R.string.settings_description_motion_blur,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("ghosting", "frame mix", "lcd", "blur"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.CAS_SHARPENING,
+                titleRes = R.string.settings_title_cas_sharpening,
+                subtitleRes = R.string.settings_description_cas_sharpening,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("amd", "fidelityfx", "cas", "sharpen"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.SHOW_FPS,
+                titleRes = R.string.settings_title_show_fps,
+                subtitleRes = R.string.settings_description_show_fps,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("fps", "framerate", "counter", "performance"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.VIEWPORT_ALIGNMENT,
+                titleRes = R.string.settings_title_viewport_alignment,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("viewport", "screen position", "top", "center", "bottom"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.ASPECT_RATIO_MODE,
+                titleRes = R.string.settings_title_aspect_ratio_mode,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("aspect", "ratio", "stretch", "widescreen", "4:3", "16:9"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.AVOID_DISPLAY_CUTOUT,
+                titleRes = R.string.settings_title_avoid_display_cutout,
+                subtitleRes = R.string.settings_description_avoid_display_cutout,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("notch", "punch hole", "cutout", "bezel"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            // Controls & Overlays
+            SettingsSearchEntry(
+                id = SettingsSearchIds.TOUCH_HUD_STYLE,
+                titleRes = R.string.settings_title_touch_hud_style,
+                categoryTitleRes = R.string.settings_category_controls,
+                keywords = listOf("touch", "hud", "buttons", "on screen", "style"),
+                targetRoute = MainRoute.SETTINGS_CONTROLS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HAPTIC_FEEDBACK,
+                titleRes = R.string.settings_title_enable_touch_feedback,
+                categoryTitleRes = R.string.settings_category_controls,
+                keywords = listOf("haptic", "vibration", "touch", "feedback"),
+                targetRoute = MainRoute.SETTINGS_CONTROLS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HIDE_SCREENSHOT_BUTTON,
+                titleRes = R.string.settings_title_hide_screenshot_button,
+                subtitleRes = R.string.settings_description_hide_screenshot_button,
+                categoryTitleRes = R.string.settings_category_controls,
+                keywords = listOf("screenshot", "hide", "button", "hud", "camera", "capture"),
+                targetRoute = MainRoute.SETTINGS_CONTROLS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.OVERLAYS,
+                titleRes = R.string.settings_title_overlays,
+                subtitleRes = R.string.settings_description_overlays,
+                categoryTitleRes = R.string.settings_category_controls,
+                keywords = listOf("overlay", "bezel", "scanline", "retroarch", "cfg", "skin"),
+                targetRoute = MainRoute.SETTINGS_OVERLAYS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.GAMEPAD_INPUT,
+                titleRes = R.string.settings_title_gamepad_settings,
+                subtitleRes = R.string.settings_description_gamepad_settings,
+                categoryTitleRes = R.string.settings_category_controls,
+                keywords = listOf("gamepad", "controller", "bindings", "remap", "bluetooth", "keys"),
+                targetRoute = MainRoute.SETTINGS_INPUT_DEVICES,
+            ),
+            // Media Scraper
+            SettingsSearchEntry(
+                id = SettingsSearchIds.SCRAPER_MODE,
+                titleRes = R.string.settings_title_scraper_mode,
+                categoryTitleRes = R.string.settings_category_scraper,
+                keywords = listOf("scraper", "automatic", "manual", "disabled", "metadata", "off"),
+                targetRoute = MainRoute.SETTINGS_SCRAPER,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.SCRAPER_PRIORITY,
+                titleRes = R.string.settings_title_scraper_priority,
+                categoryTitleRes = R.string.settings_category_scraper,
+                keywords = listOf("screenscraper", "igdb", "source", "priority"),
+                targetRoute = MainRoute.SETTINGS_SCRAPER,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.SCREENSCRAPER_ACCOUNT,
+                titleRes = R.string.settings_title_screenscraper_account,
+                subtitleRes = R.string.settings_description_screenscraper_account,
+                categoryTitleRes = R.string.settings_category_scraper,
+                keywords = listOf("screenscraper", "login", "account", "threads"),
+                targetRoute = MainRoute.SETTINGS_SCRAPER,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.BOX_ART_FORMAT,
+                titleRes = R.string.settings_title_box_art_format,
+                categoryTitleRes = R.string.settings_category_scraper,
+                keywords = listOf("box art", "2d", "3d", "cover"),
+                targetRoute = MainRoute.SETTINGS_SCRAPER,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.MEDIA_QUALITY,
+                titleRes = R.string.settings_title_media_quality,
+                categoryTitleRes = R.string.settings_category_scraper,
+                keywords = listOf("quality", "resolution", "low", "medium", "max", "video", "screenshot"),
+                targetRoute = MainRoute.SETTINGS_SCRAPER,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.MEDIA_SOURCES,
+                titleRes = R.string.settings_title_media_sources,
+                categoryTitleRes = R.string.settings_category_scraper,
+                keywords = listOf("banner", "logo", "fanart", "screenshot", "video", "media"),
+                targetRoute = MainRoute.SETTINGS_SCRAPER,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.AUTOPLAY_VIDEO,
+                titleRes = R.string.settings_title_autoplay_video_preview,
+                subtitleRes = R.string.settings_description_autoplay_video_preview,
+                categoryTitleRes = R.string.settings_category_scraper,
+                keywords = listOf("video", "preview", "autoplay", "trailer"),
+                targetRoute = MainRoute.SETTINGS_SCRAPER,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.GAME_MANUALS,
+                titleRes = R.string.settings_title_game_manuals,
+                subtitleRes = R.string.settings_description_game_manuals,
+                categoryTitleRes = R.string.settings_category_scraper,
+                keywords = listOf("manual", "pdf", "booklet"),
+                targetRoute = MainRoute.SETTINGS_SCRAPER,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.MANUAL_LANGUAGE,
+                titleRes = R.string.settings_title_manual_language,
+                categoryTitleRes = R.string.settings_category_scraper,
+                keywords = listOf("manual", "language"),
+                targetRoute = MainRoute.SETTINGS_SCRAPER,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.MEDIA_STORAGE,
+                titleRes = R.string.settings_title_media_storage,
+                categoryTitleRes = R.string.settings_category_scraper,
+                keywords = listOf("cache", "storage", "clear", "metadata", "ratings", "delete"),
+                targetRoute = MainRoute.SETTINGS_SCRAPER,
+            ),
+            // RetroAchievements
+            SettingsSearchEntry(
+                id = SettingsSearchIds.RA_ENABLE,
+                titleRes = R.string.settings_title_retroachievements_enable,
+                subtitleRes = R.string.settings_desc_retroachievements_enable,
+                categoryTitleRes = R.string.settings_category_retroachievements,
+                keywords = listOf("retroachievements", "achievements", "trophies", "ra"),
+                targetRoute = MainRoute.SETTINGS_RETROACHIEVEMENTS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.RA_ACCOUNT,
+                titleRes = R.string.ra_settings_log_in,
+                subtitleRes = R.string.ra_settings_log_in_desc,
+                categoryTitleRes = R.string.settings_category_retroachievements,
+                keywords = listOf("retroachievements", "login", "logout", "account", "sign in"),
+                targetRoute = MainRoute.SETTINGS_RETROACHIEVEMENTS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.RA_HARDCORE,
+                titleRes = R.string.settings_title_retroachievements_hardcore,
+                subtitleRes = R.string.settings_desc_retroachievements_hardcore,
+                categoryTitleRes = R.string.settings_category_retroachievements,
+                keywords = listOf("hardcore", "cheats", "save states", "retroachievements"),
+                targetRoute = MainRoute.SETTINGS_RETROACHIEVEMENTS,
+            ),
+            // System, Cores & Advanced
+            SettingsSearchEntry(
+                id = SettingsSearchIds.CORES_SELECTION,
+                titleRes = R.string.settings_title_open_cores_selection,
+                subtitleRes = R.string.settings_description_open_cores_selection,
+                categoryTitleRes = R.string.settings_category_system,
+                keywords = listOf("core", "cores", "emulator", "libretro"),
+                targetRoute = MainRoute.SETTINGS_CORES_SELECTION,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.BIOS_INFO,
+                titleRes = R.string.settings_title_display_bios_info,
+                subtitleRes = R.string.settings_description_display_bios_info,
+                categoryTitleRes = R.string.settings_category_system,
+                keywords = listOf("bios", "firmware", "psx", "ps1", "dc", "gba"),
+                targetRoute = MainRoute.SETTINGS_BIOS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.ADVANCED_SETTINGS,
+                titleRes = R.string.settings_title_advanced_settings,
+                subtitleRes = R.string.settings_description_advanced_settings,
+                categoryTitleRes = R.string.settings_category_system,
+                keywords = listOf("advanced", "cache", "audio", "rumble", "reset"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.RUMBLE,
+                titleRes = R.string.settings_title_enable_rumble,
+                subtitleRes = R.string.settings_description_enable_rumble,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("rumble", "vibration", "controller"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.DEVICE_RUMBLE,
+                titleRes = R.string.settings_title_enable_device_rumble,
+                subtitleRes = R.string.settings_description_enable_device_rumble,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("phone vibration", "device rumble"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.TILT_SENSITIVITY,
+                titleRes = R.string.settings_title_tilt_sensitivity,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("tilt", "gyro", "accelerometer", "motion"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.LOW_LATENCY_AUDIO,
+                titleRes = R.string.settings_title_low_latency_audio,
+                subtitleRes = R.string.settings_description_low_latency_audio,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("audio", "sound", "latency", "delay", "stutter"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.MAX_CACHE_SIZE,
+                titleRes = R.string.settings_title_maximum_cache_usage,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("cache", "temp", "storage", "limit"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.DIRECT_GAME_LOAD,
+                titleRes = R.string.settings_title_direct_game_load,
+                subtitleRes = R.string.settings_description_direct_game_load,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("direct load", "zip", "decompress"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.RESET_SETTINGS,
+                titleRes = R.string.settings_title_reset_settings,
+                subtitleRes = R.string.settings_description_reset_settings,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("reset", "factory", "default", "wipe"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            // Updates & About (Hub + About)
+            SettingsSearchEntry(
+                id = SettingsSearchIds.CHECK_UPDATES,
+                titleRes = R.string.settings_title_check_updates,
+                categoryTitleRes = R.string.settings_category_about,
+                keywords = listOf("update", "version", "release", "github"),
+                targetRoute = MainRoute.SETTINGS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.AUTO_CHECK_UPDATES,
+                titleRes = R.string.settings_title_auto_check_updates,
+                subtitleRes = R.string.settings_description_auto_check_updates,
+                categoryTitleRes = R.string.settings_category_about,
+                keywords = listOf("update", "automatic", "startup"),
+                targetRoute = MainRoute.SETTINGS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.ABOUT,
+                titleRes = R.string.settings_title_about,
+                subtitleRes = R.string.settings_description_about,
+                categoryTitleRes = R.string.settings_category_about,
+                keywords = listOf("about", "help", "license", "credits", "version", "github"),
+                targetRoute = MainRoute.SETTINGS_ABOUT,
+            ),
+        )
+
+    fun filter(
+        context: Context,
+        rawQuery: String,
+        isSaveSyncSupported: Boolean,
+    ): List<SettingsSearchEntry> {
+        val query = rawQuery.trim()
+        if (query.isEmpty()) return emptyList()
+
+        return entries
+            .asSequence()
+            .filter { !it.requiresSaveSyncSupport || isSaveSyncSupported }
+            .mapNotNull { entry ->
+                val score = matchScore(context, entry, query)
+                if (score > 0) entry to score else null
+            }
+            .sortedWith(compareByDescending<Pair<SettingsSearchEntry, Int>> { it.second }.thenBy {
+                context.getString(it.first.titleRes)
+            })
+            .map { it.first }
+            .toList()
+    }
+
+    private fun matchScore(
+        context: Context,
+        entry: SettingsSearchEntry,
+        query: String,
+    ): Int {
+        val title = context.getString(entry.titleRes)
+        if (title.startsWith(query, ignoreCase = true)) return 4
+        if (title.contains(query, ignoreCase = true)) return 3
+
+        val subtitle = entry.subtitleRes?.let { context.getString(it) }
+        if (subtitle?.contains(query, ignoreCase = true) == true) return 2
+
+        val category = context.getString(entry.categoryTitleRes)
+        if (category.contains(query, ignoreCase = true)) return 1
+        if (entry.keywords.any { it.contains(query, ignoreCase = true) }) return 1
+
+        return 0
+    }
+}

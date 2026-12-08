@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
@@ -191,6 +192,7 @@ fun SecondaryButtonScreenshot(
     rotationMultiplier: Float = 0f,
     settings: TouchControllerSettingsManager.Settings? = null,
 ) {
+    if (LocalHideScreenshotButton.current) return
     val rotationOffset =
         if (settings != null && rotationMultiplier != 0f) {
             rotationMultiplier * settings.rotation * TouchControllerSettingsManager.MAX_ROTATION
@@ -213,6 +215,7 @@ fun PadKitScope.RadialCenterScreenshotButton(
     settings: TouchControllerSettingsManager.Settings,
     portraitBottomFractionOfPrimary: Float = 0.85f,
 ) {
+    if (LocalHideScreenshotButton.current) return
     val theme = LocalLemuroidPadTheme.current
     val interpolatedDialSize =
         remember(settings.scale) {

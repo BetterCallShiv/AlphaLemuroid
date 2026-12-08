@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
@@ -285,15 +286,17 @@ internal fun PadKitScope.PortraitTwoButtonSplitRight(
         val menuCenterFraction = if (includeSelect) 0.80f else 0.60f
 
         Box(modifier = Modifier.size(halfW, dims.totalHeight)) {
-            LemuroidControlButton(
-                modifier =
-                    Modifier
-                        .offset(x = halfW * ssCenterFraction - dims.buttonSize / 2f, y = 0.dp)
-                        .size(dims.buttonSize)
-                        .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
-                id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
-                icon = R.drawable.button_screenshot,
-            )
+            if (!LocalHideScreenshotButton.current) {
+                LemuroidControlButton(
+                    modifier =
+                        Modifier
+                            .offset(x = halfW * ssCenterFraction - dims.buttonSize / 2f, y = 0.dp)
+                            .size(dims.buttonSize)
+                            .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                    id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                    icon = R.drawable.button_screenshot,
+                )
+            }
             LemuroidControlButton(
                 modifier =
                     Modifier
@@ -465,15 +468,17 @@ internal fun PadKitScope.LandscapeTwoButtonSideRight(
             .coerceIn(menuCenterY + dims.buttonSize * 0.5f + 10.dp, halfH - dims.primarySize)
 
     Box(modifier = modifier.size(sideW, halfH)) {
-        LemuroidControlButton(
-            modifier =
-                Modifier
-                    .offset(x = utilityCenterX - dims.buttonSize / 2f, y = ssCenterY - dims.buttonSize / 2f)
-                    .size(dims.buttonSize)
-                    .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
-            id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
-            icon = R.drawable.button_screenshot,
-        )
+        if (!LocalHideScreenshotButton.current) {
+            LemuroidControlButton(
+                modifier =
+                    Modifier
+                        .offset(x = utilityCenterX - dims.buttonSize / 2f, y = ssCenterY - dims.buttonSize / 2f)
+                        .size(dims.buttonSize)
+                        .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                icon = R.drawable.button_screenshot,
+            )
+        }
         LemuroidControlButton(
             modifier =
                 Modifier
@@ -612,15 +617,17 @@ internal fun PadKitScope.LandscapeShoulderSideRight(
     val outerCenterX = (sideW * 0.75f).coerceIn(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
 
     Box(modifier = modifier.size(sideW, dims.containerHeight)) {
-        LemuroidControlButton(
-            modifier =
-                Modifier
-                    .offset(x = innerCenterX - dims.buttonSize / 2f, y = geo.row1CenterY - dims.buttonSize / 2f)
-                    .size(dims.buttonSize)
-                    .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
-            id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
-            icon = R.drawable.button_screenshot,
-        )
+        if (!LocalHideScreenshotButton.current) {
+            LemuroidControlButton(
+                modifier =
+                    Modifier
+                        .offset(x = innerCenterX - dims.buttonSize / 2f, y = geo.row1CenterY - dims.buttonSize / 2f)
+                        .size(dims.buttonSize)
+                        .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                icon = R.drawable.button_screenshot,
+            )
+        }
         LemuroidControlButton(
             modifier =
                 Modifier
@@ -763,18 +770,20 @@ internal fun PadKitScope.LandscapeCompactShoulderSideRight(
     val marginShift = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX * 0.5f
 
     Box(modifier = modifier.size(dims.sideWidth, dims.containerHeight)) {
-        LemuroidControlButton(
-            modifier =
-                Modifier.compactSideControlPlacement(
-                    dims = dims,
-                    centerXFromSideLeft = dims.sideWidth - dims.screenWidth * 0.05f,
-                    centerY = dims.containerHeight * 0.11f,
-                    controlSize = dims.buttonSize,
-                    controlId = HudControlIds.BTN_SCREENSHOT,
-                ),
-            id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
-            icon = R.drawable.button_screenshot,
-        )
+        if (!LocalHideScreenshotButton.current) {
+            LemuroidControlButton(
+                modifier =
+                    Modifier.compactSideControlPlacement(
+                        dims = dims,
+                        centerXFromSideLeft = dims.sideWidth - dims.screenWidth * 0.05f,
+                        centerY = dims.containerHeight * 0.11f,
+                        controlSize = dims.buttonSize,
+                        controlId = HudControlIds.BTN_SCREENSHOT,
+                    ),
+                id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                icon = R.drawable.button_screenshot,
+            )
+        }
         LemuroidControlButton(
             modifier =
                 Modifier.compactSideControlPlacement(

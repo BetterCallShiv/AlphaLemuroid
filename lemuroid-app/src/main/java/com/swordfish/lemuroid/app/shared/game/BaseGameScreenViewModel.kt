@@ -603,6 +603,10 @@ class BaseGameScreenViewModel(
         return touchControls.isTouchControllerVisible()
     }
 
+    fun isTouchControllerVisibleNow(): Boolean {
+        return touchControls.isTouchControllerVisibleNow()
+    }
+
     fun getTouchControllerConfig(): Flow<ControllerConfig> {
         return touchControls.getTouchControllerConfig()
     }
@@ -635,6 +639,8 @@ class BaseGameScreenViewModel(
     fun isAvoidDisplayCutoutEnabled(): Boolean = avoidDisplayCutoutState.value
 
     fun getAvoidDisplayCutoutFlow(): StateFlow<Boolean> = avoidDisplayCutoutState
+
+    fun getHideScreenshotButtonFlow(): Flow<Boolean> = settingsManager.hideScreenshotButtonFlow()
 
     fun updateAvoidDisplayCutout(
         enabled: Boolean,

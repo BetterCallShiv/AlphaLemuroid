@@ -226,6 +226,13 @@ class InputDeviceManager(
             }
     }
 
+    fun isTouchControllerVisibleNow(): Boolean {
+        return getAllGamePads().none { device ->
+            val defaultValue = device.getLemuroidInputDevice().isEnabledByDefault(context)
+            sharedPreferences.getBoolean(computeEnabledGamePadPreference(device), defaultValue)
+        }
+    }
+
     private fun getDeviceStatus(inputDevice: InputDevice): Flow<DeviceStatus> {
         val defaultValue = inputDevice.getLemuroidInputDevice().isEnabledByDefault(context)
         return flowSharedPreferences.getBoolean(computeEnabledGamePadPreference(inputDevice), defaultValue)

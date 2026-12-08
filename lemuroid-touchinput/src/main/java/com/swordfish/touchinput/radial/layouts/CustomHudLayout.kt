@@ -31,6 +31,7 @@ import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.LemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalFpsCounterEnabled
+import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalRewindEnabled
@@ -61,12 +62,25 @@ data class HudControlPixelBounds(
     val opacityOverride: Float? = null,
 )
 
+fun resolveHudControlVisibility(
+    spec: HudControlSpec,
+    override: TouchControllerSettingsManager.HudControlOverride?,
+    hideScreenshotGlobally: Boolean = false,
+): Boolean {
+    if (!spec.canHide) return true
+    val baseVisible = override?.visible ?: true
+    if (spec.id != HudControlIds.BTN_SCREENSHOT) return baseVisible
+    if (override?.explicitVisibility == true) return override.visible
+    return baseVisible && !hideScreenshotGlobally
+}
+
 fun resolveHudControlBounds(
     spec: HudControlSpec,
     override: TouchControllerSettingsManager.HudControlOverride?,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
+    hideScreenshotGlobally: Boolean = false,
 ): HudControlPixelBounds {
     val safeW = canvasWidthPx.coerceAtLeast(1f)
     val safeH = canvasHeightPx.coerceAtLeast(1f)
@@ -105,7 +119,12 @@ fun resolveHudControlBounds(
         centerXFraction = centerX / safeW,
         centerYFraction = centerY / safeH,
         scale = scale,
-        visible = if (spec.canHide) (override?.visible ?: true) else true,
+        visible =
+            resolveHudControlVisibility(
+                spec = spec,
+                override = override,
+                hideScreenshotGlobally = hideScreenshotGlobally,
+            ),
         opacityOverride = controlOpacityOverride,
     )
 }
@@ -138,6 +157,7 @@ fun PadKitScope.CustomHudOverlay(
         settings.controlOverrides[HudControlIds.BTN_KEYPAD_TOGGLE]?.visible == false
     val shouldRenderKeypad = isEditorMode || keypadToggleHidden || isKeypadVisible
     val isRewindEnabled = LocalRewindEnabled.current
+    val hideScreenshotGlobally = LocalHideScreenshotButton.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -152,6 +172,7 @@ fun PadKitScope.CustomHudOverlay(
                         canvasWidthPx = widthPx,
                         canvasHeightPx = heightPx,
                         densityScale = density.density,
+                        hideScreenshotGlobally = hideScreenshotGlobally,
                     )
 
                 val visibleForGameplay =

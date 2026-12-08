@@ -196,6 +196,11 @@ class GameViewModelTouchControls(
     fun isTouchControllerVisible(): Flow<Boolean> {
         return inputs.getEnabledInputDevices()
             .map { it.isEmpty() }
+            .distinctUntilChanged()
+    }
+
+    fun isTouchControllerVisibleNow(): Boolean {
+        return inputs.isTouchControllerVisibleNow()
     }
 
     fun getTouchControllerConfig(): Flow<ControllerConfig> {

@@ -99,6 +99,10 @@ fun MainTopBar(
     favoritesSearchQuery: String = "",
     onFavoritesSearchToggle: ((Boolean) -> Unit)? = null,
     onFavoritesSearchQueryChange: ((String) -> Unit)? = null,
+    isSettingsSearchActive: Boolean = false,
+    settingsSearchQuery: String = "",
+    onSettingsSearchToggle: ((Boolean) -> Unit)? = null,
+    onSettingsSearchQueryChange: ((String) -> Unit)? = null,
     onSortPressed: (() -> Unit)? = null,
     isGridView: Boolean = false,
     onToggleViewMode: (() -> Unit)? = null,
@@ -131,6 +135,10 @@ fun MainTopBar(
             favoritesSearchQuery = favoritesSearchQuery,
             onFavoritesSearchToggle = onFavoritesSearchToggle,
             onFavoritesSearchQueryChange = onFavoritesSearchQueryChange,
+            isSettingsSearchActive = isSettingsSearchActive,
+            settingsSearchQuery = settingsSearchQuery,
+            onSettingsSearchToggle = onSettingsSearchToggle,
+            onSettingsSearchQueryChange = onSettingsSearchQueryChange,
             onSortPressed = onSortPressed,
             isGridView = isGridView,
             onToggleViewMode = onToggleViewMode,
@@ -171,6 +179,10 @@ fun LemuroidTopAppBar(
     favoritesSearchQuery: String = "",
     onFavoritesSearchToggle: ((Boolean) -> Unit)? = null,
     onFavoritesSearchQueryChange: ((String) -> Unit)? = null,
+    isSettingsSearchActive: Boolean = false,
+    settingsSearchQuery: String = "",
+    onSettingsSearchToggle: ((Boolean) -> Unit)? = null,
+    onSettingsSearchQueryChange: ((String) -> Unit)? = null,
     onSortPressed: (() -> Unit)? = null,
     isGridView: Boolean = false,
     onToggleViewMode: (() -> Unit)? = null,
@@ -207,6 +219,9 @@ fun LemuroidTopAppBar(
                     } else if (route == MainRoute.FAVORITES && isFavoritesSearchActive) {
                         onFavoritesSearchQueryChange?.invoke("")
                         onFavoritesSearchToggle?.invoke(false)
+                    } else if (route == MainRoute.SETTINGS && isSettingsSearchActive) {
+                        onSettingsSearchQueryChange?.invoke("")
+                        onSettingsSearchToggle?.invoke(false)
                     } else {
                         navController.popBackStack()
                     }
@@ -279,6 +294,20 @@ fun LemuroidTopAppBar(
                     }
                 },
             )
+        } else if (route == MainRoute.SETTINGS && isSettingsSearchActive) {
+            LemuroidSearchView(
+                query = settingsSearchQuery,
+                placeholder = stringResource(R.string.search_hint_settings),
+                onUpdateQueryString = { onSettingsSearchQueryChange?.invoke(it) },
+                compactMode = compactMode,
+                onClose = {
+                    if (settingsSearchQuery.isNotEmpty()) {
+                        onSettingsSearchQueryChange?.invoke("")
+                    } else {
+                        onSettingsSearchToggle?.invoke(false)
+                    }
+                },
+            )
         } else if (useInlineNavTabs && route.parent == null) {
             LandscapeTopNavigationTabs(
                 currentRoute = route,
@@ -340,6 +369,8 @@ fun LemuroidTopAppBar(
             onSystemSearchToggle = onSystemSearchToggle,
             isFavoritesSearchActive = isFavoritesSearchActive,
             onFavoritesSearchToggle = onFavoritesSearchToggle,
+            isSettingsSearchActive = isSettingsSearchActive,
+            onSettingsSearchToggle = onSettingsSearchToggle,
             onSortPressed = onSortPressed,
             isGridView = isGridView,
             onToggleViewMode = onToggleViewMode,
@@ -358,6 +389,7 @@ fun LemuroidTopAppBar(
         route == MainRoute.SEARCH ||
             (route == MainRoute.SYSTEM_GAMES && isSystemSearchActive) ||
             (route == MainRoute.FAVORITES && isFavoritesSearchActive) ||
+            (route == MainRoute.SETTINGS && isSettingsSearchActive) ||
             (showBackButton && resolvedTitleText.length > 10)
 
     CompactCollapsibleTopBar(
@@ -473,6 +505,8 @@ fun LemuroidTopBarActions(
     onSystemSearchToggle: ((Boolean) -> Unit)? = null,
     isFavoritesSearchActive: Boolean = false,
     onFavoritesSearchToggle: ((Boolean) -> Unit)? = null,
+    isSettingsSearchActive: Boolean = false,
+    onSettingsSearchToggle: ((Boolean) -> Unit)? = null,
     onSortPressed: (() -> Unit)? = null,
     isGridView: Boolean = false,
     onToggleViewMode: (() -> Unit)? = null,
@@ -604,6 +638,17 @@ fun LemuroidTopBarActions(
                     Icon(
                         Icons.Filled.Search,
                         stringResource(R.string.title_search),
+                    )
+                }
+            }
+        } else if (route == MainRoute.SETTINGS) {
+            if (!isSettingsSearchActive) {
+                IconButton(
+                    onClick = { onSettingsSearchToggle?.invoke(true) },
+                ) {
+                    Icon(
+                        Icons.Filled.Search,
+                        stringResource(R.string.search_hint_settings),
                     )
                 }
             }

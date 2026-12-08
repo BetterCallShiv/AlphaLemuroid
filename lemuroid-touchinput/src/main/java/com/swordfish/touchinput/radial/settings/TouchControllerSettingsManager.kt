@@ -32,6 +32,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val scale: Float = 1.0f,
         val visible: Boolean = true,
         val opacity: Float? = null,
+        val explicitVisibility: Boolean = false,
     )
 
     @Serializable

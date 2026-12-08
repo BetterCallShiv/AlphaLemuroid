@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
@@ -159,10 +160,12 @@ fun PadKitScope.VBCenter(
         maxButtonsInRow = 3,
         isCenterFullWidthPortrait = true,
     ) { dims ->
-        LemuroidControlButton(
-            modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_SCREENSHOT),
-            id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
-            icon = R.drawable.button_screenshot,
-        )
+        if (!LocalHideScreenshotButton.current) {
+            LemuroidControlButton(
+                modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                icon = R.drawable.button_screenshot,
+            )
+        }
     }
 }

@@ -270,6 +270,15 @@
 * **Per-Game, Per-System & Global Scoping:**
   * Assign different overlays per game, per system (e.g., all GBA or NES games) or globally, with live **Opacity** (seamless offscreen compositing) and **Scale** sliders, automatic hiding of default touch controls for interactive skins, and configurable gamepad visibility behavior.
 
+* **Layered Overlay Stacking:**
+  * Stack Touch Pad, Bezel and Scanline / Effect overlays together with separate opacity sliders.
+
+---
+
+### 🎛️ 12. Per-Game & Per-System Settings Profile
+
+* **Per-Game & Per-System Settings:** Set different Display, HD Mode, Fast-Forward, Rewind and Core Options for each game, per system or globally right from the pause menu.
+
 ---
 
 ## 🕹️ Supported Systems (37)

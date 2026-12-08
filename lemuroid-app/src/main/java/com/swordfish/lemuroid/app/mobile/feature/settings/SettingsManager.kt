@@ -92,6 +92,11 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     fun avoidDisplayCutoutFlow(): Flow<Boolean> =
         sharedPreferences.getBoolean(getString(R.string.pref_key_avoid_display_cutout), true).asFlow()
 
+    suspend fun hideScreenshotButton() = booleanPreference(R.string.pref_key_hide_screenshot_button, false)
+
+    fun hideScreenshotButtonFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_hide_screenshot_button), false).asFlow()
+
     suspend fun appTheme() = stringPreference(R.string.pref_key_app_theme, "auto")
 
     fun appThemeFlow(): Flow<String> =

@@ -37,6 +37,8 @@
     <string name="settings_title_enable_autosave">Autosave state</string>
     <string name="settings_description_enable_autosave">Save state when exiting via game menu</string>
     <string name="settings_title_enable_touch_feedback">Vibrate on touch</string>
+    <string name="settings_title_hide_screenshot_button">Hide screenshot button</string>
+    <string name="settings_description_hide_screenshot_button">Hide the on-screen screenshot button on all systems</string>
     <string name="settings_title_touch_hud_style">HUD style</string>
     <string name="touch_hud_style_default">Classic</string>
     <string name="touch_hud_style_outline">Outline</string>
@@ -495,7 +497,7 @@
     <string name="settings_description_direct_play_on_tap">Launch game immediately when tapped instead of showing the details page</string>
     <string name="settings_title_grid_quick_play">Quick play button</string>
     <string name="settings_description_grid_quick_play">Show a play button on game cards and list rows to launch games directly</string>
-    <string name="settings_category_scraper">Metadata &amp; scraper</string>
+    <string name="settings_category_scraper">Metadata &amp; Scraper</string>
     <string name="settings_title_scraper_priority">Metadata scraper</string>
     <string name="settings_scraper_priority_screenscraper">ScreenScraper</string>
     <string name="settings_scraper_priority_igdb">IGDB</string>
@@ -1135,5 +1137,40 @@
     <string name="settings_media_storage_clear_metadata_only">Clear scraped info</string>
     <string name="settings_media_storage_clear_metadata_confirm_message">This will delete scraped info, ratings, synopses and genres for %1$d games from the database. Your ROMs, saves, custom names, custom covers, favorites and play time will not be affected.</string>
     <string name="toast_scraper_disabled">Scraping is disabled in settings</string>
+
+    <!-- Revamped Settings Hub & Sub-Pages -->
+    <string name="settings_hub_group_app_library">App &amp; Library</string>
+    <string name="settings_hub_group_emulation_controls">Emulation &amp; Controls</string>
+    <string name="settings_hub_group_online">Scraper &amp; Achievements</string>
+    <string name="settings_category_library_storage">Library &amp; Storage</string>
+    <string name="settings_category_gameplay">Gameplay &amp; Saves</string>
+    <string name="settings_category_display">Display &amp; Video</string>
+    <string name="settings_category_controls">Controls &amp; Overlays</string>
+    <string name="settings_category_system">System &amp; Cores</string>
+    <string name="settings_group_cloud_backups">Cloud &amp; Backups</string>
+    <string name="settings_group_theme_colors">Theme &amp; Colors</string>
+    <string name="settings_group_library_grid">Library Grid &amp; Layout</string>
+    <string name="settings_group_quick_play_speed">Quick Play &amp; Speed</string>
+    <string name="settings_group_rewind">Rewind</string>
+    <string name="settings_group_rendering_shaders">Rendering &amp; Shaders</string>
+    <string name="settings_group_screen_layout">Screen &amp; Layout</string>
+    <string name="settings_group_touch_controls">Touch Controls</string>
+    <string name="settings_group_controllers_devices">Controllers &amp; Devices</string>
+    <string name="settings_group_scraper_behavior">Scraping Behavior &amp; Source</string>
+    <string name="settings_group_scraper_media_storage">Media Quality &amp; Storage</string>
+    <string name="settings_hub_summary_controls">Touch layout, overlays &amp; gamepads</string>
+    <string name="settings_hub_summary_system">Manage cores, BIOS &amp; advanced options</string>
+    <string name="settings_hub_summary_storage_folders_default">%1$d ROM folder(s) • Default data folder</string>
+    <string name="settings_hub_summary_storage_folders_custom">%1$d ROM folder(s) • Custom data folder</string>
+    <string name="settings_hub_summary_storage_no_folders">No ROM folders selected</string>
+    <string name="settings_hub_summary_storage_warning">Action needed • Folder permission or path issue</string>
+    <string name="settings_hub_summary_storage_rescanning">Library scan in progress…</string>
+    <string name="settings_hub_summary_amoled_suffix">AMOLED Black</string>
+    <string name="settings_hub_summary_ra_connected">Connected as %1$s</string>
+    <string name="settings_hub_summary_ra_not_signed_in">Enabled • Not signed in</string>
+    <string name="settings_hub_summary_ra_disabled">Disabled</string>
+    <string name="search_hint_settings">Search settings…</string>
+    <string name="settings_search_empty">No matching settings found</string>
+    <string name="settings_search_in_category">in %1$s</string>
 
 </resources>

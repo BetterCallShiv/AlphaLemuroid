@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
@@ -175,15 +176,17 @@ fun PadKitScope.Atari5200Center(
                     modifier = Modifier.height(dims.primarySize),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    LemuroidControlButton(
-                        modifier =
-                            Modifier
-                                .size(dims.buttonSize)
-                                .aspectRatio(1f)
-                                .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
-                        id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
-                        icon = R.drawable.button_screenshot,
-                    )
+                    if (!LocalHideScreenshotButton.current) {
+                        LemuroidControlButton(
+                            modifier =
+                                Modifier
+                                    .size(dims.buttonSize)
+                                    .aspectRatio(1f)
+                                    .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                            id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                            icon = R.drawable.button_screenshot,
+                        )
+                    }
                 }
             } else {
                 Row(
@@ -200,15 +203,17 @@ fun PadKitScope.Atari5200Center(
                         label = "123",
                         active = isKeypadVisible,
                     )
-                    LemuroidControlButton(
-                        modifier =
-                            Modifier
-                                .size(dims.buttonSize)
-                                .aspectRatio(1f)
-                                .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
-                        id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
-                        icon = R.drawable.button_screenshot,
-                    )
+                    if (!LocalHideScreenshotButton.current) {
+                        LemuroidControlButton(
+                            modifier =
+                                Modifier
+                                    .size(dims.buttonSize)
+                                    .aspectRatio(1f)
+                                    .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                            id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                            icon = R.drawable.button_screenshot,
+                        )
+                    }
                 }
             }
         }

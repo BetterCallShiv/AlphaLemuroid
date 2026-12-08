@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.mobile.feature.main
 
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.material.icons.Icons
@@ -30,8 +31,32 @@ fun NavGraphBuilder.composable(
 }
 
 fun NavController.navigateToRoute(route: MainRoute) {
-    this.navigate(route.route)
+    this.navigateToSettingsRoute(route)
 }
+
+fun NavController.navigateToSettingsRoute(
+    route: MainRoute,
+    highlightId: String? = null,
+) {
+    val destination =
+        if (route.route.contains("{highlight}")) {
+            route.route.replace("{highlight}", Uri.encode(highlightId.orEmpty()))
+        } else {
+            route.route
+        }
+    this.navigate(destination) {
+        launchSingleTop = true
+    }
+}
+
+private val highlightRouteArguments =
+    listOf(
+        navArgument("highlight") {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        },
+    )
 
 fun NavController.navigateToGameDetails(gameId: Int) {
     this.navigate("games/$gameId")
@@ -72,46 +97,103 @@ enum class MainRoute(
         titleId = R.string.title_settings,
         showBottomNavigation = false,
     ),
-    SETTINGS_ADVANCED(
-        route = "settings/advanced",
-        titleId = R.string.settings_title_advanced_settings,
+    SETTINGS_STORAGE(
+        route = "settings/storage?highlight={highlight}",
+        titleId = R.string.settings_category_library_storage,
         parent = SETTINGS,
+        arguments = highlightRouteArguments,
+        showBottomNavigation = false,
+    ),
+    SETTINGS_APPEARANCE(
+        route = "settings/appearance?highlight={highlight}",
+        titleId = R.string.settings_category_appearance,
+        parent = SETTINGS,
+        arguments = highlightRouteArguments,
+        showBottomNavigation = false,
+    ),
+    SETTINGS_GAMEPLAY(
+        route = "settings/gameplay?highlight={highlight}",
+        titleId = R.string.settings_category_gameplay,
+        parent = SETTINGS,
+        arguments = highlightRouteArguments,
+        showBottomNavigation = false,
+    ),
+    SETTINGS_DISPLAY(
+        route = "settings/display?highlight={highlight}",
+        titleId = R.string.settings_category_display,
+        parent = SETTINGS,
+        arguments = highlightRouteArguments,
+        showBottomNavigation = false,
+    ),
+    SETTINGS_CONTROLS(
+        route = "settings/controls?highlight={highlight}",
+        titleId = R.string.settings_category_controls,
+        parent = SETTINGS,
+        arguments = highlightRouteArguments,
+        showBottomNavigation = false,
+    ),
+    SETTINGS_SCRAPER(
+        route = "settings/scraper?highlight={highlight}",
+        titleId = R.string.settings_category_scraper,
+        parent = SETTINGS,
+        arguments = highlightRouteArguments,
+        showBottomNavigation = false,
+    ),
+    SETTINGS_RETROACHIEVEMENTS(
+        route = "settings/retroachievements?highlight={highlight}",
+        titleId = R.string.settings_category_retroachievements,
+        parent = SETTINGS,
+        arguments = highlightRouteArguments,
+        showBottomNavigation = false,
+    ),
+    SETTINGS_SYSTEM(
+        route = "settings/system?highlight={highlight}",
+        titleId = R.string.settings_category_system,
+        parent = SETTINGS,
+        arguments = highlightRouteArguments,
+        showBottomNavigation = false,
+    ),
+    SETTINGS_ADVANCED(
+        route = "settings/advanced?highlight={highlight}",
+        titleId = R.string.settings_title_advanced_settings,
+        parent = SETTINGS_SYSTEM,
+        arguments = highlightRouteArguments,
         showBottomNavigation = false,
     ),
     SETTINGS_BIOS(
         route = "settings/bios",
         titleId = R.string.settings_title_display_bios_info,
-        parent = SETTINGS,
+        parent = SETTINGS_SYSTEM,
         showBottomNavigation = false,
     ),
     SETTINGS_CORES_SELECTION(
         route = "settings/cores",
         titleId = R.string.settings_title_open_cores_selection,
-        parent = SETTINGS,
+        parent = SETTINGS_SYSTEM,
         showBottomNavigation = false,
     ),
     SETTINGS_INPUT_DEVICES(
         route = "settings/inputdevices",
         titleId = R.string.settings_title_gamepad_settings,
-        parent = SETTINGS,
+        parent = SETTINGS_CONTROLS,
         showBottomNavigation = false,
     ),
     SETTINGS_SAVE_SYNC(
         route = "settings/savesync",
         titleId = R.string.settings_title_save_sync,
-        parent = SETTINGS,
+        parent = SETTINGS_STORAGE,
         showBottomNavigation = false,
     ),
     SETTINGS_BACKUP_RESTORE(
         route = "settings/backup_restore",
         titleId = R.string.settings_title_backup_restore,
-        parent = SETTINGS,
+        parent = SETTINGS_STORAGE,
         showBottomNavigation = false,
     ),
     SETTINGS_OVERLAYS(
         route = "settings/overlays",
         titleId = R.string.settings_title_overlays,
-        parent = SETTINGS,
+        parent = SETTINGS_CONTROLS,
         showBottomNavigation = false,
     ),
     SETTINGS_ABOUT(

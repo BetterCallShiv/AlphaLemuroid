@@ -45,6 +45,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -82,19 +84,27 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.about.AboutScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.about.AppUpdateDialog
 import com.swordfish.lemuroid.app.mobile.feature.settings.advanced.AdvancedSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.advanced.AdvancedSettingsViewModel
+import com.swordfish.lemuroid.app.mobile.feature.settings.appearance.AppearanceSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.backup.BackupRestoreSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.backup.BackupRestoreViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.bios.BiosScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.bios.BiosSettingsViewModel
+import com.swordfish.lemuroid.app.mobile.feature.settings.controls.ControlsSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.coreselection.CoresSelectionScreen
 import com.swordfish.lemuroid.app.mobile.feature.game.overlay.OverlayManagerPanel
 import com.swordfish.lemuroid.app.mobile.feature.settings.coreselection.CoresSelectionViewModel
-import com.swordfish.lemuroid.app.mobile.feature.settings.general.SettingsScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.display.DisplaySettingsScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.gameplay.GameplaySettingsScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.general.RetroAchievementsSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.general.SettingsViewModel
+import com.swordfish.lemuroid.app.mobile.feature.settings.hub.SettingsHubScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.inputdevices.InputDevicesSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.inputdevices.InputDevicesSettingsViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.savesync.SaveSyncSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.savesync.SaveSyncSettingsViewModel
+import com.swordfish.lemuroid.app.mobile.feature.settings.scraper.ScraperSettingsScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.storage.StorageSettingsScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.system.SystemSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsScreen
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsViewModel
@@ -318,6 +328,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             var systemSearchQuery by remember { mutableStateOf("") }
             var isFavoritesSearchActive by remember { mutableStateOf(false) }
             var favoritesSearchQuery by remember { mutableStateOf("") }
+            var isSettingsSearchActive by remember { mutableStateOf(false) }
+            var settingsSearchQuery by remember { mutableStateOf("") }
             var selectedSystemGenres by remember { mutableStateOf<Set<String>>(emptySet()) }
             var selectedSystemFamily by remember { mutableStateOf<String?>(null) }
             var selectedSystemYear by remember { mutableStateOf<String?>(null) }
@@ -407,6 +419,10 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     isFavoritesSearchActive = false
                     favoritesSearchQuery = ""
                 }
+                if (currentRoute.root != MainRoute.SETTINGS) {
+                    isSettingsSearchActive = false
+                    settingsSearchQuery = ""
+                }
             }
 
             BackHandler(enabled = currentRoute == MainRoute.SYSTEM_GAMES && isSystemSearchActive) {
@@ -417,6 +433,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             BackHandler(enabled = currentRoute == MainRoute.FAVORITES && isFavoritesSearchActive) {
                 isFavoritesSearchActive = false
                 favoritesSearchQuery = ""
+            }
+
+            BackHandler(enabled = currentRoute == MainRoute.SETTINGS && isSettingsSearchActive) {
+                isSettingsSearchActive = false
+                settingsSearchQuery = ""
             }
 
             val onScrapePlatformPressed = {
@@ -498,6 +519,13 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 if (!active) favoritesSearchQuery = ""
                             },
                             onFavoritesSearchQueryChange = { favoritesSearchQuery = it },
+                            isSettingsSearchActive = isSettingsSearchActive,
+                            settingsSearchQuery = settingsSearchQuery,
+                            onSettingsSearchToggle = { active ->
+                                isSettingsSearchActive = active
+                                if (!active) settingsSearchQuery = ""
+                            },
+                            onSettingsSearchQueryChange = { settingsSearchQuery = it },
                             onSortPressed = { showSortDialog = true },
                             isGridView = isGridView,
                             onToggleViewMode = {
@@ -652,7 +680,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         )
                     }
                     composable(MainRoute.SETTINGS) {
-                        SettingsScreen(
+                        SettingsHubScreen(
                             modifier = Modifier.padding(padding),
                             viewModel =
                                 viewModel(
@@ -667,6 +695,12 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         ),
                                 ),
                             navController = navController,
+                            isSettingsSearchActive = isSettingsSearchActive,
+                            settingsSearchQuery = settingsSearchQuery,
+                            onSearchResultHandled = {
+                                isSettingsSearchActive = false
+                                settingsSearchQuery = ""
+                            },
                             isCheckingUpdates = isCheckingUpdates,
                             onCheckForUpdatesClick = {
                                 mainViewModel.checkForUpdatesManual { feedback ->
@@ -684,7 +718,103 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             },
                         )
                     }
-                    composable(MainRoute.SETTINGS_ADVANCED) {
+                    composable(MainRoute.SETTINGS_STORAGE) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
+                        StorageSettingsScreen(
+                            modifier = Modifier.padding(padding),
+                            viewModel =
+                                viewModel(
+                                    factory =
+                                        SettingsViewModel.Factory(
+                                            applicationContext,
+                                            settingsInteractor,
+                                            saveSyncManager,
+                                            directoriesManager,
+                                            dataFolderMigrationManager,
+                                            lemuroidLibrary,
+                                        ),
+                                ),
+                            navController = navController,
+                            highlightKey = highlightKey,
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_APPEARANCE) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
+                        AppearanceSettingsScreen(
+                            modifier = Modifier.padding(padding),
+                            highlightKey = highlightKey,
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_GAMEPLAY) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
+                        GameplaySettingsScreen(
+                            modifier = Modifier.padding(padding),
+                            highlightKey = highlightKey,
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_DISPLAY) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
+                        DisplaySettingsScreen(
+                            modifier = Modifier.padding(padding),
+                            highlightKey = highlightKey,
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_CONTROLS) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
+                        ControlsSettingsScreen(
+                            modifier = Modifier.padding(padding),
+                            navController = navController,
+                            highlightKey = highlightKey,
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_SCRAPER) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
+                        ScraperSettingsScreen(
+                            modifier = Modifier.padding(padding),
+                            viewModel =
+                                viewModel(
+                                    factory =
+                                        SettingsViewModel.Factory(
+                                            applicationContext,
+                                            settingsInteractor,
+                                            saveSyncManager,
+                                            directoriesManager,
+                                            dataFolderMigrationManager,
+                                            lemuroidLibrary,
+                                        ),
+                                ),
+                            highlightKey = highlightKey,
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_RETROACHIEVEMENTS) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
+                        RetroAchievementsSettingsScreen(
+                            modifier = Modifier.padding(padding),
+                            highlightKey = highlightKey,
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_SYSTEM) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
+                        SystemSettingsScreen(
+                            modifier = Modifier.padding(padding),
+                            viewModel =
+                                viewModel(
+                                    factory =
+                                        SettingsViewModel.Factory(
+                                            applicationContext,
+                                            settingsInteractor,
+                                            saveSyncManager,
+                                            directoriesManager,
+                                            dataFolderMigrationManager,
+                                            lemuroidLibrary,
+                                        ),
+                                ),
+                            navController = navController,
+                            highlightKey = highlightKey,
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_ADVANCED) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
                         AdvancedSettingsScreen(
                             modifier = Modifier.padding(padding),
                             viewModel =
@@ -696,6 +826,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         ),
                                 ),
                             navController = navController,
+                            highlightKey = highlightKey,
+                            onResetSettings = {
+                                isSettingsSearchActive = false
+                                settingsSearchQuery = ""
+                            },
                         )
                     }
                     composable(MainRoute.SETTINGS_BIOS) {
@@ -1384,4 +1519,17 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             ) = GameInteractor(activity, retrogradeDb, false, shortcutsGenerator, gameLauncher, customCoverManager)
         }
     }
+}
+
+@Composable
+private fun rememberConsumedHighlightKey(entry: NavBackStackEntry): String? {
+    val rawKey = entry.arguments?.getString("highlight")?.takeIf { it.isNotBlank() } ?: return null
+    var pending by rememberSaveable(entry.id, rawKey) { mutableStateOf(true) }
+    LaunchedEffect(entry.id, rawKey) {
+        if (pending) {
+            kotlinx.coroutines.delay(2200)
+            pending = false
+        }
+    }
+    return if (pending) rawKey else null
 }

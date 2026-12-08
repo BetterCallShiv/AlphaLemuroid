@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -75,7 +73,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -106,6 +103,7 @@ import com.swordfish.touchinput.radial.LocalComboPressedKeys
 import com.swordfish.touchinput.radial.LocalCurrentFps
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalFpsCounterEnabled
+import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalRewindActive
@@ -121,7 +119,6 @@ import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.getHudControlSpecs
 import com.swordfish.touchinput.radial.settings.trackHudBounds
-import com.swordfish.touchinput.radial.ui.GlassSurface
 import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
 import gg.padkit.PadKit
 import gg.padkit.config.HapticFeedbackType
@@ -144,7 +141,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         }
 
         val controllerConfigState = viewModel.getTouchControllerConfig().collectAsState(null)
-        val touchControlsVisibleState = viewModel.isTouchControllerVisible().collectAsState(false)
+        val initialTouchControlsVisible = remember(viewModel) { viewModel.isTouchControllerVisibleNow() }
+        val touchControlsVisibleState = viewModel.isTouchControllerVisible().collectAsState(initialTouchControlsVisible)
         val touchControllerSettingsState =
             viewModel
                 .getTouchControlsSettings(LocalDensity.current, WindowInsets.displayCutout)
@@ -199,6 +197,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 RetroArchInputBridge(viewModel.overlayActionHandler)
             }
         val globalHudStyle = viewModel.getGlobalTouchHudStyleFlow().collectAsState(HudVisualStyle.DEFAULT).value
+        val hideScreenshotButton by viewModel.getHideScreenshotButtonFlow().collectAsState(false)
         val density = LocalDensity.current
         val screenWidthDp = with(density) { constraints.maxWidth.toDp().value }
         val screenHeightDp = with(density) { constraints.maxHeight.toDp().value }
@@ -600,6 +599,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         LocalComboPressedKeys provides comboPressedKeys,
                         LocalFpsCounterEnabled provides showFpsCounter,
                         LocalCurrentFps provides currentFps,
+                        LocalHideScreenshotButton provides hideScreenshotButton,
                     ) {
                         if (isCustomHudActive) {
                             CustomHudOverlay(
@@ -871,53 +871,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         }
 
-        if (!touchControlsVisible && currentControllerConfig != null && !showAdvancedHudEditor) {
-            val effectiveHudStyle = effectiveSettings?.hudStyle ?: globalHudStyle
-            val menuTheme = remember(effectiveHudStyle) { LemuroidPadTheme(0.65f, effectiveHudStyle) }
-            val menuAlignmentModifier =
-                if (isLandscape) {
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.End))
-                        .padding(12.dp)
-                } else {
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(bottom = 20.dp)
-                }
-            Box(
-                modifier =
-                    menuAlignmentModifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable(
-                            role = Role.Button,
-                            onClick = { viewModel.openGameMenu() },
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                GlassSurface(
-                    modifier = Modifier.fillMaxSize(),
-                    fillColor = menuTheme.foregroundFill(false),
-                    fillGradient = menuTheme.foregroundFillGradient(false),
-                    shadowColor = menuTheme.level3Shadow,
-                    shadowWidth = menuTheme.level3ShadowWidth,
-                    borderColor = menuTheme.foregroundBorder(false),
-                    borderGradient = menuTheme.foregroundBorderGradient(false),
-                    borderWidth = menuTheme.level3BorderWidth,
-                    specularTint = menuTheme.foregroundSpecularTint(false),
-                ) {
-                    Icon(
-                        modifier = Modifier.size(22.dp),
-                        painter = painterResource(R.drawable.button_menu),
-                        contentDescription = stringResource(com.swordfish.lemuroid.R.string.settings_gamepad_title_game_menu),
-                        tint = menuTheme.icons(false),
-                    )
-                }
-            }
-        }
-
         val activeControllerConfig = currentControllerConfig
         val activeDraft = editorDraft
         val activeBaseline = editorBaseline
@@ -932,6 +885,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 baseline = activeBaseline,
                 showHiddenInEditor = showHiddenInEditor,
                 includeFpsCounter = showFpsCounter,
+                hideScreenshotGlobally = hideScreenshotButton,
                 onToggleShowHidden = { showHiddenInEditor = !showHiddenInEditor },
                 onDraftChange = { editorDraft = it },
                 onResetAll = {

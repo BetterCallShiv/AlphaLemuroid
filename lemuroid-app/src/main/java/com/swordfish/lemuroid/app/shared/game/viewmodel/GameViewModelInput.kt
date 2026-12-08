@@ -280,6 +280,10 @@ class GameViewModelInput(
         return inputDeviceManager.getEnabledInputsObservable()
     }
 
+    fun isTouchControllerVisibleNow(): Boolean {
+        return inputDeviceManager.isTouchControllerVisibleNow()
+    }
+
     private fun updateControllers(
         controllers: Map<Int, ControllerConfig>,
         connectedDeviceCount: Int,

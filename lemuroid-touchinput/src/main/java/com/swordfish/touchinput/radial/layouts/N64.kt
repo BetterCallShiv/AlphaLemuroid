@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
@@ -149,14 +150,16 @@ fun PadKitScope.N64Left(
                     id = Id.Key(KeyEvent.KEYCODE_BUTTON_L1),
                     label = "L",
                 )
-                LemuroidControlButton(
-                    modifier =
-                        Modifier
-                            .n64PortraitPlacement(halfW, dims.totalHeight, halfW * 0.5926f, dims.topRowCenterY, dims.buttonSize)
-                            .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
-                    id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
-                    icon = R.drawable.button_screenshot,
-                )
+                if (!LocalHideScreenshotButton.current) {
+                    LemuroidControlButton(
+                        modifier =
+                            Modifier
+                                .n64PortraitPlacement(halfW, dims.totalHeight, halfW * 0.5926f, dims.topRowCenterY, dims.buttonSize)
+                                .trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                        id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                        icon = R.drawable.button_screenshot,
+                    )
+                }
                 LemuroidControlCross(
                     modifier =
                         Modifier
@@ -359,18 +362,20 @@ fun PadKitScope.N64Right(
         val marginShift = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX * 0.5f
 
         Box(modifier = modifier.size(dims.sideWidth, dims.containerHeight)) {
-            LemuroidControlButton(
-                modifier =
-                    Modifier.compactSideControlPlacement(
-                        dims = dims,
-                        centerXFromSideLeft = dims.sideWidth - dims.screenWidth * 0.1562f,
-                        centerY = dims.containerHeight * 0.0926f,
-                        controlSize = dims.buttonSize,
-                        controlId = HudControlIds.BTN_SCREENSHOT,
-                    ),
-                id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
-                icon = R.drawable.button_screenshot,
-            )
+            if (!LocalHideScreenshotButton.current) {
+                LemuroidControlButton(
+                    modifier =
+                        Modifier.compactSideControlPlacement(
+                            dims = dims,
+                            centerXFromSideLeft = dims.sideWidth - dims.screenWidth * 0.1562f,
+                            centerY = dims.containerHeight * 0.0926f,
+                            controlSize = dims.buttonSize,
+                            controlId = HudControlIds.BTN_SCREENSHOT,
+                        ),
+                    id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                    icon = R.drawable.button_screenshot,
+                )
+            }
             LemuroidControlButton(
                 modifier =
                     Modifier.compactSideControlPlacement(

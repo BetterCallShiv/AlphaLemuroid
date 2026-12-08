@@ -49,6 +49,18 @@ android {
                 ":lemuroid_core_snes9x",
                 ":lemuroid_core_stella",
                 ":lemuroid_core_citra",
+                ":lemuroid_core_picodrive",
+                ":lemuroid_core_gearsystem",
+                ":lemuroid_core_mednafen_supergrafx",
+                ":lemuroid_core_mednafen_vb",
+                ":lemuroid_core_pokemini",
+                ":lemuroid_core_vecx",
+                ":lemuroid_core_flycast",
+                ":lemuroid_core_yabasanshiro",
+                ":lemuroid_core_gearcoleco",
+                ":lemuroid_core_a5200",
+                ":lemuroid_core_opera",
+                ":lemuroid_core_virtualjaguar",
             ),
         )
     }

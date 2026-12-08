@@ -25,16 +25,29 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
+import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
+import com.swordfish.lemuroid.app.utils.android.settings.settingsHighlightTarget
 
 @Composable
-fun RetroAchievementsSettings() {
+fun RetroAchievementsSettingsScreen(
+    modifier: Modifier = Modifier,
+    highlightKey: String? = null,
+) {
+    LemuroidSettingsPage(modifier = modifier) {
+        RetroAchievementsSettings(highlightKey = highlightKey)
+    }
+}
+
+@Composable
+fun RetroAchievementsSettings(highlightKey: String? = null) {
     val context = LocalContext.current
     val raPrefs = remember { RetroAchievementsPreferences(context) }
 
@@ -84,6 +97,7 @@ fun RetroAchievementsSettings() {
         title = { Text(text = stringResource(id = R.string.settings_category_retroachievements)) },
     ) {
         LemuroidSettingsSwitch(
+            modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.RA_ENABLE, highlightKey),
             state = enabledState,
             title = { Text(text = stringResource(id = R.string.settings_title_retroachievements_enable)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_desc_retroachievements_enable)) },
@@ -98,6 +112,7 @@ fun RetroAchievementsSettings() {
         if (enabledState.value) {
             if (isLoggedIn) {
                 LemuroidSettingsMenuLink(
+                    modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.RA_ACCOUNT, highlightKey),
                     title = { Text(text = stringResource(id = R.string.ra_settings_logged_in)) },
                     subtitle = { Text(text = stringResource(id = R.string.ra_settings_account_format, currentUsername)) },
                     onClick = {},
@@ -116,6 +131,7 @@ fun RetroAchievementsSettings() {
                 )
             } else {
                 LemuroidSettingsMenuLink(
+                    modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.RA_ACCOUNT, highlightKey),
                     title = { Text(text = stringResource(id = R.string.ra_settings_log_in)) },
                     subtitle = { Text(text = stringResource(id = R.string.ra_settings_log_in_desc)) },
                     onClick = {
@@ -127,6 +143,7 @@ fun RetroAchievementsSettings() {
             }
 
             LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.RA_HARDCORE, highlightKey),
                 state = hardcoreState,
                 title = { Text(text = stringResource(id = R.string.settings_title_retroachievements_hardcore)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_desc_retroachievements_hardcore)) },

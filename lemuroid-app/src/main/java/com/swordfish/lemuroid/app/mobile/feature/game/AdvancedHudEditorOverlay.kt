@@ -111,6 +111,7 @@ import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.layouts.resolveHudControlBounds
+import com.swordfish.touchinput.radial.layouts.resolveHudControlVisibility
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.settings.HudBindableButton
 import com.swordfish.touchinput.radial.settings.HudBindableCategory
@@ -324,6 +325,7 @@ internal fun areHudControlOverridesEqual(
             firstOverride.yFraction.approxEquals(secondOverride.yFraction) &&
             firstOverride.scale.approxEquals(secondOverride.scale) &&
             firstOverride.visible == secondOverride.visible &&
+            firstOverride.explicitVisibility == secondOverride.explicitVisibility &&
             firstOverride.opacity.approxEqualsNullable(secondOverride.opacity)
     }
 }
@@ -396,6 +398,7 @@ fun AdvancedHudEditorOverlay(
     baseline: TouchControllerSettingsManager.Settings,
     showHiddenInEditor: Boolean,
     includeFpsCounter: Boolean = false,
+    hideScreenshotGlobally: Boolean = false,
     onToggleShowHidden: () -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
     onResetAll: () -> Unit,
@@ -445,6 +448,7 @@ fun AdvancedHudEditorOverlay(
     val latestBaseline by rememberUpdatedState(baseline)
     val latestSpecs by rememberUpdatedState(specs)
     val latestShowHidden by rememberUpdatedState(showHiddenInEditor)
+    val latestHideScreenshotGlobally by rememberUpdatedState(hideScreenshotGlobally)
     val latestSnapToGrid by rememberUpdatedState(snapToGrid)
     val latestGameAspectRatio by rememberUpdatedState(gameAspectRatio)
     val latestLockGameScreenAspect by rememberUpdatedState(lockGameScreenAspect)
@@ -502,6 +506,7 @@ fun AdvancedHudEditorOverlay(
                                     draft = latestDraft,
                                     baseline = latestBaseline,
                                     showHiddenInEditor = latestShowHidden,
+                                    hideScreenshotGlobally = latestHideScreenshotGlobally,
                                     canvasWidthPx = widthPx,
                                     canvasHeightPx = heightPx,
                                     densityScale = density.density,
@@ -750,6 +755,7 @@ fun AdvancedHudEditorOverlay(
                         canvasWidthPx = widthPx,
                         canvasHeightPx = heightPx,
                         densityScale = density.density,
+                        hideScreenshotGlobally = hideScreenshotGlobally,
                     )
 
                 if (resolved.visible || showHiddenInEditor) {
@@ -849,6 +855,7 @@ fun AdvancedHudEditorOverlay(
                 gameAspectRatio = gameAspectRatio,
                 lockGameScreenAspect = lockGameScreenAspect,
                 showHiddenInEditor = showHiddenInEditor,
+                hideScreenshotGlobally = hideScreenshotGlobally,
                 showGrid = showGrid,
                 snapToGrid = snapToGrid,
                 onToggleDock = { dockOverride = !dockInspectorAtTop },
@@ -982,6 +989,7 @@ fun AdvancedHudEditorOverlay(
                 draft,
                 baseline,
                 specs,
+                hideScreenshotGlobally,
             ) {
                 val payload =
                     buildHudLayoutExportPayload(
@@ -992,6 +1000,7 @@ fun AdvancedHudEditorOverlay(
                         specs = specs,
                         screenWidthDp = screenWidthDp,
                         screenHeightDp = screenHeightDp,
+                        hideScreenshotGlobally = hideScreenshotGlobally,
                     )
                 encodeHudLayoutExportJson(payload)
             }
@@ -1180,6 +1189,7 @@ private fun HudInspectorBar(
     gameAspectRatio: Float?,
     lockGameScreenAspect: Boolean,
     showHiddenInEditor: Boolean,
+    hideScreenshotGlobally: Boolean,
     showGrid: Boolean,
     snapToGrid: Boolean,
     onToggleDock: () -> Unit,
@@ -1385,7 +1395,12 @@ private fun HudInspectorBar(
                             scale = 1.0f,
                             visible = true,
                         )
-                val isVisible = if (spec.canHide) currentOverride.visible else true
+                val isVisible =
+                    resolveHudControlVisibility(
+                        spec = spec,
+                        override = currentOverride,
+                        hideScreenshotGlobally = hideScreenshotGlobally,
+                    )
                 val selectedGroupKind = controlGroupForId(spec.id, controllerId)
 
                 Row(
@@ -1417,8 +1432,22 @@ private fun HudInspectorBar(
                         enabled = spec.canHide,
                         onClick = {
                             if (spec.canHide) {
+                                val nextVisible = !isVisible
                                 val updated = draft.controlOverrides.toMutableMap()
-                                updated[spec.id] = currentOverride.copy(visible = !isVisible)
+                                updated[spec.id] =
+                                    if (spec.id == HudControlIds.BTN_SCREENSHOT &&
+                                        nextVisible == !hideScreenshotGlobally
+                                    ) {
+                                        currentOverride.copy(
+                                            visible = true,
+                                            explicitVisibility = false,
+                                        )
+                                    } else {
+                                        currentOverride.copy(
+                                            visible = nextVisible,
+                                            explicitVisibility = true,
+                                        )
+                                    }
                                 onDraftChange(draft.copy(controlOverrides = updated))
                             }
                         },
@@ -2796,6 +2825,7 @@ private fun hitTestHudTarget(
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
     showHiddenInEditor: Boolean,
+    hideScreenshotGlobally: Boolean = false,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
@@ -2810,6 +2840,7 @@ private fun hitTestHudTarget(
                 canvasWidthPx = canvasWidthPx,
                 canvasHeightPx = canvasHeightPx,
                 densityScale = densityScale,
+                hideScreenshotGlobally = hideScreenshotGlobally,
             )
         if (!resolved.visible && !showHiddenInEditor) continue
         val halfHitW = max(resolved.widthPx / 2f, minControlHalfHitPx)

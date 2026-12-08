@@ -1,6 +1,7 @@
 package com.swordfish.touchinput.radial.settings
 
 import com.swordfish.touchinput.radial.HudVisualStyle
+import com.swordfish.touchinput.radial.layouts.resolveHudControlVisibility
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Locale
@@ -37,6 +38,7 @@ data class HudLayoutExportControl(
     val scale: Float = 1.0f,
     val sizeDp: Float? = null,
     val visible: Boolean = true,
+    val explicitVisibility: Boolean = false,
     val opacity: Float? = null,
 )
 
@@ -121,6 +123,7 @@ fun buildHudLayoutExportPayload(
     specs: List<HudControlSpec> = getHudControlSpecs(controllerId, draft),
     screenWidthDp: Int? = null,
     screenHeightDp: Int? = null,
+    hideScreenshotGlobally: Boolean = false,
 ): HudLayoutExportPayload {
     val effectiveViewport =
         (draft.customViewport ?: baseline.customViewport)?.let { vp ->
@@ -141,7 +144,8 @@ fun buildHudLayoutExportPayload(
             )
         val x = (ov?.xFraction ?: spec.defaultXFraction).finiteOr(spec.defaultXFraction).coerceIn(0.04f, 0.96f)
         val y = (ov?.yFraction ?: spec.defaultYFraction).finiteOr(spec.defaultYFraction).coerceIn(0.04f, 0.96f)
-        val visible = if (spec.canHide) (ov?.visible ?: true) else true
+        val visible = resolveHudControlVisibility(spec, ov, hideScreenshotGlobally)
+        val explicitVisibility = spec.canHide && ov?.explicitVisibility == true
         val controlOpacity =
             ov?.opacity
                 ?.takeIf { it.isFinite() }
@@ -155,6 +159,7 @@ fun buildHudLayoutExportPayload(
                 scale = scale.roundTo1(),
                 sizeDp = (spec.baseSizeDp * scale).roundTo1(),
                 visible = visible,
+                explicitVisibility = explicitVisibility,
                 opacity = controlOpacity,
             )
     }
@@ -343,6 +348,7 @@ fun applyHudLayoutImport(
                             importedControl.scale.finiteOr(1.0f),
                         ),
                     visible = if (spec.canHide) importedControl.visible else true,
+                    explicitVisibility = spec.canHide && importedControl.explicitVisibility,
                     opacity =
                         importedControl.opacity
                             ?.takeIf { it.isFinite() }
