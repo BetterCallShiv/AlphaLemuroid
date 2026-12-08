@@ -218,8 +218,9 @@ abstract class LemuroidApplicationModule {
         @Provides
         @PerApp
         @JvmStatic
-        fun retrofit(): Retrofit =
+        fun retrofit(okHttpClient: OkHttpClient): Retrofit =
             Retrofit.Builder()
+                .client(okHttpClient)
                 .baseUrl("https://example.com")
                 .addConverterFactory(
                     object : Converter.Factory() {
@@ -302,6 +303,7 @@ abstract class LemuroidApplicationModule {
             directoriesManager: DirectoriesManager,
             biosManager: BiosManager,
             desmumeMigrationHandler: DesmumeMigrationHandler,
+            coreUpdater: CoreUpdater,
         ) = GameLoader(
             lemuroidLibrary,
             statesManager,
@@ -312,6 +314,7 @@ abstract class LemuroidApplicationModule {
             directoriesManager,
             biosManager,
             desmumeMigrationHandler,
+            coreUpdater,
         )
 
         @Provides

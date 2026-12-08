@@ -49,13 +49,21 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
         setForegroundAsync(foregroundInfo)
 
         return try {
-            val cores =
+            val dbCores =
                 retrogradeDatabase.gameDao().selectSystems()
                     .asFlow()
                     .map { GameSystem.findById(it) }
                     .map { coresSelection.getCoreConfigForSystem(it) }
                     .map { it.coreID }
                     .toList()
+
+            val selectedRemoteCores =
+                GameSystem.all()
+                    .filter { it.systemCoreConfigs.size > 1 }
+                    .map { coresSelection.getCoreConfigForSystem(it).coreID }
+                    .filter { it.remoteRepoZipPath != null }
+
+            val cores = (dbCores + selectedRemoteCores).distinct()
 
             coreUpdater.downloadCores(applicationContext, cores)
             Result.success()

@@ -86,7 +86,9 @@ import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
+import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
+import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.overlay.OverlayPreferences
 import com.swordfish.lemuroid.lib.overlay.OverlayRepository
@@ -97,7 +99,19 @@ import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import kotlin.reflect.KFunction1
+
+private val RESOLUTION_CORE_OPTION_KEYS =
+    listOf(
+        "swanstation_GPU_ResolutionScale",
+        "mupen64plus-43screensize",
+        "ppsspp_internal_resolution",
+        "citra_resolution_factor",
+        "reicast_internal_resolution",
+        "yabasanshiro_resolution_mode",
+        "virtualjaguar_internal_resolution",
+    )
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -312,6 +326,76 @@ fun GameMenuHomeScreen(
                 },
                 onClick = { navController.navigateToRoute(GameMenuRoute.DISPLAY) },
             )
+
+            val quickResolutionOption =
+                remember(gameMenuRequest) {
+                    RESOLUTION_CORE_OPTION_KEYS.firstNotNullOfOrNull { targetKey ->
+                        gameMenuRequest.allCoreOptions.firstOrNull {
+                            it.variable.key == targetKey && it.optionValues.size >= 2
+                        }
+                    }
+                }
+            if (quickResolutionOption != null) {
+                val rawKey = quickResolutionOption.variable.key
+                val entriesValues = quickResolutionOption.optionValues
+                val curatedOption =
+                    remember(gameMenuRequest, rawKey) {
+                        (gameMenuRequest.coreOptions + gameMenuRequest.advancedCoreOptions)
+                            .firstOrNull { it.getKey() == rawKey }
+                    }
+                val curatedLabelMap =
+                    remember(curatedOption, context) {
+                        if (curatedOption != null) {
+                            curatedOption.getEntriesValues()
+                                .zip(curatedOption.getEntries(context))
+                                .toMap()
+                        } else {
+                            emptyMap()
+                        }
+                    }
+                val itemLabels =
+                    remember(rawKey, entriesValues, curatedLabelMap) {
+                        entriesValues.map { raw ->
+                            curatedLabelMap[raw]
+                                ?: if (rawKey == "swanstation_GPU_ResolutionScale" && raw.all { it.isDigit() }) {
+                                    "${raw}x"
+                                } else {
+                                    raw.replace('_', ' ').replaceFirstChar { ch ->
+                                        if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
+                                    }
+                                }
+                        }
+                    }
+                val systemDefaultMap =
+                    remember(gameMenuRequest) {
+                        gameMenuRequest.coreConfig.defaultSettings.associate { it.key to it.value }
+                    }
+                val systemId = gameMenuRequest.game.systemId
+                val gameId = gameMenuRequest.game.id
+                val prefKey = CoreVariablesManager.computeSharedPreferenceKey(rawKey, systemId, gameId, SettingsScope.GAME)
+                val systemPrefKey = CoreVariablesManager.computeSharedPreferenceKey(rawKey, systemId)
+                val hasGameKeyOverride = (prefs.all[prefKey] as? String) != null
+                val baseDefault =
+                    systemDefaultMap[rawKey]
+                        ?: (if (!hasGameKeyOverride) quickResolutionOption.variable.value.takeIf { it.isNotEmpty() } else null)
+                        ?: entriesValues.first()
+                val fallbackValue = (prefs.all[systemPrefKey] as? String) ?: baseDefault
+                val defaultValue = fallbackValue.takeIf { it in entriesValues } ?: entriesValues.first()
+                val titleText = curatedOption?.getDisplayName(context) ?: quickResolutionOption.name
+
+                LemuroidSettingsList(
+                    title = { Text(text = titleText) },
+                    items = itemLabels,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Hd,
+                            contentDescription = titleText,
+                        )
+                    },
+                    state = indexPreferenceState(prefKey, defaultValue, entriesValues),
+                    onItemSelected = { _, _ -> onProfileChanged() },
+                )
+            }
 
             LemuroidSettingsMenuLink(
                 title = { Text(text = stringResource(id = R.string.game_menu_edit_touch_controls)) },

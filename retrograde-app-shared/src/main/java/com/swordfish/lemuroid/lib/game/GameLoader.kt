@@ -23,6 +23,7 @@ import android.content.Context
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import com.swordfish.lemuroid.lib.bios.BiosManager
+import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.CoreID
@@ -38,6 +39,7 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.RomFiles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
@@ -57,6 +59,7 @@ class GameLoader(
     private val directoriesManager: DirectoriesManager,
     private val biosManager: BiosManager,
     private val desmumeMigrationHandler: DesmumeMigrationHandler,
+    private val coreUpdater: CoreUpdater,
 ) {
     sealed class LoadingState {
         object LoadingCore : LoadingState()
@@ -85,8 +88,17 @@ class GameLoader(
 
                 val coreLibrary =
                     runCatching {
-                        findLibrary(appContext, systemCoreConfig.coreID)!!.absolutePath
-                    }.getOrElse { throw GameLoaderException(GameLoaderError.LoadCore) }
+                        val existing = resolveCoreLibrary(appContext, systemCoreConfig.coreID)
+                        if (existing != null) {
+                            existing.absolutePath
+                        } else {
+                            coreUpdater.downloadCores(appContext, listOf(systemCoreConfig.coreID))
+                            resolveCoreLibrary(appContext, systemCoreConfig.coreID)!!.absolutePath
+                        }
+                    }.getOrElse {
+                        Timber.e(it, "Failed to resolve or download core ${systemCoreConfig.coreID}")
+                        throw GameLoaderException(GameLoaderError.LoadCore)
+                    }
 
                 emit(LoadingState.LoadingGame)
 
@@ -102,59 +114,66 @@ class GameLoader(
                         lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
                     }.getOrElse { throw it }
 
-                if (systemCoreConfig.coreID == CoreID.CITRA && isEncrypted3dsRom(gameFiles)) {
-                    if (gameFiles is RomFiles.Virtual) {
-                        gameFiles.files.forEach { entry -> runCatching { entry.fd.close() } }
+                var handedOffToView = false
+                try {
+                    if (systemCoreConfig.coreID == CoreID.CITRA && isEncrypted3dsRom(gameFiles)) {
+                        throw GameLoaderException(GameLoaderError.Encrypted3dsRom)
                     }
-                    throw GameLoaderException(GameLoaderError.Encrypted3dsRom)
-                }
 
-                val saveRAM =
-                    runCatching {
-                        val data = savesManager.getSaveRAM(game, systemCoreConfig)
-                        desmumeMigrationHandler.resolveSaveData(game, systemCoreConfig.coreID, data)
-                    }.getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
-                val saveRAMData = saveRAM.data
-                val rtcData = runCatching { savesManager.getRTC(game) }.getOrNull()
+                    val saveRAM =
+                        runCatching {
+                            val data = savesManager.getSaveRAM(game, systemCoreConfig)
+                            desmumeMigrationHandler.resolveSaveData(game, systemCoreConfig.coreID, data)
+                        }.getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
+                    val saveRAMData = saveRAM.data
+                    val rtcData = runCatching { savesManager.getRTC(game) }.getOrNull()
 
-                val quickSaveData =
-                    runCatching {
-                        val shouldDiscardSave =
-                            !savesCoherencyEngine.shouldDiscardAutoSaveState(
+                    val quickSaveData =
+                        runCatching {
+                            val shouldDiscardSave =
+                                !savesCoherencyEngine.shouldDiscardAutoSaveState(
+                                    game,
+                                    systemCoreConfig.coreID,
+                                    saveRAM.timestampOverride,
+                                )
+
+                            if (systemCoreConfig.autoSaveSupported && loadSave && shouldDiscardSave) {
+                                statesManager.getAutoSave(game, systemCoreConfig.coreID)
+                            } else {
+                                null
+                            }
+                        }.getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
+
+                    val coreVariables =
+                        coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig, gameId = game.id)
+                            .toTypedArray()
+
+                    val systemDirectory = directoriesManager.getSystemDirectory()
+                    val savesDirectory = directoriesManager.getSavesDirectory()
+
+                    val readyState =
+                        LoadingState.Ready(
+                            GameData(
                                 game,
-                                systemCoreConfig.coreID,
-                                saveRAM.timestampOverride,
-                            )
-
-                        if (systemCoreConfig.autoSaveSupported && loadSave && shouldDiscardSave) {
-                            statesManager.getAutoSave(game, systemCoreConfig.coreID)
-                        } else {
-                            null
-                        }
-                    }.getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
-
-                val coreVariables =
-                    coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig, gameId = game.id)
-                        .toTypedArray()
-
-                val systemDirectory = directoriesManager.getSystemDirectory()
-                val savesDirectory = directoriesManager.getSavesDirectory()
-
-                emit(
-                    LoadingState.Ready(
-                        GameData(
-                            game,
-                            coreLibrary,
-                            gameFiles,
-                            quickSaveData,
-                            saveRAMData,
-                            coreVariables,
-                            systemDirectory,
-                            savesDirectory,
-                            rtcData,
-                        ),
-                    ),
-                )
+                                coreLibrary,
+                                gameFiles,
+                                quickSaveData,
+                                saveRAMData,
+                                coreVariables,
+                                systemDirectory,
+                                savesDirectory,
+                                rtcData,
+                            ),
+                        )
+                    emit(readyState)
+                    handedOffToView = true
+                } finally {
+                    if (!handedOffToView) {
+                        closeVirtualFiles(gameFiles)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: GameLoaderException) {
                 Timber.e(e, "Error while preparing game")
                 throw e
@@ -169,19 +188,12 @@ class GameLoader(
         return Build.SUPPORTED_ABIS.toSet().intersect(supportedOnlyArchitectures).isNotEmpty()
     }
 
-    private fun findLibrary(
+    private suspend fun resolveCoreLibrary(
         context: Context,
         coreID: CoreID,
     ): File? {
-        val files =
-            sequenceOf(
-                File(context.applicationInfo.nativeLibraryDir),
-                context.filesDir,
-            )
-
-        return files
-            .flatMap { it.walkBottomUp() }
-            .firstOrNull { it.name == coreID.libretroFileName }
+        return CoreUpdater.findBundledLibrary(context, coreID)
+            ?: CoreUpdater.findDownloadedLibrary(directoriesManager, coreID)
     }
 
     private fun isEncrypted3dsRom(romFiles: RomFiles): Boolean {
@@ -251,6 +263,12 @@ class GameLoader(
                 }
             val flag7 = ncchHeader[NCCH_FLAG7_REL_OFFSET].toInt() and 0xFF
             return (flag7 and NCCH_NO_CRYPTO_FLAG) == 0
+        }
+    }
+
+    private fun closeVirtualFiles(gameFiles: RomFiles) {
+        if (gameFiles is RomFiles.Virtual) {
+            gameFiles.files.forEach { entry -> runCatching { entry.fd.close() } }
         }
     }
 

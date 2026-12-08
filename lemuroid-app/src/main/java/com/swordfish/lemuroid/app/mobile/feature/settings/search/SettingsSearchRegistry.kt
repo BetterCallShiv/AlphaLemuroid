@@ -308,7 +308,7 @@ object SettingsSearchRegistry {
                 id = SettingsSearchIds.DISPLAY_FILTER,
                 titleRes = R.string.display_filter,
                 categoryTitleRes = R.string.settings_category_display,
-                keywords = listOf("shader", "crt", "lcd", "xbrz", "scalefx", "bilinear", "sharp"),
+                keywords = listOf("shader", "crt", "lcd", "xbrz", "scalefx", "scalefx hybrid", "raa", "bilinear", "sharp"),
                 targetRoute = MainRoute.SETTINGS_DISPLAY,
             ),
             SettingsSearchEntry(

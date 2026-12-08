@@ -269,10 +269,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             systemCoreConfig.exposedAdvancedSettings
                 .mapNotNull { transformExposedSetting(it, coreOptions) }
 
-        val curatedKeys = (options + advancedOptions).map { it.getKey() }.toSet()
         val extraCoreOptions =
             coreOptions.filter { option ->
-                option.variable.key !in curatedKeys && option.optionValues.size >= 2
+                option.optionValues.size >= 2
             }
 
         val intent =

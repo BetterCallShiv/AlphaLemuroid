@@ -912,6 +912,201 @@ data class GameSystem(
                             supportsLibretroVFS = true,
                             skipDuplicateFrames = false,
                         ),
+                        SystemCoreConfig(
+                            CoreID.SWANSTATION,
+                            alternativeBIOSFiles =
+                                listOf(
+                                    listOf(
+                                        "scph5501.bin",
+                                        "scph5500.bin",
+                                        "scph5502.bin",
+                                        "scph1001.bin",
+                                        "scph7001.bin",
+                                        "scph101.bin",
+                                        "psxonpsp660.bin",
+                                    ),
+                                ),
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to
+                                        arrayListOf(
+                                            ControllerConfigs.SWANSTATION_STANDARD,
+                                            ControllerConfigs.SWANSTATION_DUALSHOCK,
+                                        ),
+                                    1 to
+                                        arrayListOf(
+                                            ControllerConfigs.SWANSTATION_STANDARD,
+                                            ControllerConfigs.SWANSTATION_DUALSHOCK,
+                                        ),
+                                    2 to
+                                        arrayListOf(
+                                            ControllerConfigs.SWANSTATION_STANDARD,
+                                            ControllerConfigs.SWANSTATION_DUALSHOCK,
+                                        ),
+                                    3 to
+                                        arrayListOf(
+                                            ControllerConfigs.SWANSTATION_STANDARD,
+                                            ControllerConfigs.SWANSTATION_DUALSHOCK,
+                                        ),
+                                ),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "swanstation_GPU_Renderer",
+                                        R.string.setting_swanstation_gpu_renderer,
+                                        arrayListOf(
+                                            ExposedSetting.Value(
+                                                "OpenGL",
+                                                R.string.value_swanstation_renderer_opengl,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "Software",
+                                                R.string.value_swanstation_renderer_software,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "Auto",
+                                                R.string.value_swanstation_renderer_auto,
+                                            ),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_GPU_ResolutionScale",
+                                        R.string.setting_swanstation_gpu_resolution_scale,
+                                        arrayListOf(
+                                            ExposedSetting.Value("1", R.string.value_swanstation_res_1x),
+                                            ExposedSetting.Value("2", R.string.value_swanstation_res_2x),
+                                            ExposedSetting.Value("3", R.string.value_swanstation_res_3x),
+                                            ExposedSetting.Value("4", R.string.value_swanstation_res_4x),
+                                            ExposedSetting.Value("5", R.string.value_swanstation_res_5x),
+                                            ExposedSetting.Value("6", R.string.value_swanstation_res_6x),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_GPU_PGXPEnable",
+                                        R.string.setting_swanstation_gpu_pgxp_enable,
+                                        arrayListOf(
+                                            ExposedSetting.Value("false", R.string.value_swanstation_disabled),
+                                            ExposedSetting.Value("true", R.string.value_swanstation_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_GPU_TextureFilter",
+                                        R.string.setting_swanstation_gpu_texture_filter,
+                                        arrayListOf(
+                                            ExposedSetting.Value("Nearest", R.string.value_swanstation_tex_nearest),
+                                            ExposedSetting.Value("Bilinear", R.string.value_swanstation_tex_bilinear),
+                                            ExposedSetting.Value(
+                                                "BilinearBinAlpha",
+                                                R.string.value_swanstation_tex_bilinear_bin_alpha,
+                                            ),
+                                            ExposedSetting.Value("JINC2", R.string.value_swanstation_tex_jinc2),
+                                            ExposedSetting.Value("xBR", R.string.value_swanstation_tex_xbr),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_GPU_WidescreenHack",
+                                        R.string.setting_swanstation_gpu_widescreen_hack,
+                                        arrayListOf(
+                                            ExposedSetting.Value("false", R.string.value_swanstation_disabled),
+                                            ExposedSetting.Value("true", R.string.value_swanstation_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_Display_AspectRatio",
+                                        R.string.setting_swanstation_display_aspect_ratio,
+                                        arrayListOf(
+                                            ExposedSetting.Value("4:3", R.string.value_swanstation_aspect_4_3),
+                                            ExposedSetting.Value("16:9", R.string.value_swanstation_aspect_16_9),
+                                            ExposedSetting.Value("Auto", R.string.value_swanstation_aspect_auto),
+                                            ExposedSetting.Value("Native", R.string.value_swanstation_aspect_native),
+                                        ),
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "swanstation_BIOS_PatchFastBoot",
+                                        R.string.setting_swanstation_bios_fastboot,
+                                        arrayListOf(
+                                            ExposedSetting.Value("false", R.string.value_swanstation_disabled),
+                                            ExposedSetting.Value("true", R.string.value_swanstation_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_GPU_UseSoftwareRendererForReadbacks",
+                                        R.string.setting_swanstation_gpu_software_readbacks,
+                                        arrayListOf(
+                                            ExposedSetting.Value("false", R.string.value_swanstation_disabled),
+                                            ExposedSetting.Value("true", R.string.value_swanstation_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_GPU_MSAA",
+                                        R.string.setting_swanstation_gpu_msaa,
+                                        arrayListOf(
+                                            ExposedSetting.Value("1", R.string.value_swanstation_msaa_1),
+                                            ExposedSetting.Value("2", R.string.value_swanstation_msaa_2),
+                                            ExposedSetting.Value("4", R.string.value_swanstation_msaa_4),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_GPU_TrueColor",
+                                        R.string.setting_swanstation_gpu_true_color,
+                                        arrayListOf(
+                                            ExposedSetting.Value("false", R.string.value_swanstation_disabled),
+                                            ExposedSetting.Value("true", R.string.value_swanstation_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_GPU_ScaledDithering",
+                                        R.string.setting_swanstation_gpu_scaled_dithering,
+                                        arrayListOf(
+                                            ExposedSetting.Value("true", R.string.value_swanstation_enabled),
+                                            ExposedSetting.Value("false", R.string.value_swanstation_disabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_CPU_Overclock",
+                                        R.string.setting_swanstation_cpu_overclock,
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_CPU_ExecutionMode",
+                                        R.string.setting_swanstation_cpu_execution_mode,
+                                        arrayListOf(
+                                            ExposedSetting.Value(
+                                                "Recompiler",
+                                                R.string.value_swanstation_cpu_recompiler,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "CachedInterpreter",
+                                                R.string.value_swanstation_cpu_cached,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "Interpreter",
+                                                R.string.value_swanstation_cpu_interpreter,
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("swanstation_GPU_Renderer", "OpenGL"),
+                                    CoreVariable("swanstation_GPU_TrueColor", "true"),
+                                    CoreVariable("swanstation_GPU_ScaledDithering", "false"),
+                                    CoreVariable("swanstation_CPU_ExecutionMode", "Recompiler"),
+                                    CoreVariable("swanstation_CPU_FastmemMode", "LUT"),
+                                    CoreVariable("swanstation_CPU_FastmemRewrite", "false"),
+                                    CoreVariable("swanstation_GPU_ShaderPrecompile", "Lazy"),
+                                    CoreVariable("swanstation_MemoryCards_Card1Type", "Libretro"),
+                                    CoreVariable("swanstation_MemoryCards_Card2Type", "None"),
+                                    CoreVariable("swanstation_Controller_EnableRumble", "true"),
+                                    CoreVariable("swanstation_Display_CropMode", "Borders"),
+                                ),
+                            rumbleSupported = true,
+                            supportsLibretroVFS = false,
+                            rewindSupported = false,
+                            skipDuplicateFrames = false,
+                        ),
                     ),
                     uniqueExtensions = listOf(),
                     supportedExtensions = listOf("iso", "pbp", "chd", "cue", "m3u"),

@@ -9,7 +9,7 @@
 [![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/AlphaLemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/AlphaLemuroid/commits)
 [![Stars](https://img.shields.io/github/stars/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/AlphaLemuroid/stargazers)
 
-**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Live Gameplay Rewind, 18 Retro Display Shaders, RetroArch Overlays & Bezels, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Live Gameplay Rewind, 20+ Retro Display Shaders, RetroArch Overlays & Bezels, 5-Step HD Upscaling, Dual PSX Cores (PCSX-ReARMed & SwanStation), Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
 [![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
 
@@ -237,12 +237,12 @@
 
 * **5-Step HD Upscaling:** Expanded HD Mode from 3 steps to 5 steps: Low, Medium, High, Very High and Ultra.
 
-* **17 New Retro Display Filters:**
+* **19 New Retro Display Filters:**
     * **Classic:** Auto, Sharp, Smooth, CRT, LCD
     * **Interpolation:** AANN, Pixel AA, Smuberstep, Pixellate, Sharp-Bilinear
     * **CRT:** CRT-Geom, Fake-CRT-Geom, ZFastCRT
     * **Handheld:** DOT, LCD-Grid-V2, Retro-V2
-    * **Smoothing:** SABR, SuperEagle, xBRZ Freescale, 3xBRZ, ScaleFX
+    * **Smoothing:** SABR, SuperEagle, xBRZ Freescale, 3xBRZ, ScaleFX, ScaleFX-Hybrid, ScaleFX+rAA
     * **Sharpening:** FidelityFX CAS
 
 * **FidelityFX CAS Sharpening Toggle:** Stack live sharpening on top of any shader right from **Settings → General** or the in-game pause menu.
@@ -306,7 +306,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Sega CD (SCD)** | `scd` | `.cue`, `.iso`, `.chd`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ |
 | **Sega Saturn** | `saturn` | `.chd`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [yabasanshiro](https://docs.libretro.com/library/yabasanshiro/) | ✅ |
 | **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u`, `.zip`, `.7z` | [flycast](https://docs.libretro.com/library/flycast/) | ❌ |
-| **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) | ✅ |
+| **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) / [SwanStation](https://docs.libretro.com/library/swanstation/) | ✅ (PCSX-ReARMed) |
 | **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.zip`, `.7z` | [ppsspp](https://docs.libretro.com/library/ppsspp/) | ❌ |
 | **Arcade (FBNeo)** | `fbneo` | `.zip` | [fbneo](https://github.com/libretro/FBNeo/) | ✅ |
 | **Arcade (MAME 2003-Plus)** | `mame2003plus` | `.zip` | [mame2003_plus](https://docs.libretro.com/library/mame2003_plus/) | ❌ |
@@ -354,7 +354,10 @@ You can check which BIOS files are active anytime under **Settings → BIOS**.
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph101.bin` | `171BDCEC` | `6E3735FF4C7DC899EE98981385F6F3D0` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph7001.bin` | `502224B6` | `1E68C231D0896B7EADCAD1D7D8E76129` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5501.bin` | `8D8CB7E4` | `490F666E1AFB15B7362B406ED1CEA246` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5500.bin` | `—` | `8DD7D5296A650FAC7319BCE665A6A53C` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5502.bin` | `—` | `32736F17079D0B2B7024407C39BD3050` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph1001.bin` | `37157331` | `924E392ED05558FFDB115408C263DCCF` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `psxonpsp660.bin` | `—` | `C53CA5908936D412331790F4426C6C33` |
 
 ---
 

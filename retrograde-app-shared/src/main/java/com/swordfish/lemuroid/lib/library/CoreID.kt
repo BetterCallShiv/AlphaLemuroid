@@ -11,6 +11,7 @@ enum class CoreID(
     val coreDisplayName: String,
     val libretroFileName: String,
     val buildbotZipName: String? = null,
+    val remoteRepoZipPath: String? = null,
 ) {
     STELLA(
         "stella",
@@ -51,6 +52,12 @@ enum class CoreID(
         "pcsx_rearmed",
         "PCSX-ReARMed",
         "libpcsx_rearmed_libretro_android.so",
+    ),
+    SWANSTATION(
+        "swanstation",
+        "SwanStation",
+        "libswanstation_libretro_android.so",
+        remoteRepoZipPath = "downloadable_cores/swanstation",
     ),
     PPSSPP(
         "ppsspp",

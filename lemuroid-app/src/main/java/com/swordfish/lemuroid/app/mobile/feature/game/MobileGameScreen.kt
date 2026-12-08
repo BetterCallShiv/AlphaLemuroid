@@ -123,6 +123,7 @@ import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
 import gg.padkit.PadKit
 import gg.padkit.config.HapticFeedbackType
 import gg.padkit.inputstate.InputState
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
 @Composable
@@ -174,7 +175,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
         val showAdvancedHudEditor = viewModel.isAdvancedHudEditorShown().collectAsState(false).value
         val showFpsCounter by viewModel.getShowFpsCounterFlow().collectAsState()
-        val currentFps by viewModel.getCurrentFpsFlow().collectAsState()
         val activeOverlayState by viewModel.getActiveOverlayStateFlow().collectAsState()
         val overlaySettings = activeOverlayState.settings
         val touchLayer = if (overlaySettings.enabled) activeOverlayState.touchLayer else null
@@ -598,18 +598,22 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         LocalActiveComboIds provides activeComboIds,
                         LocalComboPressedKeys provides comboPressedKeys,
                         LocalFpsCounterEnabled provides showFpsCounter,
-                        LocalCurrentFps provides currentFps,
                         LocalHideScreenshotButton provides hideScreenshotButton,
                     ) {
                         if (isCustomHudActive) {
-                            CustomHudOverlay(
-                                modifier = Modifier.fillMaxSize(),
-                                controllerId = currentControllerConfig.touchControllerID,
-                                settings = effectiveSettings,
-                                isEditorMode = showAdvancedHudEditor,
-                                showHiddenInEditor = showHiddenInEditor,
-                                showFpsCounter = showFpsCounter,
-                            )
+                            val currentFps by viewModel.getCurrentFpsFlow().collectAsState()
+                            CompositionLocalProvider(
+                                LocalCurrentFps provides currentFps,
+                            ) {
+                                CustomHudOverlay(
+                                    modifier = Modifier.fillMaxSize(),
+                                    controllerId = currentControllerConfig.touchControllerID,
+                                    settings = effectiveSettings,
+                                    isEditorMode = showAdvancedHudEditor,
+                                    showHiddenInEditor = showHiddenInEditor,
+                                    showFpsCounter = showFpsCounter,
+                                )
+                            }
                         } else {
                             CompositionLocalProvider(
                                 LocalHudControlBoundsRecorder provides { id, rect ->
@@ -711,8 +715,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                                         contentAlignment = Alignment.TopStart,
                                     ) {
-                                        FpsCounterHudBadge(
-                                            fps = currentFps,
+                                        FpsCounterHudBadgeSlot(
+                                            fpsFlow = viewModel.getCurrentFpsFlow(),
                                             opacity = padOpacity,
                                             style = effectiveHudStyle,
                                             modifier =
@@ -842,8 +846,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             .size(resolved.widthDp, resolved.heightDp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    FpsCounterHudBadge(
-                        fps = currentFps,
+                    FpsCounterHudBadgeSlot(
+                        fpsFlow = viewModel.getCurrentFpsFlow(),
                         opacity = badgeOpacity,
                         style = effectiveHudStyle,
                         modifier = Modifier.fillMaxSize(),
@@ -861,8 +865,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             )
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
-                    FpsCounterHudBadge(
-                        fps = currentFps,
+                    FpsCounterHudBadgeSlot(
+                        fpsFlow = viewModel.getCurrentFpsFlow(),
                         opacity = baseOpacity,
                         style = effectiveHudStyle,
                         modifier = Modifier.size(width = 58.dp, height = 23.dp),
@@ -1335,3 +1339,19 @@ private val CUSTOM_HUD_ROTATABLE_IDS =
         TouchControllerID.SATURN_3D,
         TouchControllerID.N64,
     )
+
+@Composable
+private fun FpsCounterHudBadgeSlot(
+    fpsFlow: StateFlow<Int>,
+    opacity: Float,
+    style: HudVisualStyle,
+    modifier: Modifier = Modifier,
+) {
+    val currentFps by fpsFlow.collectAsState()
+    FpsCounterHudBadge(
+        fps = currentFps,
+        opacity = opacity,
+        style = style,
+        modifier = modifier,
+    )
+}

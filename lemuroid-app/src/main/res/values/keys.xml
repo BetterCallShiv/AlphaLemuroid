@@ -71,6 +71,7 @@
 
     <string-array translatable="false" name="pref_key_shader_filter_values">
         <item>auto</item>
+        <item>off</item>
         <item>sharp</item>
         <item>smooth</item>
         <item>crt</item>
@@ -91,11 +92,14 @@
         <item>xbrz_freescale</item>
         <item>3xbrz</item>
         <item>scalefx</item>
+        <item>scalefx_hybrid</item>
+        <item>scalefx_raa</item>
         <item>ffx_cas</item>
     </string-array>
 
     <string-array translatable="false" name="pref_key_shader_filter_display_names">
         <item>@string/shader_filter_names_auto</item>
+        <item>@string/shader_filter_names_off</item>
         <item>@string/shader_filter_names_sharp</item>
         <item>@string/shader_filter_names_smooth</item>
         <item>@string/shader_filter_names_crt</item>
@@ -116,6 +120,8 @@
         <item>@string/shader_filter_tv_names_xbrz_freescale</item>
         <item>@string/shader_filter_tv_names_3xbrz</item>
         <item>@string/shader_filter_tv_names_scalefx</item>
+        <item>@string/shader_filter_tv_names_scalefx_hybrid</item>
+        <item>@string/shader_filter_tv_names_scalefx_raa</item>
         <item>@string/shader_filter_tv_names_ffx_cas</item>
     </string-array>
 

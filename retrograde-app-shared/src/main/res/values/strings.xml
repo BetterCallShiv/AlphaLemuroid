@@ -378,4 +378,46 @@
     <string name="backup_step_restore_complete">Restore complete!</string>
     <string name="backup_error_open_dest">Could not open destination file for writing.</string>
 
+    <!-- SwanStation core settings -->
+    <string name="setting_swanstation_gpu_renderer">GPU renderer (restart)</string>
+    <string name="setting_swanstation_gpu_resolution_scale">Internal resolution scale</string>
+    <string name="setting_swanstation_gpu_pgxp_enable">PGXP geometry correction</string>
+    <string name="setting_swanstation_gpu_texture_filter">Texture filtering</string>
+    <string name="setting_swanstation_gpu_widescreen_hack">Widescreen hack (3D)</string>
+    <string name="setting_swanstation_display_aspect_ratio">Core aspect ratio</string>
+    <string name="setting_swanstation_bios_fastboot">Skip BIOS boot intro</string>
+    <string name="setting_swanstation_gpu_software_readbacks">Software VRAM readbacks (restart)</string>
+    <string name="setting_swanstation_gpu_msaa">Multisample antialiasing</string>
+    <string name="setting_swanstation_gpu_true_color">24-bit true color</string>
+    <string name="setting_swanstation_gpu_scaled_dithering">Scaled dithering</string>
+    <string name="setting_swanstation_cpu_overclock" formatted="false">CPU overclock (%)</string>
+    <string name="setting_swanstation_cpu_execution_mode">CPU execution mode</string>
+
+    <string name="value_swanstation_disabled">Disabled</string>
+    <string name="value_swanstation_enabled">Enabled</string>
+    <string name="value_swanstation_renderer_opengl">OpenGL ES (Recommended)</string>
+    <string name="value_swanstation_renderer_software">Software</string>
+    <string name="value_swanstation_renderer_auto">Auto</string>
+    <string name="value_swanstation_res_1x">1x (Native)</string>
+    <string name="value_swanstation_res_2x">2x (480p)</string>
+    <string name="value_swanstation_res_3x">3x (720p)</string>
+    <string name="value_swanstation_res_4x">4x (960p)</string>
+    <string name="value_swanstation_res_5x">5x (1080p)</string>
+    <string name="value_swanstation_res_6x">6x (1440p)</string>
+    <string name="value_swanstation_tex_nearest">Nearest-Neighbor</string>
+    <string name="value_swanstation_tex_bilinear">Bilinear</string>
+    <string name="value_swanstation_tex_bilinear_bin_alpha">Bilinear (No Edge Blending)</string>
+    <string name="value_swanstation_tex_jinc2">JINC2</string>
+    <string name="value_swanstation_tex_xbr">xBR</string>
+    <string name="value_swanstation_aspect_4_3">4:3</string>
+    <string name="value_swanstation_aspect_16_9">16:9</string>
+    <string name="value_swanstation_aspect_auto">Corrected (NTSC)</string>
+    <string name="value_swanstation_aspect_native">Corrected (Region Native)</string>
+    <string name="value_swanstation_msaa_1">Disabled</string>
+    <string name="value_swanstation_msaa_2">2x MSAA</string>
+    <string name="value_swanstation_msaa_4">4x MSAA</string>
+    <string name="value_swanstation_cpu_recompiler">Recompiler (Fastest)</string>
+    <string name="value_swanstation_cpu_cached">Cached Interpreter</string>
+    <string name="value_swanstation_cpu_interpreter">Interpreter</string>
+
 </resources>

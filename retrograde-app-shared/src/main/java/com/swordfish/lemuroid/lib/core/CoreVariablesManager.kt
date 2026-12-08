@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.lib.core
 
 import android.content.SharedPreferences
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -53,6 +54,25 @@ class CoreVariablesManager(
                         baseDefaults + ("opera_bios" to preferredBios)
                     } else {
                         baseDefaults
+                    }
+                }
+                systemCoreConfig.coreID == CoreID.SWANSTATION -> {
+                    val systemDir = directoriesManager.getSystemDirectory()
+                    if (!File(systemDir, "psxonpsp660.bin").exists()) {
+                        baseDefaults
+                    } else {
+                        buildMap {
+                            putAll(baseDefaults)
+                            if (!File(systemDir, "scph5500.bin").exists()) {
+                                put("swanstation_BIOS_PathNTSCJ", "psxonpsp660.bin")
+                            }
+                            if (!File(systemDir, "scph5501.bin").exists()) {
+                                put("swanstation_BIOS_PathNTSCU", "psxonpsp660.bin")
+                            }
+                            if (!File(systemDir, "scph5502.bin").exists()) {
+                                put("swanstation_BIOS_PathPAL", "psxonpsp660.bin")
+                            }
+                        }
                     }
                 }
                 else -> baseDefaults

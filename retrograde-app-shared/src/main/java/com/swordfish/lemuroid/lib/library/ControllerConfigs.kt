@@ -187,6 +187,18 @@ object ControllerConfigs {
                 ),
         )
 
+    val SWANSTATION_STANDARD =
+        PSX_STANDARD.copy(
+            libretroDescriptor = "Digital Controller (Gamepad)",
+            libretroId = 1,
+        )
+
+    val SWANSTATION_DUALSHOCK =
+        PSX_DUALSHOCK.copy(
+            libretroDescriptor = "Analog Controller (DualShock)",
+            libretroId = 261,
+        )
+
     val PSP =
         ControllerConfig(
             "default",

@@ -124,6 +124,7 @@ import com.swordfish.lemuroid.common.coroutines.safeLaunch
 import com.swordfish.lemuroid.ext.feature.review.ReviewManager
 import com.swordfish.lemuroid.lib.android.RetrogradeComponentActivity
 import com.swordfish.lemuroid.lib.bios.BiosManager
+import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.injection.PerActivity
 import com.swordfish.lemuroid.lib.library.LemuroidLibrary
@@ -166,6 +167,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
     @Inject
     lateinit var coresSelection: CoresSelection
+
+    @Inject
+    lateinit var coreUpdater: CoreUpdater
 
     @Inject
     lateinit var settingsInteractor: SettingsInteractor
@@ -851,6 +855,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         CoresSelectionViewModel.Factory(
                                             applicationContext,
                                             coresSelection,
+                                            coreUpdater,
+                                            directoriesManager,
                                         ),
                                 ),
                         )

@@ -37,6 +37,14 @@ object DisplayFilterCatalog {
                 shaderConfig = null,
             ),
             DisplayFilterOption(
+                key = "off",
+                category = DisplayFilterCategory.CLASSIC,
+                labelRes = R.string.shader_filter_names_off,
+                descriptionRes = R.string.shader_filter_desc_off,
+                requiresGles3 = false,
+                shaderConfig = ShaderConfig.Default,
+            ),
+            DisplayFilterOption(
                 key = "sharp",
                 category = DisplayFilterCategory.CLASSIC,
                 labelRes = R.string.shader_filter_names_sharp,
@@ -195,6 +203,22 @@ object DisplayFilterCatalog {
                 descriptionRes = R.string.shader_filter_desc_scalefx,
                 requiresGles3 = true,
                 shaderConfig = ShaderConfig.ScaleFX,
+            ),
+            DisplayFilterOption(
+                key = "scalefx_hybrid",
+                category = DisplayFilterCategory.SMOOTHING,
+                labelRes = R.string.shader_filter_names_scalefx_hybrid,
+                descriptionRes = R.string.shader_filter_desc_scalefx_hybrid,
+                requiresGles3 = true,
+                shaderConfig = ShaderConfig.ScaleFXHybrid,
+            ),
+            DisplayFilterOption(
+                key = "scalefx_raa",
+                category = DisplayFilterCategory.SMOOTHING,
+                labelRes = R.string.shader_filter_names_scalefx_raa,
+                descriptionRes = R.string.shader_filter_desc_scalefx_raa,
+                requiresGles3 = true,
+                shaderConfig = ShaderConfig.ScaleFXRAA,
             ),
             DisplayFilterOption(
                 key = "ffx_cas",

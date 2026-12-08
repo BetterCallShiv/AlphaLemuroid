@@ -153,7 +153,17 @@ class GameViewModelSaves(
         val sramState = runCatching { retroGameView.serializeSRAM(useEmulationThread) }.getOrNull() ?: return null
         val rtcState = runCatching { retroGameView.serializeRTC(useEmulationThread) }.getOrNull()?.takeIf { it.isNotEmpty() }
         val includeAutoSave = cachedAutoSaveEnabled && systemCoreConfig.autoSaveSupported && !isHardcoreActive()
-        val autoSaveState = if (includeAutoSave) runCatching { getCurrentSaveState(useEmulationThread) }.getOrNull() else null
+        val autoSaveState =
+            if (includeAutoSave) {
+                runCatching {
+                    getCurrentSaveState(
+                        useEmulationThread = useEmulationThread,
+                        preferGlThreadIfReady = !useEmulationThread,
+                    )
+                }.getOrNull()
+            } else {
+                null
+            }
         return SaveSnapshot(sramState, autoSaveState, rtcState)
     }
 
@@ -350,9 +360,17 @@ class GameViewModelSaves(
         }
     }
 
-    private fun getCurrentSaveState(useEmulationThread: Boolean = true): SaveState? {
+    private fun getCurrentSaveState(
+        useEmulationThread: Boolean = true,
+        preferGlThreadIfReady: Boolean = false,
+    ): SaveState? {
         val retroGameView = retroGameView.retroGameView ?: return null
-        val state = retroGameView.serializeState(useEmulationThread)
+        val state =
+            when {
+                useEmulationThread -> retroGameView.serializeState(true)
+                preferGlThreadIfReady -> retroGameView.serializeStateIfReady()
+                else -> retroGameView.serializeState(false)
+            }
         if (state.isEmpty()) return null
         val currentDisk =
             if (system.hasMultiDiskSupport) {
@@ -444,7 +462,13 @@ class GameViewModelSaves(
             return
         }
         val state = currentQuickSave ?: return
-        if (loadSaveState(state)) {
+        val loaded = try {
+            loadSaveState(state)
+        } catch (t: Throwable) {
+            Timber.e(t, "Failed to load quick save")
+            false
+        }
+        if (loaded) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_loaded))
         } else {
             sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))

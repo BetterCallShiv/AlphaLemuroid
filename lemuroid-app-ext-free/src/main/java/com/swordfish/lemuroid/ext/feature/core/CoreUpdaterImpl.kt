@@ -22,7 +22,7 @@ package com.swordfish.lemuroid.ext.feature.core
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
-import android.os.Build
+import android.os.Process
 import com.swordfish.lemuroid.common.files.safeDelete
 import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.core.CoreUpdater
@@ -35,17 +35,18 @@ import kotlinx.coroutines.flow.onEach
 import retrofit2.Retrofit
 import timber.log.Timber
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 class CoreUpdaterImpl(
     private val directoriesManager: DirectoriesManager,
     retrofit: Retrofit,
 ) : CoreUpdater {
-    // This is the last tagged versions of cores.
     companion object {
-        private const val CORES_VERSION = "1.17.0"
+        private const val CORES_BRANCH = "main"
     }
 
-    private val baseUri = Uri.parse("https://github.com/Swordfish90/LemuroidCores/")
+    private val baseUri = Uri.parse("https://github.com/BetterCallShiv/AlphaLemuroidCores/")
 
     private val api = retrofit.create(CoreUpdater.CoreManagerApi::class.java)
 
@@ -64,10 +65,16 @@ class CoreUpdaterImpl(
         context: Context,
         coreID: CoreID,
     ) {
-        CoreUpdater.findBundledLibrary(context, coreID) ?: if (coreID.buildbotZipName != null) {
-            CoreUpdater.downloadCoreFromBuildbot(api, directoriesManager, coreID, CORES_VERSION)
-        } else {
-            downloadCoreFromGithub(coreID)
+        CoreUpdater.findBundledLibrary(context, coreID) ?: when {
+            coreID.remoteRepoZipPath != null -> {
+                CoreUpdater.downloadCoreFromRemoteRepo(api, directoriesManager, coreID)
+            }
+            coreID.buildbotZipName != null -> {
+                CoreUpdater.downloadCoreFromBuildbot(api, directoriesManager, coreID)
+            }
+            else -> {
+                downloadCoreFromGithub(coreID)
+            }
         }
     }
 
@@ -84,32 +91,49 @@ class CoreUpdaterImpl(
 
         val mainCoresDirectory = directoriesManager.getCoresDirectory()
         val coresDirectory =
-            File(mainCoresDirectory, CORES_VERSION).apply {
+            File(mainCoresDirectory, CoreUpdater.CORES_CACHE_VERSION).apply {
                 mkdirs()
             }
 
         val libFileName = coreID.libretroFileName
         val destFile = File(coresDirectory, libFileName)
 
-        if (destFile.exists()) {
+        if (CoreUpdater.isValidCoreLibraryFile(destFile)) {
             return destFile
         }
 
         runCatching {
-            deleteOutdatedCores(mainCoresDirectory, CORES_VERSION)
+            CoreUpdater.deleteOutdatedCores(mainCoresDirectory, CoreUpdater.CORES_CACHE_VERSION)
         }
 
+        val abi = CoreUpdater.resolveProcessAbi()
         val uri =
             baseUri.buildUpon()
-                .appendEncodedPath("raw/$CORES_VERSION/lemuroid_core_${coreID.coreName}/src/main/jniLibs/")
-                .appendPath(Build.SUPPORTED_ABIS.first())
+                .appendEncodedPath("raw/$CORES_BRANCH/lemuroid_core_${coreID.coreName}/src/main/jniLibs/")
+                .appendPath(abi)
                 .appendPath(libFileName)
                 .build()
 
-        try {
-            downloadFile(uri, destFile)
-            return destFile
+        val tempFile = File.createTempFile("${coreID.coreName}_${Process.myPid()}_", ".tmp", coresDirectory)
+        return try {
+            downloadFile(uri, tempFile)
+            if (!CoreUpdater.isValidCoreLibraryFile(tempFile)) {
+                throw IOException("Downloaded core $coreID failed ELF validation")
+            }
+            if (destFile.exists()) {
+                destFile.safeDelete()
+            }
+            if (!tempFile.renameTo(destFile)) {
+                tempFile.inputStream().use { input ->
+                    FileOutputStream(destFile).buffered().use { out ->
+                        input.copyTo(out)
+                    }
+                }
+                tempFile.safeDelete()
+            }
+            destFile
         } catch (e: Throwable) {
+            tempFile.safeDelete()
             destFile.safeDelete()
             throw e
         }
@@ -122,19 +146,10 @@ class CoreUpdaterImpl(
         val response = api.downloadFile(uri.toString())
 
         if (!response.isSuccessful) {
-            Timber.e("Download core response was unsuccessful")
-            throw Exception(response.errorBody()?.string() ?: "Download error")
+            Timber.e("Download core response was unsuccessful (${response.code()})")
+            throw IOException(response.errorBody()?.string() ?: "Download error (${response.code()})")
         }
 
-        response.body()?.writeToFile(destFile)
-    }
-
-    private fun deleteOutdatedCores(
-        mainCoresDirectory: File,
-        applicationVersion: String,
-    ) {
-        mainCoresDirectory.listFiles()
-            ?.filter { it.name != applicationVersion }
-            ?.forEach { it.deleteRecursively() }
+        response.body()?.writeToFile(destFile) ?: throw IOException("Empty response body")
     }
 }

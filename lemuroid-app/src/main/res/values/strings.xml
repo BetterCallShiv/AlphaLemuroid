@@ -65,7 +65,7 @@
     <string name="game_menu_display_filter">Display filter</string>
     <string name="game_menu_display_filter_hd_disabled">Disabled while HD mode is active</string>
     <string name="game_menu_aspect_ratio">Aspect ratio</string>
-    <string name="game_menu_overscan_crop">Crop overscan / borders</string>
+    <string name="game_menu_overscan_crop">Crop borders</string>
     <string name="overscan_crop_off">Off (0%)</string>
     <string name="overscan_crop_summary_uniform">All edges: %1$d%%</string>
     <string name="overscan_crop_summary_edges">L %1$d%% · T %2$d%% · R %3$d%% · B %4$d%%</string>
@@ -103,7 +103,9 @@
 
     <string name="settings_title_open_cores_selection">Change Cores</string>
     <string name="settings_description_open_cores_selection">Select which core is associated to a system</string>
-    <string name="settings_core_selection_ds_info">DeSmuME is deprecated and will be removed in one of the next updates. Save your progress inside the game, then switch to melonDS. In-game saves will load automatically in melonDS, but save states can only be used with the core that created them.</string>
+    <string name="settings_core_action_download">Download</string>
+    <string name="settings_core_action_retry">Retry</string>
+    <string name="settings_core_action_delete">Delete</string>
 
     <string name="settings_title_display_bios_info">BIOS</string>
     <string name="settings_description_display_bios_info">Display detected and supported BIOS files</string>
@@ -400,6 +402,7 @@
     <string name="error_message_incompatible_state">This save state is not compatible with the current core version. Please load the latest in-game save or use a previous Lemuroid version.</string>
 
     <string name="shader_filter_names_auto">Auto</string>
+    <string name="shader_filter_names_off">Off</string>
     <string name="shader_filter_names_sharp">Sharp</string>
     <string name="shader_filter_names_smooth">Smooth</string>
     <string name="shader_filter_names_crt">CRT</string>
@@ -413,6 +416,7 @@
     <string name="shader_filter_category_sharpening">Sharpening</string>
 
     <string name="shader_filter_desc_auto">Matches system display type (CRT for TV, LCD for handhelds)</string>
+    <string name="shader_filter_desc_off">Disable shader effects</string>
     <string name="shader_filter_desc_sharp">Crisp nearest-pixel scaling with subtle border anti-aliasing</string>
     <string name="shader_filter_desc_smooth">Standard hardware bilinear filtering</string>
     <string name="shader_filter_desc_crt">Classic lightweight scanline effect</string>
@@ -453,6 +457,10 @@
     <string name="shader_filter_desc_3xbrz">Classic 3x pixel-art edge rounding paired with sharp-bilinear resolve</string>
     <string name="shader_filter_names_scalefx">ScaleFX</string>
     <string name="shader_filter_desc_scalefx">Multi-pass 6-level slope interpolation preserving original palette colors</string>
+    <string name="shader_filter_names_scalefx_hybrid">ScaleFX-Hybrid</string>
+    <string name="shader_filter_desc_scalefx_hybrid">ScaleFX combined with reverse anti-aliasing on uninterpolated pixels</string>
+    <string name="shader_filter_names_scalefx_raa">ScaleFX+rAA</string>
+    <string name="shader_filter_desc_scalefx_raa">3x ScaleFX upscaling refined with 2-pass post reverse anti-aliasing</string>
     <string name="shader_filter_names_ffx_cas">FidelityFX CAS</string>
     <string name="shader_filter_desc_ffx_cas">AMD contrast-adaptive sharpening for crisp, halo-free detail</string>
 
@@ -472,6 +480,8 @@
     <string name="shader_filter_tv_names_xbrz_freescale">Smoothing — xBRZ Freescale</string>
     <string name="shader_filter_tv_names_3xbrz">Smoothing — 3xBRZ</string>
     <string name="shader_filter_tv_names_scalefx">Smoothing — ScaleFX</string>
+    <string name="shader_filter_tv_names_scalefx_hybrid">Smoothing — ScaleFX-Hybrid</string>
+    <string name="shader_filter_tv_names_scalefx_raa">Smoothing — ScaleFX+rAA</string>
     <string name="shader_filter_tv_names_ffx_cas">Sharpening — FidelityFX CAS</string>
     <string name="shader_filter_gles2_note">Motion blur requires OpenGL ES 3.0+</string>
     <string name="shader_filter_cas_gles2_note">FidelityFX CAS sharpening requires OpenGL ES 3.0+</string>

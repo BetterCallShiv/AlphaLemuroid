@@ -36,7 +36,15 @@ class CoreUpdaterImpl(
         context: Context,
         coreIDs: List<CoreID>,
     ) {
-        val (buildbotCores, playCores) = coreIDs.partition { it.buildbotZipName != null }
+        val remoteRepoCores = coreIDs.filter { it.remoteRepoZipPath != null }
+        val buildbotCores = coreIDs.filter { it.remoteRepoZipPath == null && it.buildbotZipName != null }
+        val playCores = coreIDs.filter { it.remoteRepoZipPath == null && it.buildbotZipName == null }
+
+        remoteRepoCores.forEach { coreID ->
+            if (CoreUpdater.findBundledLibrary(context, coreID) == null) {
+                CoreUpdater.downloadCoreFromRemoteRepo(api, directoriesManager, coreID)
+            }
+        }
 
         buildbotCores.forEach { coreID ->
             if (CoreUpdater.findBundledLibrary(context, coreID) == null) {
@@ -46,15 +54,19 @@ class CoreUpdaterImpl(
 
         if (playCores.isNotEmpty()) {
             val installManager = SplitInstallManagerFactory.create(context)
-            val installSession = installCores(installManager, playCores, context)
+            val installSession = installCores(installManager, playCores)
 
             try {
                 cancelPendingInstalls(installManager, installSession)
             } catch (e: Throwable) {
                 log("Error while canceling pending installs: ${e.message}")
             }
-        } else {
+        }
+
+        try {
             installAssets(context, coreIDs)
+        } catch (e: Throwable) {
+            log("Error while installing assets: ${e.message}")
         }
 
         log("downloadCores has terminated")
@@ -63,7 +75,6 @@ class CoreUpdaterImpl(
     private suspend fun installCores(
         installManager: SplitInstallManager,
         coreIDs: List<CoreID>,
-        context: Context,
     ): Int? {
         val installSession = requestCoresInstall(installManager, coreIDs) ?: return null
 
@@ -71,12 +82,6 @@ class CoreUpdaterImpl(
             waitForCompletion(installSession, installManager)
         } catch (e: Throwable) {
             log("Error while waiting for core install: ${e.message}")
-        }
-
-        try {
-            installAssets(context, coreIDs)
-        } catch (e: Throwable) {
-            log("Error while installing assets: ${e.message}")
         }
 
         return installSession
