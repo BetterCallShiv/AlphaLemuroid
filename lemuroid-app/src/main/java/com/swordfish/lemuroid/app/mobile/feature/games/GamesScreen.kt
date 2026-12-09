@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -73,6 +72,7 @@ import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GameQuickPlayBadge
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import java.io.File
@@ -779,27 +779,23 @@ fun GameGridCard(
                 .crossfade(false)
                 .build()
         }
-    var isFocused by remember { mutableStateOf(false) }
     val cardShape = RoundedCornerShape(12.dp)
 
     ElevatedCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .onFocusChanged { isFocused = it.isFocused }
-                .let { base ->
-                    if (isFocused) {
-                        base.border(2.dp, MaterialTheme.colorScheme.primary, cardShape)
-                    } else {
-                        base
-                    }
-                }
+                .lemuroidFocusPopOut(
+                    focusedScale = 1.07f,
+                    shape = cardShape,
+                    useHasFocus = true,
+                )
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
                 ),
         shape = cardShape,
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (isFocused) 6.dp else 2.dp),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
@@ -886,6 +882,7 @@ fun GameGridCard(
                         .padding(badgeOuterPad)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.62f))
+                        .focusProperties { canFocus = false }
                         .clickable { onFavoriteToggle(!game.isFavorite) }
                         .padding(if (compactCornerBadges) 4.dp else 5.dp),
                     contentAlignment = Alignment.Center,

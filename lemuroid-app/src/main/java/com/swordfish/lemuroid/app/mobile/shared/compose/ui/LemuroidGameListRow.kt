@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -34,15 +35,23 @@ fun LemuroidGameListRow(
         modifier =
             modifier
                 .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .lemuroidFocusPopOut(
+                    focusedScale = 1.015f,
+                    focusedElevation = 0.dp,
+                    shape = RoundedCornerShape(10.dp),
+                    borderWidth = 1.5.dp,
+                    useHasFocus = true,
+                )
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
                 )
                 .padding(
-                    start = 16.dp,
-                    top = 8.dp,
-                    bottom = 8.dp,
-                    end = 16.dp,
+                    start = 10.dp,
+                    top = 6.dp,
+                    bottom = 6.dp,
+                    end = 10.dp,
                 ),
         verticalAlignment = Alignment.CenterVertically,
     ) {

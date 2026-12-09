@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.mobile.shared.compose.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -32,8 +33,15 @@ fun LemuroidSystemCard(
             )
         }
 
+    val cardShape = CardDefaults.elevatedShape
     ElevatedCard(
-        modifier = modifier,
+        modifier =
+            modifier.lemuroidFocusPopOut(
+                focusedScale = 1.07f,
+                shape = cardShape,
+                useHasFocus = true,
+            ),
+        shape = cardShape,
         onClick = onClick,
     ) {
         Column(
@@ -56,8 +64,15 @@ fun LemuroidAllSystemsCard(
     val title = stringResource(R.string.system_all_title)
     val subtitle = stringResource(R.string.system_grid_details, totalCount.toString())
 
+    val cardShape = CardDefaults.elevatedShape
     ElevatedCard(
-        modifier = modifier,
+        modifier =
+            modifier.lemuroidFocusPopOut(
+                focusedScale = 1.07f,
+                shape = cardShape,
+                useHasFocus = true,
+            ),
+        shape = cardShape,
         onClick = onClick,
     ) {
         Column(

@@ -76,6 +76,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.shared.savesync.SaveSyncWork
 import kotlin.math.roundToInt
 
@@ -518,10 +519,18 @@ fun LemuroidTopBarActions(
     onGridColumnsPressed: (() -> Unit)? = null,
     isScrapingEnabled: Boolean = true,
 ) {
+    val actionFocusModifier =
+        Modifier.lemuroidFocusPopOut(
+            focusedScale = 1.12f,
+            focusedElevation = 0.dp,
+            borderWidth = 0.dp,
+            useHasFocus = false,
+        )
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (route == MainRoute.SYSTEM_GAMES) {
             if (!isSystemSearchActive) {
                 IconButton(
+                    modifier = actionFocusModifier,
                     onClick = { onSystemSearchToggle?.invoke(true) },
                 ) {
                     Icon(
@@ -532,6 +541,7 @@ fun LemuroidTopBarActions(
             }
             if (isScrapingEnabled || operationsInProgress) {
                 IconButton(
+                    modifier = actionFocusModifier,
                     onClick = {
                         if (operationsInProgress) {
                             onCancelScrapePlatform?.invoke()
@@ -566,6 +576,7 @@ fun LemuroidTopBarActions(
             }
         } else if (route == MainRoute.HOME && !showTopNavigationTabs) {
             IconButton(
+                modifier = actionFocusModifier,
                 onClick = {
                     navController.navigate(MainRoute.SEARCH.route) {
                         popUpTo(MainRoute.HOME.route) { saveState = true }
@@ -582,6 +593,7 @@ fun LemuroidTopBarActions(
         } else if (route == MainRoute.SYSTEMS) {
             if (!showTopNavigationTabs) {
                 IconButton(
+                    modifier = actionFocusModifier,
                     onClick = {
                         navController.navigate(MainRoute.SEARCH.route) {
                             popUpTo(MainRoute.HOME.route) { saveState = true }
@@ -598,6 +610,7 @@ fun LemuroidTopBarActions(
             }
             if (isScrapingEnabled || operationsInProgress) {
                 IconButton(
+                    modifier = actionFocusModifier,
                     onClick = {
                         if (operationsInProgress) {
                             onCancelScrapePlatform?.invoke()
@@ -633,6 +646,7 @@ fun LemuroidTopBarActions(
         } else if (route == MainRoute.FAVORITES) {
             if (!isFavoritesSearchActive) {
                 IconButton(
+                    modifier = actionFocusModifier,
                     onClick = { onFavoritesSearchToggle?.invoke(true) },
                 ) {
                     Icon(
@@ -644,6 +658,7 @@ fun LemuroidTopBarActions(
         } else if (route == MainRoute.SETTINGS) {
             if (!isSettingsSearchActive) {
                 IconButton(
+                    modifier = actionFocusModifier,
                     onClick = { onSettingsSearchToggle?.invoke(true) },
                 ) {
                     Icon(
@@ -656,6 +671,7 @@ fun LemuroidTopBarActions(
 
         if (saveSyncEnabled) {
             IconButton(
+                modifier = actionFocusModifier,
                 onClick = { SaveSyncWork.enqueueManualWork(context.applicationContext) },
                 enabled = !operationsInProgress,
             ) {
@@ -670,7 +686,10 @@ fun LemuroidTopBarActions(
             var showOverflowMenu by remember { mutableStateOf(false) }
 
             Box {
-                IconButton(onClick = { showOverflowMenu = true }) {
+                IconButton(
+                    modifier = actionFocusModifier,
+                    onClick = { showOverflowMenu = true },
+                ) {
                     Icon(
                         imageVector = Icons.Filled.MoreVert,
                         contentDescription = stringResource(R.string.settings),
@@ -805,6 +824,7 @@ fun LemuroidTopBarActions(
                 (showTopNavigationTabs || (route != MainRoute.SYSTEM_GAMES && route != MainRoute.FAVORITES))
         if (showSettingsAction) {
             IconButton(
+                modifier = actionFocusModifier,
                 onClick = {
                     navController.navigate(MainRoute.SETTINGS.route) {
                         launchSingleTop = true

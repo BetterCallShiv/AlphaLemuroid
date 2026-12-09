@@ -2,7 +2,6 @@ package com.swordfish.lemuroid.app.mobile.shared.compose.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,14 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,20 +52,16 @@ fun LemuroidGameCard(
     showTitle: Boolean = true,
 ) {
     val validRating = rating?.takeIf { it > 0f }
-    var isFocused by remember { mutableStateOf(false) }
     val cardShape = RoundedCornerShape(12.dp)
 
     ElevatedCard(
         modifier =
             modifier
-                .onFocusChanged { isFocused = it.isFocused }
-                .let { base ->
-                    if (isFocused) {
-                        base.border(2.dp, MaterialTheme.colorScheme.primary, cardShape)
-                    } else {
-                        base
-                    }
-                },
+                .lemuroidFocusPopOut(
+                    focusedScale = 1.08f,
+                    shape = cardShape,
+                    useHasFocus = true,
+                ),
         shape = cardShape,
     ) {
         Column(
@@ -125,6 +117,7 @@ fun LemuroidGameCard(
                             .padding(6.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.62f))
+                            .focusProperties { canFocus = false }
                             .clickable { onFavoriteToggle(!game.isFavorite) }
                             .padding(5.dp),
                         contentAlignment = Alignment.Center,
@@ -187,6 +180,7 @@ fun BoxScope.GameQuickPlayBadge(
             .size(badgeSize)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.62f))
+            .focusProperties { canFocus = false }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

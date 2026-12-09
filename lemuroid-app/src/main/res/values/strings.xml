@@ -533,7 +533,7 @@
     <string name="settings_media_quality_summary_custom">Custom (%1$d Max, %2$d Med, %3$d Low)</string>
     <string name="settings_media_quality_box_art">Box art</string>
     <string name="settings_media_quality_box_art_desc">Covers and back covers</string>
-    <string name="settings_media_quality_banner">Hero / Main banner</string>
+    <string name="settings_media_quality_banner">Main banner</string>
     <string name="settings_media_quality_banner_desc">Game details backdrop banner</string>
     <string name="settings_media_quality_logo">Wheel logos</string>
     <string name="settings_media_quality_logo_desc">HD wheel preference and crisp PNGs</string>

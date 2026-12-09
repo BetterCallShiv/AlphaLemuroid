@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
@@ -98,6 +100,7 @@ import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameCard
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
 import com.swordfish.lemuroid.app.utils.android.rememberAllFilesAccessLauncher
@@ -212,7 +215,7 @@ private fun HomeScreenContent(
     var collectionToRename by remember { mutableStateOf<GameCollection?>(null) }
     var collectionToDelete by remember { mutableStateOf<GameCollection?>(null) }
     val layoutConfig = LocalMainLayoutConfig.current
-    val sectionSpacing = if (layoutConfig.compactSpacing) 8.dp else 12.dp
+    val sectionSpacing = if (layoutConfig.compactSpacing) 4.dp else 8.dp
 
     Column(
         modifier =
@@ -334,7 +337,16 @@ private fun HomeScreenContent(
             trailingAction = {
                 IconButton(
                     onClick = onShuffleTopRated,
-                    modifier = Modifier.size(34.dp),
+                    modifier =
+                        Modifier
+                            .size(34.dp)
+                            .lemuroidFocusPopOut(
+                                focusedScale = 1.1f,
+                                focusedElevation = 0.dp,
+                                borderWidth = 1.5.dp,
+                                shape = CircleShape,
+                                useHasFocus = false,
+                            ),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Shuffle,
@@ -359,7 +371,16 @@ private fun HomeScreenContent(
             trailingAction = {
                 IconButton(
                     onClick = onShuffleDiscovery,
-                    modifier = Modifier.size(34.dp),
+                    modifier =
+                        Modifier
+                            .size(34.dp)
+                            .lemuroidFocusPopOut(
+                                focusedScale = 1.1f,
+                                focusedElevation = 0.dp,
+                                borderWidth = 1.5.dp,
+                                shape = CircleShape,
+                                useHasFocus = false,
+                            ),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Shuffle,
@@ -487,20 +508,28 @@ private fun ContinuePlayingHeroCard(
     }
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
+    val heroShape = RoundedCornerShape(16.dp)
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(16.dp),
+            .padding(horizontal = 16.dp)
+            .lemuroidFocusPopOut(
+                focusedScale = 1.02f,
+                focusedElevation = 8.dp,
+                shape = heroShape,
+                useHasFocus = false,
+            )
+            .clip(heroShape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        shape = heroShape,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                ),
+                .height(IntrinsicSize.Min),
         ) {
        
             if (!coverUrl.isNullOrBlank()) {
@@ -686,7 +715,16 @@ private fun ContinuePlayingHeroCard(
                                 horizontal = if (isCompactWidth) 11.dp else 14.dp,
                                 vertical = 0.dp,
                             ),
-                            modifier = Modifier.height(36.dp),
+                            modifier =
+                                Modifier
+                                    .height(36.dp)
+                                    .lemuroidFocusPopOut(
+                                        focusedScale = 1.06f,
+                                        focusedElevation = 6.dp,
+                                        borderWidth = 1.5.dp,
+                                        shape = ButtonDefaults.shape,
+                                        useHasFocus = false,
+                                    ),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
@@ -709,7 +747,16 @@ private fun ContinuePlayingHeroCard(
                                 horizontal = if (isCompactWidth) 10.dp else 12.dp,
                                 vertical = 0.dp,
                             ),
-                            modifier = Modifier.height(36.dp),
+                            modifier =
+                                Modifier
+                                    .height(36.dp)
+                                    .lemuroidFocusPopOut(
+                                        focusedScale = 1.06f,
+                                        focusedElevation = 6.dp,
+                                        borderWidth = 1.5.dp,
+                                        shape = ButtonDefaults.shape,
+                                        useHasFocus = false,
+                                    ),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Info,
@@ -777,7 +824,16 @@ private fun CollectionsSection(
             FilledTonalButton(
                 onClick = onNewCollectionClick,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                modifier = Modifier.height(34.dp),
+                modifier =
+                    Modifier
+                        .height(34.dp)
+                        .lemuroidFocusPopOut(
+                            focusedScale = 1.06f,
+                            focusedElevation = 6.dp,
+                            borderWidth = 1.5.dp,
+                            shape = ButtonDefaults.shape,
+                            useHasFocus = false,
+                        ),
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
@@ -966,7 +1022,7 @@ private fun CollectionShelf(
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
             ) {
                 items(
                     count = collectionWithGames.games.size,
@@ -1056,7 +1112,7 @@ private fun HomeRow(
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
         ) {
             items(games.size, key = { index -> "${games[index].id}_$index" }) { index ->
                 val game = games[index]

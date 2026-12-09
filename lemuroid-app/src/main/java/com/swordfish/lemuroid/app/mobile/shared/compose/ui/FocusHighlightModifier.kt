@@ -1,0 +1,80 @@
+package com.swordfish.lemuroid.app.mobile.shared.compose.ui
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+
+fun Modifier.lemuroidFocusPopOut(
+    focusedScale: Float = 1.08f,
+    focusedZIndex: Float = 1f,
+    focusedElevation: Dp = 10.dp,
+    unfocusedElevation: Dp = 0.dp,
+    shape: Shape = RoundedCornerShape(12.dp),
+    borderWidth: Dp = 2.dp,
+    borderColor: Color? = null,
+    useHasFocus: Boolean = true,
+): Modifier = composed {
+    var hasFocus by remember { mutableStateOf(false) }
+    val inputModeManager = LocalInputModeManager.current
+    val isActiveFocus = hasFocus && inputModeManager.inputMode != InputMode.Touch
+
+    val scale by animateFloatAsState(
+        targetValue = if (isActiveFocus) focusedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "lemuroid_focus_scale",
+    )
+    val elevation by animateDpAsState(
+        targetValue = if (isActiveFocus) focusedElevation else unfocusedElevation,
+        animationSpec = tween(durationMillis = 120),
+        label = "lemuroid_focus_elevation",
+    )
+    val resolvedBorderColor = borderColor ?: MaterialTheme.colorScheme.primary
+
+    this
+        .zIndex(if (isActiveFocus) focusedZIndex else 0f)
+        .onFocusChanged { state ->
+            hasFocus = if (useHasFocus) state.hasFocus else state.isFocused
+        }
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .let { base ->
+            if (elevation > 0.dp) {
+                base.shadow(elevation = elevation, shape = shape, clip = false)
+            } else {
+                base
+            }
+        }
+        .let { base ->
+            if (isActiveFocus && borderWidth > 0.dp) {
+                base.border(borderWidth, resolvedBorderColor, shape)
+            } else {
+                base
+            }
+        }
+}

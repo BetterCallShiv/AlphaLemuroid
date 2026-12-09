@@ -3,7 +3,6 @@ package com.swordfish.lemuroid.app.mobile.feature.main
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,14 +27,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 
 @Composable
 fun MainNavigationBar(
@@ -122,7 +117,6 @@ fun LandscapeTopNavigationTabs(
             val isSelected = currentRoute?.root == destination.route
             val iconDrawable = if (isSelected) destination.selectedIcon else destination.unselectedIcon
             val title = stringResource(destination.titleId)
-            var isFocused by remember { mutableStateOf(false) }
 
             if (isSelected && showActiveLabel) {
                 val pillShape = RoundedCornerShape(18.dp)
@@ -132,15 +126,14 @@ fun LandscapeTopNavigationTabs(
                     modifier =
                         Modifier
                             .height(34.dp)
+                            .lemuroidFocusPopOut(
+                                focusedScale = 1.07f,
+                                focusedElevation = 4.dp,
+                                borderWidth = 1.5.dp,
+                                shape = pillShape,
+                                useHasFocus = false,
+                            )
                             .clip(pillShape)
-                            .onFocusChanged { isFocused = it.isFocused }
-                            .let { base ->
-                                if (isFocused) {
-                                    base.border(1.5.dp, MaterialTheme.colorScheme.primary, pillShape)
-                                } else {
-                                    base
-                                }
-                            }
                             .clickable {
                                 navigateTopLevelDestination(navController, destination.route.route)
                             },
@@ -186,15 +179,14 @@ fun LandscapeTopNavigationTabs(
                         Modifier
                             .height(34.dp)
                             .width(if (isSelected) 42.dp else 36.dp)
+                            .lemuroidFocusPopOut(
+                                focusedScale = 1.08f,
+                                focusedElevation = if (isSelected) 4.dp else 0.dp,
+                                borderWidth = 1.5.dp,
+                                shape = itemShape,
+                                useHasFocus = false,
+                            )
                             .clip(itemShape)
-                            .onFocusChanged { isFocused = it.isFocused }
-                            .let { base ->
-                                if (isFocused) {
-                                    base.border(1.5.dp, MaterialTheme.colorScheme.primary, itemShape)
-                                } else {
-                                    base
-                                }
-                            }
                             .clickable {
                                 navigateTopLevelDestination(navController, destination.route.route)
                             },
