@@ -97,6 +97,9 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     fun hideScreenshotButtonFlow(): Flow<Boolean> =
         sharedPreferences.getBoolean(getString(R.string.pref_key_hide_screenshot_button), false).asFlow()
 
+    fun psxLeftJoystickFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_psx_left_joystick), false).asFlow()
+
     suspend fun appTheme() = stringPreference(R.string.pref_key_app_theme, "auto")
 
     fun appThemeFlow(): Flow<String> =

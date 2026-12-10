@@ -156,6 +156,7 @@ class BaseGameScreenViewModel(
             tilt,
             sideEffects,
             viewModelScope,
+            settingsManager.psxLeftJoystickFlow(),
         )
     private val touchControls =
         GameViewModelTouchControls(
@@ -641,6 +642,8 @@ class BaseGameScreenViewModel(
     fun getAvoidDisplayCutoutFlow(): StateFlow<Boolean> = avoidDisplayCutoutState
 
     fun getHideScreenshotButtonFlow(): Flow<Boolean> = settingsManager.hideScreenshotButtonFlow()
+
+    fun getPsxLeftJoystickFlow(): Flow<Boolean> = settingsManager.psxLeftJoystickFlow()
 
     fun updateAvoidDisplayCutout(
         enabled: Boolean,

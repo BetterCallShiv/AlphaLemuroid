@@ -39,6 +39,7 @@
     <string name="settings_title_enable_touch_feedback">Vibrate on touch</string>
     <string name="settings_title_hide_screenshot_button">Hide screenshot button</string>
     <string name="settings_description_hide_screenshot_button">Hide the on-screen screenshot button on all systems</string>
+    <string name="settings_title_psx_left_joystick">PlayStation left joystick</string>
     <string name="settings_title_touch_hud_style">HUD style</string>
     <string name="touch_hud_style_default">Classic</string>
     <string name="touch_hud_style_outline">Outline</string>

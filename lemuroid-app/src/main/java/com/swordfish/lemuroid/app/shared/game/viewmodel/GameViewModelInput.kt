@@ -25,6 +25,8 @@ import com.swordfish.lemuroid.common.kotlin.filterNotNullValues
 import com.swordfish.lemuroid.common.kotlin.toIndexedMap
 import com.swordfish.lemuroid.common.kotlin.zipOnKeys
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.lemuroid.lib.library.ControllerConfigs
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
@@ -44,6 +46,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onCompletion
@@ -62,6 +65,7 @@ class GameViewModelInput(
     private val tilt: GameViewModelTilt,
     private val sideEffects: GameViewModelSideEffects,
     private val scope: CoroutineScope,
+    private val psxLeftJoystickFlow: Flow<Boolean> = flowOf(false),
 ) : DefaultLifecycleObserver {
     private data class SingleAxisEvent(
         val axis: Int,
@@ -97,6 +101,9 @@ class GameViewModelInput(
     private var activeHoldShortcut: GameShortcut? = null
 
     @Volatile
+    private var psxLeftJoystickEnabled: Boolean = false
+
+    @Volatile
     private var enabledDeviceIds: Set<Int>? = null
 
     @Volatile
@@ -118,7 +125,10 @@ class GameViewModelInput(
     ) {
         if (port < 0) return
         if ((event.source and InputDevice.SOURCE_CLASS_JOYSTICK) == InputDevice.SOURCE_CLASS_JOYSTICK) {
-            if (controllerConfigsState.value[port]?.mergeDPADAndLeftStickEvents == true) {
+            val mergeDpadAndLeftStick =
+                controllerConfigsState.value[port]?.mergeDPADAndLeftStickEvents == true &&
+                    !(system.id == SystemID.PSX && port == 0 && psxLeftJoystickEnabled)
+            if (mergeDpadAndLeftStick) {
                 sendMergedMotionEvents(event, port)
             } else {
                 sendSeparateMotionEvents(event, port)
@@ -287,10 +297,27 @@ class GameViewModelInput(
     private fun updateControllers(
         controllers: Map<Int, ControllerConfig>,
         connectedDeviceCount: Int,
+        psxLeftJoystick: Boolean,
     ) {
+        psxLeftJoystickEnabled = psxLeftJoystick
+        val coreControllers =
+            if (system.id == SystemID.PSX &&
+                psxLeftJoystick &&
+                controllers[0]?.name == ControllerConfigs.PSX_STANDARD.name
+            ) {
+                val dualShock =
+                    if (systemCoreConfig.coreID == CoreID.SWANSTATION) {
+                        ControllerConfigs.SWANSTATION_DUALSHOCK
+                    } else {
+                        ControllerConfigs.PSX_DUALSHOCK
+                    }
+                controllers + (0 to dualShock)
+            } else {
+                controllers
+            }
         retroGameView.retroGameView
             ?.getControllers()?.toIndexedMap()
-            ?.zipOnKeys(controllers, this::findControllerId)
+            ?.zipOnKeys(coreControllers, this::findControllerId)
             ?.filterNotNullValues()
             ?.forEach { (port, controllerId) ->
                 val resolvedControllerId =
@@ -479,9 +506,10 @@ class GameViewModelInput(
             getEnabledInputDevices()
                 .map { devices -> devices.map { it.id to it.descriptor } }
                 .distinctUntilChanged(),
-            ::Pair,
-        ).safeCollect { (controllers, deviceKeys) ->
-            updateControllers(controllers, deviceKeys.size)
+            psxLeftJoystickFlow.distinctUntilChanged(),
+            ::Triple,
+        ).safeCollect { (controllers, deviceKeys, psxLeftJoystick) ->
+            updateControllers(controllers, deviceKeys.size, psxLeftJoystick)
         }
     }
 

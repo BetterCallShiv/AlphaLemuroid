@@ -106,6 +106,7 @@ import com.swordfish.touchinput.radial.LocalFpsCounterEnabled
 import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalPsxLeftJoystick
 import com.swordfish.touchinput.radial.LocalRewindActive
 import com.swordfish.touchinput.radial.LocalRewindEnabled
 import com.swordfish.touchinput.radial.layouts.CustomHudOverlay
@@ -198,6 +199,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         val globalHudStyle = viewModel.getGlobalTouchHudStyleFlow().collectAsState(HudVisualStyle.DEFAULT).value
         val hideScreenshotButton by viewModel.getHideScreenshotButtonFlow().collectAsState(false)
+        val psxLeftJoystick by viewModel.getPsxLeftJoystickFlow().collectAsState(false)
         val density = LocalDensity.current
         val screenWidthDp = with(density) { constraints.maxWidth.toDp().value }
         val screenHeightDp = with(density) { constraints.maxHeight.toDp().value }
@@ -599,6 +601,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         LocalComboPressedKeys provides comboPressedKeys,
                         LocalFpsCounterEnabled provides showFpsCounter,
                         LocalHideScreenshotButton provides hideScreenshotButton,
+                        LocalPsxLeftJoystick provides psxLeftJoystick,
                     ) {
                         if (isCustomHudActive) {
                             val currentFps by viewModel.getCurrentFpsFlow().collectAsState()

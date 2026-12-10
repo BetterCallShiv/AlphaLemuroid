@@ -279,3 +279,5 @@ val LocalFpsCounterEnabled = compositionLocalOf { false }
 val LocalCurrentFps = compositionLocalOf { 0 }
 
 val LocalHideScreenshotButton = compositionLocalOf { false }
+
+val LocalPsxLeftJoystick = compositionLocalOf { false }

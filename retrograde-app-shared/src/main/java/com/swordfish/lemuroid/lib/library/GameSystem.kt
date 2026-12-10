@@ -1021,6 +1021,22 @@ data class GameSystem(
                                             ExposedSetting.Value("Native", R.string.value_swanstation_aspect_native),
                                         ),
                                     ),
+                                    ExposedSetting(
+                                        "swanstation_Controller1_ForceAnalog",
+                                        R.string.setting_swanstation_controller1_force_analog,
+                                        arrayListOf(
+                                            ExposedSetting.Value("false", R.string.value_swanstation_disabled),
+                                            ExposedSetting.Value("true", R.string.value_swanstation_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "swanstation_Controller1_AnalogDPadInDigitalMode",
+                                        R.string.setting_swanstation_controller1_analog_dpad_in_digital_mode,
+                                        arrayListOf(
+                                            ExposedSetting.Value("false", R.string.value_swanstation_disabled),
+                                            ExposedSetting.Value("true", R.string.value_swanstation_enabled),
+                                        ),
+                                    ),
                                 ),
                             exposedAdvancedSettings =
                                 listOf(

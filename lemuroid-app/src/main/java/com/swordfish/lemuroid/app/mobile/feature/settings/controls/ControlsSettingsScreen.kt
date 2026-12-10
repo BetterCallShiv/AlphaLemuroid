@@ -65,6 +65,13 @@ fun ControlsSettingsScreen(
                     Text(text = stringResource(id = R.string.settings_description_hide_screenshot_button))
                 },
             )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.PSX_LEFT_JOYSTICK, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_psx_left_joystick, false),
+                title = {
+                    Text(text = stringResource(id = R.string.settings_title_psx_left_joystick))
+                },
+            )
             LemuroidSettingsMenuLink(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.OVERLAYS, highlightKey),
                 title = { Text(text = stringResource(id = R.string.settings_title_overlays)) },

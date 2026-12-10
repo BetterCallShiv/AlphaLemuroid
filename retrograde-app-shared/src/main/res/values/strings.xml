@@ -392,6 +392,8 @@
     <string name="setting_swanstation_gpu_scaled_dithering">Scaled dithering</string>
     <string name="setting_swanstation_cpu_overclock" formatted="false">CPU overclock (%)</string>
     <string name="setting_swanstation_cpu_execution_mode">CPU execution mode</string>
+    <string name="setting_swanstation_controller1_force_analog">Controller 1 force analog mode</string>
+    <string name="setting_swanstation_controller1_analog_dpad_in_digital_mode">Analog stick as D-Pad in digital mode</string>
 
     <string name="value_swanstation_disabled">Disabled</string>
     <string name="value_swanstation_enabled">Enabled</string>

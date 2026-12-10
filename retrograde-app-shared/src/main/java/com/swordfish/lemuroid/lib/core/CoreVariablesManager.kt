@@ -20,7 +20,19 @@ class CoreVariablesManager(
         systemCoreConfig: SystemCoreConfig,
         gameId: Int? = null,
     ): List<CoreVariable> {
-        val defaultMap = resolveDefaultSettings(systemID, systemCoreConfig)
+        val defaultMap =
+            resolveDefaultSettings(systemID, systemCoreConfig).let { base ->
+                if (systemID == SystemID.PSX &&
+                    systemCoreConfig.coreID == CoreID.SWANSTATION &&
+                    sharedPreferences.get().getBoolean("psx_left_joystick", false)
+                ) {
+                    base +
+                        ("swanstation_Controller1_ForceAnalog" to "true") +
+                        ("swanstation_Controller1_AnalogDPadInDigitalMode" to "false")
+                } else {
+                    base
+                }
+            }
         val systemVariables = retrieveCustomCoreVariables(computeSharedPreferencesPrefix(systemID.dbname))
         val gameVariables =
             if (gameId != null) {

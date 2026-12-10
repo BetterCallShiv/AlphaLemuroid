@@ -23,6 +23,7 @@ import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalRewindActive
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalPsxLeftJoystick
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
@@ -595,7 +596,7 @@ private fun getBaseHudControlSpecs(
                 )
 
         TouchControllerID.PSX ->
-            primaryDpad +
+            psxLeftSpecs(settings.ungroupDpad) +
                 psxFaceSpecs(settings.ungroupFaceButtons) +
                 listOf(
                     l1ButtonSpec(),
@@ -1158,6 +1159,43 @@ private fun directionalItemsFor(
             arrowVector = Icons.Default.KeyboardArrowRight,
             altIconRes = R.drawable.direction_alt_foreground_right,
         ),
+    )
+}
+
+private fun psxLeftSpecs(ungrouped: Boolean): List<HudControlSpec> {
+    if (ungrouped) {
+        return dpadSpecs(
+            motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+            ungrouped = true,
+        )
+    }
+    return listOf(
+        HudControlSpec(
+            id = HudControlIds.LEFT_DPAD,
+            label = "D-Pad / Joystick",
+            baseSizeDp = 160f,
+            defaultXFraction = 0.18f,
+            defaultYFraction = 0.72f,
+        ) {
+            if (LocalPsxLeftJoystick.current) {
+                LemuroidControlAnalog(
+                    modifier = Modifier.fillMaxSize(),
+                    id = Id.ContinuousDirection(ComposeTouchLayouts.MOTION_SOURCE_LEFT_STICK),
+                )
+            } else {
+                LemuroidControlCross(
+                    modifier = Modifier.fillMaxSize(),
+                    id = Id.DiscreteDirection(ComposeTouchLayouts.MOTION_SOURCE_DPAD),
+                    allowDiagonals = true,
+                    foreground = {
+                        com.swordfish.touchinput.radial.ui.LemuroidCrossForeground(
+                            allowDiagonals = true,
+                            directionState = it,
+                        )
+                    },
+                )
+            }
+        },
     )
 }
 

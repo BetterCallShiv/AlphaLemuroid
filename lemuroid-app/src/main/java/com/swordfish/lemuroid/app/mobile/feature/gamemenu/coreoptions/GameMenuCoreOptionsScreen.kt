@@ -71,6 +71,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import java.util.Locale
 import kotlin.reflect.KFunction1
@@ -590,12 +591,13 @@ private fun ControllersOptions(
 ) {
     val controllers = gameMenuRequest.coreConfig.controllerConfigs
 
+    val showPsxLeftJoystick = gameMenuRequest.game.systemId == SystemID.PSX.dbname
     val visibleControllers =
         (0 until connectedGamePads)
             .map { it to controllers[it] }
             .filter { (_, controllers) -> controllers != null && controllers.size >= 2 }
 
-    if (visibleControllers.isEmpty()) {
+    if (visibleControllers.isEmpty() && !showPsxLeftJoystick) {
         return
     }
 
@@ -616,6 +618,12 @@ private fun ControllersOptions(
                         controllerConfigs.map { it.name }.first(),
                         controllerConfigs.map { it.name },
                     ),
+            )
+        }
+        if (showPsxLeftJoystick) {
+            LemuroidSettingsSwitch(
+                state = booleanPreferenceState(R.string.pref_key_psx_left_joystick, false),
+                title = { Text(text = stringResource(id = R.string.settings_title_psx_left_joystick)) },
             )
         }
     }
