@@ -932,11 +932,11 @@ fun GameDetailScreen(
                                 clickable = coverImages.isNotEmpty(),
                                 onClick = openCoverLightbox,
                                 subtleBorder = true,
+                                fitToImageAspectRatio = true,
                                 modifier =
                                     Modifier
                                         .fillMaxHeight()
-                                        .widthIn(max = leftPaneWidth - 28.dp)
-                                        .aspectRatio(0.72f, matchHeightConstraintsFirst = true),
+                                        .widthIn(max = leftPaneWidth - 28.dp),
                             )
                         }
 
@@ -2038,50 +2038,71 @@ private fun GameDetailCoverCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subtleBorder: Boolean = false,
+    fitToImageAspectRatio: Boolean = false,
 ) {
     var isTransparentBoxArt by remember(frontCoverUrl, coverReloadKey) { mutableStateOf(false) }
     var coverLoadFailed by remember(frontCoverUrl, coverReloadKey) { mutableStateOf(false) }
-    Card(
-        modifier = modifier.clickable(enabled = clickable, onClick = onClick),
-        shape = if (isTransparentBoxArt) RoundedCornerShape(0.dp) else RoundedCornerShape(12.dp),
-        border =
-            if (subtleBorder && !isTransparentBoxArt) {
-                BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
-            } else {
-                null
-            },
-        colors = if (isTransparentBoxArt) {
-            CardDefaults.cardColors(containerColor = Color.Transparent)
-        } else {
-            CardDefaults.cardColors()
-        },
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isTransparentBoxArt) 0.dp else 10.dp,
-        ),
+    var coverAspectRatio by remember(frontCoverUrl, coverReloadKey) { mutableStateOf(0.72f) }
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
     ) {
-        if (!frontCoverUrl.isNullOrBlank() && !coverLoadFailed) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(frontCoverUrl)
-                    .memoryCacheKey("$frontCoverUrl#$coverReloadKey")
-                    .allowHardware(false)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = stringResource(R.string.content_desc_boxart_front),
-                modifier = Modifier.fillMaxSize(),
-                contentScale = if (isTransparentBoxArt) ContentScale.Fit else ContentScale.Crop,
-                onSuccess = { success ->
-                    isTransparentBoxArt = hasTransparentCorners(success.result.drawable)
+        Card(
+            modifier =
+                Modifier
+                    .then(
+                        if (fitToImageAspectRatio) {
+                            Modifier.aspectRatio(coverAspectRatio, matchHeightConstraintsFirst = true)
+                        } else {
+                            Modifier.fillMaxSize()
+                        },
+                    )
+                    .clickable(enabled = clickable, onClick = onClick),
+            shape = if (isTransparentBoxArt) RoundedCornerShape(0.dp) else RoundedCornerShape(12.dp),
+            border =
+                if (subtleBorder && !isTransparentBoxArt) {
+                    BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                } else {
+                    null
                 },
-                onError = {
-                    coverLoadFailed = true
-                },
-            )
-        } else {
-            LemuroidGameImage(
-                modifier = Modifier.fillMaxSize(),
-                game = game,
-            )
+            colors = if (isTransparentBoxArt) {
+                CardDefaults.cardColors(containerColor = Color.Transparent)
+            } else {
+                CardDefaults.cardColors()
+            },
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = if (isTransparentBoxArt) 0.dp else 10.dp,
+            ),
+        ) {
+            if (!frontCoverUrl.isNullOrBlank() && !coverLoadFailed) {
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(frontCoverUrl)
+                        .memoryCacheKey("$frontCoverUrl#$coverReloadKey")
+                        .allowHardware(false)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = stringResource(R.string.content_desc_boxart_front),
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = if (isTransparentBoxArt) ContentScale.Fit else ContentScale.Crop,
+                    onSuccess = { success ->
+                        isTransparentBoxArt = hasTransparentCorners(success.result.drawable)
+                        val imageWidth = success.result.drawable.intrinsicWidth
+                        val imageHeight = success.result.drawable.intrinsicHeight
+                        if (fitToImageAspectRatio && imageWidth > 0 && imageHeight > 0) {
+                            coverAspectRatio = imageWidth.toFloat() / imageHeight
+                        }
+                    },
+                    onError = {
+                        coverLoadFailed = true
+                    },
+                )
+            } else {
+                LemuroidGameImage(
+                    modifier = Modifier.fillMaxSize(),
+                    game = game,
+                )
+            }
         }
     }
 }
