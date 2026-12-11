@@ -44,6 +44,14 @@
 |:---:|:---:|:---:|
 | **Advanced HUD Editor** | **Grid & Snap Mode** | **Custom HUD Testing** |
 
+| <img src="docs/screenshots/landscape_main.jpg" width="870" alt="Landscape Mode"/>
+|:---:|
+| **Landscape Mode UI** |
+
+| <img src="docs/screenshots/landscape_gameinfo.jpg" width="870" alt="Landscape Game Info"/>
+|:---:|
+| **Landscape Game Info** |
+
 ---
 
 ## 🌟 Key Features & Changelog
