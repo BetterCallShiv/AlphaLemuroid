@@ -42,6 +42,7 @@ import com.swordfish.lemuroid.app.mobile.feature.games.rememberOriginalCoverMaso
 import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.centerFocusedItemInGrid
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 private val GENRE_SPLIT_REGEX = Regex("[,|/•]")
@@ -328,7 +329,7 @@ fun FavoritesScreen(
                 ) { item ->
                     val game = item.game
                     GameGridCard(
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem().centerFocusedItemInGrid(gridState, game.id),
                         game = game,
                         rating = item.rating,
                         showTitle = showCardTitle,

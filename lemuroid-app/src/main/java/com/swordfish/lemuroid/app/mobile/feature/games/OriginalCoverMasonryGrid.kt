@@ -1,10 +1,12 @@
 package com.swordfish.lemuroid.app.mobile.feature.games
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,22 +23,29 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Stable
@@ -69,6 +78,16 @@ class OriginalCoverMasonryState(
             scrollOffset = 0
             fractionalRemainder = 0f
         }
+    }
+
+    suspend fun animateScrollToOffset(targetOffset: Int) {
+        val clamped = targetOffset.coerceIn(0, maxScrollOffset)
+        val delta = (clamped - scrollOffset).toFloat()
+        if (abs(delta) < 4f) return
+        scrollableState.animateScrollBy(
+            value = delta,
+            animationSpec = tween(durationMillis = 180),
+        )
     }
 
     internal fun updateMaxScrollOffset(newMaxScroll: Int) {
@@ -338,6 +357,14 @@ fun <T> OriginalCoverMasonryGrid(
     val latestItemKey by rememberUpdatedState(itemKey)
     val latestHeaderContent by rememberUpdatedState(headerContent)
     val latestItemContent by rememberUpdatedState(itemContent)
+    val coroutineScope = rememberCoroutineScope()
+    val inputModeManager = LocalInputModeManager.current
+    val focusScrollJobHolder = remember { arrayOfNulls<Job>(1) }
+    val viewportMetricsHolder = remember { IntArray(3) }
+
+    val planHolder = remember { arrayOfNulls<MasonryLayoutPlan>(1) }
+    val planSignatureHolder = remember { arrayOfNulls<Any>(1) }
+    val headerHeightHolder = remember { IntArray(1) }
 
     val itemProvider =
         remember(hasHeader, headerKey) {
@@ -375,11 +402,55 @@ fun <T> OriginalCoverMasonryGrid(
                 @Composable
                 override fun Item(index: Int, key: Any) {
                     if (hasHeader && index == 0) {
-                        latestHeaderContent?.invoke()
+                        Box(
+                            modifier =
+                                Modifier.onFocusChanged { focusState ->
+                                    if (focusState.hasFocus && inputModeManager.inputMode != InputMode.Touch) {
+                                        focusScrollJobHolder[0]?.cancel()
+                                        focusScrollJobHolder[0] =
+                                            coroutineScope.launch {
+                                                state.animateScrollToOffset(0)
+                                            }
+                                    }
+                                },
+                        ) {
+                            latestHeaderContent?.invoke()
+                        }
                     } else {
                         val itemIndex = index - headerOffset
                         if (itemIndex in latestItems.indices) {
-                            latestItemContent(latestItems[itemIndex])
+                            Box(
+                                modifier =
+                                    Modifier.onFocusChanged { focusState ->
+                                        if (focusState.hasFocus && inputModeManager.inputMode != InputMode.Touch) {
+                                            val plan = planHolder[0]
+                                            val viewportHeight = viewportMetricsHolder[0]
+                                            val topPad = viewportMetricsHolder[1]
+                                            val bottomPad = viewportMetricsHolder[2]
+                                            if (plan != null &&
+                                                viewportHeight > 0 &&
+                                                itemIndex in plan.itemTops.indices
+                                            ) {
+                                                val itemTop = plan.itemTops[itemIndex]
+                                                val itemHeight = plan.itemHeights[itemIndex]
+                                                val usableHeight = (viewportHeight - topPad - bottomPad).coerceAtLeast(1)
+                                                val targetScroll =
+                                                    if (itemHeight >= usableHeight) {
+                                                        itemTop - topPad
+                                                    } else {
+                                                        itemTop + itemHeight / 2 - (topPad + usableHeight / 2)
+                                                    }
+                                                focusScrollJobHolder[0]?.cancel()
+                                                focusScrollJobHolder[0] =
+                                                    coroutineScope.launch {
+                                                        state.animateScrollToOffset(targetScroll)
+                                                    }
+                                            }
+                                        }
+                                    },
+                            ) {
+                                latestItemContent(latestItems[itemIndex])
+                            }
                         }
                     }
                 }
@@ -392,10 +463,6 @@ fun <T> OriginalCoverMasonryGrid(
                 itemAspectRatio(items[index])
             }
         }
-
-    val planHolder = remember { arrayOfNulls<MasonryLayoutPlan>(1) }
-    val planSignatureHolder = remember { arrayOfNulls<Any>(1) }
-    val headerHeightHolder = remember { IntArray(1) }
 
     Box(
         modifier =
@@ -421,6 +488,9 @@ fun <T> OriginalCoverMasonryGrid(
             val endPadPx = contentPadding.calculateEndPadding(layoutDirection).roundToPx()
             val topPadPx = contentPadding.calculateTopPadding().roundToPx()
             val bottomPadPx = contentPadding.calculateBottomPadding().roundToPx()
+            viewportMetricsHolder[0] = heightPx
+            viewportMetricsHolder[1] = topPadPx
+            viewportMetricsHolder[2] = bottomPadPx
             val hSpacingPx = horizontalSpacing.roundToPx()
             val vSpacingPx = verticalSpacing.roundToPx()
             val minCellPx = minCellSize.roundToPx().coerceAtLeast(1)

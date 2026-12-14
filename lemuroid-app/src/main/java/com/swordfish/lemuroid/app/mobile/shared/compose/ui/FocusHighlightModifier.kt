@@ -6,11 +6,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -24,6 +27,8 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 fun Modifier.lemuroidFocusPopOut(
     focusedScale: Float = 1.08f,
@@ -77,4 +82,37 @@ fun Modifier.lemuroidFocusPopOut(
                 base
             }
         }
+}
+
+fun Modifier.centerFocusedItemInGrid(
+    gridState: LazyGridState,
+    itemKey: Any,
+): Modifier = composed {
+    val inputModeManager = LocalInputModeManager.current
+    val coroutineScope = rememberCoroutineScope()
+    onFocusChanged { focusState ->
+        if (focusState.hasFocus && inputModeManager.inputMode != InputMode.Touch) {
+            val layoutInfo = gridState.layoutInfo
+            val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == itemKey } ?: return@onFocusChanged
+            val usableTop = layoutInfo.viewportStartOffset + layoutInfo.beforeContentPadding
+            val usableBottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
+            val usableHeight = (usableBottom - usableTop).coerceAtLeast(1)
+            val delta =
+                if (itemInfo.size.height >= usableHeight) {
+                    (itemInfo.offset.y - usableTop).toFloat()
+                } else {
+                    val itemCenter = itemInfo.offset.y + itemInfo.size.height / 2f
+                    val viewportCenter = usableTop + usableHeight / 2f
+                    itemCenter - viewportCenter
+                }
+            if (abs(delta) >= 4f) {
+                coroutineScope.launch {
+                    gridState.animateScrollBy(
+                        value = delta,
+                        animationSpec = tween(durationMillis = 180),
+                    )
+                }
+            }
+        }
+    }
 }
