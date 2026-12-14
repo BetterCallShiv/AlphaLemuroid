@@ -135,7 +135,7 @@
                     android:title="@string/settings_title_low_latency_audio"
                     android:summary="@string/settings_description_low_latency_audio"
                     app:iconSpaceReserved="false"
-                    android:defaultValue="false"/>
+                    android:defaultValue="true"/>
 
                 <SwitchPreference
                     android:key="@string/pref_key_low_latency_video"

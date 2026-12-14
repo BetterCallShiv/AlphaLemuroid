@@ -45,7 +45,7 @@
     <string name="settings_title_advanced_settings">הגדרות מתקדמות</string>
     <string name="settings_description_advanced_settings">הצג הגדרות מתקדמות</string>
     <string name="settings_title_low_latency_audio">תעדף שמע מופחת השהייה (Low-latency)</string>
-    <string name="settings_description_low_latency_audio">הפחת השהיית שמע במכשירים נתמכים. עשוי להגביר את השיבושים בשמע.</string>
+    <string name="settings_description_low_latency_audio">הפחת השהיית שמע במכשירים נתמכים.</string>
     <string name="settings_title_direct_game_load">טעינת משחק ישירה</string>
     <string name="settings_description_direct_game_load">הפחת זמן טעינה וניצול מטמון בקונסולות נתמכות.</string>
     <string name="settings_title_enable_rumble">רטט</string>

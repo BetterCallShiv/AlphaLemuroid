@@ -107,7 +107,7 @@ private fun GeneralSettings(
     ) {
         LemuroidSettingsSwitch(
             modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.LOW_LATENCY_AUDIO, highlightKey),
-            state = booleanPreferenceState(R.string.pref_key_low_latency_audio, false),
+            state = booleanPreferenceState(R.string.pref_key_low_latency_audio, true),
             title = { Text(text = stringResource(id = R.string.settings_title_low_latency_audio)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_low_latency_audio)) },
         )

@@ -151,7 +151,7 @@
     <string name="settings_title_advanced_settings">Advanced Settings</string>
     <string name="settings_description_advanced_settings">Display advanced settings</string>
     <string name="settings_title_low_latency_audio">Prefer low-latency audio</string>
-    <string name="settings_description_low_latency_audio">Reduce audio latency on supported devices. Might increase audio glitches.</string>
+    <string name="settings_description_low_latency_audio">Use Android’s fast audio path (AAudio) for smoother, lower-latency sound. Disable only if audio glitches on older devices.</string>
     <string name="settings_title_low_latency_video">Prefer low-latency video</string>
     <string name="settings_description_low_latency_video">Reduce input lag on supported devices when using Vulkan. Might use more battery.</string>
 

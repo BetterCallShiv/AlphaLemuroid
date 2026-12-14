@@ -52,7 +52,7 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
         sharedPreferences.getString(getString(R.string.pref_key_touch_hud_style), "default").set(raw)
     }
 
-    suspend fun lowLatencyAudio() = booleanPreference(R.string.pref_key_low_latency_audio, false)
+    suspend fun lowLatencyAudio() = booleanPreference(R.string.pref_key_low_latency_audio, true)
 
     suspend fun lowLatencyVideo() = booleanPreference(R.string.pref_key_low_latency_video, false)
 
