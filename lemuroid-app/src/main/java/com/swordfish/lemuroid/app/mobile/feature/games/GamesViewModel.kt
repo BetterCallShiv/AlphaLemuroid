@@ -81,6 +81,20 @@ class GamesViewModel(
                         SystemID.ATARI5200 -> add("a5200")
                         SystemID.THREE_DO -> add("opera")
                         SystemID.ATARI_JAGUAR -> add("jaguar")
+                        SystemID.ATARI800 -> {
+                            add("atari8bit")
+                            add("a800")
+                        }
+                        SystemID.PC_ENGINE_CD -> {
+                            add("pcenginecd")
+                            add("tgcd")
+                            add("turbografxcd")
+                        }
+                        SystemID.MSX -> add("msx1")
+                        SystemID.MSX2 -> {
+                            add("msx2plus")
+                            add("msx2+")
+                        }
                         else -> Unit
                     }
                 }

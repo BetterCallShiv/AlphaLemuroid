@@ -21,4 +21,6 @@
     <string name="core_name_mednafen_wswan" translatable="false">mednafen_wswan</string>
     <string name="core_name_citra" translatable="false">citra</string>
     <string name="core_name_a5200" translatable="false">a5200</string>
+    <string name="core_name_atari800" translatable="false">atari800</string>
+    <string name="core_name_bluemsx" translatable="false">bluemsx</string>
 </resources>

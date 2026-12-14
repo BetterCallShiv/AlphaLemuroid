@@ -12,8 +12,12 @@ import androidx.compose.ui.res.stringResource
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.DisplayFilterSheet
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GRAPHICS_API_VALUES
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GraphicsApiSetting
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
@@ -36,11 +40,23 @@ fun DisplaySettingsScreen(
     val hdMode = booleanPreferenceState(R.string.pref_key_hd_mode, false)
     val immersiveMode = booleanPreferenceState(R.string.pref_key_enable_immersive_mode, false)
     val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
+    val graphicsApiVisible = remember(context) { VulkanCoreRegistry.isSettingVisible(context, null) }
 
     LemuroidSettingsPage(modifier = modifier) {
         LemuroidCardSettingsGroup(
             title = { Text(text = stringResource(id = R.string.settings_group_rendering_shaders)) },
         ) {
+            if (graphicsApiVisible) {
+                GraphicsApiSetting(
+                    state =
+                        indexPreferenceState(
+                            R.string.pref_key_graphics_api,
+                            GameProfileConfig.GRAPHICS_API_OPENGL,
+                            GRAPHICS_API_VALUES,
+                        ),
+                    coreId = null,
+                )
+            }
             LemuroidSettingsSwitch(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.HD_MODE, highlightKey),
                 state = hdMode,

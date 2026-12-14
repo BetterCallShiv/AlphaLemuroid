@@ -59,8 +59,10 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
 
             val selectedRemoteCores =
                 GameSystem.all()
-                    .filter { it.systemCoreConfigs.size > 1 }
-                    .map { coresSelection.getCoreConfigForSystem(it).coreID }
+                    .filter { CoresSelection.supportedCoreConfigs(it).size > 1 }
+                    .map { coresSelection.getCoreConfigForSystem(it) }
+                    .filter { CoresSelection.isCoreConfigSupportedOnDevice(it) }
+                    .map { it.coreID }
                     .filter { it.remoteRepoZipPath != null }
 
             val cores = (dbCores + selectedRemoteCores).distinct()

@@ -18,12 +18,14 @@ object ShaderChooser {
         system: GameSystem,
         motionBlur: Boolean = false,
         casSharpening: Boolean = false,
+        isVulkan: Boolean = false,
     ): ShaderConfig {
         Timber.i(
             "Choosing shader: screenFilter=$screenFilter hdMode=$hdMode " +
-                "hdModeQuality=$requestedHdModeQuality motionBlur=$motionBlur casSharpening=$casSharpening",
+                "hdModeQuality=$requestedHdModeQuality motionBlur=$motionBlur casSharpening=$casSharpening " +
+                "isVulkan=$isVulkan",
         )
-        val isGles3 = context.getGLSLVersion() >= 3
+        val isGles3 = isVulkan || context.getGLSLVersion() >= 3
         val hdModeQuality = if (isGles3) requestedHdModeQuality else HDModeQuality.LOW
         val baseShader =
             when {
@@ -60,6 +62,7 @@ object ShaderChooser {
             SystemID.MAME2003PLUS -> ShaderConfig.CRT
             SystemID.ATARI7800 -> ShaderConfig.CRT
             SystemID.PC_ENGINE -> ShaderConfig.CRT
+            SystemID.PC_ENGINE_CD -> ShaderConfig.CRT
             SystemID.LYNX -> ShaderConfig.LCD
             SystemID.DOS -> ShaderConfig.CRT
             SystemID.NGP -> ShaderConfig.LCD
@@ -79,6 +82,9 @@ object ShaderChooser {
             SystemID.ATARI5200 -> ShaderConfig.CRT
             SystemID.THREE_DO -> ShaderConfig.CRT
             SystemID.ATARI_JAGUAR -> ShaderConfig.CRT
+            SystemID.ATARI800 -> ShaderConfig.CRT
+            SystemID.MSX -> ShaderConfig.CRT
+            SystemID.MSX2 -> ShaderConfig.CRT
         }
     }
 
@@ -299,6 +305,7 @@ object ShaderChooser {
             SystemID.MAME2003PLUS -> upscale32Bits
             SystemID.ATARI7800 -> upscale8Bits
             SystemID.PC_ENGINE -> upscale16Bits
+            SystemID.PC_ENGINE_CD -> upscale16Bits
             SystemID.LYNX -> upscale8BitsMobile
             SystemID.DOS -> upscale32Bits
             SystemID.NGP -> upscale8BitsMobile
@@ -318,6 +325,9 @@ object ShaderChooser {
             SystemID.ATARI5200 -> upscale8Bits
             SystemID.THREE_DO -> upscale32Bits
             SystemID.ATARI_JAGUAR -> upscale32Bits
+            SystemID.ATARI800 -> upscale8Bits
+            SystemID.MSX -> upscale8Bits
+            SystemID.MSX2 -> upscale8Bits
         }
     }
 }

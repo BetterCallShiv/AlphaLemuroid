@@ -345,13 +345,16 @@ object RetroAchievementsManager : RetroAchievementsListener {
         "atari2600" -> 25
         "atari5200" -> 0
         "atari7800" -> 51
+        "atari800", "atari8bit" -> 0
         "lynx" -> 13
-        "pce", "pcecd" -> 8
+        "pce" -> 8
+        "pcecd" -> 76
         "fbneo", "mame2003plus", "arcade" -> 27
         "scd", "segacd" -> 9
         "ngp", "ngpc" -> 14
         "ws", "wsc" -> 53
         "dos" -> 26
+        "msx", "msx2" -> 29
         "3ds" -> 62
         "32x" -> 10
         "sg1000" -> 33

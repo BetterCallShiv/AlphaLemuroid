@@ -18,6 +18,10 @@ object GameProfileConfig {
     private const val FIELD_ASPECT_RATIO = "aspect_ratio"
     private const val FIELD_SHOW_FPS = "show_fps"
     private const val FIELD_AVOID_CUTOUT = "avoid_cutout"
+    private const val FIELD_GRAPHICS_API = "graphics_api"
+
+    const val GRAPHICS_API_OPENGL = "opengl"
+    const val GRAPHICS_API_VULKAN = "vulkan"
 
     private const val FIELD_FF_SPEED = "ff_speed"
     private const val FIELD_REWIND_ENABLED = "rewind_enabled"
@@ -32,6 +36,7 @@ object GameProfileConfig {
             FIELD_ASPECT_RATIO,
             FIELD_SHOW_FPS,
             FIELD_AVOID_CUTOUT,
+            FIELD_GRAPHICS_API,
         )
 
     private val GAMEPLAY_FIELDS =
@@ -50,6 +55,7 @@ object GameProfileConfig {
         val aspectRatioKey: String,
         val showFpsKey: String,
         val avoidCutoutKey: String,
+        val graphicsApiKey: String,
     )
 
     data class DisplayProfileValues(
@@ -59,6 +65,7 @@ object GameProfileConfig {
         val aspectRatioMode: String,
         val showFps: Boolean,
         val avoidDisplayCutout: Boolean,
+        val graphicsApi: String = GRAPHICS_API_OPENGL,
     )
 
     data class GlobalGameplayKeys(
@@ -168,6 +175,7 @@ object GameProfileConfig {
         gameId: Int?,
         systemId: String?,
         globalKeys: GlobalDisplayKeys,
+        defaultGraphicsApi: String = GRAPHICS_API_OPENGL,
     ): DisplayProfileValues {
         val tiers = scopesForRead(scope)
         val shaderKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_SHADER, globalKeys.shaderKey) }
@@ -176,6 +184,7 @@ object GameProfileConfig {
         val aspectKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_ASPECT_RATIO, globalKeys.aspectRatioKey) }
         val fpsKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_SHOW_FPS, globalKeys.showFpsKey) }
         val cutoutKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_AVOID_CUTOUT, globalKeys.avoidCutoutKey) }
+        val graphicsApiKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_GRAPHICS_API, globalKeys.graphicsApiKey) }
 
         return DisplayProfileValues(
             shader = readStringChain(prefs, shaderKeys, globalKeys.defaultShader),
@@ -184,6 +193,7 @@ object GameProfileConfig {
             aspectRatioMode = readStringChain(prefs, aspectKeys, "original"),
             showFps = readBooleanChain(prefs, fpsKeys, false),
             avoidDisplayCutout = readBooleanChain(prefs, cutoutKeys, true),
+            graphicsApi = readStringChain(prefs, graphicsApiKeys, defaultGraphicsApi).takeIf { it == GRAPHICS_API_VULKAN } ?: GRAPHICS_API_OPENGL,
         )
     }
 
@@ -274,6 +284,17 @@ object GameProfileConfig {
         prefs.edit().putBoolean(scopedDisplayKey(scope, gameId, systemId, FIELD_AVOID_CUTOUT, globalKey), value).apply()
     }
 
+    fun saveGraphicsApi(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        value: String,
+    ) {
+        prefs.edit().putString(scopedDisplayKey(scope, gameId, systemId, FIELD_GRAPHICS_API, globalKey), value).apply()
+    }
+
     fun saveFastForwardSpeed(
         prefs: SharedPreferences,
         scope: SettingsScope,
@@ -341,6 +362,7 @@ object GameProfileConfig {
             putString(scopedDisplayKey(targetScope, null, systemId, FIELD_ASPECT_RATIO, globalKeys.aspectRatioKey), values.aspectRatioMode)
             putBoolean(scopedDisplayKey(targetScope, null, systemId, FIELD_SHOW_FPS, globalKeys.showFpsKey), values.showFps)
             putBoolean(scopedDisplayKey(targetScope, null, systemId, FIELD_AVOID_CUTOUT, globalKeys.avoidCutoutKey), values.avoidDisplayCutout)
+            putString(scopedDisplayKey(targetScope, null, systemId, FIELD_GRAPHICS_API, globalKeys.graphicsApiKey), values.graphicsApi)
         }.apply()
     }
 

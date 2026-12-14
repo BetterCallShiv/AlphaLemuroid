@@ -173,6 +173,21 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
         R.drawable.game_system_atari_jaguar,
         listOf(SystemID.ATARI_JAGUAR),
     ),
+    ATARI800(
+        R.string.game_system_title_atari800,
+        R.drawable.game_system_atari800,
+        listOf(SystemID.ATARI800),
+    ),
+    PC_ENGINE_CD(
+        R.string.game_system_title_pcecd,
+        R.drawable.game_system_pcecd,
+        listOf(SystemID.PC_ENGINE_CD),
+    ),
+    MSX(
+        R.string.game_system_title_msx,
+        R.drawable.game_system_msx,
+        listOf(SystemID.MSX, SystemID.MSX2),
+    ),
     ;
 
     fun color(): Int {
@@ -219,6 +234,10 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
                 SystemID.ATARI5200 -> ATARI5200
                 SystemID.THREE_DO -> THREE_DO
                 SystemID.ATARI_JAGUAR -> ATARI_JAGUAR
+                SystemID.ATARI800 -> ATARI800
+                SystemID.PC_ENGINE_CD -> PC_ENGINE_CD
+                SystemID.MSX -> MSX
+                SystemID.MSX2 -> MSX
             }
         }
     }

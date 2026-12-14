@@ -38,6 +38,7 @@ object PatchManager {
         SystemID.DREAMCAST.dbname,
         SystemID.SATURN.dbname,
         SystemID.THREE_DO.dbname,
+        SystemID.PC_ENGINE_CD.dbname,
     )
 
     fun getEnabledPatchIds(

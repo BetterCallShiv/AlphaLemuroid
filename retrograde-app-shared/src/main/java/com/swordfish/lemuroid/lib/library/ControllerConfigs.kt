@@ -580,4 +580,52 @@ object ControllerConfigs {
                     TILT_CONFIGURATION_CROSS,
                 ),
         )
+
+    val ATARI800 =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.ATARI800,
+            allowTouchRotation = true,
+            mergeDPADAndLeftStickEvents = true,
+            libretroDescriptor = "ATARI Joystick",
+            libretroId = 513,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                ),
+        )
+
+    val MSX =
+        ControllerConfig(
+            "default",
+            R.string.controller_msx_joystick,
+            TouchControllerID.MSX,
+            allowTouchRotation = true,
+            mergeDPADAndLeftStickEvents = true,
+            libretroDescriptor = "RetroPad",
+            libretroId = 1,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                ),
+        )
+
+    val MSX_KEYBOARD =
+        ControllerConfig(
+            "keyboard",
+            R.string.controller_msx_keyboard,
+            TouchControllerID.MSX_KEYBOARD,
+            allowTouchRotation = true,
+            mergeDPADAndLeftStickEvents = true,
+            libretroDescriptor = "RetroPad Keyboard Map",
+            libretroId = 513,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                ),
+        )
 }

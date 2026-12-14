@@ -45,7 +45,12 @@ class CoresSelectionViewModel(
         }
     }
 
-    private val downloadableCoreIds = CoreID.entries.filter { it.remoteRepoZipPath != null }
+    private val downloadableCoreIds =
+        GameSystem.all()
+            .flatMap { CoresSelection.supportedCoreConfigs(it) }
+            .map { it.coreID }
+            .filter { it.remoteRepoZipPath != null }
+            .distinct()
 
     private val _remoteCoreStates = MutableStateFlow<Map<CoreID, RemoteCoreStatus>>(emptyMap())
     val remoteCoreStates: StateFlow<Map<CoreID, RemoteCoreStatus>> = _remoteCoreStates.asStateFlow()

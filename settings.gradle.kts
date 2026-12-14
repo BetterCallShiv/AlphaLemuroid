@@ -59,7 +59,9 @@ if (usePlayDynamicFeatures()) {
         ":lemuroid_core_gearcoleco",
         ":lemuroid_core_a5200",
         ":lemuroid_core_opera",
-        ":lemuroid_core_virtualjaguar"
+        ":lemuroid_core_virtualjaguar",
+        ":lemuroid_core_atari800",
+        ":lemuroid_core_bluemsx"
     )
 
     project(":lemuroid_core_gambatte").projectDir = File("lemuroid-cores/lemuroid_core_gambatte")
@@ -94,4 +96,6 @@ if (usePlayDynamicFeatures()) {
     project(":lemuroid_core_a5200").projectDir = File("lemuroid-cores/lemuroid_core_a5200")
     project(":lemuroid_core_opera").projectDir = File("lemuroid-cores/lemuroid_core_opera")
     project(":lemuroid_core_virtualjaguar").projectDir = File("lemuroid-cores/lemuroid_core_virtualjaguar")
+    project(":lemuroid_core_atari800").projectDir = File("lemuroid-cores/lemuroid_core_atari800")
+    project(":lemuroid_core_bluemsx").projectDir = File("lemuroid-cores/lemuroid_core_bluemsx")
 }

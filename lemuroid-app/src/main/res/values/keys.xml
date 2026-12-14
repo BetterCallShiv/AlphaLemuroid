@@ -17,6 +17,7 @@
     <string name="pref_key_autosave" translatable="false">autosave</string>
     <string name="pref_key_reset_settings" translatable="false">reset_settings</string>
     <string name="pref_key_low_latency_audio" translatable="false">low_latency_audio</string>
+    <string name="pref_key_low_latency_video" translatable="false">low_latency_video</string>
     <string name="pref_key_enable_rumble" translatable="false">enable_rumble</string>
     <string name="pref_key_enable_device_rumble" translatable="false">enable_device_rumble</string>
     <string name="pref_key_max_cache_size" translatable="false">max_cache_size_bytes</string>
@@ -57,6 +58,7 @@
     <string name="pref_key_viewport_alignment" translatable="false">viewport_alignment</string>
     <string name="pref_key_aspect_ratio_mode" translatable="false">aspect_ratio_mode</string>
     <string name="pref_key_avoid_display_cutout" translatable="false">avoid_display_cutout</string>
+    <string name="pref_key_graphics_api" translatable="false">graphics_api</string>
 
     <string-array translatable="false" name="pref_key_haptic_feedback_mode_values">
         <item>none</item>

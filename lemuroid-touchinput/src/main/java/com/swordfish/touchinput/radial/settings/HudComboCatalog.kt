@@ -490,6 +490,39 @@ fun getBindableButtonsForController(controllerId: TouchControllerID): List<HudBi
                 selectSystemButton(label = "Pause", compact = "II"),
                 startSystemButton(),
             ) + standardDpadButtons()
+
+        TouchControllerID.ATARI800 ->
+            listOf(
+                bindable(KeyEvent.KEYCODE_BUTTON_B, "Fire", "FIRE"),
+                bindable(KeyEvent.KEYCODE_BUTTON_A, "Fire 2", "F2"),
+                bindable(KeyEvent.KEYCODE_BUTTON_Y, "Space", "SPC"),
+                bindable(KeyEvent.KEYCODE_BUTTON_X, "Return", "RET"),
+                bindable(KeyEvent.KEYCODE_BUTTON_L1, "Option", "OPT"),
+                bindable(KeyEvent.KEYCODE_BUTTON_L2, "Esc", "ESC"),
+                bindable(KeyEvent.KEYCODE_BUTTON_R2, "Help", "HLP"),
+                selectSystemButton(),
+                startSystemButton(),
+                bindable(KeyEvent.KEYCODE_BUTTON_THUMBL, "Keyboard", "KBD", category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM),
+            ) + standardDpadButtons()
+
+        TouchControllerID.MSX ->
+            listOf(
+                bindable(KeyEvent.KEYCODE_BUTTON_A, "Button 1", "1"),
+                bindable(KeyEvent.KEYCODE_BUTTON_B, "Button 2", "2"),
+                bindable(KeyEvent.KEYCODE_BUTTON_Y, "Button 3", "3"),
+                bindable(KeyEvent.KEYCODE_BUTTON_X, "Button 4", "4"),
+                startSystemButton(),
+                bindable(KeyEvent.KEYCODE_BUTTON_SELECT, "Keyboard", "KBD", category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM),
+            ) + standardDpadButtons()
+
+        TouchControllerID.MSX_KEYBOARD ->
+            listOf(
+                bindable(KeyEvent.KEYCODE_BUTTON_A, "Return", "RET"),
+                bindable(KeyEvent.KEYCODE_BUTTON_B, "Space", "SPC"),
+                bindable(KeyEvent.KEYCODE_BUTTON_Y, "Graph", "GRP"),
+                bindable(KeyEvent.KEYCODE_BUTTON_X, "Ctrl", "CTL"),
+                bindable(KeyEvent.KEYCODE_BUTTON_SELECT, "Keyboard", "KBD", category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM),
+            ) + standardDpadButtons()
     }
 
 fun formatComboAutoLabel(

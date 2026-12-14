@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.media.AudioManager
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.SurfaceView
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -30,6 +31,7 @@ import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
+import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
@@ -56,6 +58,7 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.RetroView
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
@@ -418,7 +421,7 @@ class BaseGameScreenViewModel(
     }
 
     private fun applyCheatsIfAllowed(
-        view: GLRetroView?,
+        view: RetroView?,
         force: Boolean = false,
     ) {
         if (view == null || isHardcoreActive()) return
@@ -501,7 +504,7 @@ class BaseGameScreenViewModel(
     fun createRetroView(
         context: Context,
         lifecycle: LifecycleOwner,
-    ): GLRetroView {
+    ): SurfaceView {
         val (gameData, result) = retroGameView.createRetroView(context, lifecycle)
         val isHardcore = isHardcoreActive(context)
         viewModelScope.launch {
@@ -558,7 +561,7 @@ class BaseGameScreenViewModel(
                 Timber.e(e, "Error initializing RetroAchievements")
             }
         }
-        return result
+        return result.surfaceView
     }
 
     suspend fun loadGame(
@@ -629,7 +632,7 @@ class BaseGameScreenViewModel(
         sideEffects.showMenu(tilt, inputs)
     }
 
-    fun getRetroGameViewFlow(): StateFlow<GLRetroView?> = retroGameView.getRetroGameViewStateFlow()
+    fun getRetroGameViewFlow(): StateFlow<RetroView?> = retroGameView.getRetroGameViewStateFlow()
 
     fun getViewportAlignmentFlow(): Flow<String> = settingsManager.viewportAlignmentFlow()
 
@@ -681,27 +684,67 @@ class BaseGameScreenViewModel(
     fun saveQuickSave() {
         Timber.d("Saving quick save")
         if (loadingState.value) return
-        withLoading {
-            saves.saveQuickSave()
+        loadingState.value = true
+        viewModelScope.launch {
+            try {
+                saves.saveQuickSave()
+            } finally {
+                loadingState.value = false
+            }
         }
     }
 
     fun loadQuickSave() {
         Timber.d("Loading quick save")
         if (loadingState.value) return
-        withLoading {
-            saves.loadQuickSave()
+        loadingState.value = true
+        viewModelScope.launch {
+            try {
+                saves.loadQuickSave()
+            } finally {
+                loadingState.value = false
+            }
         }
     }
 
     val showFastForwardSpeedDialog = MutableStateFlow(false)
     val showRewindSpeedDialog = MutableStateFlow(false)
+    val showVulkanRestartDialog = MutableStateFlow<Int?>(null)
     val isFastForwardEnabled = MutableStateFlow(false)
     val isRewindFeatureEnabled = MutableStateFlow(false)
     val isRewindActive = MutableStateFlow(false)
     val rewindSpeedState = MutableStateFlow(1)
     private var cachedRewindMode: String = "hold"
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val rewindConfigDispatcher = Dispatchers.IO.limitedParallelism(1)
     private var captureScreenshotJob: Job? = null
+
+    fun restartGameForPendingOptions() {
+        showVulkanRestartDialog.value = null
+        restartGame(loadSave = true)
+    }
+
+    fun restartGame(loadSave: Boolean) {
+        if (isFinishRequested) return
+        isFinishRequested = true
+        GameService.setOnTaskRemovedFlush(null)
+        viewModelScope.launch {
+            if (!loadingState.value) {
+                withLoading {
+                    runCatching {
+                        val snapshot = withContext(Dispatchers.IO) { saves.captureSaveSnapshot(true) }
+                        if (snapshot != null) {
+                            saves.writeSaveSnapshot(snapshot, force = true)
+                        }
+                    }.onFailure {
+                        Timber.e(it, "Error saving snapshot before restart")
+                    }
+                }
+            }
+            sideEffects.requestReloadGame(loadSave)
+        }
+    }
 
     fun captureScreenshot() {
         if (captureScreenshotJob?.isActive == true) return
@@ -776,13 +819,16 @@ class BaseGameScreenViewModel(
             if (!effectiveEnabled) {
                 isRewindActive.value = false
             }
-            retroGameView.retroGameView?.configureRewind(
-                enabled = effectiveEnabled,
-                maxMemoryMB = bufferMb,
-                intervalFrames = 1,
-                maxSingleStateMB = 16,
-                useEmulationThread = true,
-            )
+            val gameView = retroGameView.retroGameView ?: return@launch
+            withContext(rewindConfigDispatcher) {
+                gameView.configureRewind(
+                    enabled = effectiveEnabled,
+                    maxMemoryMB = bufferMb,
+                    intervalFrames = 1,
+                    maxSingleStateMB = 16,
+                    useEmulationThread = true,
+                )
+            }
         }
     }
 
@@ -969,6 +1015,17 @@ class BaseGameScreenViewModel(
         retroGameView.updateCasSharpening(enabled)
     }
 
+    fun updateHdMode(
+        enabled: Boolean,
+        quality: HDModeQuality?,
+    ) {
+        retroGameView.updateHdMode(enabled, quality)
+    }
+
+    fun updateMotionBlur(enabled: Boolean) {
+        retroGameView.updateMotionBlur(enabled)
+    }
+
     fun getShowFpsCounterFlow(): StateFlow<Boolean> {
         return retroGameView.getShowFpsCounterFlow()
     }
@@ -1152,7 +1209,7 @@ class BaseGameScreenViewModel(
             withLoading {
                 val savedSuccessfully =
                     runCatching {
-                        val snapshot = saves.captureSaveSnapshot(true)
+                        val snapshot = withContext(Dispatchers.IO) { saves.captureSaveSnapshot(true) }
                         if (snapshot != null) {
                             saves.writeSaveSnapshot(snapshot, force = true)
                         }
@@ -1164,6 +1221,15 @@ class BaseGameScreenViewModel(
                 }
                 sideEffects.requestSuccessfulFinish()
             }
+        }
+    }
+
+    suspend fun saveSramAfterVulkanFailure() {
+        isFinishRequested = true
+        GameService.setOnTaskRemovedFlush(null)
+        withContext(Dispatchers.IO) {
+            runCatching { saves.flushSramIfChanged(useEmulationThread = true) }
+                .onFailure { Timber.e(it, "Error saving SRAM after a Vulkan failure") }
         }
     }
 

@@ -31,7 +31,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 object GameCacheUtils {
-    private val DISC_DESCRIPTOR_EXTENSIONS = setOf("cue", "gdi", "m3u")
+    private val DISC_DESCRIPTOR_EXTENSIONS = setOf("cue", "gdi", "ccd", "m3u")
     private val DISC_COMPANION_SBI_EXTENSIONS = setOf("chd", "pbp", "iso", "bin", "img")
     internal const val EXTRACTED_MARKER_NAME = ".extracted_complete"
     private const val CACHE_FREE_SPACE_MARGIN_BYTES = 64L * 1024L * 1024L

@@ -122,8 +122,9 @@ class RetroAchievementsRepository(
             setOf(
                 "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "smd",
                 "gen", "bin", "pce", "sgx", "ngp", "ngc", "ws", "wsc",
-                "z64", "n64", "nds", "32x", "sg", "vb", "vboy", "min", "vec",
+                "z64", "n64", "nds", "3ds", "cci", "cxi", "32x", "sg", "vb", "vboy", "min", "vec",
                 "j64", "jag", "abs", "cof", "prg", "rom",
+                "mx1", "mx2", "ri", "dsk", "cas",
                 "iso", "chd", "cdi",
             )
     }

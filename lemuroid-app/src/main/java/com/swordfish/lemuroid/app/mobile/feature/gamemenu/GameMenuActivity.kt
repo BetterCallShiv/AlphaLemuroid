@@ -127,6 +127,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         val aspectRatioMode: String,
         val overscanCrop: OverscanCropConfig,
         val avoidDisplayCutout: Boolean,
+        val vulkanSession: Boolean,
     )
 
     private var pendingProfileChanged = false
@@ -212,6 +213,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                         extras?.getString(GameMenuContract.EXTRA_OVERSCAN_CROP),
                     ),
                 avoidDisplayCutout = extras?.getBoolean(GameMenuContract.EXTRA_AVOID_DISPLAY_CUTOUT, true) ?: true,
+                vulkanSession = extras?.getBoolean(GameMenuContract.EXTRA_VULKAN_SESSION, false) ?: false,
             )
 
         setContent {

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -1003,6 +1004,25 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     viewModel.updateRewindSpeed(speed, selectedScope)
                 },
                 onDismiss = { viewModel.showRewindSpeedDialog.value = false },
+            )
+        }
+
+        val vulkanRestartMessage = viewModel.showVulkanRestartDialog.collectAsState().value
+        if (vulkanRestartMessage != null) {
+            LemuroidAlertDialog(
+                onDismissRequest = { viewModel.showVulkanRestartDialog.value = null },
+                title = { Text(stringResource(com.swordfish.lemuroid.R.string.vulkan_restart_required_title)) },
+                text = { Text(stringResource(vulkanRestartMessage)) },
+                confirmButton = {
+                    Button(onClick = { viewModel.restartGameForPendingOptions() }) {
+                        Text(stringResource(com.swordfish.lemuroid.R.string.game_menu_patches_restart_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.showVulkanRestartDialog.value = null }) {
+                        Text(stringResource(com.swordfish.lemuroid.R.string.updater_action_later))
+                    }
+                },
             )
         }
 

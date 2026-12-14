@@ -4,14 +4,14 @@ import com.swordfish.lemuroid.lib.cheats.CheatFormatter
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
-import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.LibretroDroid
+import com.swordfish.libretrodroid.RetroView
 import timber.log.Timber
 import java.lang.ref.WeakReference
 
 object CheatManager {
     @Volatile
-    private var lastAppliedView: WeakReference<GLRetroView>? = null
+    private var lastAppliedView: WeakReference<RetroView>? = null
 
     @Volatile
     private var lastAppliedSignature: String? = null
@@ -132,7 +132,7 @@ object CheatManager {
     }
 
     fun applyCheats(
-        retroGameView: GLRetroView?,
+        retroGameView: RetroView?,
         systemId: String,
         cheats: List<Cheat>,
         force: Boolean = false,
@@ -155,37 +155,41 @@ object CheatManager {
         lastAppliedView = WeakReference(retroGameView)
         lastAppliedSignature = signature
 
-        retroGameView.queueEvent {
-            try {
-                LibretroDroid.resetCheat()
-                Timber.i("Applying ${applicable.size} cheats (${linesToSend.size} lines) for system $systemId")
-                for ((globalIndex, pair) in linesToSend.withIndex()) {
-                    val (cheat, codeLine) = pair
-                    Timber.d(
-                        "retro_cheat_set index=$globalIndex master=${cheat.isMasterCode} " +
-                            "type=${cheat.cheatType} code=$codeLine",
-                    )
-                    LibretroDroid.setCheat(globalIndex, true, codeLine)
+        runCatching {
+            retroGameView.queueRenderEvent {
+                try {
+                    LibretroDroid.resetCheat()
+                    Timber.i("Applying ${applicable.size} cheats (${linesToSend.size} lines) for system $systemId")
+                    for ((globalIndex, pair) in linesToSend.withIndex()) {
+                        val (cheat, codeLine) = pair
+                        Timber.d(
+                            "retro_cheat_set index=$globalIndex master=${cheat.isMasterCode} " +
+                                "type=${cheat.cheatType} code=$codeLine",
+                        )
+                        LibretroDroid.setCheat(globalIndex, true, codeLine)
+                    }
+                    Timber.i("Total retro_cheat_set calls: ${linesToSend.size}")
+                } catch (e: Throwable) {
+                    Timber.e(e, "Error applying cheats to core")
                 }
-                Timber.i("Total retro_cheat_set calls: ${linesToSend.size}")
-            } catch (e: Throwable) {
-                Timber.e(e, "Error applying cheats to core")
             }
-        }
+        }.onFailure { Timber.w(it, "Cannot queue cheats on the game view") }
     }
 
-    fun clearCheats(retroGameView: GLRetroView?) {
+    fun clearCheats(retroGameView: RetroView?) {
         lastAppliedView = null
         lastAppliedSignature = null
         if (retroGameView == null) return
 
-        retroGameView.queueEvent {
-            try {
-                Timber.i("Clearing all cheats from core")
-                LibretroDroid.resetCheat()
-            } catch (e: Throwable) {
-                Timber.e(e, "Error clearing cheats from core")
+        runCatching {
+            retroGameView.queueRenderEvent {
+                try {
+                    Timber.i("Clearing all cheats from core")
+                    LibretroDroid.resetCheat()
+                } catch (e: Throwable) {
+                    Timber.e(e, "Error clearing cheats from core")
+                }
             }
-        }
+        }.onFailure { Timber.w(it, "Cannot queue cheat reset on the game view") }
     }
 }

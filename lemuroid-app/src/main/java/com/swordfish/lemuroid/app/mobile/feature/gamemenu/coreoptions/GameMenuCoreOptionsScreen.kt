@@ -57,12 +57,15 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.SettingsScopeSelector
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.vulkanSessionLabel
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
+import com.swordfish.lemuroid.app.shared.coreoptions.RendererOnlyOptions
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
@@ -150,14 +153,30 @@ fun GameMenuCoreOptionsScreen(
     }
     var searchQuery by remember { mutableStateOf("") }
     var showResetConfirm by remember { mutableStateOf(false) }
+    val graphicsApiLockedKey =
+        remember(selectedScope, gameMenuRequest) {
+            VulkanCoreRegistry.lockedOptionKey(
+                context,
+                gameMenuRequest.coreConfig.coreID,
+                isVulkanSelectedForMenu(context, prefs, gameMenuRequest, selectedScope),
+            )
+        }
+    val rendererLocks =
+        remember(selectedScope, gameMenuRequest, coreRevision, resetRevision) {
+            rendererOptionLocks(context, prefs, gameMenuRequest, selectedScope)
+        }
 
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         ActiveCoreBanner(
             coreDisplayName = gameMenuRequest.coreConfig.coreID.coreDisplayName,
             rendererLabel =
-                stringResource(
-                    if (isGles3) R.string.core_settings_renderer_gles3 else R.string.core_settings_renderer_gles2,
-                ),
+                if (gameMenuRequest.vulkanSession) {
+                    remember(context) { vulkanSessionLabel(context) }
+                } else {
+                    stringResource(
+                        if (isGles3) R.string.core_settings_renderer_gles3 else R.string.core_settings_renderer_gles2,
+                    )
+                },
         )
 
         if (curatedOptions.isNotEmpty() || extraOptions.isNotEmpty()) {
@@ -233,6 +252,8 @@ fun GameMenuCoreOptionsScreen(
             prefs = prefs,
             coreOptions = curatedOptions,
             context = context,
+            lockedKey = graphicsApiLockedKey,
+            rendererLocks = rendererLocks,
         )
         ControllersOptions(gameMenuRequest, maxOf(1, connectedGamePads), context)
 
@@ -304,6 +325,8 @@ fun GameMenuCoreOptionsScreen(
                     systemDefaultMap = systemDefaultMap,
                     prefs = prefs,
                     coreOptions = filteredExtraOptions,
+                    lockedKey = graphicsApiLockedKey,
+                    rendererLocks = rendererLocks,
                 )
             }
         }
@@ -484,6 +507,8 @@ private fun CoreOptions(
     prefs: SharedPreferences,
     coreOptions: List<LemuroidCoreOption>,
     context: Context,
+    lockedKey: String?,
+    rendererLocks: Map<String, Set<RendererOnlyOptions.Renderer>>,
 ) {
     if (coreOptions.isEmpty()) {
         return
@@ -508,19 +533,27 @@ private fun CoreOptions(
                     baseDefault
                 }
 
+            val rendererOnly = rendererLocks[rawKey]
             if (coreOption.getEntriesValues().toSet() == CoreOptionsPreferenceHelper.BOOLEAN_SET) {
                 LemuroidSettingsSwitch(
+                    enabled = rendererOnly == null,
                     state = booleanPreferenceState(prefKey, fallbackValue == "enabled"),
                     title = { Text(text = coreOption.getDisplayName(context)) },
+                    subtitle = lockSubtitle(false, rendererOnly),
                 )
             } else {
                 val entriesValues = coreOption.getEntriesValues()
                 if (entriesValues.isNotEmpty()) {
                     val defaultValue = fallbackValue.takeIf { it in entriesValues } ?: entriesValues.first()
+                    val apiLocked = rawKey == lockedKey
+                    val locked = apiLocked || rendererOnly != null
                     LemuroidSettingsList(
+                        enabled = !locked,
                         title = { Text(text = coreOption.getDisplayName(context)) },
                         items = coreOption.getEntries(context),
                         state = indexPreferenceState(prefKey, defaultValue, entriesValues),
+                        useSelectedValueAsSubtitle = !locked,
+                        subtitle = lockSubtitle(apiLocked, rendererOnly),
                     )
                 }
             }
@@ -537,6 +570,8 @@ private fun RawCoreOptions(
     systemDefaultMap: Map<String, String>,
     prefs: SharedPreferences,
     coreOptions: List<CoreOption>,
+    lockedKey: String?,
+    rendererLocks: Map<String, Set<RendererOnlyOptions.Renderer>>,
 ) {
     for (coreOption in coreOptions) {
         val entriesValues = coreOption.optionValues
@@ -558,10 +593,13 @@ private fun RawCoreOptions(
                     baseDefault
                 }
 
+            val rendererOnly = rendererLocks[rawKey]
             if (entriesValues.toSet() == CoreOptionsPreferenceHelper.BOOLEAN_SET) {
                 LemuroidSettingsSwitch(
+                    enabled = rendererOnly == null,
                     state = booleanPreferenceState(prefKey, fallbackValue == "enabled"),
                     title = { Text(text = coreOption.name) },
+                    subtitle = lockSubtitle(false, rendererOnly),
                 )
             } else {
                 val defaultValue = fallbackValue.takeIf { it in entriesValues } ?: entriesValues.first()
@@ -573,15 +611,34 @@ private fun RawCoreOptions(
                             }
                         }
                     }
+                val apiLocked = rawKey == lockedKey
+                val locked = apiLocked || rendererOnly != null
                 LemuroidSettingsList(
+                    enabled = !locked,
                     title = { Text(text = coreOption.name) },
                     items = formattedItems,
                     state = indexPreferenceState(prefKey, defaultValue, entriesValues),
+                    useSelectedValueAsSubtitle = !locked,
+                    subtitle = lockSubtitle(apiLocked, rendererOnly),
                 )
             }
         }
     }
 }
+
+private fun lockSubtitle(
+    apiLocked: Boolean,
+    rendererOnly: Set<RendererOnlyOptions.Renderer>?,
+): (@Composable () -> Unit)? =
+    when {
+        apiLocked -> {
+            { Text(text = stringResource(R.string.core_settings_controlled_by_graphics_api)) }
+        }
+        rendererOnly != null -> {
+            { Text(text = RendererOnlyOptions.subtitle(LocalContext.current, rendererOnly)) }
+        }
+        else -> null
+    }
 
 @Composable
 private fun ControllersOptions(

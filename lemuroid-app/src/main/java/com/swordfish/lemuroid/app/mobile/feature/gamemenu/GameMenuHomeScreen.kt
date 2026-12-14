@@ -72,16 +72,22 @@ import androidx.navigation.NavController
 import com.alorma.compose.settings.storage.memory.rememberMemoryBooleanSettingState
 import com.alorma.compose.settings.storage.memory.rememberMemoryIntSettingState
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.menuDefaultGraphicsApi
+import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.rendererOptionLocks
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.tilt.TiltConfigurationMenuEntry
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GraphicsApiSetting
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.graphicsApiIndex
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.DisplayFilterSheet
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.coreoptions.RendererOnlyOptions
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
@@ -111,6 +117,12 @@ private val RESOLUTION_CORE_OPTION_KEYS =
         "reicast_internal_resolution",
         "yabasanshiro_resolution_mode",
         "virtualjaguar_internal_resolution",
+    )
+
+private val DIGIT_RESOLUTION_CORE_OPTION_KEYS =
+    setOf(
+        "swanstation_GPU_ResolutionScale",
+        "citra_resolution_factor",
     )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -357,7 +369,7 @@ fun GameMenuHomeScreen(
                     remember(rawKey, entriesValues, curatedLabelMap) {
                         entriesValues.map { raw ->
                             curatedLabelMap[raw]
-                                ?: if (rawKey == "swanstation_GPU_ResolutionScale" && raw.all { it.isDigit() }) {
+                                ?: if (rawKey in DIGIT_RESOLUTION_CORE_OPTION_KEYS && raw.all { it.isDigit() }) {
                                     "${raw}x"
                                 } else {
                                     raw.replace('_', ' ').replaceFirstChar { ch ->
@@ -382,8 +394,13 @@ fun GameMenuHomeScreen(
                 val fallbackValue = (prefs.all[systemPrefKey] as? String) ?: baseDefault
                 val defaultValue = fallbackValue.takeIf { it in entriesValues } ?: entriesValues.first()
                 val titleText = curatedOption?.getDisplayName(context) ?: quickResolutionOption.name
+                val rendererOnly =
+                    remember(gameMenuRequest, rawKey) {
+                        rendererOptionLocks(context, prefs, gameMenuRequest, SettingsScope.GAME)[rawKey]
+                    }
 
                 LemuroidSettingsList(
+                    enabled = rendererOnly == null,
                     title = { Text(text = titleText) },
                     items = itemLabels,
                     icon = {
@@ -393,6 +410,8 @@ fun GameMenuHomeScreen(
                         )
                     },
                     state = indexPreferenceState(prefKey, defaultValue, entriesValues),
+                    useSelectedValueAsSubtitle = rendererOnly == null,
+                    subtitle = rendererOnly?.let { renderers -> { Text(text = RendererOnlyOptions.subtitle(context, renderers)) } },
                     onItemSelected = { _, _ -> onProfileChanged() },
                 )
             }
@@ -1311,7 +1330,14 @@ fun GameMenuDisplayScreen(
         }
     val scopeValues =
         remember(selectedScope, profileRevision) {
-            GameProfileConfig.resolveDisplay(prefs, selectedScope, gameId, systemId, globalKeys)
+            GameProfileConfig.resolveDisplay(
+                prefs,
+                selectedScope,
+                gameId,
+                systemId,
+                globalKeys,
+                menuDefaultGraphicsApi(context, gameMenuRequest, selectedScope),
+            )
         }
     val statusLabel =
         when (selectedScope) {
@@ -1573,6 +1599,29 @@ fun GameMenuDisplayScreen(
                     onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
                 },
             )
+
+            val graphicsApiCoreId = gameMenuRequest.coreConfig.coreID
+            val graphicsApiVisible =
+                remember(graphicsApiCoreId) { VulkanCoreRegistry.isSettingVisible(context, graphicsApiCoreId) }
+            if (graphicsApiVisible) {
+                val graphicsApiState = rememberMemoryIntSettingState(graphicsApiIndex(scopeValues.graphicsApi))
+                GraphicsApiSetting(
+                    state = graphicsApiState,
+                    coreId = graphicsApiCoreId,
+                    showIcon = true,
+                    onSelected = { value ->
+                        GameProfileConfig.saveGraphicsApi(
+                            prefs,
+                            selectedScope,
+                            gameId,
+                            systemId,
+                            globalKeys.graphicsApiKey,
+                            value,
+                        )
+                        onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                    },
+                )
+            }
 
             val fpsState = rememberMemoryBooleanSettingState(scopeValues.showFps)
             LemuroidSettingsSwitch(

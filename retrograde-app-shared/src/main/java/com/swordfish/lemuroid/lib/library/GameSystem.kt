@@ -1473,6 +1473,125 @@ data class GameSystem(
                     supportedExtensions = listOf("bin"),
                 ),
                 GameSystem(
+                    SystemID.PC_ENGINE_CD,
+                    "NEC - PC Engine CD - TurboGrafx-CD",
+                    R.string.game_system_title_pcecd,
+                    R.string.game_system_abbr_pcecd,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.MEDNAFEN_PCE_FAST,
+                            requiredBIOSFiles = listOf("syscard3.pce"),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "pce_fast_cdspeed",
+                                        R.string.setting_pce_fast_cdspeed,
+                                        arrayListOf(
+                                            ExposedSetting.Value("1", R.string.value_pce_fast_cdspeed_1x),
+                                            ExposedSetting.Value("2", R.string.value_pce_fast_cdspeed_2x),
+                                            ExposedSetting.Value("4", R.string.value_pce_fast_cdspeed_4x),
+                                            ExposedSetting.Value("8", R.string.value_pce_fast_cdspeed_8x),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "pce_fast_palette",
+                                        R.string.setting_pce_fast_palette,
+                                        arrayListOf(
+                                            ExposedSetting.Value("RGB", R.string.value_pce_fast_palette_rgb),
+                                            ExposedSetting.Value("Composite", R.string.value_pce_fast_palette_composite),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "pce_fast_nospritelimit",
+                                        R.string.setting_pce_fast_nospritelimit,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_pce_fast_disabled),
+                                            ExposedSetting.Value("enabled", R.string.value_pce_fast_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "pce_fast_default_joypad_type_p1",
+                                        R.string.setting_pce_fast_joypad_type,
+                                        arrayListOf(
+                                            ExposedSetting.Value("2 Buttons", R.string.value_pce_fast_joypad_2btn),
+                                            ExposedSetting.Value("6 Buttons", R.string.value_pce_fast_joypad_6btn),
+                                        ),
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "pce_fast_cdbios",
+                                        R.string.setting_pce_fast_cdbios,
+                                        arrayListOf(
+                                            ExposedSetting.Value("System Card 3", R.string.value_pce_fast_cdbios_3),
+                                            ExposedSetting.Value("System Card 3 US", R.string.value_pce_fast_cdbios_3_us),
+                                            ExposedSetting.Value("System Card 2", R.string.value_pce_fast_cdbios_2),
+                                            ExposedSetting.Value("System Card 2 US", R.string.value_pce_fast_cdbios_2_us),
+                                            ExposedSetting.Value("System Card 1", R.string.value_pce_fast_cdbios_1),
+                                            ExposedSetting.Value("Games Express", R.string.value_pce_fast_cdbios_ge),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "pce_fast_cdimagecache",
+                                        R.string.setting_pce_fast_cdimagecache,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_pce_fast_disabled),
+                                            ExposedSetting.Value("enabled", R.string.value_pce_fast_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "pce_fast_adpcmlp",
+                                        R.string.setting_pce_fast_adpcmlp,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_pce_fast_disabled),
+                                            ExposedSetting.Value("enabled", R.string.value_pce_fast_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "pce_fast_cdignoreerrors",
+                                        R.string.setting_pce_fast_cdignoreerrors,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_pce_fast_disabled),
+                                            ExposedSetting.Value("enabled", R.string.value_pce_fast_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "pce_fast_ocmultiplier",
+                                        R.string.setting_pce_fast_ocmultiplier,
+                                        arrayListOf(
+                                            ExposedSetting.Value("1", R.string.value_pce_fast_oc_1x),
+                                            ExposedSetting.Value("2", R.string.value_pce_fast_oc_2x),
+                                            ExposedSetting.Value("3", R.string.value_pce_fast_oc_3x),
+                                            ExposedSetting.Value("4", R.string.value_pce_fast_oc_4x),
+                                            ExposedSetting.Value("6", R.string.value_pce_fast_oc_6x),
+                                            ExposedSetting.Value("8", R.string.value_pce_fast_oc_8x),
+                                        ),
+                                    ),
+                                ),
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("pce_fast_cdbios", "System Card 3"),
+                                    CoreVariable("pce_fast_cdspeed", "1"),
+                                    CoreVariable("pce_fast_palette", "RGB"),
+                                ),
+                            controllerConfigs = multiPortConfigs(ControllerConfigs.PCE),
+                            statesSupported = true,
+                            supportsLibretroVFS = false,
+                        ),
+                    ),
+                    uniqueExtensions = listOf(),
+                    supportedExtensions = listOf("chd", "cue", "ccd", "m3u"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = false,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                ),
+                GameSystem(
                     SystemID.NGP,
                     "SNK - Neo Geo Pocket",
                     R.string.game_system_title_ngp,
@@ -1676,6 +1795,114 @@ data class GameSystem(
                                 ),
                             statesSupported = false,
                             supportsLibretroVFS = true,
+                            supportedOnlyArchitectures = setOf("arm64-v8a"),
+                        ),
+                        SystemCoreConfig(
+                            CoreID.AZAHAR,
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.NINTENDO_3DS),
+                                ),
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("citra_graphics_api", "OpenGL"),
+                                    CoreVariable("citra_shaders_accurate_mul", "disabled"),
+                                    CoreVariable("citra_enable_touch_touchscreen", "enabled"),
+                                    CoreVariable("citra_enable_mouse_touchscreen", "disabled"),
+                                    CoreVariable("citra_use_disk_shader_cache", "enabled"),
+                                ),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "citra_graphics_api",
+                                        R.string.setting_swanstation_gpu_renderer,
+                                        arrayListOf(
+                                            ExposedSetting.Value(
+                                                "OpenGL",
+                                                R.string.value_swanstation_renderer_opengl,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "Software",
+                                                R.string.value_swanstation_renderer_software,
+                                            ),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "citra_layout_option",
+                                        R.string.setting_citra_layout_option,
+                                        arrayListOf(
+                                            ExposedSetting.Value(
+                                                "default",
+                                                R.string.value_citra_layout_option_topbottom,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "side_by_side",
+                                                R.string.value_citra_layout_option_sidebyside,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "large_screen",
+                                                R.string.value_citra_layout_option_largesmall,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "single_screen",
+                                                R.string.value_citra_layout_option_single,
+                                            ),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "citra_resolution_factor",
+                                        R.string.setting_citra_resolution_factor,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_is_new_3ds",
+                                        R.string.setting_azahar_is_new_3ds,
+                                        arrayListOf(
+                                            ExposedSetting.Value("New 3DS", R.string.value_azahar_model_new),
+                                            ExposedSetting.Value("Old 3DS", R.string.value_azahar_model_old),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "citra_region_value",
+                                        R.string.setting_citra_region_value,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_language_value",
+                                        R.string.setting_citra_language,
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "citra_shaders_accurate_mul",
+                                        R.string.setting_citra_use_acc_mul,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_texture_filter",
+                                        R.string.setting_azahar_texture_filter,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_use_disk_shader_cache",
+                                        R.string.setting_azahar_shader_cache,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_audio_emulation",
+                                        R.string.setting_azahar_audio_emulation,
+                                        arrayListOf(
+                                            ExposedSetting.Value("hle", R.string.value_azahar_audio_hle),
+                                            ExposedSetting.Value("lle", R.string.value_azahar_audio_lle),
+                                            ExposedSetting.Value("lle_multithread", R.string.value_azahar_audio_lle_mt),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "citra_cpu_clock_percentage",
+                                        R.string.setting_azahar_cpu_clock,
+                                    ),
+                                ),
+                            statesSupported = true,
+                            backgroundAutoSaveSupported = false,
+                            rewindSupported = false,
+                            supportsLibretroVFS = true,
+                            supportsMicrophone = true,
                             supportedOnlyArchitectures = setOf("arm64-v8a"),
                         ),
                     ),
@@ -2496,6 +2723,350 @@ data class GameSystem(
                         ),
                     hasMultiDiskSupport = true,
                 ),
+                GameSystem(
+                    SystemID.ATARI800,
+                    "Atari - 8-bit Family",
+                    R.string.game_system_title_atari800,
+                    R.string.game_system_abbr_atari800,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.ATARI800,
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "atari800_system",
+                                        R.string.setting_atari800_system,
+                                        arrayListOf(
+                                            ExposedSetting.Value("auto", R.string.value_atari800_auto),
+                                            ExposedSetting.Value("800XL (64K)", R.string.value_atari800_system_800xl),
+                                            ExposedSetting.Value("130XE (128K)", R.string.value_atari800_system_130xe),
+                                            ExposedSetting.Value("400/800 (OS B)", R.string.value_atari800_system_400_800),
+                                            ExposedSetting.Value("Modern XL/XE(320K CS)", R.string.value_atari800_system_320k),
+                                            ExposedSetting.Value("Modern XL/XE(576K)", R.string.value_atari800_system_576k),
+                                            ExposedSetting.Value("Modern XL/XE(1088K)", R.string.value_atari800_system_1088k),
+                                            ExposedSetting.Value("XEGS", R.string.value_atari800_system_xegs),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_ntscpal",
+                                        R.string.setting_atari800_ntscpal,
+                                        arrayListOf(
+                                            ExposedSetting.Value("auto", R.string.value_atari800_auto),
+                                            ExposedSetting.Value("NTSC", R.string.value_atari800_ntsc),
+                                            ExposedSetting.Value("PAL", R.string.value_atari800_pal),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_internalbasic",
+                                        R.string.setting_atari800_internalbasic,
+                                        arrayListOf(
+                                            ExposedSetting.Value("auto", R.string.value_atari800_auto),
+                                            ExposedSetting.Value("disabled", R.string.value_atari800_disabled),
+                                            ExposedSetting.Value("enabled", R.string.value_atari800_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_artifacting_mode",
+                                        R.string.setting_atari800_artifacting_mode,
+                                        arrayListOf(
+                                            ExposedSetting.Value("none", R.string.value_atari800_none),
+                                            ExposedSetting.Value("blue/brown 1", R.string.value_atari800_artifact_bb1),
+                                            ExposedSetting.Value("blue/brown 2", R.string.value_atari800_artifact_bb2),
+                                            ExposedSetting.Value("GTIA", R.string.value_atari800_artifact_gtia),
+                                            ExposedSetting.Value("CTIA", R.string.value_atari800_artifact_ctia),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_sioaccel",
+                                        R.string.setting_atari800_sioaccel,
+                                        arrayListOf(
+                                            ExposedSetting.Value("enabled", R.string.value_atari800_enabled),
+                                            ExposedSetting.Value("disabled", R.string.value_atari800_disabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_pokey_stereo",
+                                        R.string.setting_atari800_pokey_stereo,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_atari800_disabled),
+                                            ExposedSetting.Value("enabled", R.string.value_atari800_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_autofire",
+                                        R.string.setting_atari800_autofire,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_atari800_disabled),
+                                            ExposedSetting.Value("fire", R.string.value_atari800_autofire_fire),
+                                            ExposedSetting.Value("always", R.string.value_atari800_autofire_always),
+                                        ),
+                                    ),
+                                ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "atari800_resolution",
+                                        R.string.setting_atari800_resolution,
+                                        arrayListOf(
+                                            ExposedSetting.Value("336x240", R.string.value_atari800_res_336x240),
+                                            ExposedSetting.Value("320x240", R.string.value_atari800_res_320x240),
+                                            ExposedSetting.Value("384x240", R.string.value_atari800_res_384x240),
+                                            ExposedSetting.Value("384x272", R.string.value_atari800_res_384x272),
+                                            ExposedSetting.Value("384x288", R.string.value_atari800_res_384x288),
+                                            ExposedSetting.Value("400x300", R.string.value_atari800_res_400x300),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_os_xl",
+                                        R.string.setting_atari800_os_xl,
+                                        arrayListOf(
+                                            ExposedSetting.Value("auto", R.string.value_atari800_auto),
+                                            ExposedSetting.Value("AltirraOS", R.string.value_atari800_altirra_os),
+                                            ExposedSetting.Value("BB01 Rev. 2", R.string.value_atari800_os_bb01_r2),
+                                            ExposedSetting.Value("BB01 Rev. 4", R.string.value_atari800_os_bb01_r4),
+                                            ExposedSetting.Value("BB02 Rev. 3", R.string.value_atari800_os_bb02_r3),
+                                            ExposedSetting.Value("BB00 Rev. 1", R.string.value_atari800_os_bb00_r1),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_os_800",
+                                        R.string.setting_atari800_os_800,
+                                        arrayListOf(
+                                            ExposedSetting.Value("auto", R.string.value_atari800_auto),
+                                            ExposedSetting.Value("AltirraOS", R.string.value_atari800_altirra_os),
+                                            ExposedSetting.Value("Rev. B NTSC", R.string.value_atari800_os_rev_b_ntsc),
+                                            ExposedSetting.Value("Rev. A NTSC", R.string.value_atari800_os_rev_a_ntsc),
+                                            ExposedSetting.Value("Rev. A PAL", R.string.value_atari800_os_rev_a_pal),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_basic_version",
+                                        R.string.setting_atari800_basic_version,
+                                        arrayListOf(
+                                            ExposedSetting.Value("auto", R.string.value_atari800_auto),
+                                            ExposedSetting.Value("Altirra BASIC", R.string.value_atari800_altirra_basic),
+                                            ExposedSetting.Value("Rev. C", R.string.value_atari800_basic_rev_c),
+                                            ExposedSetting.Value("Rev. B", R.string.value_atari800_basic_rev_b),
+                                            ExposedSetting.Value("Rev. A", R.string.value_atari800_basic_rev_a),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_cassboot",
+                                        R.string.setting_atari800_cassboot,
+                                        arrayListOf(
+                                            ExposedSetting.Value("auto", R.string.value_atari800_auto),
+                                            ExposedSetting.Value("disabled", R.string.value_atari800_disabled),
+                                            ExposedSetting.Value("enabled", R.string.value_atari800_enabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_opt2",
+                                        R.string.setting_atari800_opt2,
+                                        arrayListOf(
+                                            ExposedSetting.Value("none", R.string.value_atari800_none),
+                                            ExposedSetting.Value("enabled", R.string.value_atari800_hack_dual_stick),
+                                            ExposedSetting.Value("Swap Ports", R.string.value_atari800_hack_swap_ports),
+                                            ExposedSetting.Value("Joy 2B+", R.string.value_atari800_hack_joy2b),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_show_diskled",
+                                        R.string.setting_atari800_show_diskled,
+                                        arrayListOf(
+                                            ExposedSetting.Value("enabled", R.string.value_atari800_enabled),
+                                            ExposedSetting.Value("disabled", R.string.value_atari800_disabled),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "atari800_slowxex",
+                                        R.string.setting_atari800_slowxex,
+                                        arrayListOf(
+                                            ExposedSetting.Value("disabled", R.string.value_atari800_disabled),
+                                            ExposedSetting.Value("enabled", R.string.value_atari800_enabled),
+                                        ),
+                                    ),
+                                ),
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("atari800_cfg", "disabled"),
+                                    CoreVariable("atari800_system", "auto"),
+                                    CoreVariable("atari800_internalbasic", "auto"),
+                                    CoreVariable("atari800_ntscpal", "auto"),
+                                    CoreVariable("atari800_sioaccel", "enabled"),
+                                ),
+                            controllerConfigs = multiPortConfigs(ControllerConfigs.ATARI800),
+                            statesSupported = true,
+                            supportsLibretroVFS = false,
+                        ),
+                    ),
+                    uniqueExtensions = listOf("atr", "atx", "xfd", "dcm", "xex", "car"),
+                    supportedExtensions = listOf("atr", "atx", "xfd", "dcm", "xex", "car", "cas", "com", "bin", "rom", "m3u"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                ),
+                GameSystem(
+                    SystemID.MSX,
+                    "Microsoft - MSX",
+                    R.string.game_system_title_msx,
+                    R.string.game_system_abbr_msx,
+                    listOf(bluemsxCoreConfig()),
+                    uniqueExtensions = listOf("mx1", "ri"),
+                    supportedExtensions = listOf("mx1", "ri", "rom", "dsk", "cas", "m3u"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                ),
+                GameSystem(
+                    SystemID.MSX2,
+                    "Microsoft - MSX2",
+                    R.string.game_system_title_msx2,
+                    R.string.game_system_abbr_msx2,
+                    listOf(bluemsxCoreConfig()),
+                    uniqueExtensions = listOf("mx2"),
+                    supportedExtensions = listOf("mx2", "rom", "dsk", "cas", "m3u"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                ),
+            )
+
+        private fun bluemsxCoreConfig(): SystemCoreConfig =
+            SystemCoreConfig(
+                coreID = CoreID.BLUEMSX,
+                exposedSettings =
+                    listOf(
+                        ExposedSetting(
+                            "bluemsx_msxtype",
+                            R.string.setting_bluemsx_msxtype,
+                            arrayListOf(
+                                ExposedSetting.Value("Auto", R.string.value_bluemsx_auto),
+                                ExposedSetting.Value("MSX", R.string.value_bluemsx_type_msx),
+                                ExposedSetting.Value("MSX2", R.string.value_bluemsx_type_msx2),
+                                ExposedSetting.Value("MSX2+", R.string.value_bluemsx_type_msx2p),
+                                ExposedSetting.Value("MSXturboR", R.string.value_bluemsx_type_turbor),
+                            ),
+                        ),
+                        ExposedSetting(
+                            "bluemsx_vdp_synctype",
+                            R.string.setting_bluemsx_vdp_synctype,
+                            arrayListOf(
+                                ExposedSetting.Value("Auto", R.string.value_bluemsx_auto),
+                                ExposedSetting.Value("60Hz", R.string.value_bluemsx_sync_60hz),
+                                ExposedSetting.Value("50Hz", R.string.value_bluemsx_sync_50hz),
+                            ),
+                        ),
+                        ExposedSetting(
+                            "bluemsx_overscan",
+                            R.string.setting_bluemsx_overscan,
+                            arrayListOf(
+                                ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                                ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                                ExposedSetting.Value("MSX2", R.string.value_bluemsx_type_msx2),
+                            ),
+                        ),
+                        ExposedSetting(
+                            "bluemsx_nospritelimits",
+                            R.string.setting_bluemsx_nospritelimits,
+                            arrayListOf(
+                                ExposedSetting.Value("OFF", R.string.value_bluemsx_disabled),
+                                ExposedSetting.Value("ON", R.string.value_bluemsx_enabled),
+                            ),
+                        ),
+                        ExposedSetting(
+                            "bluemsx_ym2413_enable",
+                            R.string.setting_bluemsx_ym2413_enable,
+                            arrayListOf(
+                                ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                                ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                            ),
+                        ),
+                    ),
+                exposedAdvancedSettings =
+                    listOf(
+                        ExposedSetting(
+                            "bluemsx_additional_cart",
+                            R.string.setting_bluemsx_additional_cart,
+                            arrayListOf(
+                                ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                                ExposedSetting.Value("scc", R.string.value_bluemsx_cart_scc),
+                                ExposedSetting.Value("sccexpanded", R.string.value_bluemsx_cart_scc_expanded),
+                                ExposedSetting.Value("sccmirrored", R.string.value_bluemsx_cart_scc_mirrored),
+                                ExposedSetting.Value("sccplus", R.string.value_bluemsx_cart_scc_plus),
+                                ExposedSetting.Value("snatcher", R.string.value_bluemsx_cart_snatcher),
+                                ExposedSetting.Value("sdsnatcher", R.string.value_bluemsx_cart_sdsnatcher),
+                            ),
+                        ),
+                        ExposedSetting(
+                            "bluemsx_cartmapper",
+                            R.string.setting_bluemsx_cartmapper,
+                            arrayListOf(
+                                ExposedSetting.Value("Auto", R.string.value_bluemsx_auto),
+                                ExposedSetting.Value("Normal", R.string.value_bluemsx_mapper_normal),
+                                ExposedSetting.Value("mirrored", R.string.value_bluemsx_mapper_mirrored),
+                                ExposedSetting.Value("basic", R.string.value_bluemsx_mapper_basic),
+                                ExposedSetting.Value("ascii8", R.string.value_bluemsx_mapper_ascii8),
+                                ExposedSetting.Value("ascii8sram", R.string.value_bluemsx_mapper_ascii8sram),
+                                ExposedSetting.Value("ascii16", R.string.value_bluemsx_mapper_ascii16),
+                                ExposedSetting.Value("ascii16sram", R.string.value_bluemsx_mapper_ascii16sram),
+                                ExposedSetting.Value("konami4", R.string.value_bluemsx_mapper_konami4),
+                                ExposedSetting.Value("konami5", R.string.value_bluemsx_mapper_konami5),
+                            ),
+                        ),
+                        ExposedSetting(
+                            "bluemsx_auto_rewind_cas",
+                            R.string.setting_bluemsx_auto_rewind_cas,
+                            arrayListOf(
+                                ExposedSetting.Value("ON", R.string.value_bluemsx_enabled),
+                                ExposedSetting.Value("OFF", R.string.value_bluemsx_disabled),
+                            ),
+                        ),
+                        ExposedSetting(
+                            "bluemsx_rtc_source",
+                            R.string.setting_bluemsx_rtc_source,
+                            arrayListOf(
+                                ExposedSetting.Value("host clock", R.string.value_bluemsx_rtc_host),
+                                ExposedSetting.Value("fixed epoch", R.string.value_bluemsx_rtc_fixed),
+                            ),
+                        ),
+                        ExposedSetting(
+                            "bluemsx_sound_io_enable",
+                            R.string.setting_bluemsx_sound_io_enable,
+                            arrayListOf(
+                                ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                                ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                            ),
+                        ),
+                    ),
+                defaultSettings =
+                    listOf(
+                        CoreVariable("bluemsx_msxtype", "Auto"),
+                        CoreVariable("bluemsx_vdp_synctype", "Auto"),
+                        CoreVariable("bluemsx_ym2413_enable", "enabled"),
+                        CoreVariable("bluemsx_auto_rewind_cas", "ON"),
+                    ),
+                controllerConfigs =
+                    hashMapOf(
+                        0 to arrayListOf(ControllerConfigs.MSX, ControllerConfigs.MSX_KEYBOARD),
+                        1 to arrayListOf(ControllerConfigs.MSX),
+                    ),
+                statesSupported = true,
+                supportsLibretroVFS = false,
             )
 
         private val byIdCache by lazy { mapOf(*SYSTEMS.map { it.id.dbname to it }.toTypedArray()) }
@@ -2516,6 +3087,10 @@ data class GameSystem(
                     "a5200" -> byIdCache.getValue(SystemID.ATARI5200.dbname)
                     "jaguar" -> byIdCache.getValue(SystemID.ATARI_JAGUAR.dbname)
                     "opera" -> byIdCache.getValue(SystemID.THREE_DO.dbname)
+                    "atari8bit", "a800" -> byIdCache.getValue(SystemID.ATARI800.dbname)
+                    "pcenginecd", "tgcd", "turbografxcd" -> byIdCache.getValue(SystemID.PC_ENGINE_CD.dbname)
+                    "msx1" -> byIdCache.getValue(SystemID.MSX.dbname)
+                    "msx2plus", "msx2+" -> byIdCache.getValue(SystemID.MSX2.dbname)
                     else -> byIdCache.getValue(id)
                 }
 

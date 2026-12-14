@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.tv.game
 
 import android.os.Bundle
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.Lifecycle
 import com.swordfish.lemuroid.R
@@ -23,6 +24,12 @@ class TVGameActivity : BaseGameActivity() {
     @Composable
     override fun GameScreen(viewModel: BaseGameScreenViewModel) {
         TVGameScreen(viewModel)
+    }
+
+    override fun showVulkanRestartPrompt(
+        @StringRes messageRes: Int,
+    ) {
+        displayToast(messageRes)
     }
 
     private fun initializeFlows() {

@@ -54,6 +54,8 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     suspend fun lowLatencyAudio() = booleanPreference(R.string.pref_key_low_latency_audio, false)
 
+    suspend fun lowLatencyVideo() = booleanPreference(R.string.pref_key_low_latency_video, false)
+
     suspend fun screenFilter() =
         stringPreference(
             R.string.pref_key_shader_filter,
@@ -390,6 +392,7 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     suspend fun resolveDisplay(
         gameId: Int,
         systemId: String,
+        defaultGraphicsApi: String = GameProfileConfig.GRAPHICS_API_OPENGL,
     ): GameProfileConfig.DisplayProfileValues =
         withContext(Dispatchers.IO) {
             GameProfileConfig.resolveDisplay(
@@ -398,6 +401,7 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
                 gameId = gameId,
                 systemId = systemId,
                 globalKeys = globalDisplayKeys(context),
+                defaultGraphicsApi = defaultGraphicsApi,
             )
         }
 
@@ -428,6 +432,7 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
                 aspectRatioKey = context.getString(R.string.pref_key_aspect_ratio_mode),
                 showFpsKey = context.getString(R.string.pref_key_show_fps),
                 avoidCutoutKey = context.getString(R.string.pref_key_avoid_display_cutout),
+                graphicsApiKey = context.getString(R.string.pref_key_graphics_api),
             )
 
         fun globalGameplayKeys(context: Context): GameProfileConfig.GlobalGameplayKeys =

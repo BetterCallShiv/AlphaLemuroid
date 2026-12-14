@@ -38,4 +38,8 @@ enum class SystemID(val dbname: String) {
     ATARI5200("atari5200"),
     THREE_DO("3do"),
     ATARI_JAGUAR("atarijaguar"),
+    ATARI800("atari800"),
+    PC_ENGINE_CD("pcecd"),
+    MSX("msx"),
+    MSX2("msx2"),
 }

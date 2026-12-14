@@ -4,11 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.RectF
-import android.opengl.GLSurfaceView
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
 import com.swordfish.lemuroid.common.kotlin.runCatchingWithRetry
+import com.swordfish.libretrodroid.RetroView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
@@ -16,7 +16,7 @@ import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.roundToInt
 
-suspend fun GLSurfaceView.takeScreenshot(
+suspend fun RetroView.takeScreenshot(
     maxResolution: Int? = null,
     retries: Int = 1,
     cropViewport: RectF? = null,
@@ -27,7 +27,7 @@ suspend fun GLSurfaceView.takeScreenshot(
         }.getOrNull()
     }
 
-private suspend fun GLSurfaceView.takeScreenshot(
+private suspend fun RetroView.takeScreenshot(
     maxResolution: Int?,
     cropViewport: RectF?,
 ): Bitmap? =
@@ -37,11 +37,14 @@ private suspend fun GLSurfaceView.takeScreenshot(
             return@suspendCoroutine
         }
 
-        queueEvent {
+        val view = surfaceView
+        queueRenderEvent {
             try {
+                val width = view.width
+                val height = view.height
                 if (width <= 0 || height <= 0) {
                     cont.resume(null)
-                    return@queueEvent
+                    return@queueRenderEvent
                 }
 
                 val srcRect =
@@ -101,8 +104,8 @@ private suspend fun GLSurfaceView.takeScreenshot(
                         cont.resumeWithException(RuntimeException("Cannot take screenshot. Error code: $result"))
                     }
                 }
-                val targetHandler = handler ?: Handler(Looper.getMainLooper())
-                PixelCopy.request(this, srcRect, inputBitmap, onCompleted, targetHandler)
+                val targetHandler = view.handler ?: Handler(Looper.getMainLooper())
+                PixelCopy.request(view, srcRect, inputBitmap, onCompleted, targetHandler)
             } catch (e: Exception) {
                 cont.resumeWithException(e)
             }

@@ -44,6 +44,10 @@ object ScreenScraperSystemMapper {
             SystemID.ATARI5200 -> 40
             SystemID.THREE_DO -> 29
             SystemID.ATARI_JAGUAR -> 27
+            SystemID.ATARI800 -> 43
+            SystemID.PC_ENGINE_CD -> 114
+            SystemID.MSX -> 113
+            SystemID.MSX2 -> 116
         }
     }
 

@@ -42,6 +42,10 @@ object IgdbPlatformMapper {
             SystemID.ATARI5200 -> 66
             SystemID.THREE_DO -> 50
             SystemID.ATARI_JAGUAR -> 62
+            SystemID.ATARI800 -> 65
+            SystemID.PC_ENGINE_CD -> 150
+            SystemID.MSX -> 27
+            SystemID.MSX2 -> 53
         }
     }
 

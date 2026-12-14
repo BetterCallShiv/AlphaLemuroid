@@ -11,7 +11,7 @@
 
 [![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
 
-**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like RetroAchievements Tracking, Live Gameplay Rewind, 20+ Retro Display Shaders, RetroArch Overlays & Bezels, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like Vulkan Renderer, RetroAchievements Tracking, Live Gameplay Rewind, 20+ Retro Display Shaders, RetroArch Overlays & Bezels, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
 
 </div>
@@ -294,7 +294,15 @@
 
 ---
 
-## 🕹️ Supported Systems (37)
+### 🔥 13. Vulkan Renderer & Optional Azahar 3DS Core
+
+* **Vulkan Graphics Backend:** Switch between OpenGL and Vulkan globally, per system or per game with full support for all shaders, HD Mode, CAS sharpening and automatic OpenGL fallback.
+* **Supported Vulkan Cores:** PPSSPP, SwanStation, Flycast, Mupen64Plus-Next / ParaLLEl-RDP and Azahar.
+* **Azahar 3DS Core (ARM64):** Downloadable on demand alongside Citra with Vulkan by default, save states (slots, quick save, autosave), microphone support, 1x–18x resolution scaling and automatic in-game save sharing with Citra.
+
+---
+
+## 🕹️ Supported Systems (41)
 
 If you organize ROMs by folder, name each folder using the Folder column below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
 
@@ -310,7 +318,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Game Boy Advance (GBA)** | `gba` | `.gba`, `.zip`, `.7z` | [mgba](https://docs.libretro.com/library/mgba/) | ✅ |
 | **Nintendo 64 (N64)** | `n64` | `.n64`, `.z64`, `.zip`, `.7z` | [mupen64plus](https://docs.libretro.com/library/mupen64plus/) | ❌ |
 | **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip`, `.7z` | [desmume](https://docs.libretro.com/library/desmume/) / [melonDS](https://docs.libretro.com/library/melonds/) | ❌ |
-| **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.cci`, `.cxi`, `.zip`, `.7z` | [citra](https://docs.libretro.com/library/citra/) | ❌ |
+| **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.cci`, `.cxi`, `.zip`, `.7z` | [Citra](https://docs.libretro.com/library/citra/) / [Azahar](https://github.com/azahar-emu/azahar) | ❌ |
 | **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ |
 | **Sega 32X** | `32x` | `.32x`, `.bin`, `.md`, `.zip`, `.7z` | [picodrive](https://docs.libretro.com/library/picodrive/) | ✅ |
 | **Sega Master System (SMS)** | `sms` | `.sms`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ |
@@ -326,8 +334,10 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Atari 2600** | `atari2600` | `.a26`, `.zip`, `.7z` | [stella](https://docs.libretro.com/library/stella/) | ✅ |
 | **Atari 5200** | `atari5200` | `.a52`, `.bin`, `.zip`, `.7z` | [a5200](https://docs.libretro.com/library/a5200/) | ✅ |
 | **Atari 7800** | `atari7800` | `.a78`, `.bin`, `.zip`, `.7z` | [prosystem](https://docs.libretro.com/library/prosystem/) | ✅ |
+| **Atari 8-bit** | `atari800` | `.atr`, `.atx`, `.xfd`, `.dcm`, `.xex`, `.car`, `.cas`, `.com`, `.bin`, `.rom`, `.m3u`, `.zip`, `.7z` | [atari800](https://docs.libretro.com/library/atari800/) | ✅ |
 | **Atari Lynx** | `lynx` | `.lnx`, `.zip`, `.7z` | [handy](https://docs.libretro.com/library/handy/) | ✅ |
 | **PC Engine / TurboGrafx-16** | `pce` | `.pce`, `.bin`, `.zip`, `.7z` | [beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/) | ✅ |
+| **PC Engine CD / TurboGrafx-CD** | `pcecd` | `.chd`, `.cue`, `.ccd`, `.m3u`, `.zip`, `.7z` | [beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/) | ✅ |
 | **PC Engine SuperGrafx** | `sgx` | `.sgx`, `.pce`, `.zip`, `.7z` | [beetle_supergrafx](https://docs.libretro.com/library/beetle_supergrafx/) | ✅ |
 | **Neo Geo Pocket / Color** | `ngp` / `ngc` | `.ngp`, `.ngc`, `.npc`, `.zip`, `.7z` | [mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/) | ✅ |
 | **WonderSwan / Color** | `ws` / `wsc` | `.ws`, `.wsc`, `.zip`, `.7z` | [beetle_cygne](https://docs.libretro.com/library/beetle_cygne/) | ✅ |
@@ -337,6 +347,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **ColecoVision** | `coleco` | `.col`, `.cv`, `.bin`, `.rom`, `.zip`, `.7z` | [gearcoleco](https://docs.libretro.com/library/gearcoleco/) | ✅ |
 | **3DO Interactive Multiplayer** | `3do` | `.chd`, `.iso`, `.cue`, `.bin`, `.zip`, `.7z` | [opera](https://docs.libretro.com/library/opera/) | ✅ |
 | **Atari Jaguar** | `atarijaguar` | `.j64`, `.jag`, `.abs`, `.cof`, `.rom`, `.bin`, `.prg`, `.cue`, `.cdi`, `.chd`, `.zip`, `.7z` | [virtualjaguar](https://docs.libretro.com/library/virtualjaguar/) | ✅ |
+| **MSX / MSX2** | `msx` / `msx2` | `.mx1`, `.mx2`, `.ri`, `.rom`, `.dsk`, `.cas`, `.m3u`, `.zip`, `.7z` | [bluemsx](https://docs.libretro.com/library/bluemsx/) | ✅ |
 | **MS-DOS** | `dos` | `.dosz` | [dosbox_pure](https://docs.libretro.com/library/dosbox_pure/) | ❌ |
 
 ---
@@ -350,8 +361,11 @@ You can check which BIOS files are active anytime under **Settings → BIOS**.
 | System | Status | File Names | CRC32 | MD5 |
 |---|---|---|---|---|
 | **Atari 5200** | Optional (Internal Altirra OS fallback) | `5200.rom` (or `atari5200.rom`, `atari5200.bin`, `5200.bin`) | `4248D3E3` | `281F20EA4320404EC820FB7EC0693B38` |
+| **Atari 8-bit** | Optional (Built-in AltirraOS & BASIC fallback) | `ATARIXL.ROM` (also `ATARIOSB.ROM`, `ATARIOSA.ROM`, `ATARIBAS.ROM`, `BB01R4_OS.ROM`, `XEGAME.ROM`) | `1F9CD270` | `06DAAC977823773A3EEA3422FD26A703` |
+| **MSX / MSX2** | Optional (Built-in C-BIOS for cartridges; required for `.dsk` floppies) | `MSX.rom`, `MSX2.rom`, `MSX2EXT.rom`, `PHILIPSDISK.rom`, `PANASONICDISK.rom` (also `MSX2P.rom`, `MSX2PEXT.rom`, `MSX2PMUS.rom`, `XBASIC2.rom`, `KANJI.rom`, `MSXKANJI.rom`, `MOONSOUND.rom`) | `A317E6B4` | `364A1A579FE5CB8DBA54519BCFCDAC0D` |
 | **3DO** | Optional (Built-in Opera Boot HLE) | `panafz1.bin` (also `panafz10.bin`, `panafz10-norsa.bin`, `panafz10e-anvil.bin`, `goldstar.bin`, `panafz1j.bin`, `sanyotry.bin`) | `C8C8FF89` | `F47264DD47FE30F73AB3C010015C155B` |
 | **Atari Lynx** | Required | `lynxboot.img` | `0D973C9D` | `FCD403DB69F54290B51035D82F835E7B` |
+| **PC Engine CD** | Required | `syscard3.pce` | `6D9A73EF` | `38179DF8F4AC870017DB21EBCBF53114` |
 | **ColecoVision** | Required | `colecovision.rom` (or `coleco.rom`, `os7.u2`, `colecovision.bin`, `coleco.bin`) | `3AA93EF3` | `2C66F5911E5B42B8EBE113403548EEE7` |
 | **Sega CD** | Required (by ROM region) | `bios_CD_U.bin` | `C6D10268` | `2EFD74E3232FF260E371B99F84024F7F` |
 | **Sega CD** | Required (by ROM region) | `bios_CD_E.bin` | `529AC15A` | `E66FA1DC5820D254611FDCDBA0662372` |

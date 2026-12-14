@@ -192,6 +192,9 @@ fun getHudControlSpecs(
 
             TouchControllerID.PSX_DUALSHOCK,
             TouchControllerID.DOS,
+            TouchControllerID.ATARI800,
+            TouchControllerID.MSX,
+            TouchControllerID.MSX_KEYBOARD,
             TouchControllerID.POKEMINI,
             TouchControllerID.VB,
             -> screenshotButtonSpec(defaultX = 0.50f, defaultY = 0.72f)
@@ -964,6 +967,66 @@ private fun getBaseHudControlSpecs(
                 keypadId = HudControlIds.JAGUAR_KEYPAD,
                 keypadContent = { AtariJaguarKeypadPanel(modifier = Modifier.fillMaxSize()) },
             )
+
+        TouchControllerID.ATARI800 ->
+            primaryDpad +
+                faceSpecs(
+                    ungrouped = settings.ungroupFaceButtons,
+                    items =
+                        listOf(
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "Fire 2", buttonText = "F2"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "Fire", buttonText = "FIRE"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_Y, "Space", buttonText = "SPC"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_X, "Return", buttonText = "RET"),
+                        ),
+                ) +
+                listOf(
+                    textButtonSpec(HudControlIds.BTN_L2, "Esc", KeyEvent.KEYCODE_BUTTON_L2, "ESC", 0.12f, 0.52f),
+                    textButtonSpec(HudControlIds.BTN_L1, "Option", KeyEvent.KEYCODE_BUTTON_L1, "OPT", 0.24f, 0.52f),
+                    iconButtonSpec(HudControlIds.BTN_SELECT, "Select", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_select, 0.36f, 0.52f),
+                    iconButtonSpec(HudControlIds.BTN_KEYBOARD, "Keyboard", KeyEvent.KEYCODE_BUTTON_THUMBL, R.drawable.button_keyboard, 0.12f, 0.86f),
+                    textButtonSpec(HudControlIds.BTN_R2, "Help", KeyEvent.KEYCODE_BUTTON_R2, "HELP", 0.88f, 0.52f),
+                    startButtonSpec(defaultX = 0.76f, defaultY = 0.52f),
+                    fastForwardButtonSpec(defaultX = 0.76f, defaultY = 0.86f),
+                    menuButtonSpec(),
+                )
+
+        TouchControllerID.MSX ->
+            primaryDpad +
+                faceSpecs(
+                    ungrouped = settings.ungroupFaceButtons,
+                    items =
+                        listOf(
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "Button 1", buttonText = "1"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "Button 2", buttonText = "2"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_Y, "Button 3", buttonText = "3"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_X, "Button 4", buttonText = "4"),
+                        ),
+                ) +
+                listOf(
+                    iconButtonSpec(HudControlIds.BTN_KEYBOARD, "Keyboard", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_keyboard, 0.12f, 0.86f),
+                    startButtonSpec(defaultX = 0.76f, defaultY = 0.52f),
+                    fastForwardButtonSpec(defaultX = 0.76f, defaultY = 0.86f),
+                    menuButtonSpec(),
+                )
+
+        TouchControllerID.MSX_KEYBOARD ->
+            primaryDpad +
+                faceSpecs(
+                    ungrouped = settings.ungroupFaceButtons,
+                    items =
+                        listOf(
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "Return", buttonText = "RET"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "Space", buttonText = "SPC"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_Y, "Graph", buttonText = "GRPH"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_X, "Ctrl", buttonText = "CTRL"),
+                        ),
+                ) +
+                listOf(
+                    iconButtonSpec(HudControlIds.BTN_KEYBOARD, "Keyboard", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_keyboard, 0.12f, 0.86f),
+                    fastForwardButtonSpec(defaultX = 0.76f, defaultY = 0.86f),
+                    menuButtonSpec(),
+                )
     }
 }
 

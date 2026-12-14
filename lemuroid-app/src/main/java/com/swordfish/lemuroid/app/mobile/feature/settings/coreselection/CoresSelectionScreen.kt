@@ -18,6 +18,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.coreselection.CoresSel
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
+import com.swordfish.lemuroid.lib.core.CoresSelection
 
 @Composable
 fun CoresSelectionScreen(
@@ -33,13 +34,14 @@ fun CoresSelectionScreen(
     LemuroidSettingsPage(modifier = modifier.fillMaxWidth()) {
         LemuroidCardSettingsGroup {
             cores.forEach { (system, core) ->
-                val state = rememberMemoryIntSettingState(system.systemCoreConfigs.indexOf(core))
-                val remoteCoreId = system.systemCoreConfigs.map { it.coreID }.firstOrNull { it.remoteRepoZipPath != null }
+                val coreConfigs = CoresSelection.supportedCoreConfigs(system)
+                val state = rememberMemoryIntSettingState(coreConfigs.indexOf(core))
+                val remoteCoreId = coreConfigs.map { it.coreID }.firstOrNull { it.remoteRepoZipPath != null }
 
                 LemuroidSettingsList(
                     state = state,
                     title = { Text(text = stringResource(system.titleResId)) },
-                    items = system.systemCoreConfigs.map { it.coreID.coreDisplayName },
+                    items = coreConfigs.map { it.coreID.coreDisplayName },
                     enabled = !indexingInProgress,
                     action =
                         remoteCoreId?.let { coreID ->
@@ -53,7 +55,7 @@ fun CoresSelectionScreen(
                             }
                         },
                     onItemSelected = { index, _ ->
-                        viewModel.changeCore(system, system.systemCoreConfigs[index], applicationContext)
+                        viewModel.changeCore(system, coreConfigs[index], applicationContext)
                     },
                 )
             }

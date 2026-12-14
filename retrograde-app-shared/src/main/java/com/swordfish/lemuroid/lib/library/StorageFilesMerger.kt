@@ -21,11 +21,45 @@ object StorageFilesMerger {
         removeInvalidTrackPairs(allFiles, "cue") { extractBinFiles(storageProvider, it) }
         mergeTrackDescriptorFiles(allFiles, "gdi") { extractGdiTrackFiles(storageProvider, it) }
         removeInvalidTrackPairs(allFiles, "gdi") { extractGdiTrackFiles(storageProvider, it) }
+        mergeCompanionCcdFiles(allFiles)
         mergeCompanionSbiFiles(allFiles)
         mergeM3UPlaylists(allFiles, storageProvider)
         removeInvalidM3UPlaylists(allFiles, storageProvider)
 
         return allFiles.map { GroupedStorageFiles(it.key, it.value) }
+    }
+
+    private fun mergeCompanionCcdFiles(
+        allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
+    ) {
+        val ccdFiles =
+            allFiles.keys
+                .filter { it.extension.equals("ccd", ignoreCase = true) }
+                .toList()
+
+        if (ccdFiles.isEmpty()) return
+
+        ccdFiles.forEach { ccdFile ->
+            val targetStem = ccdFile.extensionlessName
+            val imgFile =
+                allFiles.keys.firstOrNull {
+                    it.extension.equals("img", ignoreCase = true) &&
+                        it.extensionlessName.equals(targetStem, ignoreCase = true)
+                }
+            val subFile =
+                allFiles.keys.firstOrNull {
+                    it.extension.equals("sub", ignoreCase = true) &&
+                        it.extensionlessName.equals(targetStem, ignoreCase = true)
+                }
+
+            if (imgFile != null) {
+                val companions = listOfNotNull(imgFile, subFile)
+                allFiles[ccdFile] = allFiles[ccdFile].orEmpty() + companions
+                companions.forEach { allFiles.remove(it) }
+            } else {
+                allFiles.remove(ccdFile)
+            }
+        }
     }
 
     private fun mergeCompanionSbiFiles(
@@ -56,7 +90,7 @@ object StorageFilesMerger {
     private fun primaryPriority(extension: String): Int =
         when (extension.lowercase()) {
             "m3u" -> 0
-            "cue" -> 1
+            "cue", "ccd" -> 1
             "chd" -> 2
             "pbp" -> 3
             "iso" -> 4

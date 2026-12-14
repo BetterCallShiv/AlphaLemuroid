@@ -92,7 +92,7 @@ object DocumentFileParser {
         "readme.md", "changelog.md", "license.md", "credits.md", "notes.md"
     )
 
-    private val DISC_DESCRIPTOR_EXTENSIONS = setOf("cue", "gdi")
+    private val DISC_DESCRIPTOR_EXTENSIONS = setOf("cue", "gdi", "ccd")
 
     private val DISC_TRACK_EXTENSIONS = setOf(
         "bin", "raw", "iso", "img", "wav", "sub", "ccd", "cue", "gdi", "chd", "cdi"
@@ -101,7 +101,7 @@ object DocumentFileParser {
     private val SERIAL_SCAN_EXTENSIONS = setOf("pbp", "iso", "bin", "cso", "3ds", "cci", "cxi")
 
     private val NO_CRC32_EXTENSIONS = setOf(
-        "chd", "cdi", "gdi", "cue", "cso", "pbp", "m3u", "sbi",
+        "chd", "cdi", "gdi", "cue", "ccd", "cso", "pbp", "m3u", "sbi",
         "zip", "7z", "rar", "cci", "cxi", "dosz",
     )
 
@@ -122,6 +122,8 @@ object DocumentFileParser {
         "3ds",
         "32x", "sg", "sf", "vb", "vboy", "min", "vec",
         "col", "cv", "j64", "jag", "abs", "cof", "prg",
+        "atr", "atx", "xfd", "dcm", "xex", "car", "cas",
+        "mx1", "mx2", "ri", "dsk",
     )
 
     private val CRC32_SMALL_FILE_EXTENSIONS = setOf("bin", "iso", "img", "rom", "u2")
@@ -131,7 +133,9 @@ object DocumentFileParser {
         "sms", "gg", "n64", "z64", "v64", "nds", "a26", "a52", "a78", "lnx",
         "pce", "ngp", "ngc", "npc", "ws", "wsc", "dosz", "3ds", "cci", "cxi", "iso", "cso",
         "chd", "pbp", "32x", "sg", "sgx", "vb", "vboy", "min", "vec", "col", "cv", "cdi", "gdi", "cue",
-        "j64", "jag", "abs", "cof", "prg", "rom"
+        "j64", "jag", "abs", "cof", "prg", "rom",
+        "atr", "atx", "xfd", "dcm", "xex", "car", "cas",
+        "mx1", "mx2", "ri", "dsk"
     )
 
     fun parseDocumentFile(

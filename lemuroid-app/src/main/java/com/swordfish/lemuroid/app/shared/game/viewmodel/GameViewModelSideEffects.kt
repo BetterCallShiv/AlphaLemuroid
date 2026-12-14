@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.shared.game.viewmodel
 
+import androidx.annotation.StringRes
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,21 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         data class FailureFinish(
             val message: String,
             val isMissingBios: Boolean = false,
+        ) : UiEffect
+
+        data object VulkanFallbackRestart : UiEffect
+
+        data class VulkanRestartPrompt(
+            @StringRes val messageRes: Int,
+        ) : UiEffect
+
+        data class ReloadGame(
+            val loadSave: Boolean,
+        ) : UiEffect
+
+        data class VulkanFailureFinish(
+            val message: String,
+            val killProcess: Boolean,
         ) : UiEffect
 
         data object LoadQuickSave : UiEffect
@@ -92,6 +108,43 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         scope.launch {
             withContext(Dispatchers.Main) {
                 uiEffects.send(UiEffect.FailureFinish(message, isMissingBios))
+            }
+        }
+    }
+
+    fun requestVulkanFallbackRestart() {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.send(UiEffect.VulkanFallbackRestart)
+            }
+        }
+    }
+
+    fun requestVulkanRestartPrompt(
+        @StringRes messageRes: Int,
+    ) {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.send(UiEffect.VulkanRestartPrompt(messageRes))
+            }
+        }
+    }
+
+    fun requestReloadGame(loadSave: Boolean) {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.send(UiEffect.ReloadGame(loadSave))
+            }
+        }
+    }
+
+    fun requestVulkanFailureFinish(
+        message: String,
+        killProcess: Boolean,
+    ) {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.send(UiEffect.VulkanFailureFinish(message, killProcess))
             }
         }
     }

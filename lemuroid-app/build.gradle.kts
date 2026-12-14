@@ -61,6 +61,8 @@ android {
                 ":lemuroid_core_a5200",
                 ":lemuroid_core_opera",
                 ":lemuroid_core_virtualjaguar",
+                ":lemuroid_core_atari800",
+                ":lemuroid_core_bluemsx",
             ),
         )
     }

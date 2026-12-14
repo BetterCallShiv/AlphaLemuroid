@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.lib.core
 
 import android.content.SharedPreferences
+import android.os.Build
 import androidx.core.content.edit
 import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.lib.library.CoreID
@@ -35,7 +36,7 @@ class CoresSelection(
     fun getSelectedCores(): Flow<List<SelectedCore>> {
         val configurableSystems =
             GameSystem.all()
-                .filter { it.systemCoreConfigs.size > 1 }
+                .filter { supportedCoreConfigs(it).size > 1 }
 
         val configurationFlows =
             configurableSystems.map { system ->
@@ -62,8 +63,9 @@ class CoresSelection(
     private fun getSelectedCoreConfigForSystem(system: GameSystem): Flow<SystemCoreConfig> {
         return getSelectedCoreNameForSystem(system)
             .map { coreName ->
-                system.systemCoreConfigs.firstOrNull { it.coreID.coreName == coreName }
-                    ?: system.systemCoreConfigs.first()
+                val candidates = supportedCoreConfigs(system).ifEmpty { system.systemCoreConfigs }
+                candidates.firstOrNull { it.coreID.coreName == coreName }
+                    ?: candidates.first()
             }
     }
 
@@ -106,5 +108,13 @@ class CoresSelection(
 
         fun computeSystemPreferenceKey(systemID: SystemID) =
             "${CORE_SELECTION_BINDING_PREFERENCE_BASE_KEY}_${systemID.dbname}"
+
+        fun isCoreConfigSupportedOnDevice(coreConfig: SystemCoreConfig): Boolean {
+            val requiredAbis = coreConfig.supportedOnlyArchitectures ?: return true
+            return Build.SUPPORTED_ABIS.any { it in requiredAbis }
+        }
+
+        fun supportedCoreConfigs(system: GameSystem): List<SystemCoreConfig> =
+            system.systemCoreConfigs.filter { isCoreConfigSupportedOnDevice(it) }
     }
 }

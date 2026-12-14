@@ -17,6 +17,9 @@ import com.swordfish.touchinput.radial.layouts.AtariJaguarRight
 import com.swordfish.touchinput.radial.layouts.Atari7800Center
 import com.swordfish.touchinput.radial.layouts.Atari7800Left
 import com.swordfish.touchinput.radial.layouts.Atari7800Right
+import com.swordfish.touchinput.radial.layouts.Atari800Center
+import com.swordfish.touchinput.radial.layouts.Atari800Left
+import com.swordfish.touchinput.radial.layouts.Atari800Right
 import com.swordfish.touchinput.radial.layouts.ColecoCenter
 import com.swordfish.touchinput.radial.layouts.ColecoLeft
 import com.swordfish.touchinput.radial.layouts.ColecoRight
@@ -42,6 +45,9 @@ import com.swordfish.touchinput.radial.layouts.Genesis6Right
 import com.swordfish.touchinput.radial.layouts.LynxCenter
 import com.swordfish.touchinput.radial.layouts.LynxLeft
 import com.swordfish.touchinput.radial.layouts.LynxRight
+import com.swordfish.touchinput.radial.layouts.MSXCenter
+import com.swordfish.touchinput.radial.layouts.MSXLeft
+import com.swordfish.touchinput.radial.layouts.MSXRight
 import com.swordfish.touchinput.radial.layouts.MelonDSLeft
 import com.swordfish.touchinput.radial.layouts.MelonDSRight
 import com.swordfish.touchinput.radial.layouts.N64Center
@@ -126,6 +132,9 @@ enum class TouchControllerID {
     ATARI5200_ANALOG,
     THREE_DO,
     ATARI_JAGUAR,
+    ATARI800,
+    MSX,
+    MSX_KEYBOARD,
     ;
 
     class Config(
@@ -377,6 +386,27 @@ enum class TouchControllerID {
                         { modifier, settings -> AtariJaguarLeft(modifier, settings) },
                         { modifier, settings -> AtariJaguarRight(modifier, settings) },
                         { modifier, settings -> AtariJaguarCenter(modifier, settings) },
+                    )
+
+                ATARI800 ->
+                    Config(
+                        { modifier, settings -> Atari800Left(modifier, settings) },
+                        { modifier, settings -> Atari800Right(modifier, settings) },
+                        { modifier, settings -> Atari800Center(modifier, settings) },
+                    )
+
+                MSX ->
+                    Config(
+                        { modifier, settings -> MSXLeft(modifier, settings) },
+                        { modifier, settings -> MSXRight(modifier, settings, isKeyboardMap = false) },
+                        { modifier, settings -> MSXCenter(modifier, settings) },
+                    )
+
+                MSX_KEYBOARD ->
+                    Config(
+                        { modifier, settings -> MSXLeft(modifier, settings) },
+                        { modifier, settings -> MSXRight(modifier, settings, isKeyboardMap = true) },
+                        { modifier, settings -> MSXCenter(modifier, settings) },
                     )
             }
         }

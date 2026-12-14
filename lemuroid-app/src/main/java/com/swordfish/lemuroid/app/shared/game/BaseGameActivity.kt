@@ -2,22 +2,28 @@ package com.swordfish.lemuroid.app.shared.game
 
 import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.game.GameActivity
 import com.swordfish.lemuroid.app.mobile.feature.game.GameService
@@ -32,6 +38,8 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSideEffects
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
+import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.app.tv.game.TVGameActivity
 import com.swordfish.lemuroid.common.animationDuration
 import com.swordfish.lemuroid.common.coroutines.launchOnState
@@ -106,9 +114,11 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private var waitingForMicPermission = false
     private var pendingLoadSave = false
     private var gameLoadStarted = false
+    private var launchedWithLoadSave = false
 
     @Volatile
     private var destroyStarted = false
+    private var debugFilterReceiver: BroadcastReceiver? = null
 
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -126,6 +136,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         }
         setUpExceptionsHandler()
         sessionId = GameService.registerSession()
+        registerDebugFilterReceiver()
         GameService.startService(applicationContext, intent)
         game = intent.getSerializableExtra(EXTRA_GAME) as Game
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
@@ -142,6 +153,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             } else {
                 false
             }
+        launchedWithLoadSave = requestLoadSave
 
         val viewModel by viewModels<BaseGameScreenViewModel> {
             BaseGameScreenViewModel.Factory(
@@ -347,6 +359,10 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     GameMenuContract.EXTRA_AVOID_DISPLAY_CUTOUT,
                     baseGameScreenViewModel.isAvoidDisplayCutoutEnabled(),
                 )
+                this.putExtra(
+                    GameMenuContract.EXTRA_VULKAN_SESSION,
+                    baseGameScreenViewModel.retroGameView.isVulkanSession(),
+                )
             }
         startActivityForResult(intent, DIALOG_REQUEST)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
@@ -378,6 +394,11 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     is GameViewModelSideEffects.UiEffect.SuccessfulFinish -> performSuccessfulActivityFinish()
                     is GameViewModelSideEffects.UiEffect.FailureFinish ->
                         performErrorFinish(it.message, it.isMissingBios)
+                    is GameViewModelSideEffects.UiEffect.VulkanFallbackRestart -> performVulkanFallbackRestart()
+                    is GameViewModelSideEffects.UiEffect.VulkanRestartPrompt -> showVulkanRestartPrompt(it.messageRes)
+                    is GameViewModelSideEffects.UiEffect.ReloadGame -> performReloadGame(it.loadSave)
+                    is GameViewModelSideEffects.UiEffect.VulkanFailureFinish ->
+                        performVulkanFailureFinish(it.message, it.killProcess)
                     is GameViewModelSideEffects.UiEffect.SaveQuickSave -> performSaveQuickSave()
                     is GameViewModelSideEffects.UiEffect.LoadQuickSave -> performLoadQuickSave()
                     is GameViewModelSideEffects.UiEffect.ToggleFastForward -> performToggleFastForward()
@@ -395,6 +416,49 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     }
                 }
             }
+    }
+
+    private fun registerDebugFilterReceiver() {
+        if (!BuildConfig.DEBUG) return
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    context: Context,
+                    intent: Intent,
+                ) {
+                    if (!::baseGameScreenViewModel.isInitialized) return
+                    intent.getStringExtra(DEBUG_EXTRA_CAS)?.let {
+                        Timber.i("Debug CAS sharpening: $it")
+                        baseGameScreenViewModel.updateCasSharpening(it == "1")
+                    }
+                    intent.getStringExtra(DEBUG_EXTRA_BLUR)?.let {
+                        Timber.i("Debug motion blur: $it")
+                        baseGameScreenViewModel.updateMotionBlur(it == "1")
+                    }
+                    intent.getStringExtra(DEBUG_EXTRA_HD)?.let { value ->
+                        Timber.i("Debug HD mode: $value")
+                        val quality = HDModeQuality.entries.firstOrNull { it.name == value }
+                        baseGameScreenViewModel.updateHdMode(quality != null, quality)
+                    }
+                    intent.getStringExtra(DEBUG_EXTRA_FILTER)?.let {
+                        Timber.i("Debug display filter: $it")
+                        baseGameScreenViewModel.updateDisplayFilter(it)
+                    }
+                }
+            }
+        ContextCompat.registerReceiver(
+            this,
+            receiver,
+            IntentFilter(packageName + DEBUG_ACTION_SET_FILTER),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+        debugFilterReceiver = receiver
+    }
+
+    protected open fun showVulkanRestartPrompt(
+        @StringRes messageRes: Int,
+    ) {
+        baseGameScreenViewModel.showVulkanRestartDialog.value = messageRes
     }
 
     private fun performSaveQuickSave() {
@@ -505,13 +569,14 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
-    private fun performReloadGame() {
+    private fun performReloadGame(loadSave: Boolean) {
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
                 putExtra(PLAY_GAME_RESULT_RESTART, true)
+                putExtra(PLAY_GAME_RESULT_LOAD_SAVE, loadSave)
             }
 
         setResult(RESULT_OK, resultIntent)
@@ -519,9 +584,45 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         finishAndExitProcess()
     }
 
+    private fun performVulkanFallbackRestart() {
+        if (finishTriggered) return
+        val resultIntent =
+            Intent().apply {
+                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
+                putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
+                putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
+                putExtra(PLAY_GAME_RESULT_RESTART, true)
+                putExtra(PLAY_GAME_RESULT_LOAD_SAVE, launchedWithLoadSave)
+            }
+
+        setResult(RESULT_OK, resultIntent)
+        onFinishTriggered()
+        finish()
+        Timber.w("Killing the game process to relaunch the game on OpenGL")
+        Process.killProcess(Process.myPid())
+    }
+
+    private fun performVulkanFailureFinish(
+        message: String,
+        killProcess: Boolean,
+    ) {
+        if (finishTriggered) return
+        lifecycleScope.launch {
+            baseGameScreenViewModel.saveSramAfterVulkanFailure()
+            if (killProcess) {
+                GameService.killProcessOnExit()
+            }
+            performErrorFinish(message)
+        }
+    }
+
     open fun onFinishTriggered() {
         finishTriggered = true
         GameService.setOnTaskRemovedFlush(null)
+        if (::baseGameScreenViewModel.isInitialized && baseGameScreenViewModel.retroGameView.isVulkanSession()) {
+            val coreId = systemCoreConfig.coreID
+            GameService.schedule { VulkanDeviceState.clearLaunchMarkers(applicationContext, coreId) }
+        }
     }
 
     override fun onPause() {
@@ -547,6 +648,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     override fun onDestroy() {
         destroyStarted = true
+        debugFilterReceiver?.let { unregisterReceiver(it) }
+        debugFilterReceiver = null
         super.onDestroy()
         if (!isChangingConfigurations) {
             GameService.requestTermination(sessionId)
@@ -565,7 +668,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             Timber.i("Game menu dialog response: ${data?.extras.dump()}")
             baseGameScreenViewModel.reapplyCheats()
             if (data?.getBooleanExtra(GameMenuContract.RESULT_RELOAD_GAME, false) == true) {
-                performReloadGame()
+                baseGameScreenViewModel.restartGame(loadSave = false)
                 return
             }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_RESET, false) == true) {
@@ -687,6 +790,11 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     companion object {
         const val DIALOG_REQUEST = 100
+        private const val DEBUG_ACTION_SET_FILTER = ".DEBUG_SET_FILTER"
+        private const val DEBUG_EXTRA_FILTER = "filter"
+        private const val DEBUG_EXTRA_CAS = "cas"
+        private const val DEBUG_EXTRA_HD = "hd"
+        private const val DEBUG_EXTRA_BLUR = "blur"
         private const val FALLBACK_TERMINATION_GRACE_MS = 1000L
         private const val FALLBACK_TERMINATION_MIN_MS = 4000L
 
@@ -705,6 +813,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         const val PLAY_GAME_RESULT_GAME = "PLAY_GAME_RESULT_GAME"
         const val PLAY_GAME_RESULT_LEANBACK = "PLAY_GAME_RESULT_LEANBACK"
         const val PLAY_GAME_RESULT_RESTART = "PLAY_GAME_RESULT_RESTART"
+        const val PLAY_GAME_RESULT_LOAD_SAVE = "PLAY_GAME_RESULT_LOAD_SAVE"
         const val PLAY_GAME_RESULT_SESSION_STARTED = "PLAY_GAME_RESULT_SESSION_STARTED"
         const val PLAY_GAME_RESULT_ERROR = "PLAY_GAME_RESULT_ERROR"
         const val PLAY_GAME_RESULT_MISSING_BIOS = "PLAY_GAME_RESULT_MISSING_BIOS"

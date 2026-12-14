@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.mobile.feature.game
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Process
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
@@ -35,6 +36,9 @@ class GameService : DaggerService() {
                 ServiceCompat.stopForeground(this@GameService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 GameProcessLock.release()
+                if (killOnExit) {
+                    Process.killProcess(Process.myPid())
+                }
                 exitProcess(0)
             }
         }
@@ -113,6 +117,9 @@ class GameService : DaggerService() {
         @Volatile
         private var onTaskRemovedFlush: (suspend () -> Unit)? = null
 
+        @Volatile
+        private var killOnExit = false
+
         fun registerSession(): Long {
             return sessionCounter.incrementAndGet().also { id ->
                 activeSessions.add(id)
@@ -134,6 +141,10 @@ class GameService : DaggerService() {
                     putExtra(EXTRA_GAME_ACTIVITY_INTENT, gameActivityIntent)
                 },
             )
+        }
+
+        fun killProcessOnExit() {
+            killOnExit = true
         }
 
         fun setOnTaskRemovedFlush(handler: (suspend () -> Unit)?) {

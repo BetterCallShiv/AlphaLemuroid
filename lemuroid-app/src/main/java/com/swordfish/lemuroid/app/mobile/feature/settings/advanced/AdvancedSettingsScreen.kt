@@ -111,6 +111,12 @@ private fun GeneralSettings(
             title = { Text(text = stringResource(id = R.string.settings_title_low_latency_audio)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_low_latency_audio)) },
         )
+        LemuroidSettingsSwitch(
+            modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.LOW_LATENCY_VIDEO, highlightKey),
+            state = booleanPreferenceState(R.string.pref_key_low_latency_video, false),
+            title = { Text(text = stringResource(id = R.string.settings_title_low_latency_video)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_low_latency_video)) },
+        )
         LemuroidSettingsList(
             modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.MAX_CACHE_SIZE, highlightKey),
             title = { Text(text = stringResource(R.string.settings_title_maximum_cache_usage)) },

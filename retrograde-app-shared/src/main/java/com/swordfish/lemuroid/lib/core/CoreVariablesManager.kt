@@ -44,7 +44,55 @@ class CoreVariablesManager(
             defaultMap +
                 convertCoreVariablesToMap(systemVariables) +
                 convertCoreVariablesToMap(gameVariables)
-        return convertMapToCoreVariables(coreVariablesMap)
+        val normalizedVariablesMap =
+            if (systemID == SystemID.NINTENDO_3DS) {
+                normalize3dsCoreVariables(systemCoreConfig.coreID, coreVariablesMap)
+            } else {
+                coreVariablesMap
+            }
+        return convertMapToCoreVariables(normalizedVariablesMap)
+    }
+
+    private fun normalize3dsCoreVariables(
+        coreID: CoreID,
+        variables: Map<String, String>,
+    ): Map<String, String> {
+        val toAzahar = coreID == CoreID.AZAHAR
+        val result = variables.toMutableMap()
+        result["citra_layout_option"]?.let { layout ->
+            val mapped =
+                if (toAzahar) {
+                    CITRA_TO_AZAHAR_LAYOUTS[layout]
+                } else {
+                    CITRA_TO_AZAHAR_LAYOUTS.entries.firstOrNull { it.value == layout }?.key
+                }
+            if (mapped != null) result["citra_layout_option"] = mapped
+        }
+        result["citra_resolution_factor"]?.let { factor ->
+            val digits = factor.takeWhile { it.isDigit() }.toIntOrNull() ?: return@let
+            result["citra_resolution_factor"] =
+                if (toAzahar) {
+                    digits.coerceIn(1, AZAHAR_MAX_RESOLUTION_FACTOR).toString()
+                } else {
+                    val clamped = digits.coerceIn(1, CITRA_MAX_RESOLUTION_FACTOR)
+                    if (clamped == 1) "1x (Native)" else "${clamped}x"
+                }
+        }
+        result["citra_texture_filter"]?.let { filter ->
+            val mapped =
+                if (toAzahar) {
+                    CITRA_TO_AZAHAR_TEXTURE_FILTERS[filter]
+                } else {
+                    CITRA_TO_AZAHAR_TEXTURE_FILTERS.entries.firstOrNull { it.value == filter }?.key
+                }
+            if (mapped != null) result["citra_texture_filter"] = mapped
+        }
+        val languageKey = if (toAzahar) "citra_language_value" else "citra_language"
+        val otherLanguageKey = if (toAzahar) "citra_language" else "citra_language_value"
+        if (languageKey !in result) {
+            result[otherLanguageKey]?.let { result[languageKey] = it }
+        }
+        return result
     }
 
     private suspend fun resolveDefaultSettings(
@@ -116,6 +164,19 @@ class CoreVariablesManager(
 
     companion object {
         private const val RETRO_OPTION_PREFIX = "cv"
+        private const val AZAHAR_MAX_RESOLUTION_FACTOR = 18
+        private const val CITRA_MAX_RESOLUTION_FACTOR = 10
+        private val CITRA_TO_AZAHAR_LAYOUTS =
+            mapOf(
+                "Default Top-Bottom Screen" to "default",
+                "Single Screen Only" to "single_screen",
+                "Large Screen, Small Screen" to "large_screen",
+                "Side by Side" to "side_by_side",
+            )
+        private val CITRA_TO_AZAHAR_TEXTURE_FILTERS =
+            mapOf(
+                "Anime4K Ultrafast" to "Anime4K",
+            )
         private val THREE_DO_BIOS_PRIORITY =
             listOf(
                 "panafz1.bin",

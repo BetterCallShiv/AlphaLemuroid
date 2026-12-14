@@ -114,6 +114,12 @@ enum class CoreID(
         "Citra",
         "libcitra_libretro_android.so",
     ),
+    AZAHAR(
+        "azahar",
+        "Azahar",
+        "libazahar_libretro_android.so",
+        remoteRepoZipPath = "downloadable_cores/azahar",
+    ),
     DOSBOX_PURE(
         "dosbox_pure",
         "DosBox Pure",
@@ -190,6 +196,16 @@ enum class CoreID(
         "Virtual Jaguar",
         "libvirtualjaguar_libretro_android.so",
         "virtualjaguar_libretro_android.so.zip",
+    ),
+    ATARI800(
+        "atari800",
+        "Atari800",
+        "libatari800_libretro_android.so",
+    ),
+    BLUEMSX(
+        "bluemsx",
+        "blueMSX",
+        "libbluemsx_libretro_android.so",
     ),
     ;
 

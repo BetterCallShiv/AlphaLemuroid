@@ -26,6 +26,7 @@ import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.core.assetsmanager.BlueMSXAssetsManager
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.LemuroidLibrary
@@ -116,7 +117,9 @@ class GameLoader(
 
                 var handedOffToView = false
                 try {
-                    if (systemCoreConfig.coreID == CoreID.CITRA && isEncrypted3dsRom(gameFiles)) {
+                    val is3dsCore =
+                        systemCoreConfig.coreID == CoreID.CITRA || systemCoreConfig.coreID == CoreID.AZAHAR
+                    if (is3dsCore && isEncrypted3dsRom(gameFiles)) {
                         throw GameLoaderException(GameLoaderError.Encrypted3dsRom)
                     }
 
@@ -151,6 +154,14 @@ class GameLoader(
                     val systemDirectory = directoriesManager.getSystemDirectory()
                     val savesDirectory = directoriesManager.getSavesDirectory()
 
+                    if (is3dsCore) {
+                        seed3dsUserData(savesDirectory, systemCoreConfig.coreID)
+                    }
+
+                    if (systemCoreConfig.coreID == CoreID.BLUEMSX) {
+                        BlueMSXAssetsManager.ensureInstalled(appContext, systemDirectory)
+                    }
+
                     val readyState =
                         LoadingState.Ready(
                             GameData(
@@ -182,6 +193,33 @@ class GameLoader(
                 throw GameLoaderException(GameLoaderError.Generic)
             }
         }
+
+    private fun seed3dsUserData(
+        savesDirectory: File,
+        targetCoreID: CoreID,
+    ) {
+        val toAzahar = targetCoreID == CoreID.AZAHAR
+        val sourceRoot = File(savesDirectory, if (toAzahar) CITRA_USER_DIR else AZAHAR_USER_DIR)
+        val targetRoot = File(savesDirectory, if (toAzahar) AZAHAR_USER_DIR else CITRA_USER_DIR)
+        if (!sourceRoot.isDirectory) return
+        runCatching {
+            for (subdirectory in THREE_DS_USER_SUBDIRS) {
+                val sourceDir = File(sourceRoot, subdirectory)
+                if (!sourceDir.isDirectory) continue
+                val targetDir = File(targetRoot, subdirectory)
+                sourceDir.walkTopDown()
+                    .filter { it.isFile }
+                    .forEach { sourceFile ->
+                        val targetFile = File(targetDir, sourceFile.relativeTo(sourceDir).path)
+                        if (!targetFile.exists()) {
+                            sourceFile.copyTo(targetFile)
+                        }
+                    }
+            }
+        }.onFailure {
+            Timber.w(it, "Failed to seed 3DS user data for $targetCoreID")
+        }
+    }
 
     private fun isArchitectureSupported(systemCoreConfig: SystemCoreConfig): Boolean {
         val supportedOnlyArchitectures = systemCoreConfig.supportedOnlyArchitectures ?: return true
@@ -241,6 +279,9 @@ class GameLoader(
         private const val NCCH_FLAG7_REL_OFFSET = 0x8F
         private const val NCCH_NO_CRYPTO_FLAG = 0x04
         private const val MEDIA_UNIT_BYTES = 0x200L
+        private const val CITRA_USER_DIR = "Citra"
+        private const val AZAHAR_USER_DIR = "Azahar"
+        private val THREE_DS_USER_SUBDIRS = listOf("sdmc", "nand", "sysdata")
 
         internal fun isEncrypted3dsChannel(readAt: (offset: Long, size: Int) -> ByteArray?): Boolean {
             val header = readAt(MAGIC_OFFSET, 0x90) ?: return false

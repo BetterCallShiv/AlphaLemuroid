@@ -292,6 +292,10 @@ class LemuroidLibrary(
             "a5200" -> SystemID.ATARI5200.dbname
             "jaguar" -> SystemID.ATARI_JAGUAR.dbname
             "opera" -> SystemID.THREE_DO.dbname
+            "atari8bit", "a800" -> SystemID.ATARI800.dbname
+            "pcenginecd", "tgcd", "turbografxcd" -> SystemID.PC_ENGINE_CD.dbname
+            "msx1" -> SystemID.MSX.dbname
+            "msx2plus", "msx2+" -> SystemID.MSX2.dbname
             else -> systemId
         }
     }

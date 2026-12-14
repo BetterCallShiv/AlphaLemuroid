@@ -80,6 +80,7 @@ object SettingsSearchIds {
     const val DEVICE_RUMBLE = "device_rumble"
     const val TILT_SENSITIVITY = "tilt_sensitivity"
     const val LOW_LATENCY_AUDIO = "low_latency_audio"
+    const val LOW_LATENCY_VIDEO = "low_latency_video"
     const val MAX_CACHE_SIZE = "max_cache_size"
     const val DIRECT_GAME_LOAD = "direct_game_load"
     const val RESET_SETTINGS = "reset_settings"
@@ -557,6 +558,14 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_low_latency_audio,
                 categoryTitleRes = R.string.settings_title_advanced_settings,
                 keywords = listOf("audio", "sound", "latency", "delay", "stutter"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.LOW_LATENCY_VIDEO,
+                titleRes = R.string.settings_title_low_latency_video,
+                subtitleRes = R.string.settings_description_low_latency_video,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("video", "input", "lag", "latency", "delay", "vulkan", "mailbox"),
                 targetRoute = MainRoute.SETTINGS_ADVANCED,
             ),
             SettingsSearchEntry(

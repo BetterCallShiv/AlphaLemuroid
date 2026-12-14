@@ -29,5 +29,6 @@ data class SystemCoreConfig(
     val saveStateSupportMode: SaveStateSupportMode =
         if (statesSupported) SaveStateSupportMode.SUPPORTED else SaveStateSupportMode.UNSUPPORTED,
     val autoSaveSupported: Boolean = statesSupported,
+    val backgroundAutoSaveSupported: Boolean = autoSaveSupported,
     val rewindSupported: Boolean = statesSupported,
 ) : Serializable

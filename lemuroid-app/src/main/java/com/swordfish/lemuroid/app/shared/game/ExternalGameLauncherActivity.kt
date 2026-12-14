@@ -18,7 +18,9 @@ import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeLaunch
 import com.swordfish.lemuroid.common.longAnimationDuration
 import com.swordfish.lemuroid.lib.core.CoresSelection
+import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -129,13 +132,33 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         when (requestCode) {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
                 val isLeanback = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LEANBACK) == true
+                val isRestart = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_RESTART) == true
 
                 GlobalScope.safeLaunch {
                     if (isLeanback) {
                         ChannelUpdateWork.enqueue(applicationContext)
                     }
                     gameLaunchTaskHandler.handleGameFinish(false, this@ExternalGameLauncherActivity, resultCode, data)
-                    finish()
+                    val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as? Game
+                    if (isRestart && game != null) {
+                        val loadSave = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LOAD_SAVE) == true
+                        GameProcessLock.waitForProcessExit(applicationContext)
+                        withContext(Dispatchers.Main) {
+                            val relaunched =
+                                gameLauncher.launchGameAsync(
+                                    this@ExternalGameLauncherActivity,
+                                    game,
+                                    loadSave,
+                                    TVHelper.isTV(applicationContext),
+                                    onLaunchRejected = { finish() },
+                                )
+                            if (!relaunched) {
+                                finish()
+                            }
+                        }
+                    } else {
+                        finish()
+                    }
                 }
             }
         }

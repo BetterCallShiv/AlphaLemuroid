@@ -13,7 +13,7 @@ class CoresSelectionPreferences {
         val context = preferenceScreen.context
 
         GameSystem.all()
-            .filter { it.systemCoreConfigs.size > 1 }
+            .filter { CoresSelection.supportedCoreConfigs(it).size > 1 }
             .forEach {
                 preferenceScreen.addPreference(createPreference(context, it))
             }
@@ -28,16 +28,17 @@ class CoresSelectionPreferences {
         preference.title = context.getString(system.titleResId)
         preference.isIconSpaceReserved = false
         preference.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
-        preference.setDefaultValue(system.systemCoreConfigs.map { it.coreID.coreName }.first())
-        preference.isEnabled = system.systemCoreConfigs.size > 1
+        val coreConfigs = CoresSelection.supportedCoreConfigs(system)
+        preference.setDefaultValue(coreConfigs.map { it.coreID.coreName }.first())
+        preference.isEnabled = coreConfigs.size > 1
 
         preference.entries =
-            system.systemCoreConfigs
+            coreConfigs
                 .map { it.coreID.coreDisplayName }
                 .toTypedArray()
 
         preference.entryValues =
-            system.systemCoreConfigs
+            coreConfigs
                 .map { it.coreID.coreName }
                 .toTypedArray()
 

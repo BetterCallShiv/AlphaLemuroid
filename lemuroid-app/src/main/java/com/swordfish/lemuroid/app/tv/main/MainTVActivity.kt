@@ -88,10 +88,15 @@ class MainTVActivity : BaseTVActivity(), BusyActivity {
                     ChannelUpdateWork.enqueue(applicationContext)
                     if (isRestart) {
                         val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as? Game
+                        val loadSave = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LOAD_SAVE) == true
                         if (game != null) {
                             GameProcessLock.waitForProcessExit(applicationContext)
                             withContext(Dispatchers.Main) {
-                                gameInteractor.onGameRestart(game)
+                                if (loadSave) {
+                                    gameInteractor.onGamePlay(game)
+                                } else {
+                                    gameInteractor.onGameRestart(game)
+                                }
                             }
                         }
                     }

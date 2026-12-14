@@ -306,6 +306,7 @@ class BatchScraperManager(
                     MetaSystemID.ATARI2600 -> "[A2600]"
                     MetaSystemID.ATARI7800 -> "[A7800]"
                     MetaSystemID.PC_ENGINE -> "[PCE]"
+                    MetaSystemID.PC_ENGINE_CD -> "[PCE-CD]"
                     MetaSystemID.SEGA32X -> "[32X]"
                     MetaSystemID.SG1000 -> "[SG-1000]"
                     MetaSystemID.SUPERGRAFX -> "[SGX]"
@@ -318,6 +319,8 @@ class BatchScraperManager(
                     MetaSystemID.ATARI5200 -> "[A5200]"
                     MetaSystemID.THREE_DO -> "[3DO]"
                     MetaSystemID.ATARI_JAGUAR -> "[JAG]"
+                    MetaSystemID.ATARI800 -> "[A800]"
+                    MetaSystemID.MSX -> "[MSX]"
                     else -> "[${meta.name}]"
                 }
 

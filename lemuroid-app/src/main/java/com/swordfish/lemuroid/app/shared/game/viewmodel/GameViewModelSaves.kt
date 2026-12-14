@@ -75,7 +75,7 @@ class GameViewModelSaves(
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
             return
         }
-        val state = runCatching { getCurrentSaveState() }.getOrNull()
+        val state = captureSaveStateLocked()
         if (state != null) {
             runCatching {
                 statesManager.setSlotSave(game, state, systemCoreConfig.coreID, index)
@@ -99,10 +99,7 @@ class GameViewModelSaves(
         }
         try {
             statesManager.getSlotSave(game, systemCoreConfig.coreID, index)?.let {
-                val loaded =
-                    withContext(Dispatchers.IO) {
-                        loadSaveState(it)
-                    }
+                val loaded = loadSaveStateLocked(it)
 
                 if (!loaded) {
                     sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
@@ -152,7 +149,11 @@ class GameViewModelSaves(
         val retroGameView = retroGameView.retroGameView ?: return null
         val sramState = runCatching { retroGameView.serializeSRAM(useEmulationThread) }.getOrNull() ?: return null
         val rtcState = runCatching { retroGameView.serializeRTC(useEmulationThread) }.getOrNull()?.takeIf { it.isNotEmpty() }
-        val includeAutoSave = cachedAutoSaveEnabled && systemCoreConfig.autoSaveSupported && !isHardcoreActive()
+        val includeAutoSave =
+            cachedAutoSaveEnabled &&
+                systemCoreConfig.autoSaveSupported &&
+                systemCoreConfig.backgroundAutoSaveSupported &&
+                !isHardcoreActive()
         val autoSaveState =
             if (includeAutoSave) {
                 runCatching {
@@ -268,7 +269,7 @@ class GameViewModelSaves(
             }
 
             val autoSaveState =
-                if (view != null && isAutoSaveEnabled()) {
+                if (view != null && systemCoreConfig.backgroundAutoSaveSupported && isAutoSaveEnabled()) {
                     runCatching { getCurrentSaveState(false) }.getOrNull()
                 } else {
                     null
@@ -410,7 +411,7 @@ class GameViewModelSaves(
     private suspend fun restoreQuickSave(saveState: SaveState) {
         var times = 10
 
-        while (!loadSaveState(saveState) && times > 0) {
+        while (!withContext(Dispatchers.IO) { loadSaveState(saveState) } && times > 0) {
             delay(200)
             times--
         }
@@ -438,12 +439,27 @@ class GameViewModelSaves(
         return result
     }
 
-    fun saveQuickSave() {
+    private suspend fun captureSaveStateLocked(): SaveState? =
+        withContext(Dispatchers.IO) {
+            saveMutex.withLock {
+                runCatching { getCurrentSaveState() }.getOrNull()
+            }
+        }
+
+    private suspend fun loadSaveStateLocked(saveState: SaveState): Boolean =
+        withContext(Dispatchers.IO) {
+            saveMutex.withLock {
+                loadSaveState(saveState)
+            }
+        }
+
+    suspend fun saveQuickSave() {
         if (!runtimeStatesSupported) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
             return
         }
-        val state = runCatching { getCurrentSaveState() }.getOrNull()
+        currentQuickSave = null
+        val state = captureSaveStateLocked()
         if (state != null) {
             currentQuickSave = state
             sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_saved))
@@ -452,7 +468,7 @@ class GameViewModelSaves(
         }
     }
 
-    fun loadQuickSave() {
+    suspend fun loadQuickSave() {
         if (isHardcoreActive()) {
             sideEffects.showToast(appContext.getString(R.string.game_menu_disabled_in_hardcore))
             return
@@ -463,7 +479,7 @@ class GameViewModelSaves(
         }
         val state = currentQuickSave ?: return
         val loaded = try {
-            loadSaveState(state)
+            loadSaveStateLocked(state)
         } catch (t: Throwable) {
             Timber.e(t, "Failed to load quick save")
             false
