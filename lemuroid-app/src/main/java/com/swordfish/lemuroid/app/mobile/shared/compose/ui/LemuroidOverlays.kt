@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.mobile.shared.compose.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.DialogInterface
 import android.os.Build
 import android.view.View
 import android.view.ViewTreeObserver
@@ -10,6 +11,8 @@ import android.view.Window
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.appcompat.app.AlertDialog
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -179,6 +182,7 @@ fun android.app.Dialog.showImmersiveIfNeeded(activity: Activity) {
         }
     if (!activityBarsHidden) {
         show()
+        applyAppThemeToAlertDialog(activity)
         return
     }
     window?.setFlags(
@@ -186,9 +190,22 @@ fun android.app.Dialog.showImmersiveIfNeeded(activity: Activity) {
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
     )
     show()
+    applyAppThemeToAlertDialog(activity)
     window?.let { dialogWindow ->
         applyImmersiveSystemBarsToWindow(dialogWindow)
         dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+    }
+}
+
+private fun android.app.Dialog.applyAppThemeToAlertDialog(activity: Activity) {
+    val alertDialog = this as? AlertDialog ?: return
+    val primaryArgb = resolveAppColorScheme(activity).primary.toArgb()
+    listOf(
+        DialogInterface.BUTTON_POSITIVE,
+        DialogInterface.BUTTON_NEGATIVE,
+        DialogInterface.BUTTON_NEUTRAL,
+    ).forEach { which ->
+        alertDialog.getButton(which)?.setTextColor(primaryArgb)
     }
 }
 

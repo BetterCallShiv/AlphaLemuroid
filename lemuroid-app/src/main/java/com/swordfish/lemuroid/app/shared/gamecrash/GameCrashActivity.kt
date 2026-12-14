@@ -2,120 +2,71 @@ package com.swordfish.lemuroid.app.shared.gamecrash
 
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.widget.Button
-import android.widget.TextView
 import android.widget.Toast
-import androidx.core.view.isVisible
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.bios.BiosSettingsViewModel
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-class GameCrashActivity : Activity() {
-    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-
-    private lateinit var primaryText: TextView
-    private lateinit var importBiosButton: Button
-
+class GameCrashActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_crash)
 
-        val message = intent.getStringExtra(EXTRA_MESSAGE)
+        val initialMessage = intent.getStringExtra(EXTRA_MESSAGE)
         val messageDetail = intent.getStringExtra(EXTRA_MESSAGE_DETAIL)
         val isMissingBios = intent.getBooleanExtra(EXTRA_IS_MISSING_BIOS, false)
 
-        primaryText =
-            findViewById<TextView>(R.id.text1).apply {
-                isVisible = !message.isNullOrEmpty()
-                text = message
-            }
-
-        findViewById<TextView>(R.id.text2).apply {
-            isVisible = !messageDetail.isNullOrEmpty()
-            text = messageDetail
-        }
-
-        importBiosButton =
-            findViewById<Button>(R.id.import_bios_button).apply {
-                isVisible = isMissingBios
-                setOnClickListener {
-                    openBiosDocumentPicker()
-                }
-            }
-    }
-
-    private fun openBiosDocumentPicker() {
-        val pickerIntent =
-            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "*/*"
-                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-            }
-        runCatching {
-            startActivityForResult(pickerIntent, REQUEST_IMPORT_BIOS)
-        }.onFailure {
-            Toast.makeText(
-                this,
-                R.string.settings_bios_picker_unavailable,
-                Toast.LENGTH_LONG,
-            ).show()
-        }
-    }
-
-    override fun onActivityResult(
-        requestCode: Int,
-        resultCode: Int,
-        data: Intent?,
-    ) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_IMPORT_BIOS || resultCode != RESULT_OK || data == null) return
-
-        val uris =
-            buildList<Uri> {
-                data.data?.let(::add)
-                data.clipData?.let { clip ->
-                    for (index in 0 until clip.itemCount) {
-                        clip.getItemAt(index).uri?.let(::add)
-                    }
-                }
-            }.distinct()
-
-        if (uris.isEmpty()) return
-
-        importBiosButton.isEnabled = false
-        activityScope.launch {
-            val biosManager = BiosManager(DirectoriesManager(applicationContext))
-            val imported = biosManager.importBiosFromUris(applicationContext, uris)
-            importBiosButton.isEnabled = true
-
-            val feedback = BiosSettingsViewModel.formatImportMessage(this@GameCrashActivity, imported)
-            Toast.makeText(this@GameCrashActivity, feedback, Toast.LENGTH_LONG).show()
-            if (imported.isNotEmpty()) {
-                val names = imported.joinToString(", ") { it.libretroFileName }
-                primaryText.isVisible = true
-                primaryText.text = getString(R.string.game_crash_import_bios_done, names)
+        setContent {
+            AppTheme {
+                GameCrashScreen(
+                    initialMessage = initialMessage,
+                    messageDetail = messageDetail,
+                    isMissingBios = isMissingBios,
+                )
             }
         }
-    }
-
-    override fun onDestroy() {
-        activityScope.cancel()
-        super.onDestroy()
     }
 
     companion object {
         private const val EXTRA_MESSAGE = "EXTRA_MESSAGE"
         private const val EXTRA_MESSAGE_DETAIL = "EXTRA_MESSAGE_DETAIL"
         private const val EXTRA_IS_MISSING_BIOS = "EXTRA_IS_MISSING_BIOS"
-        private const val REQUEST_IMPORT_BIOS = 2001
 
         fun launch(
             activity: Activity,
@@ -130,6 +81,106 @@ class GameCrashActivity : Activity() {
                     putExtra(EXTRA_IS_MISSING_BIOS, isMissingBios)
                 }
             activity.startActivity(intent)
+        }
+    }
+}
+
+@Composable
+private fun GameCrashScreen(
+    initialMessage: String?,
+    messageDetail: String?,
+    isMissingBios: Boolean,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var primaryMessage by remember(initialMessage) { mutableStateOf(initialMessage) }
+    var isImporting by remember { mutableStateOf(false) }
+
+    val importBiosLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenMultipleDocuments(),
+        ) { uris ->
+            if (uris.isEmpty()) return@rememberLauncherForActivityResult
+            isImporting = true
+            scope.launch {
+                val biosManager = BiosManager(DirectoriesManager(context.applicationContext))
+                val imported = biosManager.importBiosFromUris(context.applicationContext, uris)
+                isImporting = false
+
+                val feedback = BiosSettingsViewModel.formatImportMessage(context, imported)
+                Toast.makeText(context, feedback, Toast.LENGTH_LONG).show()
+                if (imported.isNotEmpty()) {
+                    val names = imported.joinToString(", ") { it.libretroFileName }
+                    primaryMessage = context.getString(R.string.game_crash_import_bios_done, names)
+                }
+            }
+        }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .systemBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(32.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_warning),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.size(64.dp),
+            )
+
+            if (!primaryMessage.isNullOrEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = primaryMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            if (!messageDetail.isNullOrEmpty()) {
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = messageDetail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            if (isMissingBios) {
+                Spacer(modifier = Modifier.height(24.dp))
+                Button(
+                    enabled = !isImporting,
+                    onClick = {
+                        runCatching {
+                            importBiosLauncher.launch(arrayOf("*/*"))
+                        }.onFailure {
+                            Toast.makeText(
+                                context,
+                                R.string.settings_bios_picker_unavailable,
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                ) {
+                    Text(
+                        text =
+                            stringResource(
+                                id = if (isImporting) R.string.settings_bios_importing else R.string.game_crash_import_bios,
+                            ),
+                    )
+                }
+            }
         }
     }
 }

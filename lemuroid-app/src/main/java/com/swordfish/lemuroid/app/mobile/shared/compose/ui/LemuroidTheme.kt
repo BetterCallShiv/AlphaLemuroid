@@ -1,6 +1,8 @@
 package com.swordfish.lemuroid.app.mobile.shared.compose.ui
 
+import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -52,6 +54,16 @@ private val LightColorScheme =
     )
 
 val LocalAmoledBlack = compositionLocalOf { false }
+
+fun resolveAppColorScheme(context: Context): ColorScheme {
+    val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+    val themePrefKey = context.getString(R.string.pref_key_app_theme)
+    val amoledPrefKey = context.getString(R.string.pref_key_amoled_black)
+    val selectedThemeKey = prefs.safeGetString(themePrefKey, AppThemeOption.AUTO_KEY)
+    val amoledBlack = prefs.safeGetBoolean(amoledPrefKey, false)
+    return AppThemeOption.resolve(selectedThemeKey)
+        .resolveColorScheme(context, amoledBlack = amoledBlack)
+}
 
 @Composable
 fun AppTheme(

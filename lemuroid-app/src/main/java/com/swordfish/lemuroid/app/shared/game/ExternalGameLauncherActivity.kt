@@ -1,8 +1,12 @@
 package com.swordfish.lemuroid.app.shared.game
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
+import android.widget.ProgressBar
+import androidx.compose.ui.graphics.toArgb
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.resolveAppColorScheme
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -58,6 +62,10 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         super.onCreate(savedInstanceState)
 
         setContentView(R.layout.activity_loading)
+        val colors = resolveAppColorScheme(this)
+        window.decorView.setBackgroundColor(colors.background.toArgb())
+        findViewById<ProgressBar>(R.id.progressBar)?.indeterminateTintList =
+            ColorStateList.valueOf(colors.primary.toArgb())
         if (savedInstanceState == null) {
             val gameId = intent.data?.pathSegments?.let { it[it.size - 1].toInt() }!!
 
