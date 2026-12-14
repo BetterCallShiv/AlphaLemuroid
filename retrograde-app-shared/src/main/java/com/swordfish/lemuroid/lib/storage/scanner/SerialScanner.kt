@@ -164,7 +164,7 @@ object SerialScanner {
                 "pbp" -> extractInfoForPBP(it)
                 "iso", "bin" -> standardExtractInfo(it)
                 "cso" -> extractInfoForCSO(it)
-                "3ds", "cci", "cxi" -> extractInfoFor3DS(it)
+                "3ds", "cci", "cxi", "app" -> extractInfoFor3DS(it)
                 else -> DiskInfo(null, null)
             }
         }

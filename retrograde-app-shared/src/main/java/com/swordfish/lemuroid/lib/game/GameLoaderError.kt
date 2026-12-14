@@ -17,5 +17,7 @@ sealed class GameLoaderError {
 
     object Encrypted3dsRom : GameLoaderError()
 
+    object AzaharRequired : GameLoaderError()
+
     data class MissingBiosFiles(val missingFiles: List<String>) : GameLoaderError()
 }

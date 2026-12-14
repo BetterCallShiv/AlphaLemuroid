@@ -12,11 +12,13 @@ import com.swordfish.lemuroid.lib.injection.AndroidWorkerInjection
 import com.swordfish.lemuroid.lib.injection.WorkerKey
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import dagger.Binds
 import dagger.android.AndroidInjector
 import dagger.multibindings.IntoMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import timber.log.Timber
@@ -32,6 +34,9 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
 
     @Inject
     lateinit var coresSelection: CoresSelection
+
+    @Inject
+    lateinit var directoriesManager: DirectoriesManager
 
     override suspend fun doWork(): Result {
         AndroidWorkerInjection.inject(this)
@@ -54,16 +59,23 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
                     .asFlow()
                     .map { GameSystem.findById(it) }
                     .map { coresSelection.getCoreConfigForSystem(it) }
+                    .filter { CoresSelection.isCoreConfigSupportedOnDevice(it) }
                     .map { it.coreID }
                     .toList()
 
             val selectedRemoteCores =
                 GameSystem.all()
                     .filter { CoresSelection.supportedCoreConfigs(it).size > 1 }
-                    .map { coresSelection.getCoreConfigForSystem(it) }
-                    .filter { CoresSelection.isCoreConfigSupportedOnDevice(it) }
-                    .map { it.coreID }
-                    .filter { it.remoteRepoZipPath != null }
+                    .map { it to coresSelection.getCoreConfigForSystem(it) }
+                    .filter { (_, config) -> CoresSelection.isCoreConfigSupportedOnDevice(config) }
+                    .filter { (system, config) ->
+                        config.coreID.remoteRepoZipPath != null &&
+                            (
+                                coresSelection.hasExplicitSelection(system) ||
+                                    CoreUpdater.findDownloadedLibrary(directoriesManager, config.coreID) != null
+                            )
+                    }
+                    .map { (_, config) -> config.coreID }
 
             val cores = (dbCores + selectedRemoteCores).distinct()
 

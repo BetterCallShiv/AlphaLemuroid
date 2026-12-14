@@ -869,6 +869,9 @@ class GameViewModelRetroGameView(
                 is GameLoaderError.Encrypted3dsRom -> {
                     appContext.getString(R.string.game_loader_error_encrypted_3ds)
                 }
+                is GameLoaderError.AzaharRequired -> {
+                    appContext.getString(R.string.game_loader_error_azahar_required)
+                }
                 is GameLoaderError.MissingBiosFiles -> {
                     appContext.getString(
                         R.string.game_loader_error_missing_bios,

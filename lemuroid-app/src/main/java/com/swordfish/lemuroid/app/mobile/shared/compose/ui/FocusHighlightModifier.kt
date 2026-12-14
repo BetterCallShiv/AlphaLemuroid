@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.shadow
@@ -27,7 +28,9 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import java.util.WeakHashMap
 import kotlin.math.abs
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 fun Modifier.lemuroidFocusPopOut(
@@ -84,35 +87,44 @@ fun Modifier.lemuroidFocusPopOut(
         }
 }
 
+private val gridFocusScrollJobs = WeakHashMap<LazyGridState, Job>()
+
 fun Modifier.centerFocusedItemInGrid(
     gridState: LazyGridState,
     itemKey: Any,
 ): Modifier = composed {
     val inputModeManager = LocalInputModeManager.current
     val coroutineScope = rememberCoroutineScope()
+    var wasFocused by remember(itemKey) { mutableStateOf(false) }
     onFocusChanged { focusState ->
-        if (focusState.hasFocus && inputModeManager.inputMode != InputMode.Touch) {
-            val layoutInfo = gridState.layoutInfo
-            val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == itemKey } ?: return@onFocusChanged
-            val usableTop = layoutInfo.viewportStartOffset + layoutInfo.beforeContentPadding
-            val usableBottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
-            val usableHeight = (usableBottom - usableTop).coerceAtLeast(1)
-            val delta =
-                if (itemInfo.size.height >= usableHeight) {
-                    (itemInfo.offset.y - usableTop).toFloat()
-                } else {
-                    val itemCenter = itemInfo.offset.y + itemInfo.size.height / 2f
-                    val viewportCenter = usableTop + usableHeight / 2f
-                    itemCenter - viewportCenter
-                }
-            if (abs(delta) >= 4f) {
+        val isFocusedNow = focusState.hasFocus
+        if (isFocusedNow && !wasFocused && inputModeManager.inputMode != InputMode.Touch) {
+            gridFocusScrollJobs.remove(gridState)?.cancel()
+            gridFocusScrollJobs[gridState] =
                 coroutineScope.launch {
-                    gridState.animateScrollBy(
-                        value = delta,
-                        animationSpec = tween(durationMillis = 180),
-                    )
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    val layoutInfo = gridState.layoutInfo
+                    val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == itemKey } ?: return@launch
+                    val usableTop = layoutInfo.viewportStartOffset + layoutInfo.beforeContentPadding
+                    val usableBottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
+                    val usableHeight = (usableBottom - usableTop).coerceAtLeast(1)
+                    val delta =
+                        if (itemInfo.size.height >= usableHeight) {
+                            (itemInfo.offset.y - usableTop).toFloat()
+                        } else {
+                            val itemCenter = itemInfo.offset.y + itemInfo.size.height / 2f
+                            val viewportCenter = usableTop + usableHeight / 2f
+                            itemCenter - viewportCenter
+                        }
+                    if (abs(delta) >= 4f) {
+                        gridState.animateScrollBy(
+                            value = delta,
+                            animationSpec = tween(durationMillis = 180),
+                        )
+                    }
                 }
-            }
         }
+        wasFocused = isFocusedNow
     }
 }

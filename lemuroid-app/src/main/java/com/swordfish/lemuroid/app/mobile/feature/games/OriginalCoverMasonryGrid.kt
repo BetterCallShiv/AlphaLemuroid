@@ -22,12 +22,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
@@ -402,16 +404,21 @@ fun <T> OriginalCoverMasonryGrid(
                 @Composable
                 override fun Item(index: Int, key: Any) {
                     if (hasHeader && index == 0) {
+                        var wasFocused by remember(key) { mutableStateOf(false) }
                         Box(
                             modifier =
                                 Modifier.onFocusChanged { focusState ->
-                                    if (focusState.hasFocus && inputModeManager.inputMode != InputMode.Touch) {
+                                    val isFocusedNow = focusState.hasFocus
+                                    if (isFocusedNow && !wasFocused && inputModeManager.inputMode != InputMode.Touch) {
                                         focusScrollJobHolder[0]?.cancel()
                                         focusScrollJobHolder[0] =
                                             coroutineScope.launch {
+                                                withFrameNanos { }
+                                                withFrameNanos { }
                                                 state.animateScrollToOffset(0)
                                             }
                                     }
+                                    wasFocused = isFocusedNow
                                 },
                         ) {
                             latestHeaderContent?.invoke()
@@ -419,34 +426,39 @@ fun <T> OriginalCoverMasonryGrid(
                     } else {
                         val itemIndex = index - headerOffset
                         if (itemIndex in latestItems.indices) {
+                            var wasFocused by remember(key) { mutableStateOf(false) }
                             Box(
                                 modifier =
                                     Modifier.onFocusChanged { focusState ->
-                                        if (focusState.hasFocus && inputModeManager.inputMode != InputMode.Touch) {
-                                            val plan = planHolder[0]
-                                            val viewportHeight = viewportMetricsHolder[0]
-                                            val topPad = viewportMetricsHolder[1]
-                                            val bottomPad = viewportMetricsHolder[2]
-                                            if (plan != null &&
-                                                viewportHeight > 0 &&
-                                                itemIndex in plan.itemTops.indices
-                                            ) {
-                                                val itemTop = plan.itemTops[itemIndex]
-                                                val itemHeight = plan.itemHeights[itemIndex]
-                                                val usableHeight = (viewportHeight - topPad - bottomPad).coerceAtLeast(1)
-                                                val targetScroll =
-                                                    if (itemHeight >= usableHeight) {
-                                                        itemTop - topPad
-                                                    } else {
-                                                        itemTop + itemHeight / 2 - (topPad + usableHeight / 2)
-                                                    }
-                                                focusScrollJobHolder[0]?.cancel()
-                                                focusScrollJobHolder[0] =
-                                                    coroutineScope.launch {
+                                        val isFocusedNow = focusState.hasFocus
+                                        if (isFocusedNow && !wasFocused && inputModeManager.inputMode != InputMode.Touch) {
+                                            focusScrollJobHolder[0]?.cancel()
+                                            focusScrollJobHolder[0] =
+                                                coroutineScope.launch {
+                                                    withFrameNanos { }
+                                                    withFrameNanos { }
+                                                    val plan = planHolder[0]
+                                                    val viewportHeight = viewportMetricsHolder[0]
+                                                    val topPad = viewportMetricsHolder[1]
+                                                    val bottomPad = viewportMetricsHolder[2]
+                                                    if (plan != null &&
+                                                        viewportHeight > 0 &&
+                                                        itemIndex in plan.itemTops.indices
+                                                    ) {
+                                                        val itemTop = plan.itemTops[itemIndex]
+                                                        val itemHeight = plan.itemHeights[itemIndex]
+                                                        val usableHeight = (viewportHeight - topPad - bottomPad).coerceAtLeast(1)
+                                                        val targetScroll =
+                                                            if (itemHeight >= usableHeight) {
+                                                                itemTop - topPad
+                                                            } else {
+                                                                itemTop + itemHeight / 2 - (topPad + usableHeight / 2)
+                                                            }
                                                         state.animateScrollToOffset(targetScroll)
                                                     }
-                                            }
+                                                }
                                         }
+                                        wasFocused = isFocusedNow
                                     },
                             ) {
                                 latestItemContent(latestItems[itemIndex])

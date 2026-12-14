@@ -119,6 +119,9 @@ class GameLoader(
                 try {
                     val is3dsCore =
                         systemCoreConfig.coreID == CoreID.CITRA || systemCoreConfig.coreID == CoreID.AZAHAR
+                    if (systemCoreConfig.coreID == CoreID.CITRA && isAzaharOnly3dsFormat(game, gameFiles)) {
+                        throw GameLoaderException(GameLoaderError.AzaharRequired)
+                    }
                     if (is3dsCore && isEncrypted3dsRom(gameFiles)) {
                         throw GameLoaderException(GameLoaderError.Encrypted3dsRom)
                     }
@@ -234,6 +237,19 @@ class GameLoader(
             ?: CoreUpdater.findDownloadedLibrary(directoriesManager, coreID)
     }
 
+    private fun isAzaharOnly3dsFormat(
+        game: Game,
+        romFiles: RomFiles,
+    ): Boolean {
+        val gameExt = game.fileName.substringAfterLast('.', "").lowercase()
+        val resolvedExt =
+            when (romFiles) {
+                is RomFiles.Standard -> romFiles.files.firstOrNull()?.extension?.lowercase()
+                is RomFiles.Virtual -> romFiles.files.firstOrNull()?.filePath?.substringAfterLast('.', "")?.lowercase()
+            }
+        return gameExt in AZAHAR_ONLY_3DS_EXTENSIONS || resolvedExt in AZAHAR_ONLY_3DS_EXTENSIONS
+    }
+
     private fun isEncrypted3dsRom(romFiles: RomFiles): Boolean {
         return runCatching {
             when (romFiles) {
@@ -281,6 +297,7 @@ class GameLoader(
         private const val MEDIA_UNIT_BYTES = 0x200L
         private const val CITRA_USER_DIR = "Citra"
         private const val AZAHAR_USER_DIR = "Azahar"
+        private val AZAHAR_ONLY_3DS_EXTENSIONS = setOf("zcci", "zcxi", "z3dsx", "bcci", "bcxi")
         private val THREE_DS_USER_SUBDIRS = listOf("sdmc", "nand", "sysdata")
 
         internal fun isEncrypted3dsChannel(readAt: (offset: Long, size: Int) -> ByteArray?): Boolean {

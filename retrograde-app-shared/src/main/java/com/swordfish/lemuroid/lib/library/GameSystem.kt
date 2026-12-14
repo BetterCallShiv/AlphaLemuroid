@@ -1735,69 +1735,6 @@ data class GameSystem(
                     R.string.game_system_abbr_3ds,
                     listOf(
                         SystemCoreConfig(
-                            CoreID.CITRA,
-                            controllerConfigs =
-                                hashMapOf(
-                                    0 to arrayListOf(ControllerConfigs.NINTENDO_3DS),
-                                ),
-                            defaultSettings =
-                                listOf(
-                                    CoreVariable("citra_use_acc_mul", "disabled"),
-                                    CoreVariable("citra_touch_touchscreen", "enabled"),
-                                    CoreVariable("citra_mouse_touchscreen", "disabled"),
-                                    CoreVariable("citra_render_touchscreen", "disabled"),
-                                    CoreVariable("citra_use_hw_shader_cache", "disabled"),
-                                ),
-                            exposedSettings =
-                                listOf(
-                                    ExposedSetting(
-                                        "citra_layout_option",
-                                        R.string.setting_citra_layout_option,
-                                        arrayListOf(
-                                            ExposedSetting.Value(
-                                                "Default Top-Bottom Screen",
-                                                R.string.value_citra_layout_option_topbottom,
-                                            ),
-                                            ExposedSetting.Value(
-                                                "Side by Side",
-                                                R.string.value_citra_layout_option_sidebyside,
-                                            ),
-                                            ExposedSetting.Value(
-                                                "Large Screen, Small Screen",
-                                                R.string.value_citra_layout_option_largesmall,
-                                            ),
-                                            ExposedSetting.Value(
-                                                "Single Screen Only",
-                                                R.string.value_citra_layout_option_single,
-                                            ),
-                                        ),
-                                    ),
-                                    ExposedSetting(
-                                        "citra_resolution_factor",
-                                        R.string.setting_citra_resolution_factor,
-                                    ),
-                                    ExposedSetting(
-                                        "citra_region_value",
-                                        R.string.setting_citra_region_value,
-                                    ),
-                                    ExposedSetting(
-                                        "citra_language",
-                                        R.string.setting_citra_language,
-                                    ),
-                                    ExposedSetting(
-                                        "citra_use_acc_mul",
-                                        R.string.setting_citra_use_acc_mul,
-                                    ),
-                                    ExposedSetting(
-                                        "citra_use_acc_geo_shaders",
-                                        R.string.setting_citra_use_acc_geo_shaders,
-                                    ),
-                                ),
-                            statesSupported = false,
-                            supportsLibretroVFS = true,
-                            supportedOnlyArchitectures = setOf("arm64-v8a"),
-                        ),
-                        SystemCoreConfig(
                             CoreID.AZAHAR,
                             controllerConfigs =
                                 hashMapOf(
@@ -1905,8 +1842,86 @@ data class GameSystem(
                             supportsMicrophone = true,
                             supportedOnlyArchitectures = setOf("arm64-v8a"),
                         ),
+                        SystemCoreConfig(
+                            CoreID.CITRA,
+                            controllerConfigs =
+                                hashMapOf(
+                                    0 to arrayListOf(ControllerConfigs.NINTENDO_3DS),
+                                ),
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("citra_use_acc_mul", "disabled"),
+                                    CoreVariable("citra_touch_touchscreen", "enabled"),
+                                    CoreVariable("citra_mouse_touchscreen", "disabled"),
+                                    CoreVariable("citra_render_touchscreen", "disabled"),
+                                    CoreVariable("citra_use_hw_shader_cache", "disabled"),
+                                ),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "citra_layout_option",
+                                        R.string.setting_citra_layout_option,
+                                        arrayListOf(
+                                            ExposedSetting.Value(
+                                                "Default Top-Bottom Screen",
+                                                R.string.value_citra_layout_option_topbottom,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "Side by Side",
+                                                R.string.value_citra_layout_option_sidebyside,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "Large Screen, Small Screen",
+                                                R.string.value_citra_layout_option_largesmall,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "Single Screen Only",
+                                                R.string.value_citra_layout_option_single,
+                                            ),
+                                        ),
+                                    ),
+                                    ExposedSetting(
+                                        "citra_resolution_factor",
+                                        R.string.setting_citra_resolution_factor,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_region_value",
+                                        R.string.setting_citra_region_value,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_language",
+                                        R.string.setting_citra_language,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_use_acc_mul",
+                                        R.string.setting_citra_use_acc_mul,
+                                    ),
+                                    ExposedSetting(
+                                        "citra_use_acc_geo_shaders",
+                                        R.string.setting_citra_use_acc_geo_shaders,
+                                    ),
+                                ),
+                            statesSupported = false,
+                            supportsLibretroVFS = true,
+                            supportedOnlyArchitectures = setOf("arm64-v8a"),
+                        ),
                     ),
-                    uniqueExtensions = listOf("3ds", "cci", "cxi"),
+                    uniqueExtensions = listOf("3ds", "cci", "cxi", "zcci", "zcxi", "bcci", "bcxi", "3dsx", "z3dsx"),
+                    supportedExtensions =
+                        listOf(
+                            "3ds",
+                            "cci",
+                            "cxi",
+                            "zcci",
+                            "zcxi",
+                            "bcci",
+                            "bcxi",
+                            "3dsx",
+                            "z3dsx",
+                            "app",
+                            "axf",
+                            "elf",
+                        ),
                     hasTouchScreen = true,
                 ),
                 GameSystem(

@@ -7,10 +7,13 @@ import androidx.preference.PreferenceScreen
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 
 class CoresSelectionPreferences {
     fun addCoresSelectionPreferences(preferenceScreen: PreferenceScreen) {
         val context = preferenceScreen.context
+        val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+        CoresSelection.migrateDefault3dsCore(prefs)
 
         GameSystem.all()
             .filter { CoresSelection.supportedCoreConfigs(it).size > 1 }

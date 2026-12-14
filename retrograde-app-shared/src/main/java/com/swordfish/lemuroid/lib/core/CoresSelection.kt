@@ -52,7 +52,12 @@ class CoresSelection(
         coreID: CoreID,
     ) = withContext(Dispatchers.IO) {
         sharedPreferences.edit()
-            .putString(computeSystemPreferenceKey(system.id), coreID.coreName)
+            .apply {
+                putString(computeSystemPreferenceKey(system.id), coreID.coreName)
+                if (system.id == SystemID.NINTENDO_3DS) {
+                    putBoolean(KEY_AZAHAR_DEFAULT_MIGRATED, true)
+                }
+            }
             .commit()
     }
 
@@ -69,18 +74,17 @@ class CoresSelection(
             }
     }
 
+    fun hasExplicitSelection(system: GameSystem): Boolean =
+        sharedPreferences.contains(computeSystemPreferenceKey(system.id))
+
     private fun getSelectedCoreNameForSystem(system: GameSystem): Flow<String> {
         return flow {
             val preferenceKey = computeSystemPreferenceKey(system.id)
-            val currentValue = flowSharedPreferences.sharedPreferences.getString(preferenceKey, null)
-            var defaultValue = currentValue
-
-            if (currentValue == null) {
-                defaultValue = getDefaultCoreForSystem(system)
-                flowSharedPreferences.sharedPreferences.edit(true) {
-                    putString(preferenceKey, defaultValue)
-                }
+            if (system.id == SystemID.NINTENDO_3DS) {
+                migrateDefault3dsCore(sharedPreferences)
             }
+            val currentValue = flowSharedPreferences.sharedPreferences.getString(preferenceKey, null)
+            val defaultValue = currentValue ?: getDefaultCoreForSystem(system)
 
             val preference =
                 flowSharedPreferences.getString(
@@ -91,7 +95,6 @@ class CoresSelection(
         }.flowOn(Dispatchers.IO)
     }
 
-    // TODO Also get rid of this when desmume is gone
     private fun getDefaultCoreForSystem(system: GameSystem): String {
         if (system.id == SystemID.NDS) {
             return if (desmumeMigrationHandler.hasPendingDesmumeSaves()) {
@@ -100,11 +103,30 @@ class CoresSelection(
                 CoreID.MELONDS.coreName
             }
         }
-        return system.systemCoreConfigs.first().coreID.coreName
+        return supportedCoreConfigs(system).firstOrNull()?.coreID?.coreName
+            ?: system.systemCoreConfigs.first().coreID.coreName
     }
 
     companion object {
         private const val CORE_SELECTION_BINDING_PREFERENCE_BASE_KEY = "pref_key_core_selection"
+        private const val KEY_AZAHAR_DEFAULT_MIGRATED = "pref_key_azahar_default_migrated"
+
+        fun migrateDefault3dsCore(sharedPreferences: SharedPreferences) {
+            if (sharedPreferences.getBoolean(KEY_AZAHAR_DEFAULT_MIGRATED, false)) return
+            val preferenceKey = computeSystemPreferenceKey(SystemID.NINTENDO_3DS)
+            val azaharConfig =
+                GameSystem.findById(SystemID.NINTENDO_3DS.dbname)
+                    .systemCoreConfigs
+                    .firstOrNull { it.coreID == CoreID.AZAHAR }
+            val azaharSupported = azaharConfig != null && isCoreConfigSupportedOnDevice(azaharConfig)
+            val saved = sharedPreferences.getString(preferenceKey, null)
+            sharedPreferences.edit(commit = true) {
+                putBoolean(KEY_AZAHAR_DEFAULT_MIGRATED, true)
+                if (azaharSupported && saved == CoreID.CITRA.coreName) {
+                    remove(preferenceKey)
+                }
+            }
+        }
 
         fun computeSystemPreferenceKey(systemID: SystemID) =
             "${CORE_SELECTION_BINDING_PREFERENCE_BASE_KEY}_${systemID.dbname}"

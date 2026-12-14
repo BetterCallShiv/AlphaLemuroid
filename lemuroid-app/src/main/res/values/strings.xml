@@ -369,6 +369,7 @@
 
     <string name="game_loader_error_missing_bios">It looks like you\'re missing the required BIOS, put them in your ROMs directory and rescan. Required files: %1$s</string>
     <string name="game_loader_error_encrypted_3ds">This Nintendo 3DS ROM is encrypted and cannot be booted. Please use a decrypted (.3ds, .cci, or .cxi) ROM.</string>
+    <string name="game_loader_error_azahar_required">This Nintendo 3DS format (.zcci, .zcxi, .z3dsx, .bcci, .bcxi) requires the Azahar core. Switch the 3DS core to Azahar in Settings.</string>
 
     <string name="game_shortcut_error">Something bad happened while loading your game. Please make sure this game still exists in your library.</string>
 
