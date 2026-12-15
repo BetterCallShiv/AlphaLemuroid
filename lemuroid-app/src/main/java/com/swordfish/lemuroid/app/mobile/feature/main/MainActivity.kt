@@ -91,6 +91,9 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.bios.BiosScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.bios.BiosSettingsViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.controls.ControlsSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.coreselection.CoresSelectionScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.coresettings.CoreSettingsDetailScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.coresettings.CoreSettingsScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.coresettings.CoreSettingsViewModel
 import com.swordfish.lemuroid.app.mobile.feature.game.overlay.OverlayManagerPanel
 import com.swordfish.lemuroid.app.mobile.feature.settings.coreselection.CoresSelectionViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.display.DisplaySettingsScreen
@@ -127,6 +130,7 @@ import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.injection.PerActivity
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.LemuroidLibrary
 import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
@@ -484,6 +488,12 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             ?.titleResId
                             ?.let { getString(it) }
                     }
+                } else if (currentRoute == MainRoute.SETTINGS_CORE_SETTINGS_DETAIL) {
+                    val systemIdArg = navBackStackEntry.value?.arguments?.getString("systemId")
+                    runCatching { GameSystem.findById(systemIdArg ?: "") }
+                        .getOrNull()
+                        ?.titleResId
+                        ?.let { getString(it) }
                 } else {
                     null
                 }
@@ -857,6 +867,41 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             coresSelection,
                                             coreUpdater,
                                             directoriesManager,
+                                        ),
+                                ),
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_CORE_SETTINGS) {
+                        CoreSettingsScreen(
+                            modifier = Modifier.padding(padding),
+                            viewModel =
+                                viewModel(
+                                    factory =
+                                        CoreSettingsViewModel.Factory(
+                                            applicationContext,
+                                            coresSelection,
+                                            directoriesManager,
+                                            retrogradeDb,
+                                        ),
+                                ),
+                            navController = navController,
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_CORE_SETTINGS_DETAIL) { entry ->
+                        val systemId = entry.arguments?.getString("systemId") ?: return@composable
+                        val coreId = entry.arguments?.getString("coreId")
+                        CoreSettingsDetailScreen(
+                            modifier = Modifier.padding(padding),
+                            systemId = systemId,
+                            initialCoreName = coreId,
+                            viewModel =
+                                viewModel(
+                                    factory =
+                                        CoreSettingsViewModel.Factory(
+                                            applicationContext,
+                                            coresSelection,
+                                            directoriesManager,
+                                            retrogradeDb,
                                         ),
                                 ),
                         )

@@ -120,7 +120,7 @@ private fun MediaQuality.labelRes(): Int =
 private data class MediaQualitySettingItem(
     val keyRes: Int,
     val labelRes: Int,
-    val descRes: Int,
+    val descRes: Int? = null,
     val percentKeyRes: Int? = null,
 )
 
@@ -165,7 +165,6 @@ private val MEDIA_QUALITY_ITEMS =
         MediaQualitySettingItem(
             R.string.pref_key_video_quality,
             R.string.settings_media_quality_video,
-            R.string.settings_media_quality_video_desc,
         ),
     )
 
@@ -1256,7 +1255,7 @@ private fun MediaQualityDialog(
                     val selectedQuality = currentQualities.getOrElse(index) { MediaQuality.DEFAULT }
                     MediaQualitySettingRow(
                         title = stringResource(item.labelRes),
-                        subtitle = stringResource(item.descRes),
+                        subtitle = item.descRes?.let { stringResource(it) },
                         selected = selectedQuality,
                         isWideLayout = isWideLayout,
                         enabled = !advancedEnabled,
@@ -1468,7 +1467,7 @@ private fun AdvancedMediaQualityDialog(
                     val currentPercent = percents.getOrElse(index) { MediaQuality.DEFAULT_ADVANCED_PERCENT }
                     MediaQualitySliderRow(
                         title = stringResource(item.labelRes),
-                        subtitle = stringResource(item.descRes),
+                        subtitle = item.descRes?.let { stringResource(it) }.orEmpty(),
                         percent = currentPercent,
                         valueLabel = "${currentPercent}%",
                         enabled = advancedEnabled,
@@ -1488,7 +1487,6 @@ private fun AdvancedMediaQualityDialog(
 
                 AdvancedVideoQualityRow(
                     title = stringResource(R.string.settings_media_quality_video),
-                    subtitle = stringResource(R.string.settings_media_quality_video_desc),
                     isRawSelected = videoRaw,
                     isWideLayout = isWideLayout,
                     enabled = advancedEnabled,
@@ -1496,12 +1494,6 @@ private fun AdvancedMediaQualityDialog(
                         prefs.edit().putBoolean(videoRawKey, raw).apply()
                         videoRaw = raw
                     },
-                )
-
-                Text(
-                    text = stringResource(R.string.settings_media_quality_advanced_rescrape_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
@@ -1591,7 +1583,6 @@ private fun MediaQualitySliderRow(
                 onPercentCommit(latestPercent)
             },
             valueRange = MediaQuality.MIN_ADVANCED_PERCENT.toFloat()..MediaQuality.MAX_ADVANCED_PERCENT.toFloat(),
-            steps = MediaQuality.MAX_ADVANCED_PERCENT - MediaQuality.MIN_ADVANCED_PERCENT - 1,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -1601,7 +1592,6 @@ private fun MediaQualitySliderRow(
 @Composable
 private fun AdvancedVideoQualityRow(
     title: String,
-    subtitle: String,
     isRawSelected: Boolean,
     isWideLayout: Boolean,
     enabled: Boolean,
@@ -1613,11 +1603,6 @@ private fun AdvancedVideoQualityRow(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

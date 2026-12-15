@@ -42,6 +42,13 @@ fun SystemSettingsScreen(
                 onClick = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
             )
             LemuroidSettingsMenuLink(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.CORE_SETTINGS, highlightKey),
+                icon = { Icon(imageVector = Icons.Outlined.Tune, contentDescription = null) },
+                title = { Text(text = stringResource(id = R.string.settings_title_core_settings)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_core_settings)) },
+                onClick = { navController.navigateToRoute(MainRoute.SETTINGS_CORE_SETTINGS) },
+            )
+            LemuroidSettingsMenuLink(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.BIOS_INFO, highlightKey),
                 icon = { Icon(imageVector = Icons.Outlined.Memory, contentDescription = null) },
                 title = { Text(text = stringResource(id = R.string.settings_title_display_bios_info)) },

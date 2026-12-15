@@ -55,6 +55,8 @@ class CoresSelectionViewModel(
     private val _remoteCoreStates = MutableStateFlow<Map<CoreID, RemoteCoreStatus>>(emptyMap())
     val remoteCoreStates: StateFlow<Map<CoreID, RemoteCoreStatus>> = _remoteCoreStates.asStateFlow()
 
+    private val appContext = context.applicationContext
+
     val indexingInProgress = PendingOperationsMonitor(context).anyLibraryOperationInProgress()
 
     init {
@@ -100,7 +102,7 @@ class CoresSelectionViewModel(
     fun deleteRemoteCore(coreID: CoreID) {
         if (coreID.remoteRepoZipPath == null) return
         viewModelScope.launch {
-            CoreUpdater.deleteDownloadedCore(directoriesManager, coreID)
+            CoreUpdater.deleteDownloadedCore(directoriesManager, coreID, appContext)
             refreshRemoteCoreStatuses()
         }
     }

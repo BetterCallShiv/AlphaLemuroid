@@ -95,7 +95,7 @@ class CoreVariablesManager(
         return result
     }
 
-    private suspend fun resolveDefaultSettings(
+    suspend fun resolveDefaultSettings(
         systemID: SystemID,
         systemCoreConfig: SystemCoreConfig,
     ): Map<String, String> =
@@ -256,6 +256,106 @@ class CoreVariablesManager(
                 } else {
                     computeSharedPreferencesPrefix(systemID)
                 }
+            val keysToRemove = sharedPreferences.all.keys.filter { it.startsWith(prefix) }
+            if (keysToRemove.isEmpty()) return
+            val editor = sharedPreferences.edit()
+            keysToRemove.forEach { editor.remove(it) }
+            editor.commit()
+        }
+
+        fun getCustomCoreVariablesSync(
+            sharedPreferences: SharedPreferences,
+            systemID: String,
+            gameId: Int? = null,
+            scope: SettingsScope = SettingsScope.SYSTEM,
+        ): Map<String, String> {
+            val prefix =
+                if (scope == SettingsScope.GAME && gameId != null) {
+                    computeGameSharedPreferencesPrefix(gameId)
+                } else {
+                    computeSharedPreferencesPrefix(systemID)
+                }
+            val result = LinkedHashMap<String, String>()
+            sharedPreferences.all.forEach { (key, value) ->
+                if (!key.startsWith(prefix)) return@forEach
+                val resolved =
+                    when (value) {
+                        is Boolean -> if (value) "enabled" else "disabled"
+                        is String -> value
+                        else -> return@forEach
+                    }
+                result[key.removePrefix(prefix)] = resolved
+            }
+            return result
+        }
+
+        fun removeCustomCoreVariable(
+            sharedPreferences: SharedPreferences,
+            prefKey: String,
+        ): Boolean = sharedPreferences.edit().remove(prefKey).commit()
+
+        fun findGamesWithCoreOverrides(sharedPreferences: SharedPreferences): Set<Int> {
+            val prefix = "${RETRO_OPTION_PREFIX}_game_"
+            val ids = LinkedHashSet<Int>()
+            sharedPreferences.all.keys.forEach { key ->
+                if (!key.startsWith(prefix)) return@forEach
+                val rest = key.removePrefix(prefix)
+                val underscore = rest.indexOf('_')
+                if (underscore <= 0) return@forEach
+                val id = rest.substring(0, underscore).toIntOrNull() ?: return@forEach
+                ids.add(id)
+            }
+            return ids
+        }
+
+        fun clearCoreSpecificVariables(
+            sharedPreferences: SharedPreferences,
+            systemID: String,
+            coreKeys: Set<String>,
+            corePrefixes: List<String>,
+            excludedKeys: Set<String> = emptySet(),
+            siblingPrefixes: List<String> = emptyList(),
+            gameIds: List<Int> = emptyList(),
+            includeSystemScope: Boolean = true,
+            includeGameScope: Boolean = false,
+            clearAllForSystemIfUnmatched: Boolean = false,
+        ) {
+            fun matchesCore(rawKey: String): Boolean {
+                if (rawKey in excludedKeys) return false
+                if (siblingPrefixes.any { rawKey.startsWith(it) && rawKey !in coreKeys }) return false
+                if (clearAllForSystemIfUnmatched) return true
+                if (rawKey in coreKeys) return true
+                return corePrefixes.any { rawKey.startsWith(it) }
+            }
+
+            val toRemove = ArrayList<String>()
+            val allKeys = sharedPreferences.all.keys
+            if (includeSystemScope) {
+                val sysPrefix = computeSharedPreferencesPrefix(systemID)
+                allKeys.forEach { key ->
+                    if (key.startsWith(sysPrefix) && matchesCore(key.removePrefix(sysPrefix))) {
+                        toRemove.add(key)
+                    }
+                }
+            }
+            if (includeGameScope) {
+                gameIds.forEach { gameId ->
+                    val gamePrefix = computeGameSharedPreferencesPrefix(gameId)
+                    allKeys.forEach { key ->
+                        if (key.startsWith(gamePrefix) && matchesCore(key.removePrefix(gamePrefix))) {
+                            toRemove.add(key)
+                        }
+                    }
+                }
+            }
+            if (toRemove.isEmpty()) return
+            val editor = sharedPreferences.edit()
+            toRemove.forEach { editor.remove(it) }
+            editor.commit()
+        }
+
+        fun clearAllCoreOverrides(sharedPreferences: SharedPreferences) {
+            val prefix = "${RETRO_OPTION_PREFIX}_"
             val keysToRemove = sharedPreferences.all.keys.filter { it.startsWith(prefix) }
             if (keysToRemove.isEmpty()) return
             val editor = sharedPreferences.edit()

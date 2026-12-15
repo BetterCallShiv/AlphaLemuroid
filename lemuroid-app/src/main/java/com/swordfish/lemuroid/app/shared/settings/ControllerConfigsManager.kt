@@ -32,10 +32,46 @@ class ControllerConfigsManager(private val sharedPreferences: Lazy<SharedPrefere
         }
 
     companion object {
+        private const val CONTROLLER_PREFIX = "pref_key_controller_type_"
+        const val KEY_PSX_LEFT_JOYSTICK = "psx_left_joystick"
+
         fun getSharedPreferencesId(
             systemId: String,
             coreID: CoreID,
             port: Int,
-        ) = "pref_key_controller_type_${systemId}_${coreID.coreName}_$port"
+        ) = "${CONTROLLER_PREFIX}${systemId}_${coreID.coreName}_$port"
+
+        fun hasControllerOverridesForCore(
+            prefs: SharedPreferences,
+            systemId: String,
+            coreID: CoreID,
+        ): Boolean {
+            val prefix = "${CONTROLLER_PREFIX}${systemId}_${coreID.coreName}_"
+            return prefs.all.keys.any { it.startsWith(prefix) }
+        }
+
+        fun clearControllerConfigsForCore(
+            prefs: SharedPreferences,
+            systemId: String,
+            coreID: CoreID,
+        ) {
+            val prefix = "${CONTROLLER_PREFIX}${systemId}_${coreID.coreName}_"
+            val keysToRemove = prefs.all.keys.filter { it.startsWith(prefix) }
+            if (keysToRemove.isEmpty()) return
+            val editor = prefs.edit()
+            keysToRemove.forEach { editor.remove(it) }
+            editor.commit()
+        }
+
+        fun clearAllControllerConfigs(prefs: SharedPreferences) {
+            val keysToRemove =
+                prefs.all.keys.filter {
+                    it.startsWith(CONTROLLER_PREFIX) || it == KEY_PSX_LEFT_JOYSTICK
+                }
+            if (keysToRemove.isEmpty()) return
+            val editor = prefs.edit()
+            keysToRemove.forEach { editor.remove(it) }
+            editor.commit()
+        }
     }
 }

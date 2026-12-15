@@ -172,6 +172,27 @@ enum class MainRoute(
         parent = SETTINGS_SYSTEM,
         showBottomNavigation = false,
     ),
+    SETTINGS_CORE_SETTINGS(
+        route = "settings/core-settings",
+        titleId = R.string.settings_title_core_settings,
+        parent = SETTINGS_SYSTEM,
+        showBottomNavigation = false,
+    ),
+    SETTINGS_CORE_SETTINGS_DETAIL(
+        route = "settings/core-settings/{systemId}?coreId={coreId}",
+        titleId = R.string.settings_title_core_settings,
+        parent = SETTINGS_CORE_SETTINGS,
+        arguments =
+            listOf(
+                navArgument("systemId") { type = NavType.StringType },
+                navArgument("coreId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        showBottomNavigation = false,
+    ),
     SETTINGS_INPUT_DEVICES(
         route = "settings/inputdevices",
         titleId = R.string.settings_title_gamepad_settings,

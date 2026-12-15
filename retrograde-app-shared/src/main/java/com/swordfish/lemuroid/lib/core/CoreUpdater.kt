@@ -132,6 +132,7 @@ interface CoreUpdater {
         suspend fun deleteDownloadedCore(
             directoriesManager: DirectoriesManager,
             coreID: CoreID,
+            context: Context? = null,
         ): Boolean =
             withContext(Dispatchers.IO) {
                 var deletedAny = false
@@ -142,6 +143,9 @@ interface CoreUpdater {
                         file.safeDelete()
                         deletedAny = true
                     }
+                if (deletedAny && context != null) {
+                    CoreOptionCatalog.clearCore(context, coreID)
+                }
                 deletedAny
             }
 

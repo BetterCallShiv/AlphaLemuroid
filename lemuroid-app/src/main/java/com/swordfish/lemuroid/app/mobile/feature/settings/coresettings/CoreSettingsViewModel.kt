@@ -1,0 +1,637 @@
+package com.swordfish.lemuroid.app.mobile.feature.settings.coresettings
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
+import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsProbeRepository
+import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
+import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
+import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.core.CoresSelection
+import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
+import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import dagger.Lazy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class CoreSettingsViewModel(
+    context: Context,
+    private val coresSelection: CoresSelection,
+    private val directoriesManager: DirectoriesManager,
+    private val retrogradeDb: RetrogradeDatabase,
+) : ViewModel() {
+    class Factory(
+        private val context: Context,
+        private val coresSelection: CoresSelection,
+        private val directoriesManager: DirectoriesManager,
+        private val retrogradeDb: RetrogradeDatabase,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return CoreSettingsViewModel(context, coresSelection, directoriesManager, retrogradeDb) as T
+        }
+    }
+
+    data class InstalledSystemItem(
+        val system: GameSystem,
+        val activeCore: SystemCoreConfig,
+        val installedCores: List<SystemCoreConfig>,
+        val hasSystemOverrides: Boolean,
+        val customizedGameCount: Int,
+    ) {
+        val isModified: Boolean
+            get() = hasSystemOverrides || customizedGameCount > 0
+    }
+
+    data class HubUiState(
+        val isLoading: Boolean = true,
+        val items: List<InstalledSystemItem> = emptyList(),
+        val totalCustomizedGames: Int = 0,
+    )
+
+    data class DetailUiState(
+        val isLoadingCore: Boolean = true,
+        val isProbingOptions: Boolean = false,
+        val system: GameSystem? = null,
+        val installedCores: List<SystemCoreConfig> = emptyList(),
+        val selectedCore: SystemCoreConfig? = null,
+        val activeCoreId: CoreID? = null,
+        val bundle: CoreOptionsProbeRepository.CoreOptionsBundle =
+            CoreOptionsProbeRepository.CoreOptionsBundle(emptyList(), emptyList()),
+        val systemDefaultMap: Map<String, String> = emptyMap(),
+        val siblingExclusiveKeys: Set<String> = emptySet(),
+        val siblingPrefixes: List<String> = emptyList(),
+        val customizedGames: List<Game> = emptyList(),
+        val probeFailed: Boolean = false,
+        val blockedByActiveGame: Boolean = false,
+        val invalidSystem: Boolean = false,
+    )
+
+    private val appContext = context.applicationContext
+    private val prefs: SharedPreferences = SharedPreferencesHelper.getSharedPreferences(appContext)
+    private val coreVariablesManager = CoreVariablesManager(Lazy { prefs }, directoriesManager)
+    private val probeRepository = CoreOptionsProbeRepository(appContext, directoriesManager)
+
+    private val _hubState = MutableStateFlow(HubUiState())
+    val hubState: StateFlow<HubUiState> = _hubState.asStateFlow()
+
+    private val _detailState = MutableStateFlow(DetailUiState())
+    val detailState: StateFlow<DetailUiState> = _detailState.asStateFlow()
+
+    private var refreshHubJob: Job? = null
+    private var loadDetailJob: Job? = null
+
+    fun refreshHub() {
+        refreshHubJob?.cancel()
+        refreshHubJob =
+            viewModelScope.launch {
+                val loaded =
+                    withContext(Dispatchers.IO) {
+                        val globalGraphicsApiKey = appContext.getString(R.string.pref_key_graphics_api)
+                        val coreIdsWithCoreVars = CoreVariablesManager.findGamesWithCoreOverrides(prefs)
+                        val gameIdsWithGraphicsApi = GameProfileConfig.findGamesWithGraphicsApiOverrides(prefs)
+                        val allCandidateGameIds = (coreIdsWithCoreVars + gameIdsWithGraphicsApi).toList()
+                        val candidateGamesBySystem =
+                            if (allCandidateGameIds.isEmpty()) {
+                                emptyMap()
+                            } else {
+                                retrogradeDb.gameDao().selectByIds(allCandidateGameIds).groupBy { it.systemId }
+                            }
+
+                        val installedByCoreId = HashMap<CoreID, Boolean>()
+                        val items =
+                            GameSystem.all().mapNotNull { system ->
+                                val supported = CoresSelection.supportedCoreConfigs(system)
+                                val installed =
+                                    supported.filter { config ->
+                                        installedByCoreId.getOrPut(config.coreID) {
+                                            probeRepository.findInstalledCoreLibrary(config.coreID) != null
+                                        }
+                                    }
+                                if (installed.isEmpty()) return@mapNotNull null
+
+                                val preferredCore = coresSelection.getCoreConfigForSystem(system)
+                                val activeCore =
+                                    installed.firstOrNull { it.coreID == preferredCore.coreID } ?: installed.first()
+                                val systemId = system.id.dbname
+                                val hasInstalledVulkanCore =
+                                    installed.any { VulkanCoreRegistry.isSettingVisible(appContext, it.coreID) }
+                                val vulkanCoreForApi =
+                                    installed.firstOrNull {
+                                        it.coreID == activeCore.coreID &&
+                                            VulkanCoreRegistry.isSettingVisible(appContext, it.coreID)
+                                    } ?: installed.firstOrNull {
+                                        VulkanCoreRegistry.isSettingVisible(appContext, it.coreID)
+                                    }
+
+                                val hasGraphicsOverride =
+                                    vulkanCoreForApi != null &&
+                                        hasEffectiveSystemGraphicsOverride(
+                                            systemId = systemId,
+                                            coreID = vulkanCoreForApi.coreID,
+                                            globalGraphicsApiKey = globalGraphicsApiKey,
+                                        )
+                                val hasPsxLeftJoystick =
+                                    system.id == SystemID.PSX &&
+                                        prefs.getBoolean(ControllerConfigsManager.KEY_PSX_LEFT_JOYSTICK, false)
+
+                                val hasSystemOverride =
+                                    CoreVariablesManager.hasSystemOverrides(prefs, systemId) ||
+                                        hasGraphicsOverride ||
+                                        installed.any { cfg ->
+                                            ControllerConfigsManager.hasControllerOverridesForCore(
+                                                prefs,
+                                                systemId,
+                                                cfg.coreID,
+                                            )
+                                        } ||
+                                        hasPsxLeftJoystick
+
+                                val customizedCount =
+                                    (candidateGamesBySystem[systemId].orEmpty()).count { game ->
+                                        game.id in coreIdsWithCoreVars ||
+                                            (hasInstalledVulkanCore && game.id in gameIdsWithGraphicsApi)
+                                    }
+
+                                InstalledSystemItem(
+                                    system = system,
+                                    activeCore = activeCore,
+                                    installedCores = installed,
+                                    hasSystemOverrides = hasSystemOverride,
+                                    customizedGameCount = customizedCount,
+                                )
+                            }
+                        val totalGames = items.sumOf { it.customizedGameCount }
+                        HubUiState(
+                            isLoading = false,
+                            items = items,
+                            totalCustomizedGames = totalGames,
+                        )
+                    }
+                _hubState.value = loaded
+            }
+    }
+
+    fun loadDetail(
+        systemId: String,
+        requestedCoreName: String? = null,
+    ) {
+        loadDetailJob?.cancel()
+        loadDetailJob =
+            viewModelScope.launch {
+                val system = runCatching { GameSystem.findById(systemId) }.getOrNull()
+                if (system == null) {
+                    _detailState.value =
+                        DetailUiState(
+                            isLoadingCore = false,
+                            isProbingOptions = false,
+                            invalidSystem = true,
+                        )
+                    return@launch
+                }
+
+                val sameSystem = _detailState.value.system?.id == system.id
+                if (!sameSystem) {
+                    _detailState.update {
+                        it.copy(
+                            isLoadingCore = true,
+                            isProbingOptions = true,
+                            probeFailed = false,
+                            blockedByActiveGame = false,
+                            invalidSystem = false,
+                        )
+                    }
+                } else {
+                    _detailState.update {
+                        it.copy(
+                            isProbingOptions = true,
+                            probeFailed = false,
+                            blockedByActiveGame = false,
+                            invalidSystem = false,
+                        )
+                    }
+                }
+
+                val supported = CoresSelection.supportedCoreConfigs(system)
+                val installed =
+                    withContext(Dispatchers.IO) {
+                        supported.filter { probeRepository.findInstalledCoreLibrary(it.coreID) != null }
+                    }
+                val preferredCore = coresSelection.getCoreConfigForSystem(system)
+                val effectiveInstalled = installed.ifEmpty { supported }
+                val selectedCore =
+                    requestedCoreName?.let { name ->
+                        effectiveInstalled.firstOrNull { it.coreID.coreName == name }
+                    }
+                        ?: effectiveInstalled.firstOrNull { it.coreID == preferredCore.coreID }
+                        ?: effectiveInstalled.firstOrNull()
+
+                val systemDefaultMap =
+                    if (selectedCore != null) {
+                        coreVariablesManager.resolveDefaultSettings(system.id, selectedCore)
+                    } else {
+                        emptyMap()
+                    }
+
+                val siblingCores =
+                    if (selectedCore != null) {
+                        supported.filter { it.coreID != selectedCore.coreID }
+                    } else {
+                        emptyList()
+                    }
+                val siblingKeys =
+                    withContext(Dispatchers.IO) {
+                        buildSet {
+                            siblingCores.forEach { sibling ->
+                                sibling.exposedSettings.forEach { add(it.key) }
+                                sibling.exposedAdvancedSettings.forEach { add(it.key) }
+                                sibling.defaultSettings.forEach { add(it.key) }
+                                probeRepository.loadCachedCoreOptions(sibling.coreID).forEach {
+                                    add(it.variable.key)
+                                }
+                            }
+                        }
+                    }
+
+                val canCustomizeGraphics =
+                    selectedCore != null && VulkanCoreRegistry.isSettingVisible(appContext, selectedCore.coreID)
+                val customizedGames = loadCustomizedGamesForSystem(system.id.dbname, canCustomizeGraphics)
+                val initialBundle =
+                    selectedCore?.let { probeRepository.buildCoreOptionsBundle(it, emptyList()) }
+                        ?: CoreOptionsProbeRepository.CoreOptionsBundle(emptyList(), emptyList())
+                val initialSelectedKeys =
+                    selectedCore?.let { collectCoreKeys(it, initialBundle) }.orEmpty()
+                val initialSiblingExclusive = siblingKeys - initialSelectedKeys
+                val initialOwnPrefixes =
+                    selectedCore?.let { deriveCorePrefixes(it.coreID, initialSelectedKeys) }.orEmpty()
+                val siblingPrefixes = computeSiblingPrefixes(selectedCore?.coreID, siblingCores, initialOwnPrefixes)
+
+                _detailState.value =
+                    DetailUiState(
+                        isLoadingCore = false,
+                        isProbingOptions = selectedCore != null,
+                        system = system,
+                        installedCores = installed,
+                        selectedCore = selectedCore,
+                        activeCoreId = preferredCore.coreID,
+                        bundle = initialBundle,
+                        systemDefaultMap = systemDefaultMap,
+                        siblingExclusiveKeys = initialSiblingExclusive,
+                        siblingPrefixes = siblingPrefixes,
+                        customizedGames = customizedGames,
+                        probeFailed = false,
+                        blockedByActiveGame = false,
+                        invalidSystem = false,
+                    )
+
+                if (selectedCore != null) {
+                    val probeResult = probeRepository.loadCoreOptions(selectedCore.coreID)
+                    val fullBundle = probeRepository.buildCoreOptionsBundle(selectedCore, probeResult.options)
+                    val fullSelectedKeys = collectCoreKeys(selectedCore, fullBundle)
+                    val ownPrefixes = deriveCorePrefixes(selectedCore.coreID, fullSelectedKeys)
+                    val updatedSiblingPrefixes =
+                        computeSiblingPrefixes(selectedCore.coreID, siblingCores, ownPrefixes)
+                    _detailState.update { current ->
+                        if (current.system?.id == system.id && current.selectedCore?.coreID == selectedCore.coreID) {
+                            current.copy(
+                                isProbingOptions = false,
+                                bundle = fullBundle,
+                                siblingExclusiveKeys = siblingKeys - fullSelectedKeys,
+                                siblingPrefixes = updatedSiblingPrefixes,
+                                probeFailed = probeResult.options.isEmpty() && !probeResult.blockedByActiveGame,
+                                blockedByActiveGame = probeResult.blockedByActiveGame,
+                            )
+                        } else {
+                            current
+                        }
+                    }
+                }
+            }
+    }
+
+    fun refreshCustomizedGames(systemId: String) {
+        viewModelScope.launch {
+            val selectedCore = _detailState.value.selectedCore
+            val includeGraphicsApi =
+                selectedCore != null && VulkanCoreRegistry.isSettingVisible(appContext, selectedCore.coreID)
+            val games = loadCustomizedGamesForSystem(systemId, includeGraphicsApi)
+            _detailState.update { current ->
+                if (current.system?.id?.dbname == systemId) {
+                    current.copy(customizedGames = games)
+                } else {
+                    current
+                }
+            }
+        }
+    }
+
+    private suspend fun loadCustomizedGamesForSystem(
+        systemId: String,
+        includeGraphicsApi: Boolean = true,
+    ): List<Game> =
+        withContext(Dispatchers.IO) {
+            val ids =
+                buildSet {
+                    addAll(CoreVariablesManager.findGamesWithCoreOverrides(prefs))
+                    if (includeGraphicsApi) {
+                        addAll(GameProfileConfig.findGamesWithGraphicsApiOverrides(prefs))
+                    }
+                }.toList()
+            if (ids.isEmpty()) return@withContext emptyList()
+            retrogradeDb.gameDao().selectByIds(ids).filter { it.systemId == systemId }
+        }
+
+    fun saveCoreSelection(
+        system: GameSystem,
+        coreConfig: SystemCoreConfig,
+    ) {
+        viewModelScope.launch {
+            coresSelection.updateCoreConfigForSystem(system, coreConfig.coreID)
+            loadDetail(system.id.dbname, coreConfig.coreID.coreName)
+        }
+    }
+
+    fun resetCoreToDefaults(
+        system: GameSystem,
+        coreConfig: SystemCoreConfig,
+        bundle: CoreOptionsProbeRepository.CoreOptionsBundle,
+        scope: SettingsScope,
+        selectedGameId: Int?,
+        customizedGameIds: List<Int>,
+        includeGameOverridesInSystemReset: Boolean,
+        siblingExclusiveKeys: Set<String> = emptySet(),
+        siblingPrefixes: List<String> = emptyList(),
+        installedCores: List<SystemCoreConfig> = emptyList(),
+        onCompleted: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val systemId = system.id.dbname
+                val coreKeys = collectCoreKeys(coreConfig, bundle)
+                val corePrefixes = deriveCorePrefixes(coreConfig.coreID, coreKeys)
+                val clearAllForSystem = CoresSelection.supportedCoreConfigs(system).size <= 1
+                val globalGraphicsApiKey = appContext.getString(R.string.pref_key_graphics_api)
+                val handlesGraphicsApi = VulkanCoreRegistry.isEnabled(coreConfig.coreID)
+
+                if (scope == SettingsScope.GAME && selectedGameId != null) {
+                    CoreVariablesManager.clearCoreSpecificVariables(
+                        sharedPreferences = prefs,
+                        systemID = systemId,
+                        coreKeys = coreKeys,
+                        corePrefixes = corePrefixes,
+                        excludedKeys = siblingExclusiveKeys,
+                        siblingPrefixes = siblingPrefixes,
+                        gameIds = listOf(selectedGameId),
+                        includeSystemScope = false,
+                        includeGameScope = true,
+                        clearAllForSystemIfUnmatched = clearAllForSystem,
+                    )
+                    if (handlesGraphicsApi) {
+                        GameProfileConfig.clearGraphicsApiOverride(
+                            prefs,
+                            SettingsScope.GAME,
+                            selectedGameId,
+                            systemId,
+                            commit = true,
+                        )
+                    }
+                } else {
+                    CoreVariablesManager.clearCoreSpecificVariables(
+                        sharedPreferences = prefs,
+                        systemID = systemId,
+                        coreKeys = coreKeys,
+                        corePrefixes = corePrefixes,
+                        excludedKeys = siblingExclusiveKeys,
+                        siblingPrefixes = siblingPrefixes,
+                        gameIds = customizedGameIds,
+                        includeSystemScope = true,
+                        includeGameScope = includeGameOverridesInSystemReset,
+                        clearAllForSystemIfUnmatched = clearAllForSystem,
+                    )
+                    ControllerConfigsManager.clearControllerConfigsForCore(prefs, systemId, coreConfig.coreID)
+                    val shouldClearPsxLeftJoystick =
+                        system.id == SystemID.PSX &&
+                            (
+                                coreConfig.coreID == CoreID.SWANSTATION ||
+                                    installedCores.none { it.coreID == CoreID.SWANSTATION }
+                                )
+                    if (shouldClearPsxLeftJoystick) {
+                        prefs.edit().remove(ControllerConfigsManager.KEY_PSX_LEFT_JOYSTICK).commit()
+                    }
+                    if (handlesGraphicsApi) {
+                        VulkanDeviceState.clearBlock(appContext, coreConfig.coreID)
+                        if (includeGameOverridesInSystemReset) {
+                            customizedGameIds.forEach { gameId ->
+                                GameProfileConfig.clearGraphicsApiOverride(
+                                    prefs,
+                                    SettingsScope.GAME,
+                                    gameId,
+                                    systemId,
+                                    commit = true,
+                                )
+                            }
+                        }
+                        restoreDefaultGraphicsApiForSystem(systemId, coreConfig.coreID, globalGraphicsApiKey)
+                    }
+                }
+            }
+            refreshCustomizedGames(system.id.dbname)
+            refreshHub()
+            onCompleted()
+        }
+    }
+
+    fun resetAllCoresToDefaults(onCompleted: () -> Unit = {}) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                CoreVariablesManager.clearAllCoreOverrides(prefs)
+                ControllerConfigsManager.clearAllControllerConfigs(prefs)
+                GameProfileConfig.clearAllGraphicsApiOverrides(prefs)
+                CoreID.entries.forEach { coreId ->
+                    if (VulkanCoreRegistry.isEnabled(coreId)) {
+                        VulkanDeviceState.clearBlock(appContext, coreId)
+                    }
+                }
+
+                val globalGraphicsApiKey = appContext.getString(R.string.pref_key_graphics_api)
+                if (prefs.contains(globalGraphicsApiKey)) {
+                    GameSystem.all().forEach { system ->
+                        val supported = CoresSelection.supportedCoreConfigs(system)
+                        val installed =
+                            supported.filter {
+                                probeRepository.findInstalledCoreLibrary(it.coreID) != null
+                            }
+                        val preferred = coresSelection.getCoreConfigForSystem(system)
+                        val targetVulkanCore =
+                            installed.firstOrNull {
+                                it.coreID == preferred.coreID && VulkanCoreRegistry.isEnabled(it.coreID)
+                            } ?: installed.firstOrNull { VulkanCoreRegistry.isEnabled(it.coreID) }
+                        if (targetVulkanCore != null) {
+                            restoreDefaultGraphicsApiForSystem(
+                                system.id.dbname,
+                                targetVulkanCore.coreID,
+                                globalGraphicsApiKey,
+                            )
+                        }
+                    }
+                }
+            }
+            refreshHub()
+            onCompleted()
+        }
+    }
+
+    fun clearSingleCustomOverride(
+        systemId: String,
+        prefKey: String,
+        onCompleted: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                CoreVariablesManager.removeCustomCoreVariable(prefs, prefKey)
+            }
+            refreshCustomizedGames(systemId)
+            refreshHub()
+            onCompleted()
+        }
+    }
+
+    private fun hasEffectiveSystemGraphicsOverride(
+        systemId: String,
+        coreID: CoreID,
+        globalGraphicsApiKey: String,
+    ): Boolean {
+        if (!GameProfileConfig.hasGraphicsApiOverride(prefs, SettingsScope.SYSTEM, null, systemId)) {
+            return false
+        }
+        val appDefaultApi = VulkanCoreRegistry.defaultGraphicsApi(appContext, coreID)
+        val resolvedSystemApi =
+            GameProfileConfig.resolveDisplay(
+                prefs = prefs,
+                scope = SettingsScope.SYSTEM,
+                gameId = null,
+                systemId = systemId,
+                globalKeys =
+                    GameProfileConfig.GlobalDisplayKeys(
+                        shaderKey = "",
+                        defaultShader = "",
+                        hdModeKey = "",
+                        casKey = "",
+                        aspectRatioKey = "",
+                        showFpsKey = "",
+                        avoidCutoutKey = "",
+                        graphicsApiKey = globalGraphicsApiKey,
+                    ),
+                defaultGraphicsApi = appDefaultApi,
+            ).graphicsApi
+        return resolvedSystemApi != appDefaultApi
+    }
+
+    private fun restoreDefaultGraphicsApiForSystem(
+        systemId: String,
+        coreID: CoreID,
+        globalGraphicsApiKey: String,
+    ) {
+        if (!VulkanCoreRegistry.isSettingVisible(appContext, coreID)) {
+            GameProfileConfig.clearGraphicsApiOverride(prefs, SettingsScope.SYSTEM, null, systemId, commit = true)
+            return
+        }
+        val appDefaultApi = VulkanCoreRegistry.defaultGraphicsApi(appContext, coreID)
+        val globalOverride = prefs.getString(globalGraphicsApiKey, null)
+        if (globalOverride != null && globalOverride != appDefaultApi) {
+            GameProfileConfig.saveGraphicsApi(
+                prefs,
+                SettingsScope.SYSTEM,
+                null,
+                systemId,
+                globalGraphicsApiKey,
+                appDefaultApi,
+                commit = true,
+            )
+        } else {
+            GameProfileConfig.clearGraphicsApiOverride(prefs, SettingsScope.SYSTEM, null, systemId, commit = true)
+        }
+    }
+
+    private fun collectCoreKeys(
+        coreConfig: SystemCoreConfig,
+        bundle: CoreOptionsProbeRepository.CoreOptionsBundle,
+    ): Set<String> =
+        buildSet {
+            bundle.curatedOptions.forEach { add(it.getKey()) }
+            bundle.allCoreOptions.forEach { add(it.variable.key) }
+            coreConfig.exposedSettings.forEach { add(it.key) }
+            coreConfig.exposedAdvancedSettings.forEach { add(it.key) }
+            coreConfig.defaultSettings.forEach { add(it.key) }
+        }
+
+    private fun computeSiblingPrefixes(
+        selectedCoreId: CoreID?,
+        siblingCores: List<SystemCoreConfig>,
+        ownPrefixes: List<String>,
+    ): List<String> {
+        val ownSet = ownPrefixes.toSet()
+        return buildList {
+            siblingCores.forEach { sibling ->
+                val p1 = "${sibling.coreID.coreName}_"
+                val p2 = "${sibling.coreID.coreName}-"
+                val sharesCitraNamespace =
+                    (selectedCoreId == CoreID.AZAHAR || selectedCoreId == CoreID.CITRA) &&
+                        p1 == "citra_"
+                if (!sharesCitraNamespace && p1 !in ownSet) add(p1)
+                if (!sharesCitraNamespace && p2 !in ownSet) add(p2)
+            }
+        }
+    }
+
+    private fun deriveCorePrefixes(
+        coreID: CoreID,
+        coreKeys: Set<String>,
+    ): List<String> {
+        val result = LinkedHashSet<String>()
+        result.add("${coreID.coreName}_")
+        result.add("${coreID.coreName}-")
+        if (coreID == CoreID.AZAHAR || coreID == CoreID.CITRA) {
+            result.add("citra_")
+        }
+        val counts = HashMap<String, Int>()
+        coreKeys.forEach { key ->
+            val underscore = key.indexOf('_')
+            if (underscore > 0) {
+                val p = key.substring(0, underscore + 1)
+                counts[p] = (counts[p] ?: 0) + 1
+            } else {
+                val dash = key.indexOf('-')
+                if (dash > 0) {
+                    val p = key.substring(0, dash + 1)
+                    counts[p] = (counts[p] ?: 0) + 1
+                }
+            }
+        }
+        counts.forEach { (prefix, count) ->
+            if (count >= 2) {
+                result.add(prefix)
+            }
+        }
+        return result.toList()
+    }
+}

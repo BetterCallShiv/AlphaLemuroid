@@ -291,8 +291,10 @@ object GameProfileConfig {
         systemId: String?,
         globalKey: String,
         value: String,
+        commit: Boolean = false,
     ) {
-        prefs.edit().putString(scopedDisplayKey(scope, gameId, systemId, FIELD_GRAPHICS_API, globalKey), value).apply()
+        val editor = prefs.edit().putString(scopedDisplayKey(scope, gameId, systemId, FIELD_GRAPHICS_API, globalKey), value)
+        if (commit) editor.commit() else editor.apply()
     }
 
     fun saveFastForwardSpeed(
@@ -496,5 +498,54 @@ object GameProfileConfig {
         return prefs.contains("$prefix$FIELD_REWIND_ENABLED") ||
             prefs.contains("$prefix$FIELD_REWIND_SPEED") ||
             prefs.contains("$prefix$FIELD_REWIND_MODE")
+    }
+
+    fun hasGraphicsApiOverride(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ): Boolean {
+        val prefix = displayPrefix(scope, gameId, systemId) ?: return false
+        return prefs.contains("$prefix$FIELD_GRAPHICS_API")
+    }
+
+    fun clearGraphicsApiOverride(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        commit: Boolean = false,
+    ) {
+        val prefix = displayPrefix(scope, gameId, systemId) ?: return
+        val key = "$prefix$FIELD_GRAPHICS_API"
+        if (prefs.contains(key)) {
+            val editor = prefs.edit().remove(key)
+            if (commit) editor.commit() else editor.apply()
+        }
+    }
+
+    fun clearAllGraphicsApiOverrides(prefs: SharedPreferences) {
+        val suffix = "_$FIELD_GRAPHICS_API"
+        val toRemove =
+            prefs.all.keys.filter { key ->
+                (key.startsWith(DISPLAY_SYSTEM_PREFIX) || key.startsWith(DISPLAY_GAME_PREFIX)) &&
+                    key.endsWith(suffix)
+            }
+        if (toRemove.isEmpty()) return
+        val editor = prefs.edit()
+        toRemove.forEach { editor.remove(it) }
+        editor.commit()
+    }
+
+    fun findGamesWithGraphicsApiOverrides(prefs: SharedPreferences): Set<Int> {
+        val suffix = "_$FIELD_GRAPHICS_API"
+        val ids = LinkedHashSet<Int>()
+        prefs.all.keys.forEach { key ->
+            if (!key.startsWith(DISPLAY_GAME_PREFIX) || !key.endsWith(suffix)) return@forEach
+            val idStr = key.removePrefix(DISPLAY_GAME_PREFIX).removeSuffix(suffix)
+            idStr.toIntOrNull()?.let { ids.add(it) }
+        }
+        return ids
     }
 }

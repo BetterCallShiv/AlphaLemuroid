@@ -126,6 +126,8 @@
 
     <string name="settings_title_open_cores_selection">Change Cores</string>
     <string name="settings_description_open_cores_selection">Select which core is associated to a system</string>
+    <string name="settings_title_core_settings">Core Settings</string>
+    <string name="settings_description_core_settings">Configure or reset per-core options and overrides</string>
     <string name="settings_core_action_download">Download</string>
     <string name="settings_core_action_retry">Retry</string>
     <string name="settings_core_action_delete">Delete</string>
@@ -343,6 +345,30 @@
     <string name="core_settings_reset_confirm_title">Reset Core Options?</string>
     <string name="core_settings_reset_confirm_message">Restore all settings for %1$s back to their default values?</string>
     <string name="core_settings_reset_toast">Core options reset to defaults</string>
+    <string name="core_settings_hub_search_hint">Search cores or systems…</string>
+    <string name="core_settings_filter_all">All (%1$d)</string>
+    <string name="core_settings_filter_modified">Modified (%1$d)</string>
+    <string name="core_settings_hub_no_modified">No cores have modified settings</string>
+    <string name="core_settings_hub_empty">No installed cores found</string>
+    <string name="core_settings_installed_cores_header">Installed Cores</string>
+    <string name="core_settings_installed_count">%1$d cores</string>
+    <string name="core_settings_badge_modified">Modified</string>
+    <string name="core_settings_badge_games_modified">%1$d game override(s)</string>
+    <string name="core_settings_reset_all_button">Reset All Core Settings</string>
+    <string name="core_settings_reset_all_title">Reset All Core Settings?</string>
+    <string name="core_settings_reset_all_message">Restore every installed core and all game-specific core overrides back to newly installed defaults?</string>
+    <string name="core_settings_reset_all_toast">All core settings reset to defaults</string>
+    <string name="core_settings_active_badge">Active</string>
+    <string name="core_settings_set_active_core">Set %1$s as active core</string>
+    <string name="core_settings_renderer_default_label">Default (%1$s)</string>
+    <string name="core_settings_uncatalogued_overrides_title">Saved Overrides</string>
+    <string name="core_settings_probe_unavailable_hint">Could not load live options for this core yet. Launch any game with this core once to populate all options.</string>
+    <string name="core_settings_reset_core_confirm_message">Restore %1$s back to newly installed defaults?</string>
+    <string name="core_settings_reset_include_game_overrides">Also reset %1$d game-specific core override(s)</string>
+    <string name="core_settings_selected_core_label">Selected Core</string>
+    <string name="core_settings_probe_blocked_active_game">A game is currently running. Close it before inspecting uncached core options.</string>
+    <string name="core_settings_invalid_system">System not found.</string>
+    <string name="core_settings_renderer_global_label">Global (%1$s)</string>
 
     <string name="game_menu_title">Game menu</string>
 
@@ -570,7 +596,6 @@
     <string name="settings_media_quality_fanart">Fanarts</string>
     <string name="settings_media_quality_fanart_desc">Artwork and extra backgrounds</string>
     <string name="settings_media_quality_video">Gameplay video</string>
-    <string name="settings_media_quality_video_desc">Normalized compact vs raw MP4</string>
     <string name="settings_media_quality_advanced">Advanced</string>
     <string name="settings_media_quality_advanced_on">Advanced (On)</string>
     <string name="settings_media_quality_advanced_title">Advanced Media Quality</string>
@@ -582,8 +607,7 @@
     <string name="settings_media_quality_advanced_video_normalized">Normalized</string>
     <string name="settings_media_quality_advanced_video_raw">Raw</string>
     <string name="settings_media_quality_advanced_reset">Reset</string>
-    <string name="settings_media_quality_advanced_active_notice">Advanced compression sliders are active. Disable Advanced to use Low / Medium / Max presets.</string>
-    <string name="settings_media_quality_advanced_rescrape_note">Applies to new scrapes and Force re-scrape.</string>
+    <string name="settings_media_quality_advanced_active_notice">Disable advance compression to enable presets.</string>
     <string name="settings_media_quality_summary_advanced_all">Advanced (All %1$d%%)</string>
     <string name="settings_media_quality_summary_advanced_custom">Advanced (%1$d%%–%2$d%%)</string>
     <string name="settings_title_media_sources">Screenshots &amp; media</string>

@@ -36,6 +36,17 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE id = :id")
     suspend fun selectById(id: Int): Game?
 
+    @Query("SELECT * FROM games WHERE id IN (:ids)")
+    suspend fun selectByIdsChunk(ids: List<Int>): List<Game>
+
+    suspend fun selectByIds(ids: List<Int>): List<Game> {
+        if (ids.isEmpty()) return emptyList()
+        return ids.distinct()
+            .chunked(900)
+            .flatMap { selectByIdsChunk(it) }
+            .sortedBy { (it.customName ?: it.title).lowercase() }
+    }
+
     @Query("SELECT * FROM games WHERE fileUri = :fileUri")
     fun selectByFileUri(fileUri: String): Game?
 

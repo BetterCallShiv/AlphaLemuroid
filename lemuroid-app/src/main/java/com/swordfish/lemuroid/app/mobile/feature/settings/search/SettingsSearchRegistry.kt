@@ -74,6 +74,7 @@ object SettingsSearchIds {
 
     // System & Cores (+ Advanced sub-page)
     const val CORES_SELECTION = "cores_selection"
+    const val CORE_SETTINGS = "core_settings"
     const val BIOS_INFO = "bios_info"
     const val ADVANCED_SETTINGS = "advanced_settings"
     const val RUMBLE = "rumble"
@@ -512,6 +513,14 @@ object SettingsSearchRegistry {
                 categoryTitleRes = R.string.settings_category_system,
                 keywords = listOf("core", "cores", "emulator", "libretro"),
                 targetRoute = MainRoute.SETTINGS_CORES_SELECTION,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.CORE_SETTINGS,
+                titleRes = R.string.settings_title_core_settings,
+                subtitleRes = R.string.settings_description_core_settings,
+                categoryTitleRes = R.string.settings_category_system,
+                keywords = listOf("core", "settings", "options", "reset", "override", "vulkan", "opengl", "recovery"),
+                targetRoute = MainRoute.SETTINGS_CORE_SETTINGS,
             ),
             SettingsSearchEntry(
                 id = SettingsSearchIds.BIOS_INFO,

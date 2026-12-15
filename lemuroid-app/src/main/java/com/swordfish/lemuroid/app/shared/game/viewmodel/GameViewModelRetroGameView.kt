@@ -21,6 +21,7 @@ import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.common.coroutines.MutableStateProperty
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.view.disableTouchEvents
+import com.swordfish.lemuroid.lib.core.CoreOptionCatalog
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.game.GameLoader
@@ -344,10 +345,8 @@ class GameViewModelRetroGameView(
 
         lifecycle.lifecycle.addObserver(result)
 
-        if (BuildConfig.DEBUG) {
-            runCatching {
-                printRetroVariables(result)
-            }
+        runCatching {
+            printRetroVariables(result)
         }
 
         retroGameViewFlow.value = result
@@ -588,10 +587,33 @@ class GameViewModelRetroGameView(
 
     private fun printRetroVariables(retroGameView: RetroView) {
         scope.launch {
+            val libFile = coreLibraryPath?.let { java.io.File(it) }
+            val initialVars = retroGameView.getVariables()
+            withContext(Dispatchers.IO) {
+                CoreOptionCatalog.saveVariables(
+                    appContext,
+                    systemCoreConfig.coreID,
+                    initialVars,
+                    libFile,
+                    fromLiveSession = true,
+                )
+            }
             // Some cores do not immediately call SET_VARIABLES so we might need to wait a little bit
             delay(1.seconds)
-            retroGameView.getVariables().forEach {
-                Timber.i("Libretro variable: $it")
+            val vars = retroGameView.getVariables()
+            withContext(Dispatchers.IO) {
+                CoreOptionCatalog.saveVariables(
+                    appContext,
+                    systemCoreConfig.coreID,
+                    vars,
+                    libFile,
+                    fromLiveSession = true,
+                )
+            }
+            if (BuildConfig.DEBUG) {
+                vars.forEach {
+                    Timber.i("Libretro variable: $it")
+                }
             }
         }
     }

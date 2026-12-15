@@ -4,39 +4,97 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
+import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.RendererOnlyOptions
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 
-fun menuDefaultGraphicsApi(
+fun defaultGraphicsApiForScope(
     context: Context,
-    gameMenuRequest: GameMenuActivity.GameMenuRequest,
+    coreId: CoreID,
     scope: SettingsScope,
 ): String =
     if (scope == SettingsScope.GLOBAL) {
         GameProfileConfig.GRAPHICS_API_OPENGL
     } else {
-        VulkanCoreRegistry.defaultGraphicsApi(context, gameMenuRequest.coreConfig.coreID)
+        VulkanCoreRegistry.defaultGraphicsApi(context, coreId)
     }
 
-fun isVulkanSelectedForMenu(
+fun menuDefaultGraphicsApi(
+    context: Context,
+    gameMenuRequest: GameMenuActivity.GameMenuRequest,
+    scope: SettingsScope,
+): String = defaultGraphicsApiForScope(context, gameMenuRequest.coreConfig.coreID, scope)
+
+fun isVulkanSelectedForScope(
     context: Context,
     prefs: SharedPreferences,
-    gameMenuRequest: GameMenuActivity.GameMenuRequest,
+    systemId: String,
+    coreId: CoreID,
+    gameId: Int?,
     scope: SettingsScope,
 ): Boolean {
     val graphicsApi =
         GameProfileConfig.resolveDisplay(
             prefs,
             scope,
-            gameMenuRequest.game.id,
-            gameMenuRequest.game.systemId,
+            gameId,
+            systemId,
             SettingsManager.globalDisplayKeys(context),
-            menuDefaultGraphicsApi(context, gameMenuRequest, scope),
+            defaultGraphicsApiForScope(context, coreId, scope),
         ).graphicsApi
     return graphicsApi == GameProfileConfig.GRAPHICS_API_VULKAN
+}
+
+fun isVulkanSelectedForMenu(
+    context: Context,
+    prefs: SharedPreferences,
+    gameMenuRequest: GameMenuActivity.GameMenuRequest,
+    scope: SettingsScope,
+): Boolean =
+    isVulkanSelectedForScope(
+        context = context,
+        prefs = prefs,
+        systemId = gameMenuRequest.game.systemId,
+        coreId = gameMenuRequest.coreConfig.coreID,
+        gameId = gameMenuRequest.game.id,
+        scope = scope,
+    )
+
+fun rendererOptionLocksForCore(
+    context: Context,
+    prefs: SharedPreferences,
+    systemId: String,
+    coreConfig: SystemCoreConfig,
+    gameId: Int?,
+    scope: SettingsScope,
+    curatedOptions: List<LemuroidCoreOption>,
+    allCoreOptions: List<CoreOption>,
+): Map<String, Set<RendererOnlyOptions.Renderer>> {
+    val coreId = coreConfig.coreID
+    val vulkan =
+        isVulkanSelectedForScope(context, prefs, systemId, coreId, gameId, scope) &&
+            VulkanCoreRegistry.isSettingVisible(context, coreId) &&
+            VulkanDeviceState.cachedProbeAvailable(context) != false &&
+            !VulkanDeviceState.isBlocked(context, coreId)
+    val systemDefaults = coreConfig.defaultSettings.associate { it.key to it.value }
+    val coreValues =
+        allCoreOptions.associate { it.variable.key to it.variable.value } +
+            curatedOptions.associate { it.getKey() to it.getCurrentValue() }
+    return RendererOnlyOptions.lockedOptions(coreId, vulkan) { key ->
+        val scopedKey = CoreVariablesManager.computeSharedPreferenceKey(key, systemId, gameId, scope)
+        val systemKey = CoreVariablesManager.computeSharedPreferenceKey(key, systemId)
+        readCoreOptionValue(prefs, scopedKey)
+            ?: (if (scope == SettingsScope.GAME) readCoreOptionValue(prefs, systemKey) else null)
+            ?: systemDefaults[key]
+            ?: coreValues[key]?.takeIf { it.isNotEmpty() }
+    }
 }
 
 fun rendererOptionLocks(
@@ -44,29 +102,19 @@ fun rendererOptionLocks(
     prefs: SharedPreferences,
     gameMenuRequest: GameMenuActivity.GameMenuRequest,
     scope: SettingsScope,
-): Map<String, Set<RendererOnlyOptions.Renderer>> {
-    val coreId = gameMenuRequest.coreConfig.coreID
-    val vulkan =
-        isVulkanSelectedForMenu(context, prefs, gameMenuRequest, scope) &&
-            VulkanCoreRegistry.isSettingVisible(context, coreId)
-    val systemId = gameMenuRequest.game.systemId
-    val gameId = gameMenuRequest.game.id
-    val systemDefaults = gameMenuRequest.coreConfig.defaultSettings.associate { it.key to it.value }
-    val coreValues =
-        gameMenuRequest.allCoreOptions.associate { it.variable.key to it.variable.value } +
-            (gameMenuRequest.coreOptions + gameMenuRequest.advancedCoreOptions)
-                .associate { it.getKey() to it.getCurrentValue() }
-    return RendererOnlyOptions.lockedOptions(coreId, vulkan) { key ->
-        val scopedKey = CoreVariablesManager.computeSharedPreferenceKey(key, systemId, gameId, scope)
-        val systemKey = CoreVariablesManager.computeSharedPreferenceKey(key, systemId)
-        readCoreValue(prefs, scopedKey)
-            ?: (if (scope == SettingsScope.GAME) readCoreValue(prefs, systemKey) else null)
-            ?: systemDefaults[key]
-            ?: coreValues[key]?.takeIf { it.isNotEmpty() }
-    }
-}
+): Map<String, Set<RendererOnlyOptions.Renderer>> =
+    rendererOptionLocksForCore(
+        context = context,
+        prefs = prefs,
+        systemId = gameMenuRequest.game.systemId,
+        coreConfig = gameMenuRequest.coreConfig,
+        gameId = gameMenuRequest.game.id,
+        scope = scope,
+        curatedOptions = gameMenuRequest.coreOptions + gameMenuRequest.advancedCoreOptions,
+        allCoreOptions = gameMenuRequest.allCoreOptions,
+    )
 
-private fun readCoreValue(
+fun readCoreOptionValue(
     prefs: SharedPreferences,
     prefKey: String,
 ): String? =

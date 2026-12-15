@@ -46,6 +46,7 @@ import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.common.dump
 import com.swordfish.lemuroid.common.kotlin.serializable
+import com.swordfish.lemuroid.lib.core.CoreOptionCatalog
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.library.ExposedSetting
@@ -60,6 +61,7 @@ import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import dagger.Lazy
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -371,7 +373,19 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     protected abstract fun getDialogClass(): Class<out Activity>
 
     private fun getCoreOptions(): List<CoreOption> {
-        return baseGameScreenViewModel.retroGameView.retroGameView?.getVariables()
+        val variables = baseGameScreenViewModel.retroGameView.retroGameView?.getVariables()
+        if (variables != null) {
+            val coreId = systemCoreConfig.coreID
+            lifecycleScope.launch(Dispatchers.IO) {
+                CoreOptionCatalog.saveVariables(
+                    applicationContext,
+                    coreId,
+                    variables,
+                    fromLiveSession = true,
+                )
+            }
+        }
+        return variables
             ?.mapNotNull {
                 val coreOptionResult =
                     runCatching {
