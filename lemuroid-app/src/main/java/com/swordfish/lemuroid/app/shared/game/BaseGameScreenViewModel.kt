@@ -646,6 +646,8 @@ class BaseGameScreenViewModel(
 
     fun getHideScreenshotButtonFlow(): Flow<Boolean> = settingsManager.hideScreenshotButtonFlow()
 
+    fun getBeanLrButtonsFlow(): Flow<Boolean> = settingsManager.beanLrButtonsFlow()
+
     fun getPsxLeftJoystickFlow(): Flow<Boolean> = settingsManager.psxLeftJoystickFlow()
 
     fun updateAvoidDisplayCutout(

@@ -1622,10 +1622,26 @@ private fun textButtonSpec(
     defaultXFraction = defaultX,
     defaultYFraction = defaultY,
 ) {
+    val isBeanShoulder =
+        com.swordfish.touchinput.radial.LocalBeanShoulderButtons.current &&
+            (id == HudControlIds.BTN_L || id == HudControlIds.BTN_R) &&
+            (buttonText == "L" || buttonText == "R")
     LemuroidControlButton(
         modifier = Modifier.fillMaxSize(),
         id = Id.Key(keyCode),
         label = buttonText,
+        shape =
+            if (isBeanShoulder) {
+                com.swordfish.touchinput.radial.ui.GlassSurfaceShape.BEAN
+            } else {
+                com.swordfish.touchinput.radial.ui.GlassSurfaceShape.PILL
+            },
+        tiltDegrees =
+            if (isBeanShoulder) {
+                if (id == HudControlIds.BTN_L) -10f else 10f
+            } else {
+                0f
+            },
     )
 }
 

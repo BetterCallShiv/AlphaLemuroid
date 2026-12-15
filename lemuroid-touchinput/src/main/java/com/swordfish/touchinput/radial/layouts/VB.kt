@@ -47,10 +47,15 @@ fun PadKitScope.VBLeft(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LemuroidControlButton(
-                    modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_L),
+                com.swordfish.touchinput.radial.controls.LemuroidShoulderButton(
+                    modifier = Modifier.size(dims.buttonSize).aspectRatio(1f),
                     id = Id.Key(KeyEvent.KEYCODE_BUTTON_L1),
                     label = "L",
+                    isLeft = true,
+                    widthScale = 1.24f,
+                    heightScale = 0.80f,
+                    tiltDegrees = -6f,
+                    controlId = HudControlIds.BTN_L,
                 )
                 LemuroidControlButton(
                     modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_FAST_FORWARD),
@@ -116,10 +121,15 @@ fun PadKitScope.VBRight(
                     id = Id.Key(KeyEvent.KEYCODE_BUTTON_MODE),
                     icon = R.drawable.button_menu,
                 )
-                LemuroidControlButton(
-                    modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_R),
+                com.swordfish.touchinput.radial.controls.LemuroidShoulderButton(
+                    modifier = Modifier.size(dims.buttonSize).aspectRatio(1f),
                     id = Id.Key(KeyEvent.KEYCODE_BUTTON_R1),
                     label = "R",
+                    isLeft = false,
+                    widthScale = 1.24f,
+                    heightScale = 0.80f,
+                    tiltDegrees = 6f,
+                    controlId = HudControlIds.BTN_R,
                 )
             }
             Spacer(modifier = Modifier.height(14.dp * dims.normScale))

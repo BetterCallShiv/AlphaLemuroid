@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.LemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalBeanShoulderButtons
 import com.swordfish.touchinput.radial.LocalFpsCounterEnabled
 import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalKeypadVisible
@@ -74,6 +75,21 @@ fun resolveHudControlVisibility(
     return baseVisible && !hideScreenshotGlobally
 }
 
+fun resolveSpecAspect(
+    spec: HudControlSpec,
+    beanShoulderButtons: Boolean = false,
+): Pair<Float, Float> {
+    val isBeanShoulder =
+        beanShoulderButtons &&
+            (spec.id == HudControlIds.BTN_L || spec.id == HudControlIds.BTN_R) &&
+            (spec.label == "L" || spec.label == "R")
+    return if (isBeanShoulder) {
+        1.48f to 0.84f
+    } else {
+        spec.widthAspect to spec.heightAspect
+    }
+}
+
 fun resolveHudControlBounds(
     spec: HudControlSpec,
     override: TouchControllerSettingsManager.HudControlOverride?,
@@ -81,6 +97,7 @@ fun resolveHudControlBounds(
     canvasHeightPx: Float,
     densityScale: Float,
     hideScreenshotGlobally: Boolean = false,
+    beanShoulderButtons: Boolean = false,
 ): HudControlPixelBounds {
     val safeW = canvasWidthPx.coerceAtLeast(1f)
     val safeH = canvasHeightPx.coerceAtLeast(1f)
@@ -89,9 +106,10 @@ fun resolveHudControlBounds(
             TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE,
             TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
         )
+    val (effectiveWidthAspect, effectiveHeightAspect) = resolveSpecAspect(spec, beanShoulderButtons)
     val sizeDpVal = spec.baseSizeDp * scale
-    val widthDpVal = sizeDpVal * spec.widthAspect
-    val heightDpVal = sizeDpVal * spec.heightAspect
+    val widthDpVal = sizeDpVal * effectiveWidthAspect
+    val heightDpVal = sizeDpVal * effectiveHeightAspect
     val sizePx = sizeDpVal * densityScale
     val widthPx = widthDpVal * densityScale
     val heightPx = heightDpVal * densityScale
@@ -158,6 +176,7 @@ fun PadKitScope.CustomHudOverlay(
     val shouldRenderKeypad = isEditorMode || keypadToggleHidden || isKeypadVisible
     val isRewindEnabled = LocalRewindEnabled.current
     val hideScreenshotGlobally = LocalHideScreenshotButton.current
+    val beanShoulderButtons = LocalBeanShoulderButtons.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -173,6 +192,7 @@ fun PadKitScope.CustomHudOverlay(
                         canvasHeightPx = heightPx,
                         densityScale = density.density,
                         hideScreenshotGlobally = hideScreenshotGlobally,
+                        beanShoulderButtons = beanShoulderButtons,
                     )
 
                 val visibleForGameplay =

@@ -24,6 +24,7 @@ import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
+import com.swordfish.touchinput.radial.controls.LemuroidShoulderButton
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.compactSideControlPlacement
 import com.swordfish.touchinput.radial.layouts.shared.rememberIsPortraitScreen
@@ -142,13 +143,17 @@ fun PadKitScope.N64Left(
             val marginShift = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX * 0.5f
 
             Box(modifier = Modifier.size(halfW, dims.totalHeight)) {
-                LemuroidControlButton(
+                LemuroidShoulderButton(
                     modifier =
                         Modifier
-                            .n64PortraitPlacement(halfW, dims.totalHeight, halfW * 0.1852f, dims.topRowCenterY, dims.buttonSize)
-                            .trackHudBounds(HudControlIds.BTN_L),
+                            .n64PortraitPlacement(halfW, dims.totalHeight, halfW * 0.1852f, dims.topRowCenterY, dims.buttonSize),
                     id = Id.Key(KeyEvent.KEYCODE_BUTTON_L1),
                     label = "L",
+                    isLeft = true,
+                    widthScale = 1.32f,
+                    heightScale = 0.80f,
+                    inwardShiftFraction = 0.10f,
+                    controlId = HudControlIds.BTN_L,
                 )
                 if (!LocalHideScreenshotButton.current) {
                     LemuroidControlButton(
@@ -185,17 +190,20 @@ fun PadKitScope.N64Left(
         val marginShift = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX * 0.5f
 
         Box(modifier = modifier.size(dims.sideWidth, dims.containerHeight)) {
-            LemuroidControlButton(
+            LemuroidShoulderButton(
                 modifier =
                     Modifier.compactSideControlPlacement(
                         dims = dims,
                         centerXFromSideLeft = dims.screenWidth * 0.0646f,
                         centerY = dims.containerHeight * 0.1435f,
                         controlSize = dims.buttonSize,
-                        controlId = HudControlIds.BTN_L,
                     ),
                 id = Id.Key(KeyEvent.KEYCODE_BUTTON_L1),
                 label = "L",
+                isLeft = true,
+                widthScale = 1.42f,
+                heightScale = 0.82f,
+                controlId = HudControlIds.BTN_L,
             )
             LemuroidControlButton(
                 modifier =
@@ -321,13 +329,17 @@ fun PadKitScope.N64Right(
                     id = Id.Key(KeyEvent.KEYCODE_BUTTON_MODE),
                     icon = R.drawable.button_menu,
                 )
-                LemuroidControlButton(
+                LemuroidShoulderButton(
                     modifier =
                         Modifier
-                            .n64PortraitPlacement(halfW, dims.totalHeight, halfW * 0.8148f, dims.topRowCenterY, dims.buttonSize)
-                            .trackHudBounds(HudControlIds.BTN_R),
+                            .n64PortraitPlacement(halfW, dims.totalHeight, halfW * 0.8148f, dims.topRowCenterY, dims.buttonSize),
                     id = Id.Key(KeyEvent.KEYCODE_BUTTON_R1),
                     label = "R",
+                    isLeft = false,
+                    widthScale = 1.32f,
+                    heightScale = 0.80f,
+                    inwardShiftFraction = 0.10f,
+                    controlId = HudControlIds.BTN_R,
                 )
                 LemuroidControlFaceButtons(
                     modifier =
@@ -376,17 +388,20 @@ fun PadKitScope.N64Right(
                     icon = R.drawable.button_screenshot,
                 )
             }
-            LemuroidControlButton(
+            LemuroidShoulderButton(
                 modifier =
                     Modifier.compactSideControlPlacement(
                         dims = dims,
                         centerXFromSideLeft = dims.sideWidth - dims.screenWidth * 0.0646f,
                         centerY = dims.containerHeight * 0.1435f,
                         controlSize = dims.buttonSize,
-                        controlId = HudControlIds.BTN_R,
                     ),
                 id = Id.Key(KeyEvent.KEYCODE_BUTTON_R1),
                 label = "R",
+                isLeft = false,
+                widthScale = 1.42f,
+                heightScale = 0.82f,
+                controlId = HudControlIds.BTN_R,
             )
             LemuroidControlFaceButtons(
                 modifier =

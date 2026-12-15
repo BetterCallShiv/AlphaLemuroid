@@ -16,14 +16,127 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.DrawStyle
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
+
+enum class GlassSurfaceShape {
+    PILL,
+    BEAN,
+}
+
+private const val BEAN_SWEEP_HALF_RAD = 0.55850536f
+private const val BEAN_SWEEP_HALF_DEG = 32f
+
+internal data class BeanGeometry(
+    val cx: Float,
+    val cy: Float,
+    val rMid: Float,
+    val rIn: Float,
+    val rOut: Float,
+    val capRadius: Float,
+    val outerThickness: Float,
+    val archRise: Float,
+)
+
+internal fun computeBeanGeometry(
+    width: Float,
+    height: Float,
+    inset: Float = 0f,
+): BeanGeometry? {
+    if (width <= height * 1.12f || height <= inset * 2f + 4f) return null
+    val sinA = sin(BEAN_SWEEP_HALF_RAD)
+    val cosA = cos(BEAN_SWEEP_HALF_RAD)
+    val oneMinusCos = 1f - cosA
+    val denom = sinA - oneMinusCos * 0.5f
+    if (denom <= 0f) return null
+
+    val rMid = ((width - height) * 0.5f) / denom
+    val outerThickness = height - rMid * oneMinusCos
+    val effectiveThickness = outerThickness - inset * 2f
+    val capRadius = effectiveThickness * 0.5f
+    val rIn = rMid - capRadius
+    val rOut = rMid + capRadius
+    if (rMid <= 0f || capRadius <= 1.5f || rIn <= 1.5f) return null
+
+    return BeanGeometry(
+        cx = width * 0.5f,
+        cy = rMid + outerThickness * 0.5f,
+        rMid = rMid,
+        rIn = rIn,
+        rOut = rOut,
+        capRadius = capRadius,
+        outerThickness = outerThickness,
+        archRise = rMid * oneMinusCos,
+    )
+}
+
+private fun buildBeanPath(geom: BeanGeometry): Path {
+    val sinA = sin(BEAN_SWEEP_HALF_RAD)
+    val cosA = cos(BEAN_SWEEP_HALF_RAD)
+    val rightCapCx = geom.cx + geom.rMid * sinA
+    val leftCapCx = geom.cx - geom.rMid * sinA
+    val capCy = geom.cy - geom.rMid * cosA
+    return Path().apply {
+        arcTo(
+            rect = androidx.compose.ui.geometry.Rect(
+                geom.cx - geom.rOut,
+                geom.cy - geom.rOut,
+                geom.cx + geom.rOut,
+                geom.cy + geom.rOut,
+            ),
+            startAngleDegrees = -90f - BEAN_SWEEP_HALF_DEG,
+            sweepAngleDegrees = BEAN_SWEEP_HALF_DEG * 2f,
+            forceMoveTo = false,
+        )
+        arcTo(
+            rect = androidx.compose.ui.geometry.Rect(
+                rightCapCx - geom.capRadius,
+                capCy - geom.capRadius,
+                rightCapCx + geom.capRadius,
+                capCy + geom.capRadius,
+            ),
+            startAngleDegrees = -90f + BEAN_SWEEP_HALF_DEG,
+            sweepAngleDegrees = 180f,
+            forceMoveTo = false,
+        )
+        arcTo(
+            rect = androidx.compose.ui.geometry.Rect(
+                geom.cx - geom.rIn,
+                geom.cy - geom.rIn,
+                geom.cx + geom.rIn,
+                geom.cy + geom.rIn,
+            ),
+            startAngleDegrees = -90f + BEAN_SWEEP_HALF_DEG,
+            sweepAngleDegrees = -BEAN_SWEEP_HALF_DEG * 2f,
+            forceMoveTo = false,
+        )
+        arcTo(
+            rect = androidx.compose.ui.geometry.Rect(
+                leftCapCx - geom.capRadius,
+                capCy - geom.capRadius,
+                leftCapCx + geom.capRadius,
+                capCy + geom.capRadius,
+            ),
+            startAngleDegrees = 90f - BEAN_SWEEP_HALF_DEG,
+            sweepAngleDegrees = 180f,
+            forceMoveTo = false,
+        )
+        close()
+    }
+}
 
 private object ShadowCache {
     private const val MAX_CACHED_SHADOWS = 64
@@ -33,11 +146,12 @@ private object ShadowCache {
         width: Int,
         height: Int,
         cornerRadius: Float,
+        shape: GlassSurfaceShape,
         shadowColor: Color,
         blurRadius: Float,
         padding: Int,
     ): ImageBitmap {
-        val key = "$width-$height-$cornerRadius-${shadowColor.toArgb()}-$blurRadius-$padding"
+        val key = "$width-$height-$cornerRadius-${shape.name}-${shadowColor.toArgb()}-$blurRadius-$padding"
         synchronized(bitmapCache) {
             bitmapCache.get(key)?.let { return it }
         }
@@ -53,15 +167,29 @@ private object ShadowCache {
                 maskFilter = BlurMaskFilter(blurRadius, BlurMaskFilter.Blur.NORMAL)
             }
 
-        canvas.nativeCanvas.drawRoundRect(
-            padding.toFloat(),
-            padding.toFloat(),
-            padding.toFloat() + width.toFloat(),
-            padding.toFloat() + height.toFloat(),
-            cornerRadius,
-            cornerRadius,
-            frameworkPaint,
-        )
+        val beanGeom =
+            if (shape == GlassSurfaceShape.BEAN) {
+                computeBeanGeometry(width.toFloat(), height.toFloat(), inset = 0f)
+            } else {
+                null
+            }
+        if (beanGeom != null) {
+            val androidPath = buildBeanPath(beanGeom).asAndroidPath()
+            canvas.nativeCanvas.save()
+            canvas.nativeCanvas.translate(padding.toFloat(), padding.toFloat())
+            canvas.nativeCanvas.drawPath(androidPath, frameworkPaint)
+            canvas.nativeCanvas.restore()
+        } else {
+            canvas.nativeCanvas.drawRoundRect(
+                padding.toFloat(),
+                padding.toFloat(),
+                padding.toFloat() + width.toFloat(),
+                padding.toFloat() + height.toFloat(),
+                cornerRadius,
+                cornerRadius,
+                frameworkPaint,
+            )
+        }
 
         synchronized(bitmapCache) {
             bitmapCache.put(key, bitmap)
@@ -74,6 +202,7 @@ private object ShadowCache {
 fun GlassSurface(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = Dp.Infinity,
+    shape: GlassSurfaceShape = GlassSurfaceShape.PILL,
     fillColor: Color = Color.White.copy(alpha = 0.15f),
     fillGradient: List<Pair<Float, Color>>? = null,
     shadowColor: Color = Color.Black.copy(alpha = 0.3f),
@@ -86,6 +215,7 @@ fun GlassSurface(
 ) {
     key(
         cornerRadius,
+        shape,
         fillColor,
         fillGradient,
         shadowColor,
@@ -98,6 +228,7 @@ fun GlassSurface(
         GlassSurfaceContent(
             modifier = modifier,
             cornerRadius = cornerRadius,
+            shape = shape,
             fillColor = fillColor,
             fillGradient = fillGradient,
             shadowColor = shadowColor,
@@ -115,6 +246,7 @@ fun GlassSurface(
 private fun GlassSurfaceContent(
     modifier: Modifier,
     cornerRadius: Dp,
+    shape: GlassSurfaceShape,
     fillColor: Color,
     fillGradient: List<Pair<Float, Color>>?,
     shadowColor: Color,
@@ -154,6 +286,7 @@ private fun GlassSurfaceContent(
                             width = expandedSize.width.toInt().coerceAtLeast(1),
                             height = expandedSize.height.toInt().coerceAtLeast(1),
                             cornerRadius = cornerRadiusPx,
+                            shape = shape,
                             shadowColor = shadowColor,
                             blurRadius = blurRadiusPx,
                             padding = shadowPadding,
@@ -241,31 +374,46 @@ private fun GlassSurfaceContent(
                         null
                     }
 
+                val isBean = shape == GlassSurfaceShape.BEAN
+                val fillBeanPath =
+                    if (isBean) {
+                        computeBeanGeometry(expandedWidth, expandedHeight, inset = 0f)?.let(::buildBeanPath)
+                    } else {
+                        null
+                    }
+                val specularBeanPath =
+                    if (fillBeanPath != null && specularBrush != null && specularStroke != null) {
+                        computeBeanGeometry(expandedWidth, expandedHeight, inset = innerBevelInset)?.let(::buildBeanPath)
+                    } else {
+                        null
+                    }
+                val borderBeanPath =
+                    if (fillBeanPath != null && strokeSpec != null) {
+                        computeBeanGeometry(expandedWidth, expandedHeight, inset = strokeInset)?.let(::buildBeanPath)
+                    } else {
+                        null
+                    }
+
                 onDrawWithContent {
                     if (shadowBitmap != null) {
                         val shadowOffset = -Offset(shadowPadding.toFloat(), shadowPadding.toFloat())
                         drawImage(shadowBitmap, topLeft = shadowOffset)
                     }
 
-                    if (fillBrush != null) {
-                        drawRoundRect(
-                            brush = fillBrush,
-                            topLeft = Offset(0f, 0f),
-                            size = expandedSize,
-                            cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
-                        )
-                    } else if (fillColor.alpha > 0.005f) {
-                        drawRoundRect(
-                            color = fillColor,
-                            topLeft = Offset(0f, 0f),
-                            size = expandedSize,
-                            cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
-                        )
-                    }
+                    drawGlassShape(
+                        beanPath = fillBeanPath,
+                        brush = fillBrush,
+                        color = fillColor,
+                        topLeft = Offset.Zero,
+                        size = expandedSize,
+                        cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+                    )
 
                     if (specularBrush != null && specularStroke != null) {
-                        drawRoundRect(
+                        drawGlassShape(
+                            beanPath = specularBeanPath,
                             brush = specularBrush,
+                            color = Color.Transparent,
                             topLeft = Offset(innerBevelInset, innerBevelInset),
                             size = innerBevelSize,
                             cornerRadius = innerBevelCornerRadius,
@@ -274,23 +422,15 @@ private fun GlassSurfaceContent(
                     }
 
                     if (strokeSpec != null) {
-                        if (borderBrush != null) {
-                            drawRoundRect(
-                                brush = borderBrush,
-                                topLeft = Offset(strokeInset, strokeInset),
-                                size = strokeSize,
-                                cornerRadius = strokeCornerRadius,
-                                style = strokeSpec,
-                            )
-                        } else {
-                            drawRoundRect(
-                                color = borderColor,
-                                topLeft = Offset(strokeInset, strokeInset),
-                                size = strokeSize,
-                                cornerRadius = strokeCornerRadius,
-                                style = strokeSpec,
-                            )
-                        }
+                        drawGlassShape(
+                            beanPath = borderBeanPath,
+                            brush = borderBrush,
+                            color = borderColor,
+                            topLeft = Offset(strokeInset, strokeInset),
+                            size = strokeSize,
+                            cornerRadius = strokeCornerRadius,
+                            style = strokeSpec,
+                        )
                     }
 
                     drawContent()
@@ -298,4 +438,22 @@ private fun GlassSurfaceContent(
             },
         content = content,
     )
+}
+
+private fun DrawScope.drawGlassShape(
+    beanPath: Path?,
+    brush: Brush?,
+    color: Color,
+    topLeft: Offset,
+    size: Size,
+    cornerRadius: CornerRadius,
+    style: DrawStyle = Fill,
+) {
+    when {
+        brush != null && beanPath != null -> drawPath(path = beanPath, brush = brush, style = style)
+        brush != null -> drawRoundRect(brush = brush, topLeft = topLeft, size = size, cornerRadius = cornerRadius, style = style)
+        color.alpha <= 0.005f -> Unit
+        beanPath != null -> drawPath(path = beanPath, color = color, style = style)
+        else -> drawRoundRect(color = color, topLeft = topLeft, size = size, cornerRadius = cornerRadius, style = style)
+    }
 }

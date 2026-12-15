@@ -201,17 +201,19 @@ internal fun PadKitScope.PortraitTwoButtonSplitLeft(
                 )
             }
             if (includeShoulders) {
-                LemuroidControlButton(
+                com.swordfish.touchinput.radial.controls.LemuroidShoulderButton(
                     modifier =
                         Modifier
                             .offset(
                                 x = halfW * 0.24f - dims.buttonSize / 2f,
                                 y = dims.buttonSize + dims.topGap,
                             )
-                            .size(dims.buttonSize)
-                            .trackHudBounds(HudControlIds.BTN_L),
+                            .size(dims.buttonSize),
                     id = Id.Key(KeyEvent.KEYCODE_BUTTON_L1),
                     label = "L",
+                    isLeft = true,
+                    inwardShiftFraction = 0.08f,
+                    controlId = HudControlIds.BTN_L,
                 )
             }
             LemuroidControlCross(
@@ -307,17 +309,19 @@ internal fun PadKitScope.PortraitTwoButtonSplitRight(
                 icon = R.drawable.button_menu,
             )
             if (includeShoulders) {
-                LemuroidControlButton(
+                com.swordfish.touchinput.radial.controls.LemuroidShoulderButton(
                     modifier =
                         Modifier
                             .offset(
                                 x = halfW * 0.76f - dims.buttonSize / 2f,
                                 y = dims.buttonSize + dims.topGap,
                             )
-                            .size(dims.buttonSize)
-                            .trackHudBounds(HudControlIds.BTN_R),
+                            .size(dims.buttonSize),
                     id = Id.Key(KeyEvent.KEYCODE_BUTTON_R1),
                     label = "R",
+                    isLeft = false,
+                    inwardShiftFraction = 0.08f,
+                    controlId = HudControlIds.BTN_R,
                 )
             }
             LemuroidControlFaceButtons(
@@ -578,14 +582,15 @@ internal fun PadKitScope.LandscapeShoulderSideLeft(
             id = Id.Key(KeyEvent.KEYCODE_BUTTON_START),
             icon = R.drawable.button_start,
         )
-        LemuroidControlButton(
+        com.swordfish.touchinput.radial.controls.LemuroidShoulderButton(
             modifier =
                 Modifier
                     .offset(x = outerCenterX - dims.buttonSize / 2f, y = geo.row3CenterY - dims.buttonSize / 2f)
-                    .size(dims.buttonSize)
-                    .trackHudBounds(HudControlIds.BTN_L),
+                    .size(dims.buttonSize),
             id = Id.Key(KeyEvent.KEYCODE_BUTTON_L1),
             label = "L",
+            isLeft = true,
+            controlId = HudControlIds.BTN_L,
         )
         LemuroidControlCross(
             modifier =
@@ -637,14 +642,15 @@ internal fun PadKitScope.LandscapeShoulderSideRight(
             id = Id.Key(KeyEvent.KEYCODE_BUTTON_MODE),
             icon = R.drawable.button_menu,
         )
-        LemuroidControlButton(
+        com.swordfish.touchinput.radial.controls.LemuroidShoulderButton(
             modifier =
                 Modifier
                     .offset(x = outerCenterX - dims.buttonSize / 2f, y = geo.row3CenterY - dims.buttonSize / 2f)
-                    .size(dims.buttonSize)
-                    .trackHudBounds(HudControlIds.BTN_R),
+                    .size(dims.buttonSize),
             id = Id.Key(KeyEvent.KEYCODE_BUTTON_R1),
             label = "R",
+            isLeft = false,
+            controlId = HudControlIds.BTN_R,
         )
         LemuroidControlFaceButtons(
             modifier =
@@ -665,11 +671,13 @@ internal fun Modifier.compactSideControlPlacement(
     centerXFromSideLeft: Dp,
     centerY: Dp,
     controlSize: Dp,
-    controlId: String,
+    controlId: String? = null,
 ): Modifier {
     val x = (centerXFromSideLeft - controlSize / 2f).coerceIn(0.dp, (dims.sideWidth - controlSize).coerceAtLeast(0.dp))
     val y = (centerY - controlSize / 2f).coerceIn(0.dp, (dims.containerHeight - controlSize).coerceAtLeast(0.dp))
-    return this.offset(x = x, y = y).size(controlSize).trackHudBounds(controlId)
+    return this.offset(x = x, y = y).size(controlSize).let {
+        if (controlId != null) it.trackHudBounds(controlId) else it
+    }
 }
 
 @Composable
@@ -726,17 +734,18 @@ internal fun PadKitScope.LandscapeCompactShoulderSideLeft(
             id = Id.Key(KeyEvent.KEYCODE_BUTTON_START),
             icon = R.drawable.button_start,
         )
-        LemuroidControlButton(
+        com.swordfish.touchinput.radial.controls.LemuroidShoulderButton(
             modifier =
                 Modifier.compactSideControlPlacement(
                     dims = dims,
                     centerXFromSideLeft = dims.screenWidth * 0.07f,
                     centerY = dims.containerHeight * 0.45f,
                     controlSize = lSize,
-                    controlId = HudControlIds.BTN_L,
                 ),
             id = Id.Key(KeyEvent.KEYCODE_BUTTON_L1),
             label = "L",
+            isLeft = true,
+            controlId = HudControlIds.BTN_L,
         )
         LemuroidControlCross(
             modifier =
@@ -796,17 +805,18 @@ internal fun PadKitScope.LandscapeCompactShoulderSideRight(
             id = Id.Key(KeyEvent.KEYCODE_BUTTON_MODE),
             icon = R.drawable.button_menu,
         )
-        LemuroidControlButton(
+        com.swordfish.touchinput.radial.controls.LemuroidShoulderButton(
             modifier =
                 Modifier.compactSideControlPlacement(
                     dims = dims,
                     centerXFromSideLeft = dims.sideWidth - dims.screenWidth * 0.08f,
                     centerY = dims.containerHeight * 0.43f,
                     controlSize = dims.buttonSize,
-                    controlId = HudControlIds.BTN_R,
                 ),
             id = Id.Key(KeyEvent.KEYCODE_BUTTON_R1),
             label = "R",
+            isLeft = false,
+            controlId = HudControlIds.BTN_R,
         )
         LemuroidControlFaceButtons(
             modifier =

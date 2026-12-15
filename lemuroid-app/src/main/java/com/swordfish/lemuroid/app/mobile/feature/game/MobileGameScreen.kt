@@ -100,6 +100,7 @@ import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.LemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalActiveComboIds
+import com.swordfish.touchinput.radial.LocalBeanShoulderButtons
 import com.swordfish.touchinput.radial.LocalComboPressedKeys
 import com.swordfish.touchinput.radial.LocalCurrentFps
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
@@ -200,6 +201,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         val globalHudStyle = viewModel.getGlobalTouchHudStyleFlow().collectAsState(HudVisualStyle.DEFAULT).value
         val hideScreenshotButton by viewModel.getHideScreenshotButtonFlow().collectAsState(false)
+        val beanLrButtons by viewModel.getBeanLrButtonsFlow().collectAsState(false)
         val psxLeftJoystick by viewModel.getPsxLeftJoystickFlow().collectAsState(false)
         val density = LocalDensity.current
         val screenWidthDp = with(density) { constraints.maxWidth.toDp().value }
@@ -602,6 +604,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         LocalComboPressedKeys provides comboPressedKeys,
                         LocalFpsCounterEnabled provides showFpsCounter,
                         LocalHideScreenshotButton provides hideScreenshotButton,
+                        LocalBeanShoulderButtons provides beanLrButtons,
                         LocalPsxLeftJoystick provides psxLeftJoystick,
                     ) {
                         if (isCustomHudActive) {
@@ -765,6 +768,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                         leftInsetFraction = leftCutoutFraction,
                                         rightInsetFraction = rightCutoutFraction,
                                         includeFpsCounter = showFpsCounter,
+                                        beanShoulderButtons = beanLrButtons,
                                     )
                                 editorInitialSettings = effectiveSettings
                                 editorBaseline = baseline
@@ -894,6 +898,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 showHiddenInEditor = showHiddenInEditor,
                 includeFpsCounter = showFpsCounter,
                 hideScreenshotGlobally = hideScreenshotButton,
+                beanShoulderButtons = beanLrButtons,
                 onToggleShowHidden = { showHiddenInEditor = !showHiddenInEditor },
                 onDraftChange = { editorDraft = it },
                 onResetAll = {

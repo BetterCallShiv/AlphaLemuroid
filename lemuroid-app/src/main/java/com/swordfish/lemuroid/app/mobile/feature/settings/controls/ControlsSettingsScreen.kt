@@ -66,6 +66,16 @@ fun ControlsSettingsScreen(
                 },
             )
             LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.BEAN_LR_BUTTONS, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_bean_lr_buttons, false),
+                title = {
+                    Text(text = stringResource(id = R.string.settings_title_bean_lr_buttons))
+                },
+                subtitle = {
+                    Text(text = stringResource(id = R.string.settings_description_bean_lr_buttons))
+                },
+            )
+            LemuroidSettingsSwitch(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.PSX_LEFT_JOYSTICK, highlightKey),
                 state = booleanPreferenceState(R.string.pref_key_psx_left_joystick, false),
                 title = {

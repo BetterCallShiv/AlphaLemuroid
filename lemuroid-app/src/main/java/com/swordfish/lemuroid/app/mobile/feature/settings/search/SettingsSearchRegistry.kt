@@ -51,6 +51,7 @@ object SettingsSearchIds {
     const val TOUCH_HUD_STYLE = "touch_hud_style"
     const val HAPTIC_FEEDBACK = "haptic_feedback"
     const val HIDE_SCREENSHOT_BUTTON = "hide_screenshot_button"
+    const val BEAN_LR_BUTTONS = "bean_lr_buttons"
     const val PSX_LEFT_JOYSTICK = "psx_left_joystick"
     const val OVERLAYS = "overlays"
     const val GAMEPAD_INPUT = "gamepad_input"
@@ -381,6 +382,14 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_hide_screenshot_button,
                 categoryTitleRes = R.string.settings_category_controls,
                 keywords = listOf("screenshot", "hide", "button", "hud", "camera", "capture"),
+                targetRoute = MainRoute.SETTINGS_CONTROLS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.BEAN_LR_BUTTONS,
+                titleRes = R.string.settings_title_bean_lr_buttons,
+                subtitleRes = R.string.settings_description_bean_lr_buttons,
+                categoryTitleRes = R.string.settings_category_controls,
+                keywords = listOf("bean", "shoulder", "l", "r", "lr", "trigger", "button", "classic"),
                 targetRoute = MainRoute.SETTINGS_CONTROLS,
             ),
             SettingsSearchEntry(

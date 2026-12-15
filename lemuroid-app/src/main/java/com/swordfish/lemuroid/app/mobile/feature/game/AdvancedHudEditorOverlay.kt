@@ -112,6 +112,7 @@ import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.layouts.resolveHudControlBounds
 import com.swordfish.touchinput.radial.layouts.resolveHudControlVisibility
+import com.swordfish.touchinput.radial.layouts.resolveSpecAspect
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.settings.HudBindableButton
 import com.swordfish.touchinput.radial.settings.HudBindableCategory
@@ -194,6 +195,7 @@ fun buildBaselineCustomSettings(
     leftInsetFraction: Float = 0f,
     rightInsetFraction: Float = 0f,
     includeFpsCounter: Boolean = false,
+    beanShoulderButtons: Boolean = false,
 ): TouchControllerSettingsManager.Settings {
     val specs = getHudControlSpecs(controllerId, baseSettings, includeFpsCounter = includeFpsCounter)
     val orientation =
@@ -243,8 +245,9 @@ fun buildBaselineCustomSettings(
             val measured = measuredControlBounds[spec.id]
             val override =
                 if (safeFull != null && measured != null && measured.width > 1f && measured.height > 1f) {
+                    val (effectiveWidthAspect, _) = resolveSpecAspect(spec, beanShoulderButtons)
                     val measuredWidthDp = measured.width / density.density
-                    val baseWidthDp = (spec.baseSizeDp * spec.widthAspect).coerceAtLeast(1f)
+                    val baseWidthDp = (spec.baseSizeDp * effectiveWidthAspect).coerceAtLeast(1f)
                     val scale =
                         TouchControllerSettingsManager.quantizeCustomControlScale(
                             measuredWidthDp / baseWidthDp,
@@ -399,6 +402,7 @@ fun AdvancedHudEditorOverlay(
     showHiddenInEditor: Boolean,
     includeFpsCounter: Boolean = false,
     hideScreenshotGlobally: Boolean = false,
+    beanShoulderButtons: Boolean = false,
     onToggleShowHidden: () -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
     onResetAll: () -> Unit,
@@ -449,6 +453,7 @@ fun AdvancedHudEditorOverlay(
     val latestSpecs by rememberUpdatedState(specs)
     val latestShowHidden by rememberUpdatedState(showHiddenInEditor)
     val latestHideScreenshotGlobally by rememberUpdatedState(hideScreenshotGlobally)
+    val latestBeanShoulderButtons by rememberUpdatedState(beanShoulderButtons)
     val latestSnapToGrid by rememberUpdatedState(snapToGrid)
     val latestGameAspectRatio by rememberUpdatedState(gameAspectRatio)
     val latestLockGameScreenAspect by rememberUpdatedState(lockGameScreenAspect)
@@ -507,6 +512,7 @@ fun AdvancedHudEditorOverlay(
                                     baseline = latestBaseline,
                                     showHiddenInEditor = latestShowHidden,
                                     hideScreenshotGlobally = latestHideScreenshotGlobally,
+                                    beanShoulderButtons = latestBeanShoulderButtons,
                                     canvasWidthPx = widthPx,
                                     canvasHeightPx = heightPx,
                                     densityScale = density.density,
@@ -527,6 +533,7 @@ fun AdvancedHudEditorOverlay(
                                     target = target,
                                     draft = latestDraft,
                                     baseline = latestBaseline,
+                                    beanShoulderButtons = latestBeanShoulderButtons,
                                     canvasWidthPx = widthPx,
                                     canvasHeightPx = heightPx,
                                     densityScale = density.density,
@@ -544,6 +551,7 @@ fun AdvancedHudEditorOverlay(
                                                 raw = rawAnchor + over,
                                                 draft = latestDraft,
                                                 baseline = latestBaseline,
+                                                beanShoulderButtons = latestBeanShoulderButtons,
                                                 canvasWidthPx = widthPx,
                                                 canvasHeightPx = heightPx,
                                                 densityScale = density.density,
@@ -557,6 +565,7 @@ fun AdvancedHudEditorOverlay(
                                                 lockGameScreenAspect = latestLockGameScreenAspect,
                                                 draft = latestDraft,
                                                 baseline = latestBaseline,
+                                                beanShoulderButtons = latestBeanShoulderButtons,
                                                 canvasWidthPx = widthPx,
                                                 canvasHeightPx = heightPx,
                                                 densityScale = density.density,
@@ -576,6 +585,7 @@ fun AdvancedHudEditorOverlay(
                                                     raw = rawAnchor + delta,
                                                     draft = latestDraft,
                                                     baseline = latestBaseline,
+                                                    beanShoulderButtons = latestBeanShoulderButtons,
                                                     canvasWidthPx = widthPx,
                                                     canvasHeightPx = heightPx,
                                                     densityScale = density.density,
@@ -589,6 +599,7 @@ fun AdvancedHudEditorOverlay(
                                                     lockGameScreenAspect = latestLockGameScreenAspect,
                                                     draft = latestDraft,
                                                     baseline = latestBaseline,
+                                                    beanShoulderButtons = latestBeanShoulderButtons,
                                                     canvasWidthPx = widthPx,
                                                     canvasHeightPx = heightPx,
                                                     densityScale = density.density,
@@ -756,6 +767,7 @@ fun AdvancedHudEditorOverlay(
                         canvasHeightPx = heightPx,
                         densityScale = density.density,
                         hideScreenshotGlobally = hideScreenshotGlobally,
+                        beanShoulderButtons = beanShoulderButtons,
                     )
 
                 if (resolved.visible || showHiddenInEditor) {
@@ -2826,6 +2838,7 @@ private fun hitTestHudTarget(
     baseline: TouchControllerSettingsManager.Settings,
     showHiddenInEditor: Boolean,
     hideScreenshotGlobally: Boolean = false,
+    beanShoulderButtons: Boolean = false,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
@@ -2841,6 +2854,7 @@ private fun hitTestHudTarget(
                 canvasHeightPx = canvasHeightPx,
                 densityScale = densityScale,
                 hideScreenshotGlobally = hideScreenshotGlobally,
+                beanShoulderButtons = beanShoulderButtons,
             )
         if (!resolved.visible && !showHiddenInEditor) continue
         val halfHitW = max(resolved.widthPx / 2f, minControlHalfHitPx)
@@ -2877,6 +2891,7 @@ private fun initRawDragAnchor(
     target: HudDragTarget,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
+    beanShoulderButtons: Boolean = false,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
@@ -2896,6 +2911,7 @@ private fun initRawDragAnchor(
                     canvasWidthPx = safeW,
                     canvasHeightPx = safeH,
                     densityScale = densityScale,
+                    beanShoulderButtons = beanShoulderButtons,
                 )
             Offset(resolved.centerXFraction * safeW, resolved.centerYFraction * safeH)
         }
@@ -2915,6 +2931,7 @@ private fun clampRawDragAnchor(
     raw: Offset,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
+    beanShoulderButtons: Boolean = false,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
@@ -2934,6 +2951,7 @@ private fun clampRawDragAnchor(
                     canvasWidthPx = safeW,
                     canvasHeightPx = safeH,
                     densityScale = densityScale,
+                    beanShoulderButtons = beanShoulderButtons,
                 )
             val halfW = (resolved.widthPx / 2f).coerceAtMost(safeW / 2f)
             val halfH = (resolved.heightPx / 2f).coerceAtMost(safeH / 2f)
@@ -2976,6 +2994,7 @@ private fun applyHudDragAtRawPosition(
     lockGameScreenAspect: Boolean,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
+    beanShoulderButtons: Boolean = false,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
@@ -3009,6 +3028,7 @@ private fun applyHudDragAtRawPosition(
                     canvasWidthPx = safeW,
                     canvasHeightPx = safeH,
                     densityScale = densityScale,
+                    beanShoulderButtons = beanShoulderButtons,
                 )
             val halfW = (curBounds.widthPx / 2f).coerceAtMost(safeW / 2f)
             val halfH = (curBounds.heightPx / 2f).coerceAtMost(safeH / 2f)

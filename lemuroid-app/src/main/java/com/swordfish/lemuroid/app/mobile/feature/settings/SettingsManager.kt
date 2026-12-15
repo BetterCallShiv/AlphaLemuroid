@@ -99,6 +99,9 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     fun hideScreenshotButtonFlow(): Flow<Boolean> =
         sharedPreferences.getBoolean(getString(R.string.pref_key_hide_screenshot_button), false).asFlow()
 
+    fun beanLrButtonsFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_bean_lr_buttons), false).asFlow()
+
     fun psxLeftJoystickFlow(): Flow<Boolean> =
         sharedPreferences.getBoolean(getString(R.string.pref_key_psx_left_joystick), false).asFlow()
 
