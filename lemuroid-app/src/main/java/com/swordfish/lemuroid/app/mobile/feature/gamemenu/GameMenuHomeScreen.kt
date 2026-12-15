@@ -521,7 +521,8 @@ fun GameMenuHomeScreen(
             if (
                 gameMenuRequest.advancedCoreOptions.isNotEmpty() ||
                 gameMenuRequest.coreOptions.isNotEmpty() ||
-                gameMenuRequest.allCoreOptions.isNotEmpty()
+                gameMenuRequest.allCoreOptions.isNotEmpty() ||
+                gameMenuRequest.game.systemId == com.swordfish.lemuroid.lib.library.SystemID.NINTENDO_3DS.dbname
             ) {
                 LemuroidSettingsMenuLink(
                     title = { Text(text = stringResource(id = R.string.game_menu_settings)) },

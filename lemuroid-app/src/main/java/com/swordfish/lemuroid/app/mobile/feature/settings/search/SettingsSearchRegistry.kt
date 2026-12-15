@@ -76,6 +76,8 @@ object SettingsSearchIds {
     // System & Cores (+ Advanced sub-page)
     const val CORES_SELECTION = "cores_selection"
     const val CORE_SETTINGS = "core_settings"
+    const val THREE_DS_NICKNAME = "three_ds_nickname"
+    const val THREE_DS_NAND = "three_ds_nand"
     const val BIOS_INFO = "bios_info"
     const val ADVANCED_SETTINGS = "advanced_settings"
     const val RUMBLE = "rumble"
@@ -536,7 +538,23 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_display_bios_info,
                 subtitleRes = R.string.settings_description_display_bios_info,
                 categoryTitleRes = R.string.settings_category_system,
-                keywords = listOf("bios", "firmware", "psx", "ps1", "dc", "gba"),
+                keywords = listOf("bios", "firmware", "psx", "ps1", "dc", "gba", "3ds", "nand"),
+                targetRoute = MainRoute.SETTINGS_BIOS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.THREE_DS_NICKNAME,
+                titleRes = R.string.threeds_nickname_title,
+                subtitleRes = R.string.threeds_nickname_dialog_hint,
+                categoryTitleRes = R.string.settings_title_core_settings,
+                keywords = listOf("3ds", "azahar", "citra", "nickname", "username", "keyboard", "swkbd"),
+                targetRoute = MainRoute.SETTINGS_CORE_SETTINGS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.THREE_DS_NAND,
+                titleRes = R.string.threeds_nand_title,
+                subtitleRes = R.string.threeds_nand_dialog_desc,
+                categoryTitleRes = R.string.settings_title_display_bios_info,
+                keywords = listOf("3ds", "azahar", "nand", "sysdata", "lle", "applets", "keyboard", "shared font", "swkbd"),
                 targetRoute = MainRoute.SETTINGS_BIOS,
             ),
             SettingsSearchEntry(

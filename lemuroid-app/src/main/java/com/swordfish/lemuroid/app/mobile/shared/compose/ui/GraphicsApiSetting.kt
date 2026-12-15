@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import com.alorma.compose.settings.storage.base.SettingValueState
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
@@ -140,10 +141,20 @@ fun vulkanSessionLabel(context: Context): String {
     )
 }
 
+private val OPENGL_ONLY_HW_CORES =
+    setOf(
+        CoreID.CITRA,
+        CoreID.YABASANSHIRO,
+    )
+
 fun activeRendererLabel(
     context: Context,
     useVulkan: Boolean,
+    coreId: CoreID? = null,
 ): String {
+    if (coreId != null && !VulkanCoreRegistry.isEnabled(coreId) && coreId !in OPENGL_ONLY_HW_CORES) {
+        return context.getString(R.string.core_settings_renderer_badge_sw)
+    }
     return if (useVulkan) {
         vulkanSessionLabel(context)
     } else {

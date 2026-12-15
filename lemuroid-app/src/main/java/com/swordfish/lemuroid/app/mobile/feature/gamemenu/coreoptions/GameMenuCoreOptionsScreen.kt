@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.SettingsScopeSelector
+import com.swordfish.lemuroid.app.mobile.feature.settings.threeds.ThreeDsSystemSettingsSection
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
 import com.swordfish.lemuroid.app.shared.GameMenuContract
@@ -45,6 +46,7 @@ import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.delay
 import kotlin.reflect.KFunction1
@@ -147,8 +149,12 @@ fun GameMenuCoreOptionsScreen(
         ActiveCoreBanner(
             coreDisplayName = gameMenuRequest.coreConfig.coreID.coreDisplayName,
             rendererLabel =
-                remember(context, gameMenuRequest.vulkanSession) {
-                    activeRendererLabel(context, gameMenuRequest.vulkanSession)
+                remember(context, gameMenuRequest.vulkanSession, gameMenuRequest.coreConfig.coreID) {
+                    activeRendererLabel(
+                        context,
+                        gameMenuRequest.vulkanSession,
+                        gameMenuRequest.coreConfig.coreID,
+                    )
                 },
         )
 
@@ -237,6 +243,33 @@ fun GameMenuCoreOptionsScreen(
             context = context,
             resetRevision = resetRevision,
         )
+
+        if (systemId == SystemID.NINTENDO_3DS.dbname) {
+            val coreId = gameMenuRequest.coreConfig.coreID
+            LaunchedEffect(coreId) {
+                viewModel.loadThreeDsState(coreId)
+            }
+            val threeDsState = viewModel.threeDsUiState.collectAsState().value
+            ThreeDsSystemSettingsSection(
+                nicknameState = threeDsState.nicknameState,
+                nandStatus = threeDsState.nandStatus,
+                isUpdating = threeDsState.isUpdatingFiles,
+                savedToastResId = R.string.threeds_nickname_saved_restart_hint,
+                showRestartHintForSystemFiles = true,
+                onSaveNickname = { rawNickname, onComplete ->
+                    viewModel.saveThreeDsNickname(rawNickname, coreId, onComplete)
+                },
+                onImportUris = { uris, onComplete ->
+                    viewModel.importThreeDsUris(uris, coreId, onComplete)
+                },
+                onImportFolder = { treeUri, onComplete ->
+                    viewModel.importThreeDsFolder(treeUri, coreId, onComplete)
+                },
+                onClearSystemFiles = { onComplete ->
+                    viewModel.clearThreeDsSystemFiles(coreId, onComplete)
+                },
+            )
+        }
 
         if (extraOptions.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))

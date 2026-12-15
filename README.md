@@ -110,6 +110,9 @@
   * Choose box art style (2D, 3D).
   * Selectively download: Box Art, Hero Banners, Fanarts, Logo Wheels, Gameplay Screenshots, Title Screens and Gameplay Videos.
 
+* **Advanced Media Quality:**
+  * Choose per-media image quality (`5%–100%`) and native-resolution downloads under **Settings → Scraper → Media Quality → Advanced**.
+
 * **Background Batch Scraping & Dual Notifications:**
   * Scrape individual systems or entire libraries in the background via WorkManager.
 
@@ -170,6 +173,7 @@
 ### 🎛️ 7. Advanced HUD & Touch Controls Editor
 
 * **HUD Visual Styles (Classic, Outline & Glass):** Switch between Classic, Outline and Glass button styles under Settings → Input → HUD style or from the Edit Controls dialog.
+* **Bean-Shaped L/R Buttons:** Enable classic curved L / R bean buttons under **Settings → Controls → Bean-shaped L/R buttons**.
 * **Custom Combo & Macro Buttons:** Add up to 8 custom on-screen combo buttons per console in the Advanced HUD Editor binding 2–4 inputs.
 * **Turbo (Rapid-Fire) & Trigger Modes:** Configure **Hold** or **Toggle** trigger modes alongside a **Turbo (Rapid-fire)** toggle for any buttons with 5 customizable rapid-fire speeds (`5`, `10`, `15`, `20`, `30 taps/sec`).
 * **Move, Resize & Hide Buttons:** Drag individual buttons and sticks anywhere on screen, split D-Pad/face button groups, resize controls (`0.5x`–`2.2x`) or hide ones you don't need.
@@ -299,6 +303,15 @@
 * **Vulkan Graphics Backend:** Switch between OpenGL and Vulkan globally, per system or per game with full support for all shaders, HD Mode, CAS sharpening and automatic OpenGL fallback.
 * **Supported Vulkan Cores:** PPSSPP, SwanStation, Flycast, Mupen64Plus-Next / ParaLLEl-RDP and Azahar.
 * **Azahar 3DS Core (ARM64):** Downloadable on demand alongside Citra with Vulkan by default, save states (slots, quick save, autosave), microphone support, 1x–18x resolution scaling and automatic in-game save sharing with Citra.
+* **3DS NAND & Sysdata Importer:** Import 3DS `nand` / `sysdata` dumps (`.zip`, `.7z`, standalone `shared_font.bin` or unzipped folders) from **Settings → System & Cores → BIOS**, **Nintendo 3DS Core Settings**, or in-game **Pause Menu → Settings** with readiness inspection for Software Keyboard applets and Shared Font.
+* **3DS System Nickname Editor:** Set a custom 3DS nickname (up to 10 characters) directly from in-game **Pause Menu → Settings** or **Settings → System & Cores → Core Settings → Nintendo 3DS** for HLE keyboard prompts when no NAND dump is installed instead of defaulting to `CITRA`.
+
+---
+
+### ⚙️ 14. Core Settings & Per-Core Factory Reset
+
+* **Core Settings:** Inspect and edit options for any installed core directly from **Settings → System & Cores → Core Settings** without launching a game.
+* **Per-Core Factory Reset:** Reset any core (or all cores) back to factory defaults—clearing core options, controller configs and renderer overrides—without losing saves or app data.
 
 ---
 
@@ -328,7 +341,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Sega Saturn** | `saturn` | `.chd`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [yabasanshiro](https://docs.libretro.com/library/yabasanshiro/) | ✅ |
 | **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u`, `.zip`, `.7z` | [flycast](https://docs.libretro.com/library/flycast/) | ❌ |
 | **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) / [SwanStation](https://docs.libretro.com/library/swanstation/) | ✅ (PCSX-ReARMed) |
-| **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.zip`, `.7z` | [ppsspp](https://docs.libretro.com/library/ppsspp/) | ❌ |
+| **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.chd`, `.zip`, `.7z` | [ppsspp](https://docs.libretro.com/library/ppsspp/) | ❌ |
 | **Arcade (FBNeo)** | `fbneo` | `.zip` | [fbneo](https://github.com/libretro/FBNeo/) | ✅ |
 | **Arcade (MAME 2003-Plus)** | `mame2003plus` | `.zip` | [mame2003_plus](https://docs.libretro.com/library/mame2003_plus/) | ❌ |
 | **Atari 2600** | `atari2600` | `.a26`, `.zip`, `.7z` | [stella](https://docs.libretro.com/library/stella/) | ✅ |
@@ -356,7 +369,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 
 Place BIOS files directly in any configured **ROM folder** (for example inside `coleco/`, `scd/`, `saturn/`, or the root ROM directory) or inside a .zip / .7z archive then tap **Rescan** in Settings, or import individual BIOS files / archives directly using the file picker in **Settings → BIOS** (and from the missing-BIOS recovery screen). AlphaLemuroid automatically matches supported BIOS files by **CRC32** first (fallback to filename/aliases) and copies them into its system directory.
 
-You can check which BIOS files are active anytime under **Settings → BIOS**.
+You can check which BIOS files are active anytime under **Settings → BIOS**. You can also import optional **Nintendo 3DS NAND & Sysdata** backups (`.zip`, `.7z`, `.bin`, or unzipped folders) there, in **Nintendo 3DS Core Settings**, or in-game via **Pause Menu → Settings** to enable LLE applets like the on-screen keyboard.
 
 | System | Status | File Names | CRC32 | MD5 |
 |---|---|---|---|---|

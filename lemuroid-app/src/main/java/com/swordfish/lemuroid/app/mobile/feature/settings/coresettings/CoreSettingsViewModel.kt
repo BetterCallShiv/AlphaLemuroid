@@ -2,12 +2,14 @@ package com.swordfish.lemuroid.app.mobile.feature.settings.coresettings
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsProbeRepository
+import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
@@ -23,6 +25,8 @@ import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.threeds.ThreeDsConfigManager
+import com.swordfish.lemuroid.lib.threeds.ThreeDsNandManager
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -84,12 +88,17 @@ class CoreSettingsViewModel(
         val probeFailed: Boolean = false,
         val blockedByActiveGame: Boolean = false,
         val invalidSystem: Boolean = false,
+        val threeDsNicknameState: ThreeDsConfigManager.NicknameState? = null,
+        val threeDsNandStatus: ThreeDsNandManager.NandStatus? = null,
+        val isUpdatingThreeDsFiles: Boolean = false,
     )
 
     private val appContext = context.applicationContext
     private val prefs: SharedPreferences = SharedPreferencesHelper.getSharedPreferences(appContext)
     private val coreVariablesManager = CoreVariablesManager(Lazy { prefs }, directoriesManager)
     private val probeRepository = CoreOptionsProbeRepository(appContext, directoriesManager)
+    private val threeDsConfigManager = ThreeDsConfigManager(directoriesManager)
+    private val threeDsNandManager = ThreeDsNandManager(directoriesManager)
 
     private val _hubState = MutableStateFlow(HubUiState())
     val hubState: StateFlow<HubUiState> = _hubState.asStateFlow()
@@ -179,7 +188,11 @@ class CoreSettingsViewModel(
                                     hasSystemOverrides = hasSystemOverride,
                                     customizedGameCount = customizedCount,
                                 )
-                            }
+                            }.sortedWith(
+                                compareBy(String.CASE_INSENSITIVE_ORDER) {
+                                    appContext.getString(it.system.titleResId)
+                                },
+                            )
                         val totalGames = items.sumOf { it.customizedGameCount }
                         HubUiState(
                             isLoading = false,
@@ -284,6 +297,15 @@ class CoreSettingsViewModel(
                 val initialOwnPrefixes =
                     selectedCore?.let { deriveCorePrefixes(it.coreID, initialSelectedKeys) }.orEmpty()
                 val siblingPrefixes = computeSiblingPrefixes(selectedCore?.coreID, siblingCores, initialOwnPrefixes)
+                val (threeDsNickname, threeDsNand) =
+                    if (system.id == SystemID.NINTENDO_3DS && selectedCore != null) {
+                        withContext(Dispatchers.IO) {
+                            threeDsConfigManager.readNickname(selectedCore.coreID) to
+                                threeDsNandManager.inspectStatus()
+                        }
+                    } else {
+                        null to null
+                    }
 
                 _detailState.value =
                     DetailUiState(
@@ -301,6 +323,8 @@ class CoreSettingsViewModel(
                         probeFailed = false,
                         blockedByActiveGame = false,
                         invalidSystem = false,
+                        threeDsNicknameState = threeDsNickname,
+                        threeDsNandStatus = threeDsNand,
                     )
 
                 if (selectedCore != null) {
@@ -512,6 +536,121 @@ class CoreSettingsViewModel(
             refreshCustomizedGames(systemId)
             refreshHub()
             onCompleted()
+        }
+    }
+
+    fun refreshThreeDsState() {
+        val current = _detailState.value
+        val selectedCore = current.selectedCore ?: return
+        if (current.system?.id != SystemID.NINTENDO_3DS) return
+        viewModelScope.launch {
+            val (nickname, nand) =
+                withContext(Dispatchers.IO) {
+                    threeDsConfigManager.readNickname(selectedCore.coreID) to threeDsNandManager.inspectStatus()
+                }
+            _detailState.update { state ->
+                if (state.system?.id == SystemID.NINTENDO_3DS) {
+                    state.copy(threeDsNicknameState = nickname, threeDsNandStatus = nand)
+                } else {
+                    state
+                }
+            }
+        }
+    }
+
+    fun saveThreeDsNickname(
+        rawNickname: String,
+        coreID: CoreID,
+        onComplete: (ThreeDsConfigManager.SaveResult) -> Unit,
+    ) = runThreeDsTask(
+        coreID = coreID,
+        action = {
+            withContext(Dispatchers.IO) {
+                if (GameProcessLock.isHeldByAnotherProcess(appContext)) {
+                    ThreeDsConfigManager.SaveResult.IoError(
+                        appContext.getString(R.string.threeds_nand_import_blocked_game),
+                    )
+                } else {
+                    threeDsConfigManager.writeNickname(rawNickname, coreID)
+                }
+            }
+        },
+        onComplete = onComplete,
+    )
+
+    fun importThreeDsUris(
+        uris: List<Uri>,
+        coreID: CoreID,
+        onComplete: (ThreeDsNandManager.ImportResult) -> Unit,
+    ) {
+        if (uris.isEmpty()) return
+        runThreeDsTask(
+            coreID = coreID,
+            action = {
+                threeDsNandManager.importFromUris(
+                    context = appContext,
+                    uris = uris,
+                    isBlockedByActiveGame = GameProcessLock.isHeldByAnotherProcess(appContext),
+                )
+            },
+            onComplete = onComplete,
+        )
+    }
+
+    fun importThreeDsFolder(
+        treeUri: Uri,
+        coreID: CoreID,
+        onComplete: (ThreeDsNandManager.ImportResult) -> Unit,
+    ) = runThreeDsTask(
+        coreID = coreID,
+        action = {
+            threeDsNandManager.importFromFolderUri(
+                context = appContext,
+                treeUri = treeUri,
+                isBlockedByActiveGame = GameProcessLock.isHeldByAnotherProcess(appContext),
+            )
+        },
+        onComplete = onComplete,
+    )
+
+    fun clearThreeDsSystemFiles(
+        coreID: CoreID,
+        onComplete: (Boolean) -> Unit,
+    ) = runThreeDsTask(
+        coreID = coreID,
+        action = {
+            threeDsNandManager.clearImportedSystemFiles(
+                isBlockedByActiveGame = GameProcessLock.isHeldByAnotherProcess(appContext),
+            )
+        },
+        onComplete = onComplete,
+    )
+
+    private inline fun <T> runThreeDsTask(
+        coreID: CoreID,
+        crossinline action: suspend () -> T,
+        crossinline onComplete: (T) -> Unit,
+    ) {
+        if (_detailState.value.isUpdatingThreeDsFiles) return
+        viewModelScope.launch {
+            _detailState.update { it.copy(isUpdatingThreeDsFiles = true) }
+            try {
+                val result = action()
+                val (nickname, nand) =
+                    withContext(Dispatchers.IO) {
+                        threeDsConfigManager.readNickname(coreID) to threeDsNandManager.inspectStatus()
+                    }
+                _detailState.update {
+                    it.copy(
+                        threeDsNicknameState = nickname,
+                        threeDsNandStatus = nand,
+                        isUpdatingThreeDsFiles = false,
+                    )
+                }
+                onComplete(result)
+            } finally {
+                _detailState.update { it.copy(isUpdatingThreeDsFiles = false) }
+            }
         }
     }
 

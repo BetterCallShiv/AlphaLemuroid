@@ -161,9 +161,10 @@ enum class MainRoute(
         showBottomNavigation = false,
     ),
     SETTINGS_BIOS(
-        route = "settings/bios",
+        route = "settings/bios?highlight={highlight}",
         titleId = R.string.settings_title_display_bios_info,
         parent = SETTINGS_SYSTEM,
+        arguments = highlightRouteArguments,
         showBottomNavigation = false,
     ),
     SETTINGS_CORES_SELECTION(
@@ -173,9 +174,10 @@ enum class MainRoute(
         showBottomNavigation = false,
     ),
     SETTINGS_CORE_SETTINGS(
-        route = "settings/core-settings",
+        route = "settings/core-settings?highlight={highlight}",
         titleId = R.string.settings_title_core_settings,
         parent = SETTINGS_SYSTEM,
+        arguments = highlightRouteArguments,
         showBottomNavigation = false,
     ),
     SETTINGS_CORE_SETTINGS_DETAIL(

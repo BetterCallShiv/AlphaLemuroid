@@ -378,7 +378,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     composable(GameMenuRoute.OPTIONS) {
                         GameMenuCoreOptionsScreen(
                             viewModel(
-                                factory = GameMenuCoreOptionsViewModel.Factory(inputDeviceManager),
+                                factory = GameMenuCoreOptionsViewModel.Factory(application, inputDeviceManager),
                             ),
                             gameMenuRequest,
                             ::onResult,

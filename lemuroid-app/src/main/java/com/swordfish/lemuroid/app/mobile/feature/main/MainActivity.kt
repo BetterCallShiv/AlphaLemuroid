@@ -847,13 +847,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             },
                         )
                     }
-                    composable(MainRoute.SETTINGS_BIOS) {
+                    composable(MainRoute.SETTINGS_BIOS) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
                         BiosScreen(
                             modifier = Modifier.padding(padding),
                             viewModel =
                                 viewModel(
-                                    factory = BiosSettingsViewModel.Factory(biosManager),
+                                    factory = BiosSettingsViewModel.Factory(biosManager, directoriesManager),
                                 ),
+                            highlightKey = highlightKey,
                         )
                     }
                     composable(MainRoute.SETTINGS_CORES_SELECTION) {
@@ -871,7 +873,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 ),
                         )
                     }
-                    composable(MainRoute.SETTINGS_CORE_SETTINGS) {
+                    composable(MainRoute.SETTINGS_CORE_SETTINGS) { entry ->
+                        val highlightKey = rememberConsumedHighlightKey(entry)
                         CoreSettingsScreen(
                             modifier = Modifier.padding(padding),
                             viewModel =
@@ -885,6 +888,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         ),
                                 ),
                             navController = navController,
+                            highlightKey = highlightKey,
                         )
                     }
                     composable(MainRoute.SETTINGS_CORE_SETTINGS_DETAIL) { entry ->

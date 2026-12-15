@@ -78,6 +78,8 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.defaultGra
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.rendererOptionLocksForCore
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
+import com.swordfish.lemuroid.app.mobile.feature.settings.threeds.ThreeDsSystemSettingsSection
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
@@ -89,7 +91,9 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGro
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
+import com.swordfish.lemuroid.app.utils.android.settings.settingsHighlightTarget
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.delay
 
@@ -98,6 +102,7 @@ fun CoreSettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: CoreSettingsViewModel,
     navController: NavController,
+    highlightKey: String? = null,
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
@@ -291,6 +296,12 @@ fun CoreSettingsScreen(
                             }
                         }
                     LemuroidSettingsMenuLink(
+                        modifier =
+                            if (item.system.id == SystemID.NINTENDO_3DS) {
+                                Modifier.settingsHighlightTarget(SettingsSearchIds.THREE_DS_NICKNAME, highlightKey)
+                            } else {
+                                Modifier
+                            },
                         icon = { Icon(imageVector = Icons.Default.Memory, contentDescription = null) },
                         title = { Text(text = systemTitle) },
                         subtitle = {
@@ -473,6 +484,12 @@ fun CoreSettingsDetailScreen(
     var includeGameOverridesInReset by remember { mutableStateOf(true) }
     var vulkanBlockRevision by remember { mutableIntStateOf(0) }
 
+    ComposableLifecycle { _, event ->
+        if (event == Lifecycle.Event.ON_RESUME && system.id == SystemID.NINTENDO_3DS) {
+            viewModel.refreshThreeDsState()
+        }
+    }
+
     val globalDisplayKeys = remember(context) { SettingsManager.globalDisplayKeys(context) }
     val showVulkanSetting =
         remember(context, selectedCore.coreID) {
@@ -592,8 +609,8 @@ fun CoreSettingsDetailScreen(
         ActiveCoreBanner(
             coreDisplayName = activeCoreTitle,
             rendererLabel =
-                remember(context, useVulkanSessionLabel, vulkanBlockRevision, resetRevision) {
-                    activeRendererLabel(context, useVulkanSessionLabel)
+                remember(context, useVulkanSessionLabel, selectedCore.coreID, vulkanBlockRevision, resetRevision) {
+                    activeRendererLabel(context, useVulkanSessionLabel, selectedCore.coreID)
                 },
             bannerLabel = bannerLabel,
         )
@@ -860,6 +877,26 @@ fun CoreSettingsDetailScreen(
                 connectedGamePads = portCount,
                 context = context,
                 resetRevision = resetRevision,
+            )
+        }
+
+        if (system.id == SystemID.NINTENDO_3DS && selectedScope == SettingsScope.SYSTEM) {
+            ThreeDsSystemSettingsSection(
+                nicknameState = detailState.threeDsNicknameState,
+                nandStatus = detailState.threeDsNandStatus,
+                isUpdating = detailState.isUpdatingThreeDsFiles,
+                onSaveNickname = { rawNickname, onComplete ->
+                    viewModel.saveThreeDsNickname(rawNickname, selectedCore.coreID, onComplete)
+                },
+                onImportUris = { uris, onComplete ->
+                    viewModel.importThreeDsUris(uris, selectedCore.coreID, onComplete)
+                },
+                onImportFolder = { treeUri, onComplete ->
+                    viewModel.importThreeDsFolder(treeUri, selectedCore.coreID, onComplete)
+                },
+                onClearSystemFiles = { onComplete ->
+                    viewModel.clearThreeDsSystemFiles(selectedCore.coreID, onComplete)
+                },
             )
         }
 

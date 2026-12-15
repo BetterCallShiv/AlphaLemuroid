@@ -105,6 +105,7 @@
     <string name="core_settings_renderer_name_opengl">OpenGL</string>
     <string name="core_settings_renderer_name_vulkan">Vulkan</string>
     <string name="core_settings_renderer_name_software">Software renderer</string>
+    <string name="core_settings_renderer_badge_sw">SW</string>
     <string name="core_settings_renderer_name_gliden64">GLideN64</string>
     <string name="core_settings_renderer_name_angrylion">Angrylion</string>
     <string name="core_settings_renderer_name_parallel">ParaLLEl-RDP</string>
@@ -1278,5 +1279,53 @@
     <string name="search_hint_settings">Search settings…</string>
     <string name="settings_search_empty">No matching settings found</string>
     <string name="settings_search_in_category">in %1$s</string>
+
+    <!-- 3DS NAND System Files & Nickname -->
+    <string name="threeds_system_section_title">3DS System &amp; On-Screen Keyboard</string>
+    <string name="threeds_nickname_title">3DS Nickname</string>
+    <string name="threeds_nickname_summary_default">%1$s (Default) • Used when no 3DS NAND keyboard is installed</string>
+    <string name="threeds_nickname_summary_custom">%1$s • Used when no 3DS NAND keyboard is installed</string>
+    <string name="threeds_nickname_dialog_title">3DS System Nickname</string>
+    <string name="threeds_nickname_dialog_hint">Up to 10 characters</string>
+    <string name="threeds_nickname_field_label">Nickname</string>
+    <string name="threeds_nickname_char_count">%1$d / %2$d</string>
+    <string name="threeds_nickname_save">Save</string>
+    <string name="threeds_nickname_saved">Saved 3DS nickname: %1$s</string>
+    <string name="threeds_nickname_saved_restart_hint">Saved 3DS nickname: %1$s (restart game to apply)</string>
+    <string name="threeds_nickname_save_failed">Could not save 3DS nickname: %1$s</string>
+    <string name="threeds_nand_title">3DS System Files (NAND &amp; Applets)</string>
+    <string name="threeds_nand_bios_category">Nintendo 3DS NAND &amp; Applets (Optional)</string>
+    <string name="threeds_nand_status_ready">On-screen keyboard ready (%1$s)</string>
+    <string name="threeds_nand_status_missing_font">Keyboard applet found (%1$s) • Shared Font missing</string>
+    <string name="threeds_nand_status_encrypted">Encrypted 3DS NAND detected (%1$s) • Decrypted dump required</string>
+    <string name="threeds_nand_status_not_installed">Not installed • Using HLE nickname fallback</string>
+    <string name="threeds_nand_dialog_title">3DS System Files</string>
+    <string name="threeds_nand_dialog_desc">Azahar enables LLE Applets automatically when valid 3DS NAND system titles are installed.</string>
+    <string name="threeds_nand_banner_ready">3DS on-screen keyboard ready (%1$s). Azahar will open the real 3DS keyboard in games.</string>
+    <string name="threeds_nand_banner_missing_font">Keyboard applet detected (%1$s), but Shared Font (0004009b or shared_font.bin) is missing.</string>
+    <string name="threeds_nand_banner_encrypted">Detected keyboard applet (%1$s) appears encrypted. Use a decrypted CTRNAND dump or Azahar unique-crypto setup.</string>
+    <string name="threeds_nand_banner_not_installed">No 3DS Software Keyboard applet installed yet. Import a decrypted nand/sysdata dump (.zip, .7z or folder) to enable on-screen keyboard.</string>
+    <string name="threeds_nand_row_swkbd">Keyboard Applet</string>
+    <string name="threeds_nand_row_shared_font">3DS Shared Font</string>
+    <string name="threeds_nand_row_unique_data">Console Unique Data</string>
+    <string name="threeds_nand_value_detected_regions">Detected (%1$s)</string>
+    <string name="threeds_nand_value_detected">Detected</string>
+    <string name="threeds_nand_value_missing">Missing</string>
+    <string name="threeds_nand_value_not_detected">Not detected</string>
+    <string name="threeds_nand_value_encrypted">Encrypted</string>
+    <string name="threeds_nand_import_archive">Import Archive / File</string>
+    <string name="threeds_nand_import_folder">Import Folder</string>
+    <string name="threeds_nand_importing">Importing 3DS system files…</string>
+    <string name="threeds_nand_clear_button">Remove</string>
+    <string name="threeds_nand_clear_confirm_title">Remove 3DS System Titles?</string>
+    <string name="threeds_nand_clear_confirm_message">This removes imported 3DS NAND system titles, unique files, and sysdata. Your game saves, SD card data, and 3DS config will not be deleted.</string>
+    <string name="threeds_nand_cleared_toast">Removed imported 3DS system titles</string>
+    <string name="threeds_nand_cleared_restart_toast">Removed imported 3DS system titles (restart game to apply)</string>
+    <string name="threeds_nand_clear_failed_toast">Failed to remove some 3DS system files</string>
+    <string name="threeds_nand_import_success">Imported %1$d 3DS system file(s)</string>
+    <string name="threeds_nand_import_success_restart_hint">Imported %1$d 3DS system file(s) (restart game to apply)</string>
+    <string name="threeds_nand_import_none_found">No valid 3DS nand or sysdata files found in selection</string>
+    <string name="threeds_nand_import_blocked_game">Close the running game before updating 3DS system files</string>
+    <string name="threeds_nand_import_failed">3DS import failed: %1$s</string>
 
 </resources>
