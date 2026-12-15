@@ -8,9 +8,10 @@ class WorkerHealthTracker(
     private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
     companion object {
-        const val SHARED_ACCOUNT_QUOTA_COOLDOWN_MS = 30L * 60L * 1000L
-        const val HOST_OUTAGE_COOLDOWN_MS = 5L * 60L * 1000L
+        const val SHARED_ACCOUNT_QUOTA_COOLDOWN_MS = 15L * 60L * 1000L
+        const val HOST_OUTAGE_COOLDOWN_MS = 60L * 1000L
         const val SS_WORKER_COOLDOWN_MS = 3L * 60L * 1000L
+        private const val HOST_OUTAGE_FAILURE_THRESHOLD = 3
 
         private val SS_COOLDOWN_ERROR_CODES = setOf(0, 401, 403, 429, 430, 431, 502, 503, 504)
         private val HOST_OUTAGE_CODES = 500..599
@@ -32,22 +33,21 @@ class WorkerHealthTracker(
                 contentType?.contains("application/json", ignoreCase = true) == true ||
                     trimmedBody.startsWith("{") ||
                     trimmedBody.startsWith("[")
-            val hasQuotaMarker =
+            val hasCloudflareQuotaMarker =
                 lowerBody.contains("1027") ||
                     lowerBody.contains("1015") ||
-                    lowerBody.contains("exceeded") ||
                     lowerBody.contains("daily request limit") ||
                     lowerBody.contains("worker quota") ||
-                    lowerBody.contains("too many requests")
+                    (!isJson && (lowerBody.contains("exceeded") || lowerBody.contains("too many requests")))
 
             if (statusCode == 429) {
-                if (lowerBody.contains("igdb rate limited")) {
+                if (lowerBody.contains("igdb rate limited") || (isJson && !hasCloudflareQuotaMarker)) {
                     return WorkerFailureKind.IGDB_RATE_LIMIT
                 }
                 return WorkerFailureKind.SHARED_QUOTA_EXCEEDED
             }
 
-            if (hasQuotaMarker) {
+            if (hasCloudflareQuotaMarker) {
                 return WorkerFailureKind.SHARED_QUOTA_EXCEEDED
             }
 
@@ -60,6 +60,7 @@ class WorkerHealthTracker(
     }
 
     private val hostCooldownUntilMs = ConcurrentHashMap<String, Long>()
+    private val hostFailureCounts = ConcurrentHashMap<String, Int>()
 
     @Volatile
     private var accountQuotaCooldownUntilMs: Long = 0L
@@ -85,11 +86,16 @@ class WorkerHealthTracker(
 
     fun recordHostOutage(urlOrHost: String) {
         val host = extractHost(urlOrHost) ?: return
-        hostCooldownUntilMs[host] = clock() + HOST_OUTAGE_COOLDOWN_MS
+        val failures = (hostFailureCounts[host] ?: 0) + 1
+        hostFailureCounts[host] = failures
+        if (failures >= HOST_OUTAGE_FAILURE_THRESHOLD) {
+            hostCooldownUntilMs[host] = clock() + HOST_OUTAGE_COOLDOWN_MS
+        }
     }
 
     fun recordHostSuccess(urlOrHost: String) {
         val host = extractHost(urlOrHost) ?: return
+        hostFailureCounts.remove(host)
         hostCooldownUntilMs.remove(host)
     }
 
@@ -109,6 +115,7 @@ class WorkerHealthTracker(
 
     fun resetForTest() {
         hostCooldownUntilMs.clear()
+        hostFailureCounts.clear()
         accountQuotaCooldownUntilMs = 0L
         ssWorkerCooldownUntilMs = 0L
     }

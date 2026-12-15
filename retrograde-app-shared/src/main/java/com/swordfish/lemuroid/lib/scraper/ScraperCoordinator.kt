@@ -4,9 +4,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.Locale
+import kotlin.random.Random
 
 data class CoordinatedScrapeResult(
     val screenScraperData: ScrapedGameData? = null,
@@ -173,6 +175,45 @@ class ScraperCoordinator(
                         userPassword = userPassword,
                         scraperMode = workerMode,
                     )
+            }
+
+            val initialWorkerResult = workerResult
+            if (
+                useIgdb &&
+                initialWorkerResult != null &&
+                initialWorkerResult.igdb == null &&
+                initialWorkerResult.failureKind == WorkerFailureKind.IGDB_RATE_LIMIT &&
+                alphaLemuroidClient.isWorkerAvailable()
+            ) {
+                for (retryAttempt in 0..1) {
+                    delay(900L * (retryAttempt + 1) + Random.nextLong(100L, 350L))
+                    if (!alphaLemuroidClient.isWorkerAvailable()) break
+                    val igdbRetry =
+                        alphaLemuroidClient.scrapeGameUnified(
+                            systemId = systemId,
+                            canonicalTitle = canonicalTitle,
+                            fileName = fileName,
+                            crc32 = cleanCrc,
+                            fileSizeBytes = fileSizeBytes,
+                            userId = userId,
+                            userPassword = userPassword,
+                            scraperMode = "IGDB",
+                        )
+                    if (igdbRetry.igdb != null) {
+                        workerResult =
+                            initialWorkerResult.copy(
+                                igdb = igdbRetry.igdb,
+                                failureKind = WorkerFailureKind.NONE,
+                            )
+                        break
+                    }
+                    workerResult =
+                        initialWorkerResult.copy(
+                            failureKind = igdbRetry.failureKind,
+                            reachedWorker = initialWorkerResult.reachedWorker || igdbRetry.reachedWorker,
+                        )
+                    if (igdbRetry.failureKind != WorkerFailureKind.IGDB_RATE_LIMIT) break
+                }
             }
 
             val currentWorkerResult = workerResult

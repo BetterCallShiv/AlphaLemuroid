@@ -95,11 +95,6 @@ class GameViewModelRetroGameView(
     private val retroGameViewFlow = MutableStateFlow<RetroView?>(null)
     var retroGameView: RetroView? by MutableStateProperty(retroGameViewFlow)
 
-    private val renderLifecycleLock = Any()
-
-    @Volatile
-    private var isViewResumed = false
-
     data class DisplayFilterState(
         val hdMode: Boolean = false,
         val screenFilter: String = "auto",
@@ -355,33 +350,6 @@ class GameViewModelRetroGameView(
         }
 
         retroGameViewFlow.value = result
-        lifecycle.lifecycle.addObserver(
-            object : DefaultLifecycleObserver {
-                override fun onResume(owner: LifecycleOwner) {
-                    synchronized(renderLifecycleLock) {
-                        if (retroGameView === result) {
-                            isViewResumed = true
-                        }
-                    }
-                }
-
-                override fun onPause(owner: LifecycleOwner) {
-                    synchronized(renderLifecycleLock) {
-                        if (retroGameView === result) {
-                            isViewResumed = false
-                        }
-                    }
-                }
-
-                override fun onDestroy(owner: LifecycleOwner) {
-                    synchronized(renderLifecycleLock) {
-                        if (retroGameView === result) {
-                            isViewResumed = false
-                        }
-                    }
-                }
-            },
-        )
         gameState.value = GameState.Ready
         if (result is VulkanRetroView) {
             watchVulkanLaunch(result)
@@ -758,17 +726,6 @@ class GameViewModelRetroGameView(
     }
 
     fun isVulkanSession(): Boolean = retroGameView is VulkanRetroView
-
-    fun resetTimingAfterStateLoad(view: RetroView) {
-        if (!isViewResumed || retroGameView !== view) return
-        view.queueRenderEvent {
-            synchronized(renderLifecycleLock) {
-                if (isViewResumed && retroGameView === view) {
-                    runCatching { LibretroDroid.resume() }
-                }
-            }
-        }
-    }
 
     private fun recordVulkanSessionValues(
         variables: Array<Variable>,

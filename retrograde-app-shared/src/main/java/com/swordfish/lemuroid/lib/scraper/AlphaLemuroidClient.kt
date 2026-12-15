@@ -30,6 +30,8 @@ class AlphaLemuroidClient(
         )
         private const val SESSION_CACHE_MAX_ENTRIES = 96
         private const val SESSION_CACHE_TTL_MS = 5L * 60L * 1000L
+        private const val MAX_RETRY_ATTEMPTS = 3
+        private const val HOST_RETRY_ATTEMPTS = 2
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val IGDB_TRANSFORM_REGEX = Regex("/t_[^/]+/")
         private val IMAGE_EXT_REGEX = Regex("\\.(jpe?g|webp)(?=(\\?|$))", RegexOption.IGNORE_CASE)
@@ -227,7 +229,7 @@ class AlphaLemuroidClient(
             }
             val request = requestBuilder.build()
 
-            for (attempt in 0..1) {
+            for (attempt in 0..MAX_RETRY_ATTEMPTS) {
                 var retryDelayMs: Long? = null
                 var moveToNextHost = false
                 try {
@@ -243,9 +245,13 @@ class AlphaLemuroidClient(
                                     reachedWorker = true,
                                 )
                             }
-                            healthTracker.recordHostOutage(url)
                             lastFailure = WorkerFailureKind.HOST_UNREACHABLE
-                            moveToNextHost = true
+                            if (attempt < HOST_RETRY_ATTEMPTS) {
+                                retryDelayMs = 450L * (attempt + 1) + Random.nextLong(50L, 200L)
+                            } else {
+                                healthTracker.recordHostOutage(url)
+                                moveToNextHost = true
+                            }
                         } else {
                             val contentType = response.header("Content-Type")
                             val failureKind =
@@ -265,11 +271,12 @@ class AlphaLemuroidClient(
                                 }
                                 WorkerFailureKind.IGDB_RATE_LIMIT -> {
                                     healthTracker.recordHostSuccess(url)
-                                    if (attempt == 0) {
+                                    lastFailure = WorkerFailureKind.IGDB_RATE_LIMIT
+                                    if (attempt < MAX_RETRY_ATTEMPTS) {
                                         val retryAfterSec = response.header("Retry-After")?.toLongOrNull()
                                         retryDelayMs =
-                                            retryAfterSec?.times(1000L)?.coerceIn(300L, 3000L)
-                                                ?: (700L + Random.nextLong(50L, 250L))
+                                            retryAfterSec?.times(1000L)?.coerceIn(400L, 4000L)
+                                                ?: (700L * (attempt + 1) + Random.nextLong(100L, 300L))
                                     } else {
                                         return PostAttemptResult(
                                             body = null,
@@ -279,9 +286,13 @@ class AlphaLemuroidClient(
                                     }
                                 }
                                 WorkerFailureKind.HOST_UNREACHABLE -> {
-                                    healthTracker.recordHostOutage(url)
                                     lastFailure = WorkerFailureKind.HOST_UNREACHABLE
-                                    moveToNextHost = true
+                                    if (attempt < HOST_RETRY_ATTEMPTS) {
+                                        retryDelayMs = 450L * (attempt + 1) + Random.nextLong(50L, 200L)
+                                    } else {
+                                        healthTracker.recordHostOutage(url)
+                                        moveToNextHost = true
+                                    }
                                 }
                                 WorkerFailureKind.NONE -> {
                                     healthTracker.recordHostSuccess(url)
@@ -297,9 +308,13 @@ class AlphaLemuroidClient(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Throwable) {
-                    healthTracker.recordHostOutage(url)
                     lastFailure = WorkerFailureKind.HOST_UNREACHABLE
-                    moveToNextHost = true
+                    if (attempt < HOST_RETRY_ATTEMPTS) {
+                        retryDelayMs = 450L * (attempt + 1) + Random.nextLong(50L, 200L)
+                    } else {
+                        healthTracker.recordHostOutage(url)
+                        moveToNextHost = true
+                    }
                 }
                 if (moveToNextHost) break
                 if (retryDelayMs != null) {
