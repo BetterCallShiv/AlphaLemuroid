@@ -55,8 +55,8 @@ class ScreenScraperClient(
             "iso", "chd", "bin", "cue", "pbp", "cso", "ccd", "mdf", "img", "nrg", "gdi", "cdi",
         )
         val CONFIG_URLS = listOf(
-            "https://api.alphalemuroid.indevs.in/ss/config",
             "https://api.alphalemuroid.workers.dev/ss/config",
+            "https://api.alphalemuroid.indevs.in/ss/config",
         )
         private val CREDENTIAL_QUERY_KEYS = setOf("devid", "devpassword", "ssid", "sspassword", "softname")
 
@@ -389,61 +389,29 @@ class ScreenScraperClient(
                 ?.apply()
         }
 
-        private fun fetchDevCredsBlockingFromNetwork(
-            client: OkHttpClient,
-            context: Context?,
-            healthTracker: WorkerHealthTracker = WorkerHealthTracker.shared,
-            configUrls: List<String> = CONFIG_URLS,
-        ): DevCredentials? {
-            val candidates = healthTracker.activeUrls(configUrls)
-            for (configUrl in candidates) {
-                var hitSharedQuota = false
-                val parsed =
-                    try {
-                        val req = Request.Builder()
-                            .url(configUrl)
-                            .header("User-Agent", DEFAULT_SOFTNAME)
-                            .get()
-                            .build()
-                        client.newCall(req).execute().use { resp ->
-                            val body = resp.body?.string()
-                            if (!resp.isSuccessful) {
-                                val failureKind =
-                                    WorkerHealthTracker.classifyHttpFailure(
-                                        statusCode = resp.code,
-                                        contentType = resp.header("Content-Type"),
-                                        body = body,
-                                    )
-                                when (failureKind) {
-                                    WorkerFailureKind.SHARED_QUOTA_EXCEEDED -> {
-                                        healthTracker.recordAccountQuotaExceeded()
-                                        hitSharedQuota = true
-                                    }
-                                    WorkerFailureKind.HOST_UNREACHABLE -> healthTracker.recordHostOutage(configUrl)
-                                    else -> Unit
-                                }
-                                return@use null
-                            }
-                            healthTracker.recordHostSuccess(configUrl)
-                            if (body.isNullOrBlank()) return@use null
-                            val obj = JSONObject(body)
-                            val devId = obj.optString("devid").trim()
-                            val devPass = obj.optString("devpassword").trim()
-                            val softName = obj.optString("softname").trim().ifBlank { DEFAULT_SOFTNAME }
-                            if (devId.isNotEmpty() && devPass.isNotEmpty()) {
-                                DevCredentials(devId, devPass, softName)
-                            } else null
-                        }
-                    } catch (_: Throwable) {
-                        healthTracker.recordHostOutage(configUrl)
-                        null
+        private fun fetchDevCredsBlockingFromNetwork(client: OkHttpClient, context: Context?): DevCredentials? {
+            for (configUrl in CONFIG_URLS) {
+                val parsed = runCatching {
+                    val req = Request.Builder()
+                        .url(configUrl)
+                        .header("User-Agent", DEFAULT_SOFTNAME)
+                        .get()
+                        .build()
+                    client.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) return@use null
+                        val body = resp.body?.string() ?: return@use null
+                        val obj = JSONObject(body)
+                        val devId = obj.optString("devid").trim()
+                        val devPass = obj.optString("devpassword").trim()
+                        val softName = obj.optString("softname").trim().ifBlank { DEFAULT_SOFTNAME }
+                        if (devId.isNotEmpty() && devPass.isNotEmpty()) {
+                            DevCredentials(devId, devPass, softName)
+                        } else null
                     }
+                }.getOrNull()
                 if (parsed != null) {
                     persistDevCreds(context, parsed)
                     return parsed
-                }
-                if (hitSharedQuota) {
-                    return null
                 }
             }
             return null
@@ -677,30 +645,6 @@ class ScreenScraperClient(
         }
     }
 
-    suspend fun scrapeGameById(
-        systemId: String,
-        gameId: String,
-        userId: String? = null,
-        userPassword: String? = null,
-        customDevId: String? = null,
-        customDevPassword: String? = null,
-    ): JSONObject? = withContext(Dispatchers.IO) {
-        val systemEid = ScreenScraperSystemMapper.getSystemEid(systemId) ?: return@withContext null
-        val storedCreds = getUserCredentials(context)
-        val cleanUser = userId?.trim()?.takeIf { it.isNotEmpty() } ?: storedCreds?.first
-        val cleanPass = userPassword?.trim()?.takeIf { it.isNotEmpty() } ?: storedCreds?.second
-        val effectiveGateUser = if (cleanUser != null && cleanPass != null) cleanUser else null
-        fetchGameByIdInternal(
-            systemEid = systemEid,
-            gameId = gameId,
-            cleanUser = cleanUser,
-            cleanPass = cleanPass,
-            effectiveGateUser = effectiveGateUser,
-            customDevId = customDevId,
-            customDevPassword = customDevPassword,
-        ).second
-    }
-
     private suspend fun fetchGameByIdInternal(
         systemEid: Int,
         gameId: String,
@@ -732,7 +676,6 @@ class ScreenScraperClient(
         userPassword: String? = null,
         customDevId: String? = null,
         customDevPassword: String? = null,
-        gameIdHint: String? = null,
     ): JSONObject? = withContext(Dispatchers.IO) {
         val systemEid = ScreenScraperSystemMapper.getSystemEid(systemId) ?: return@withContext null
         val storedCreds = getUserCredentials(context)
@@ -763,20 +706,6 @@ class ScreenScraperClient(
             val infoJson = parseJsonObjectSafe(infoBody)
             val hashJeu = infoJson?.optJSONObject("response")?.optJSONObject("jeu")
             if (hashJeu != null) return@withContext hashJeu
-        }
-
-        if (!gameIdHint.isNullOrBlank()) {
-            val (hintCode, hintJeu) = fetchGameByIdInternal(
-                systemEid = systemEid,
-                gameId = gameIdHint,
-                cleanUser = cleanUser,
-                cleanPass = cleanPass,
-                effectiveGateUser = effectiveGateUser,
-                customDevId = customDevId,
-                customDevPassword = customDevPassword,
-            )
-            if (hintCode in QUOTA_STOP_HTTP_CODES) return@withContext null
-            if (hintJeu != null) return@withContext hintJeu
         }
 
         val searchCandidates = listOf(cleanFallback, cleanSearchTitle(cleanRomName))
@@ -1231,23 +1160,28 @@ class ScreenScraperClient(
         screenScraperScreenshots: List<String>?,
         includeGameplay: Boolean,
         includeTitles: Boolean,
-        maxCount: Int = 10,
+        maxCount: Int = 24,
     ): List<String> {
         if (!includeGameplay && !includeTitles) return emptyList()
-        val candidates = mutableListOf<String>()
-        if (includeGameplay) {
+        val titles = if (includeTitles) {
+            screenScraperScreenshots.orEmpty()
+                .filter { it.isNotBlank() && it.contains("title", ignoreCase = true) }
+                .distinct()
+        } else {
+            emptyList()
+        }
+        val gameplay = if (includeGameplay) {
             val igdbShots = igdbScreenshots.orEmpty().filter { it.isNotBlank() }
-            candidates.addAll(igdbShots)
-            if (igdbShots.size < 4) {
-                val ssOnly = screenScraperScreenshots.orEmpty().filter { !it.contains("title", ignoreCase = true) }
-                candidates.addAll(ssOnly)
+            val ssShots = screenScraperScreenshots.orEmpty().filter {
+                it.isNotBlank() && !it.contains("title", ignoreCase = true)
             }
+            (igdbShots + ssShots).distinct()
+        } else {
+            emptyList()
         }
-        if (includeTitles) {
-            val titlesOnly = screenScraperScreenshots.orEmpty().filter { it.contains("title", ignoreCase = true) }
-            candidates.addAll(titlesOnly)
-        }
-        return candidates.distinct().take(maxCount)
+        val titleQuota = titles.take(4)
+        val gameplayBudget = (maxCount - titleQuota.size).coerceAtLeast(0)
+        return (gameplay.take(gameplayBudget) + titleQuota).distinct()
     }
 
     fun serializeScreenshots(screenshotUrls: List<String>): String {

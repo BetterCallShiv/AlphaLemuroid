@@ -18,9 +18,10 @@ import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
 import com.swordfish.lemuroid.lib.scraper.AlphaLemuroidClient
+import com.swordfish.lemuroid.lib.scraper.MediaQualityTarget
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
-import com.swordfish.lemuroid.lib.scraper.ScraperCoordinator
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
+import com.swordfish.lemuroid.lib.scraper.ScreenScraperSystemMapper
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import com.swordfish.lemuroid.metadata.libretrodb.db.LibretroDBManager
@@ -93,7 +94,6 @@ class BatchScraperManager(
 ) {
     private val screenScraperClient = ScreenScraperClient(appContext)
     private val alphaLemuroidClient = AlphaLemuroidClient()
-    private val scraperCoordinator = ScraperCoordinator(alphaLemuroidClient, screenScraperClient)
     private val mediaStorageManager = MediaStorageManager(appContext)
     private val libretroDbManager by lazy { LibretroDBManager(appContext) }
     private val notificationsManager = NotificationsManager(appContext)
@@ -163,11 +163,22 @@ class BatchScraperManager(
             } else {
                 allGames.filter { game ->
                     val details = retrogradeDb.gameDetailsDao().getGameDetailsDirect(game.id)
-                    needsScrapeForEnabledMedia(game, details, mediaSources)
+                    needsScrapeForEnabledMedia(details, mediaSources)
                 }
             }
 
             if (gamesToScrape.isEmpty()) {
+                if (allGames.isNotEmpty()) {
+                    postNotification(
+                        notification = notificationsManager.scrapingCompleteNotification(
+                            platformName = systemTitle,
+                            scrapedCount = allGames.size,
+                            totalCount = allGames.size,
+                            alreadyUpToDate = true,
+                        ),
+                        notificationId = NotificationsManager.SCRAPER_COMPLETE_NOTIFICATION_ID,
+                    )
+                }
                 return@withContext 0
             }
 
@@ -263,16 +274,18 @@ class BatchScraperManager(
             val mediaSources = settingsManager.screenScraperMediaSources()
             val allPlatforms = MetaSystemID.values()
             val platformsToScrape = mutableListOf<Pair<MetaSystemID, List<Game>>>()
+            var totalLibraryGames = 0
 
             for (meta in allPlatforms) {
                 val systemDbNames = meta.systemIDs.map { it.dbname }
                 val games = retrogradeDb.gameDao().selectAllBySystems(systemDbNames)
+                totalLibraryGames += games.size
                 val gamesToScrape = if (overwrite) {
                     games
                 } else {
                     games.filter { game ->
                         val details = retrogradeDb.gameDetailsDao().getGameDetailsDirect(game.id)
-                        needsScrapeForEnabledMedia(game, details, mediaSources)
+                        needsScrapeForEnabledMedia(details, mediaSources)
                     }
                 }
                 if (gamesToScrape.isNotEmpty()) {
@@ -281,11 +294,22 @@ class BatchScraperManager(
             }
 
             val overallTotal = platformsToScrape.sumOf { it.second.size }
+            val allPlatformsTitle = appContext.getString(com.swordfish.lemuroid.R.string.scraper_notification_all_platforms)
             if (overallTotal == 0) {
+                if (totalLibraryGames > 0) {
+                    postNotification(
+                        notification = notificationsManager.scrapingCompleteNotification(
+                            platformName = allPlatformsTitle,
+                            scrapedCount = totalLibraryGames,
+                            totalCount = totalLibraryGames,
+                            isAllPlatforms = true,
+                            alreadyUpToDate = true,
+                        ),
+                        notificationId = NotificationsManager.SCRAPER_COMPLETE_NOTIFICATION_ID,
+                    )
+                }
                 return@withContext 0
             }
-
-            val allPlatformsTitle = appContext.getString(com.swordfish.lemuroid.R.string.scraper_notification_all_platforms)
             _scrapeProgress.value = BatchScrapeProgress(
                 inProgress = true,
                 current = 0,
@@ -414,45 +438,43 @@ class BatchScraperManager(
         }
     }
 
+    private fun isBrokenLocalFile(uri: String?): Boolean =
+        !uri.isNullOrBlank() &&
+            uri.startsWith("file://") &&
+            !mediaStorageManager.isMediaUriValid(uri)
+
+    private fun isTitleScreenshotUrl(uri: String): Boolean =
+        uri.contains("/titles/", ignoreCase = true) ||
+            uri.contains("title_", ignoreCase = true) ||
+            uri.contains("sstitle", ignoreCase = true)
+
     private fun needsScrapeForEnabledMedia(
-        game: Game,
         details: GameDetails?,
         mediaSources: Set<String>,
     ): Boolean {
         if (details == null || details.lastScrapedAt == null || details.lastScrapedAt == 0L) return true
         if (details.scraperSource == "Custom") return false
-        if (!mediaStorageManager.isMediaUriValid(details.boxArtFrontUrl)) return true
+        if (details.scraperSource == "None") return true
 
-        val romBasename = game.fileName.substringBeforeLast('.')
-        if (mediaSources.contains("banner") && !mediaStorageManager.isMediaUriValid(details.bannerUrl)) {
-            return true
-        }
-        if (mediaSources.contains("video") && !mediaStorageManager.isMediaUriValid(details.videoUrl)) {
-            return true
-        }
-        if (mediaSources.contains("fanart") &&
-            !mediaStorageManager.hasLocalMedia(game.systemId, MediaStorageManager.MediaType.FANART, romBasename)
-        ) {
-            return true
-        }
-
-        if (mediaSources.contains("ss") || mediaSources.contains("sstitle")) {
-            val validShots = details.screenshotUrlsJson
+        // Already scraped games should not endlessly re-scrape just because optional upstream media
+        // (video, banner, fanart, screenshots, etc.) was unavailable; only re-scrape if local files broke.
+        if (isBrokenLocalFile(details.boxArtFrontUrl) || isBrokenLocalFile(details.boxArtBackUrl)) return true
+        val wantsBannerOrFanart = mediaSources.contains("banner") || mediaSources.contains("fanart")
+        if (mediaSources.contains("banner") && isBrokenLocalFile(details.bannerUrl)) return true
+        if (wantsBannerOrFanart && isBrokenLocalFile(details.logoUrl)) return true
+        if (mediaSources.contains("video") && isBrokenLocalFile(details.videoUrl)) return true
+        val wantsSs = mediaSources.contains("ss")
+        val wantsSsTitle = mediaSources.contains("sstitle")
+        if (wantsSs || wantsSsTitle) {
+            val screenshots = details.screenshotUrlsJson
                 ?.let { screenScraperClient.deserializeScreenshots(it) }
-                ?.filter { mediaStorageManager.isMediaUriValid(it) }
-                ?: emptyList()
-            val hasTitle = validShots.any {
-                it.contains("/titles/", ignoreCase = true) ||
-                    it.contains("title_", ignoreCase = true) ||
-                    it.contains("sstitle", ignoreCase = true)
+                .orEmpty()
+            val hasBrokenEnabledShot = screenshots.any { shot ->
+                val isTitle = isTitleScreenshotUrl(shot)
+                val enabled = if (isTitle) wantsSsTitle else wantsSs
+                enabled && isBrokenLocalFile(shot)
             }
-            val hasGameplayShot = validShots.any {
-                !it.contains("/titles/", ignoreCase = true) &&
-                    !it.contains("title_", ignoreCase = true) &&
-                    !it.contains("sstitle", ignoreCase = true)
-            }
-            if (mediaSources.contains("ss") && !hasGameplayShot) return true
-            if (mediaSources.contains("sstitle") && !hasTitle) return true
+            if (hasBrokenEnabledShot) return true
         }
 
         return false
@@ -529,6 +551,7 @@ class BatchScraperManager(
             val canonicalTitle = libretroRom?.name?.takeIf { it.isNotBlank() }
                 ?: alphaLemuroidClient.cleanGameTitle(game.displayName())
 
+            val systemEid = ScreenScraperSystemMapper.getSystemEid(game.systemId)
             val storedCreds = ScreenScraperClient.getUserCredentials(appContext)
             val user = settingsManager.screenScraperUser().takeIf { it.isNotBlank() } ?: storedCreds?.first
             val pass = settingsManager.screenScraperPassword().takeIf { it.isNotBlank() } ?: storedCreds?.second
@@ -537,29 +560,65 @@ class BatchScraperManager(
             val boxArtFormat = settingsManager.screenScraperBoxArtFormat()
             val mediaQualityConfig = settingsManager.mediaQualityConfig()
             val scraperMode = settingsManager.scraperPriority().uppercase()
+            val useScreenScraper = scraperMode == "SCREENSCRAPER" || scraperMode == "MIXED"
+            val useIgdb = scraperMode == "IGDB" || scraperMode == "MIXED"
             val preferIgdb = scraperMode == "IGDB"
             val mediaSources = settingsManager.screenScraperMediaSources()
             val shouldDownloadScreenshots = mediaSources.contains("ss")
             val shouldDownloadTitles = mediaSources.contains("sstitle")
 
-            val coordinated =
-                scraperCoordinator.scrape(
-                    systemId = game.systemId,
-                    fileName = game.fileName,
-                    canonicalTitle = canonicalTitle,
-                    crc32 = crc,
-                    fileSizeBytes = fileSize,
-                    userId = user,
-                    userPassword = pass,
-                    customDevId = customDevId,
-                    customDevPassword = customDevPassword,
-                    boxArtFormat = boxArtFormat,
-                    mediaSources = mediaSources,
-                    qualityConfig = mediaQualityConfig,
-                    scraperMode = scraperMode,
-                )
-            val screenScraperData = coordinated.screenScraperData
-            val alphaLemuroidData = coordinated.alphaLemuroidData
+            val (screenScraperData, alphaLemuroidData) = coroutineScope {
+                val ssDeferred = async {
+                    if (!useScreenScraper || systemEid == null) return@async null
+                    val jeu = try {
+                        screenScraperClient.scrapeGame(
+                            systemId = game.systemId,
+                            fileName = game.fileName,
+                            fallbackTitle = canonicalTitle,
+                            crc32 = crc,
+                            fileSizeBytes = fileSize,
+                            userId = user,
+                            userPassword = pass,
+                            customDevId = customDevId,
+                            customDevPassword = customDevPassword,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    } ?: return@async null
+                    try {
+                        screenScraperClient.parseJeuJsonObject(
+                            jeu = jeu,
+                            systemEid = systemEid,
+                            boxArtFormat = boxArtFormat,
+                            mediaSources = mediaSources,
+                            logoQuality = mediaQualityConfig.downloadQualityFor(MediaQualityTarget.LOGO),
+                            videoQuality = mediaQualityConfig.downloadQualityFor(MediaQualityTarget.VIDEO),
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+                val igdbDeferred = async {
+                    if (!useIgdb) return@async null
+                    try {
+                        alphaLemuroidClient.scrapeIgdb(
+                            systemId = game.systemId,
+                            canonicalTitle = canonicalTitle,
+                            fileName = game.fileName,
+                            crc32 = crc,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+                ssDeferred.await() to igdbDeferred.await()
+            }
 
             val rawAccurateTitle = if (preferIgdb) {
                 alphaLemuroidData?.name?.takeIf { it.isNotBlank() }

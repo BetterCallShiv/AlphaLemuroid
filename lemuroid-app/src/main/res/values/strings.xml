@@ -667,8 +667,10 @@
     <string name="scraper_notification_timing">Elapsed: %1$s • ETA: %2$s</string>
     <string name="scraper_notification_complete_title">Scraping Completed: %1$s</string>
     <string name="scraper_notification_complete_message">Scraped %1$d of %2$d games</string>
+    <string name="scraper_notification_complete_already_up_to_date">All %1$d games are already scraped</string>
     <string name="scraper_notification_complete_all_title">Scraping Completed: All platforms</string>
     <string name="scraper_notification_complete_all_message">Scraped %1$d of %2$d games across all platforms</string>
+    <string name="scraper_notification_complete_all_already_up_to_date">All %1$d games across all platforms are already scraped</string>
     <string name="scraper_notification_complete_breakdown">ScreenScraper + IGDB: %1$d\nScreenScraper Only: %2$d\nIGDB Only: %3$d</string>
     <string name="scraper_notification_complete_libretro">Libretro DB: %1$d</string>
     <string name="scraper_notification_complete_failed">Failed: %1$d</string>

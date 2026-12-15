@@ -704,9 +704,17 @@ class MediaStorageManager(
             uniqueItems.add(item)
         }
 
+        val resolvedUnique = uniqueItems.filter { it.bytes != null || it.existingFile != null }
+            .ifEmpty { uniqueItems }
+        val maxSavedScreenshots = 12
+        val cappedTitles = resolvedUnique.filter { it.type == MediaType.TITLES }.take(4)
+        val cappedGameplay = resolvedUnique.filter { it.type == MediaType.SCREENSHOTS }
+            .take((maxSavedScreenshots - cappedTitles.size).coerceAtLeast(0))
+        val finalItems = cappedGameplay + cappedTitles
+
         if (overwrite) {
-            val hasScreenshots = uniqueItems.any { it.type == MediaType.SCREENSHOTS && (it.bytes != null || it.existingFile != null) }
-            val hasTitles = uniqueItems.any { it.type == MediaType.TITLES && (it.bytes != null || it.existingFile != null) }
+            val hasScreenshots = finalItems.any { it.type == MediaType.SCREENSHOTS && (it.bytes != null || it.existingFile != null) }
+            val hasTitles = finalItems.any { it.type == MediaType.TITLES && (it.bytes != null || it.existingFile != null) }
             if (hasScreenshots) {
                 clearRomMediaDir(systemId, MediaType.SCREENSHOTS, romBasename)
             }
@@ -718,7 +726,7 @@ class MediaStorageManager(
         var ssIndex = 0
         var titleIndex = 0
         val downscale = qualityConfig.advancedDownscaleResolution
-        uniqueItems.mapNotNull { item ->
+        finalItems.mapNotNull { item ->
             val slotIndex =
                 if (item.type == MediaType.TITLES) {
                     ++titleIndex

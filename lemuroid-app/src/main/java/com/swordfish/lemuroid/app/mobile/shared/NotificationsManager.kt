@@ -247,6 +247,7 @@ class NotificationsManager(private val applicationContext: Context) {
         totalCount: Int,
         isAllPlatforms: Boolean = false,
         summary: ScrapeCompleteSummary? = null,
+        alreadyUpToDate: Boolean = false,
     ): Notification {
         createScraperNotificationChannel()
 
@@ -269,14 +270,21 @@ class NotificationsManager(private val applicationContext: Context) {
             )
         }
 
-        val message = if (isAllPlatforms) {
-            applicationContext.getString(
+        val message = when {
+            alreadyUpToDate && isAllPlatforms -> applicationContext.getString(
+                R.string.scraper_notification_complete_all_already_up_to_date,
+                totalCount,
+            )
+            alreadyUpToDate -> applicationContext.getString(
+                R.string.scraper_notification_complete_already_up_to_date,
+                totalCount,
+            )
+            isAllPlatforms -> applicationContext.getString(
                 R.string.scraper_notification_complete_all_message,
                 scrapedCount,
                 totalCount,
             )
-        } else {
-            applicationContext.getString(
+            else -> applicationContext.getString(
                 R.string.scraper_notification_complete_message,
                 scrapedCount,
                 totalCount,
