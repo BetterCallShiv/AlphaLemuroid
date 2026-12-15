@@ -16,6 +16,7 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.RetroView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -36,7 +37,7 @@ class GameViewModelSaves(
     private val statesManager: StatesManager,
     private val statesPreviewManager: StatesPreviewManager,
     private val sideEffects: GameViewModelSideEffects,
-    private val onSaveStateLoaded: () -> Unit = {},
+    private val onSaveStateLoaded: (RetroView) -> Unit = {},
 ) {
     private var currentQuickSave: SaveState? = null
     private val saveMutex = Mutex()
@@ -434,7 +435,7 @@ class GameViewModelSaves(
 
         val result = retroGameView.unserializeState(saveState.state)
         if (result) {
-            onSaveStateLoaded()
+            onSaveStateLoaded(retroGameView)
         }
         return result
     }

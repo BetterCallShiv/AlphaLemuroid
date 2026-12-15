@@ -39,11 +39,10 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.SettingsScopeSelector
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
-import com.swordfish.lemuroid.app.mobile.shared.compose.ui.vulkanSessionLabel
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
-import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -69,7 +68,6 @@ fun GameMenuCoreOptionsScreen(
         remember(gameMenuRequest) {
             gameMenuRequest.coreConfig.defaultSettings.associate { it.key to it.value }
         }
-    val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
     val connectedGamePads by viewModel.connectedGamePads.collectAsState(0)
 
     var selectedScope by rememberSaveable { mutableStateOf(SettingsScope.GAME) }
@@ -149,12 +147,8 @@ fun GameMenuCoreOptionsScreen(
         ActiveCoreBanner(
             coreDisplayName = gameMenuRequest.coreConfig.coreID.coreDisplayName,
             rendererLabel =
-                if (gameMenuRequest.vulkanSession) {
-                    remember(context) { vulkanSessionLabel(context) }
-                } else {
-                    stringResource(
-                        if (isGles3) R.string.core_settings_renderer_gles3 else R.string.core_settings_renderer_gles2,
-                    )
+                remember(context, gameMenuRequest.vulkanSession) {
+                    activeRendererLabel(context, gameMenuRequest.vulkanSession)
                 },
         )
 

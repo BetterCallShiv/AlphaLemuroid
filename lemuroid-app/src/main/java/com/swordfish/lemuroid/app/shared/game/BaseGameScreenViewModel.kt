@@ -444,7 +444,10 @@ class BaseGameScreenViewModel(
             statesManager,
             statesPreviewManager,
             sideEffects,
-            onSaveStateLoaded = { reapplyCheats(force = true) },
+            onSaveStateLoaded = { view ->
+                reapplyCheats(force = true)
+                retroGameView.resetTimingAfterStateLoad(view)
+            },
         )
 
     val loadingState = MutableStateFlow(false)

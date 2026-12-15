@@ -91,13 +91,18 @@ fun GraphicsApiSetting(
     }
 }
 
-private fun deviceGraphicsSupport(context: Context): String {
-    val glEsVersion =
+fun deviceGlEsVersion(context: Context): String {
+    val configInfo =
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
             ?.deviceConfigurationInfo
-            ?.glEsVersion
-            ?.takeIf { it.isNotEmpty() }
-            ?: "2.0"
+    val req = configInfo?.reqGlEsVersion ?: 0
+    if (req <= 0) return "2.0"
+    return configInfo?.glEsVersion?.takeIf { it.isNotEmpty() }
+        ?: if (req >= 0x30000) "3.${req and 0xFFFF}" else "2.0"
+}
+
+private fun deviceGraphicsSupport(context: Context): String {
+    val glEsVersion = deviceGlEsVersion(context)
     val openGl = context.getString(R.string.settings_graphics_api_device_opengl, glEsVersion)
     val vulkanVersion = deviceVulkanVersion(context)
     return if (vulkanVersion != null) {
@@ -108,18 +113,40 @@ private fun deviceGraphicsSupport(context: Context): String {
     }
 }
 
+private fun decodeVulkanVersion(version: Int): Pair<Int, Int>? {
+    if (version <= 0) return null
+    return ((version ushr 22) and 0x7f) to ((version ushr 12) and 0x3ff)
+}
+
 fun deviceVulkanVersion(context: Context): Pair<Int, Int>? {
     val version =
         context.packageManager.systemAvailableFeatures
             .firstOrNull { it.name == PackageManager.FEATURE_VULKAN_HARDWARE_VERSION }
             ?.version
             ?: return null
-    if (version <= 0) return null
-    return (version ushr 22) to ((version ushr 12) and 0x3ff)
+    return decodeVulkanVersion(version)
 }
 
 fun vulkanSessionLabel(context: Context): String {
-    val device = deviceVulkanVersion(context)
-    val used = if (device == null || device.first > 1 || device.second >= 1) "1.1" else "1.0"
-    return context.getString(R.string.settings_graphics_api_device_vulkan, used)
+    val effectiveVersion =
+        VulkanDeviceState.cachedProbeFeatures(context)
+            ?.effectiveApiVersion
+            ?.let(::decodeVulkanVersion)
+            ?: deviceVulkanVersion(context)
+            ?: return context.getString(R.string.core_settings_renderer_name_vulkan)
+    return context.getString(
+        R.string.settings_graphics_api_device_vulkan,
+        "${effectiveVersion.first}.${effectiveVersion.second}",
+    )
+}
+
+fun activeRendererLabel(
+    context: Context,
+    useVulkan: Boolean,
+): String {
+    return if (useVulkan) {
+        vulkanSessionLabel(context)
+    } else {
+        context.getString(R.string.settings_graphics_api_device_opengl, deviceGlEsVersion(context))
+    }
 }

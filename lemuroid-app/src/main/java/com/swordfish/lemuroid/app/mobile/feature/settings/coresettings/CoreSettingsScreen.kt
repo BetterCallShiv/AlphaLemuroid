@@ -79,12 +79,12 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.rendererOp
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
-import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
@@ -383,7 +383,6 @@ fun CoreSettingsDetailScreen(
     val context = LocalContext.current
     val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
     val detailState by viewModel.detailState.collectAsState()
-    val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
     var selectedCoreName by rememberSaveable(systemId) { mutableStateOf(initialCoreName) }
 
     LaunchedEffect(systemId, selectedCoreName) {
@@ -593,12 +592,8 @@ fun CoreSettingsDetailScreen(
         ActiveCoreBanner(
             coreDisplayName = activeCoreTitle,
             rendererLabel =
-                if (useVulkanSessionLabel) {
-                    stringResource(R.string.core_settings_renderer_name_vulkan)
-                } else {
-                    stringResource(
-                        if (isGles3) R.string.core_settings_renderer_gles3 else R.string.core_settings_renderer_gles2,
-                    )
+                remember(context, useVulkanSessionLabel, vulkanBlockRevision, resetRevision) {
+                    activeRendererLabel(context, useVulkanSessionLabel)
                 },
             bannerLabel = bannerLabel,
         )
