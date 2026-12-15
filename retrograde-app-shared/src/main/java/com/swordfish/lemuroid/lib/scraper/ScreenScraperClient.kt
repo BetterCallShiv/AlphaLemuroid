@@ -43,7 +43,7 @@ class ScreenScraperClient(
         private const val KEY_DEV_PASS = "ss_cfg_devpassword"
         private const val KEY_SOFT_NAME = "ss_cfg_softname"
         private const val KEY_FETCHED_AT = "ss_cfg_stamp"
-        private const val KEY_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+        private const val KEY_CACHE_TTL_MS = 30L * 24L * 60L * 60L * 1000L
         private const val MAX_RETRY_ATTEMPTS = 2
         const val MIN_USER_API_THREADS = 1
         const val MAX_USER_API_THREADS = 3
@@ -54,14 +54,14 @@ class ScreenScraperClient(
         private val ISO_ROM_EXTENSIONS = setOf(
             "iso", "chd", "bin", "cue", "pbp", "cso", "ccd", "mdf", "img", "nrg", "gdi", "cdi",
         )
-        private val CONFIG_URLS = listOf(
-            "https://api.alphalemuroid.workers.dev/ss/config",
+        val CONFIG_URLS = listOf(
             "https://api.alphalemuroid.indevs.in/ss/config",
+            "https://api.alphalemuroid.workers.dev/ss/config",
         )
         private val CREDENTIAL_QUERY_KEYS = setOf("devid", "devpassword", "ssid", "sspassword", "softname")
 
         private val ROM_EXT_REGEX = Regex(
-            "\\.(zip|7z|rar|nes|fds|sfc|smc|fig|swc|gb|gbc|gba|md|smd|gen|bin|cue|iso|chd|pbp|cso|n64|z64|v64|nds|3ds|cia|sms|gg|pce|ccd|ngp|ngc|ws|wsc|a26|a52|a78|lnx|dos|j64|jag|abs|cof|prg|cdi|rom)$",
+            "\\.(zip|7z|rar|nes|fds|sfc|smc|fig|swc|gb|gbc|gba|md|smd|gen|bin|cue|iso|chd|pbp|cso|n64|z64|v64|nds|3ds|cia|sms|gg|pce|ccd|ngp|ngc|ws|wsc|a26|a52|a78|lnx|dos|dosz|j64|jag|abs|cof|prg|cdi|rom|m3u)$",
             RegexOption.IGNORE_CASE,
         )
         private val CATALOG_PREFIX_REGEX = Regex("^\\d{3,5}\\s*[-._]\\s*")
@@ -289,13 +289,31 @@ class ScreenScraperClient(
             return if (bestScore >= 85) best else null
         }
 
+        private fun rewriteLegacyProxyMedia(url: HttpUrl): HttpUrl? {
+            val isLegacyProxyMedia = url.host.contains("alphalemuroid.", ignoreCase = true) &&
+                url.encodedPath.startsWith("/screenscraper/media", ignoreCase = true)
+            if (!isLegacyProxyMedia) return null
+            val systemEid = url.queryParameter("systemeid")
+            val jeuId = url.queryParameter("jeuid")
+            val media = url.queryParameter("media")
+            if (systemEid.isNullOrBlank() || jeuId.isNullOrBlank() || media.isNullOrBlank()) return null
+            val endpoint = resolveDirectMediaEndpoint(media)
+            return "https://neoclone.screenscraper.fr/api2/$endpoint".toHttpUrlOrNull()!!
+                .newBuilder()
+                .addQueryParameter("systemeid", systemEid)
+                .addQueryParameter("jeuid", jeuId)
+                .addQueryParameter("media", media)
+                .build()
+        }
+
         fun sanitizeMediaUrl(rawUrl: String): String {
             val trimmed = rawUrl.trim()
             val parsed = trimmed.toHttpUrlOrNull() ?: return trimmed
-            if (!parsed.host.contains("screenscraper.fr", ignoreCase = true)) {
+            val targetUrl = rewriteLegacyProxyMedia(parsed) ?: parsed
+            if (!targetUrl.host.contains("screenscraper.fr", ignoreCase = true)) {
                 return trimmed
             }
-            val builder = parsed.newBuilder()
+            val builder = targetUrl.newBuilder()
             CREDENTIAL_QUERY_KEYS.forEach { builder.removeAllQueryParameters(it) }
             return builder.build().toString()
         }
@@ -371,29 +389,61 @@ class ScreenScraperClient(
                 ?.apply()
         }
 
-        private fun fetchDevCredsBlockingFromNetwork(client: OkHttpClient, context: Context?): DevCredentials? {
-            for (configUrl in CONFIG_URLS) {
-                val parsed = runCatching {
-                    val req = Request.Builder()
-                        .url(configUrl)
-                        .header("User-Agent", DEFAULT_SOFTNAME)
-                        .get()
-                        .build()
-                    client.newCall(req).execute().use { resp ->
-                        if (!resp.isSuccessful) return@use null
-                        val body = resp.body?.string() ?: return@use null
-                        val obj = JSONObject(body)
-                        val devId = obj.optString("devid").trim()
-                        val devPass = obj.optString("devpassword").trim()
-                        val softName = obj.optString("softname").trim().ifBlank { DEFAULT_SOFTNAME }
-                        if (devId.isNotEmpty() && devPass.isNotEmpty()) {
-                            DevCredentials(devId, devPass, softName)
-                        } else null
+        private fun fetchDevCredsBlockingFromNetwork(
+            client: OkHttpClient,
+            context: Context?,
+            healthTracker: WorkerHealthTracker = WorkerHealthTracker.shared,
+            configUrls: List<String> = CONFIG_URLS,
+        ): DevCredentials? {
+            val candidates = healthTracker.activeUrls(configUrls)
+            for (configUrl in candidates) {
+                var hitSharedQuota = false
+                val parsed =
+                    try {
+                        val req = Request.Builder()
+                            .url(configUrl)
+                            .header("User-Agent", DEFAULT_SOFTNAME)
+                            .get()
+                            .build()
+                        client.newCall(req).execute().use { resp ->
+                            val body = resp.body?.string()
+                            if (!resp.isSuccessful) {
+                                val failureKind =
+                                    WorkerHealthTracker.classifyHttpFailure(
+                                        statusCode = resp.code,
+                                        contentType = resp.header("Content-Type"),
+                                        body = body,
+                                    )
+                                when (failureKind) {
+                                    WorkerFailureKind.SHARED_QUOTA_EXCEEDED -> {
+                                        healthTracker.recordAccountQuotaExceeded()
+                                        hitSharedQuota = true
+                                    }
+                                    WorkerFailureKind.HOST_UNREACHABLE -> healthTracker.recordHostOutage(configUrl)
+                                    else -> Unit
+                                }
+                                return@use null
+                            }
+                            healthTracker.recordHostSuccess(configUrl)
+                            if (body.isNullOrBlank()) return@use null
+                            val obj = JSONObject(body)
+                            val devId = obj.optString("devid").trim()
+                            val devPass = obj.optString("devpassword").trim()
+                            val softName = obj.optString("softname").trim().ifBlank { DEFAULT_SOFTNAME }
+                            if (devId.isNotEmpty() && devPass.isNotEmpty()) {
+                                DevCredentials(devId, devPass, softName)
+                            } else null
+                        }
+                    } catch (_: Throwable) {
+                        healthTracker.recordHostOutage(configUrl)
+                        null
                     }
-                }.getOrNull()
                 if (parsed != null) {
                     persistDevCreds(context, parsed)
                     return parsed
+                }
+                if (hitSharedQuota) {
+                    return null
                 }
             }
             return null
@@ -456,20 +506,7 @@ class ScreenScraperClient(
                 url.encodedPath.startsWith("/screenscraper/media", ignoreCase = true)
 
             val targetUrl = if (isLegacyProxyMedia) {
-                val systemEid = url.queryParameter("systemeid")
-                val jeuId = url.queryParameter("jeuid")
-                val media = url.queryParameter("media")
-                if (!systemEid.isNullOrBlank() && !jeuId.isNullOrBlank() && !media.isNullOrBlank()) {
-                    val endpoint = resolveDirectMediaEndpoint(media)
-                    "https://neoclone.screenscraper.fr/api2/$endpoint".toHttpUrlOrNull()!!
-                        .newBuilder()
-                        .addQueryParameter("systemeid", systemEid)
-                        .addQueryParameter("jeuid", jeuId)
-                        .addQueryParameter("media", media)
-                        .build()
-                } else {
-                    return url
-                }
+                rewriteLegacyProxyMedia(url) ?: return url
             } else {
                 url
             }
@@ -640,6 +677,51 @@ class ScreenScraperClient(
         }
     }
 
+    suspend fun scrapeGameById(
+        systemId: String,
+        gameId: String,
+        userId: String? = null,
+        userPassword: String? = null,
+        customDevId: String? = null,
+        customDevPassword: String? = null,
+    ): JSONObject? = withContext(Dispatchers.IO) {
+        val systemEid = ScreenScraperSystemMapper.getSystemEid(systemId) ?: return@withContext null
+        val storedCreds = getUserCredentials(context)
+        val cleanUser = userId?.trim()?.takeIf { it.isNotEmpty() } ?: storedCreds?.first
+        val cleanPass = userPassword?.trim()?.takeIf { it.isNotEmpty() } ?: storedCreds?.second
+        val effectiveGateUser = if (cleanUser != null && cleanPass != null) cleanUser else null
+        fetchGameByIdInternal(
+            systemEid = systemEid,
+            gameId = gameId,
+            cleanUser = cleanUser,
+            cleanPass = cleanPass,
+            effectiveGateUser = effectiveGateUser,
+            customDevId = customDevId,
+            customDevPassword = customDevPassword,
+        ).second
+    }
+
+    private suspend fun fetchGameByIdInternal(
+        systemEid: Int,
+        gameId: String,
+        cleanUser: String?,
+        cleanPass: String?,
+        effectiveGateUser: String?,
+        customDevId: String?,
+        customDevPassword: String?,
+    ): Pair<Int, JSONObject?> {
+        val cleanId = gameId.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+            ?: return 0 to null
+        val (code, body) = executeWithCredsRefresh(effectiveGateUser, customDevId, customDevPassword) { creds ->
+            buildBaseUrlBuilder(SS_INFO_URL, creds, systemEid, cleanUser, cleanPass)
+                .addQueryParameter("gameid", cleanId)
+                .build()
+        }
+        if (code in QUOTA_STOP_HTTP_CODES) return code to null
+        val json = parseJsonObjectSafe(body)
+        return code to json?.optJSONObject("response")?.optJSONObject("jeu")
+    }
+
     suspend fun scrapeGame(
         systemId: String,
         fileName: String,
@@ -650,6 +732,7 @@ class ScreenScraperClient(
         userPassword: String? = null,
         customDevId: String? = null,
         customDevPassword: String? = null,
+        gameIdHint: String? = null,
     ): JSONObject? = withContext(Dispatchers.IO) {
         val systemEid = ScreenScraperSystemMapper.getSystemEid(systemId) ?: return@withContext null
         val storedCreds = getUserCredentials(context)
@@ -682,6 +765,20 @@ class ScreenScraperClient(
             if (hashJeu != null) return@withContext hashJeu
         }
 
+        if (!gameIdHint.isNullOrBlank()) {
+            val (hintCode, hintJeu) = fetchGameByIdInternal(
+                systemEid = systemEid,
+                gameId = gameIdHint,
+                cleanUser = cleanUser,
+                cleanPass = cleanPass,
+                effectiveGateUser = effectiveGateUser,
+                customDevId = customDevId,
+                customDevPassword = customDevPassword,
+            )
+            if (hintCode in QUOTA_STOP_HTTP_CODES) return@withContext null
+            if (hintJeu != null) return@withContext hintJeu
+        }
+
         val searchCandidates = listOf(cleanFallback, cleanSearchTitle(cleanRomName))
             .map { it.trim() }
             .filter { it.length >= 2 }
@@ -705,15 +802,16 @@ class ScreenScraperClient(
         val gameId = bestMatch.optString("id").trim()
         if (gameId.isEmpty()) return@withContext null
 
-        val (enrichedCode, enrichedBody) = executeWithCredsRefresh(effectiveGateUser, customDevId, customDevPassword) { creds ->
-            buildBaseUrlBuilder(SS_INFO_URL, creds, systemEid, cleanUser, cleanPass)
-                .addQueryParameter("gameid", gameId)
-                .build()
-        }
-        if (enrichedCode in QUOTA_STOP_HTTP_CODES) return@withContext bestMatch
-
-        val enrichedJson = parseJsonObjectSafe(enrichedBody)
-        enrichedJson?.optJSONObject("response")?.optJSONObject("jeu") ?: bestMatch
+        val (_, enrichedJeu) = fetchGameByIdInternal(
+            systemEid = systemEid,
+            gameId = gameId,
+            cleanUser = cleanUser,
+            cleanPass = cleanPass,
+            effectiveGateUser = effectiveGateUser,
+            customDevId = customDevId,
+            customDevPassword = customDevPassword,
+        )
+        enrichedJeu ?: bestMatch
     }
 
     sealed interface AccountVerifyResult {
@@ -1139,9 +1237,8 @@ class ScreenScraperClient(
         val candidates = mutableListOf<String>()
         if (includeGameplay) {
             val igdbShots = igdbScreenshots.orEmpty().filter { it.isNotBlank() }
-            if (igdbShots.isNotEmpty()) {
-                candidates.addAll(igdbShots)
-            } else {
+            candidates.addAll(igdbShots)
+            if (igdbShots.size < 4) {
                 val ssOnly = screenScraperScreenshots.orEmpty().filter { !it.contains("title", ignoreCase = true) }
                 candidates.addAll(ssOnly)
             }

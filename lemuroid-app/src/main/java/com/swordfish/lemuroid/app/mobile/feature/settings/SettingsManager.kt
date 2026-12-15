@@ -216,6 +216,9 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     private suspend fun readMediaQuality(keyResId: Int): MediaQuality =
         MediaQuality.fromPreference(stringPreference(keyResId, MediaQuality.DEFAULT.prefValue))
 
+    private suspend fun readMediaQualityPercent(keyResId: Int): Int =
+        MediaQuality.clampPercent(intPreference(keyResId, MediaQuality.DEFAULT_ADVANCED_PERCENT))
+
     suspend fun mediaQualityConfig(): MediaQualityConfig =
         MediaQualityConfig(
             boxArt = readMediaQuality(R.string.pref_key_box_art_quality),
@@ -225,6 +228,15 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
             titles = readMediaQuality(R.string.pref_key_title_screen_quality),
             fanart = readMediaQuality(R.string.pref_key_fanart_quality),
             video = readMediaQuality(R.string.pref_key_video_quality),
+            advancedEnabled = booleanPreference(R.string.pref_key_media_quality_advanced_enabled, false),
+            advancedDownscaleResolution = booleanPreference(R.string.pref_key_media_quality_advanced_downscale, false),
+            advancedVideoRaw = booleanPreference(R.string.pref_key_video_quality_advanced_raw, false),
+            boxArtPercent = readMediaQualityPercent(R.string.pref_key_box_art_quality_percent),
+            bannerPercent = readMediaQualityPercent(R.string.pref_key_banner_quality_percent),
+            logoPercent = readMediaQualityPercent(R.string.pref_key_logo_quality_percent),
+            screenshotsPercent = readMediaQualityPercent(R.string.pref_key_screenshot_quality_percent),
+            titlesPercent = readMediaQualityPercent(R.string.pref_key_title_screen_quality_percent),
+            fanartPercent = readMediaQualityPercent(R.string.pref_key_fanart_quality_percent),
         )
 
     fun scraperModeFlow(): Flow<String> =

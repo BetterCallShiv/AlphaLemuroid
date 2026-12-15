@@ -40,6 +40,15 @@
     <string name="pref_key_title_screen_quality" translatable="false">title_screen_quality</string>
     <string name="pref_key_fanart_quality" translatable="false">fanart_quality</string>
     <string name="pref_key_video_quality" translatable="false">video_quality</string>
+    <string name="pref_key_media_quality_advanced_enabled" translatable="false">media_quality_advanced_enabled</string>
+    <string name="pref_key_media_quality_advanced_downscale" translatable="false">media_quality_advanced_downscale</string>
+    <string name="pref_key_video_quality_advanced_raw" translatable="false">video_quality_advanced_raw</string>
+    <string name="pref_key_box_art_quality_percent" translatable="false">box_art_quality_percent</string>
+    <string name="pref_key_banner_quality_percent" translatable="false">banner_quality_percent</string>
+    <string name="pref_key_logo_quality_percent" translatable="false">logo_quality_percent</string>
+    <string name="pref_key_screenshot_quality_percent" translatable="false">screenshot_quality_percent</string>
+    <string name="pref_key_title_screen_quality_percent" translatable="false">title_screen_quality_percent</string>
+    <string name="pref_key_fanart_quality_percent" translatable="false">fanart_quality_percent</string>
     <string name="pref_key_screenscraper_media_sources" translatable="false">screenscraper_media_sources</string>
     <string name="pref_key_enable_game_manuals" translatable="false">enable_game_manuals</string>
     <string name="pref_key_manual_language" translatable="false">manual_language</string>

@@ -8,6 +8,8 @@ import android.os.Build
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.NomediaManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -31,12 +33,14 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 class MediaStorageManager(
@@ -219,6 +223,8 @@ class MediaStorageManager(
         index: Int? = null,
         overwrite: Boolean = false,
         quality: MediaQuality = MediaQuality.DEFAULT,
+        compressionPercent: Int? = null,
+        downscaleByPercent: Boolean = false,
     ): File? =
         saveMediaFromCandidates(
             candidates = listOf(url),
@@ -229,6 +235,8 @@ class MediaStorageManager(
             index = index,
             overwrite = overwrite,
             quality = quality,
+            compressionPercent = compressionPercent,
+            downscaleByPercent = downscaleByPercent,
         )
 
     suspend fun saveMediaFromCandidates(
@@ -240,6 +248,10 @@ class MediaStorageManager(
         index: Int? = null,
         overwrite: Boolean = false,
         quality: MediaQuality = MediaQuality.DEFAULT,
+        compressionPercent: Int? = null,
+        downscaleByPercent: Boolean = false,
+        sharedDownloadCache: ConcurrentHashMap<String, Deferred<ByteArray?>>? = null,
+        sharedDownloadScope: CoroutineScope? = null,
     ): File? = withContext(Dispatchers.IO) {
         val validCandidates = candidates.filter { it.isNotBlank() }.distinct()
         if (validCandidates.isEmpty()) return@withContext null
@@ -269,14 +281,21 @@ class MediaStorageManager(
         }
 
         for (candidateUrl in validCandidates) {
-            val downloadedBytes = downloadBytesWithRetry(candidateUrl) ?: continue
+            val downloadedBytes = fetchCandidateBytes(candidateUrl, sharedDownloadCache, sharedDownloadScope) ?: continue
             if (downloadedBytes.isEmpty()) continue
 
             val finalFile =
                 if (isVideo) {
                     saveBytesAtomically(downloadedBytes, targetFile)
                 } else {
-                    saveImageWithQuality(downloadedBytes, targetFile, quality, type)
+                    saveImageWithQuality(
+                        rawBytes = downloadedBytes,
+                        targetWebpFile = targetFile,
+                        quality = quality,
+                        type = type,
+                        compressionPercent = compressionPercent,
+                        downscaleByPercent = downscaleByPercent,
+                    )
                 }
 
             if (finalFile != null && finalFile.exists() && finalFile.length() > 0L) {
@@ -303,6 +322,10 @@ class MediaStorageManager(
         downloadedUrlMap: MutableMap<String, File>,
         overwrite: Boolean = false,
         boxArtFormat: String = "2D",
+        compressionPercent: Int? = null,
+        downscaleByPercent: Boolean = false,
+        sharedDownloadCache: ConcurrentHashMap<String, Deferred<ByteArray?>>? = null,
+        sharedDownloadScope: CoroutineScope? = null,
     ): String? = withContext(Dispatchers.IO) {
         if (!overwrite) {
             findExistingMediaFile(systemId, type, romBasename)?.let { existing ->
@@ -330,7 +353,7 @@ class MediaStorageManager(
             )
 
         val primaryIsScreenScraper = !preferIgdb && ssCandidates.isNotEmpty()
-        val primary = downloadFirstValidCandidate(distinctPrimary)
+        val primary = downloadFirstValidCandidate(distinctPrimary, sharedDownloadCache, sharedDownloadScope)
         val shouldTrySecondary =
             shouldTrySecondaryImage(
                 type = type,
@@ -344,14 +367,22 @@ class MediaStorageManager(
 
         val secondary =
             if (shouldTrySecondary) {
-                downloadFirstValidCandidate(distinctSecondary)
+                downloadFirstValidCandidate(distinctSecondary, sharedDownloadCache, sharedDownloadScope)
             } else {
                 null
             }
 
         val winner = selectHigherResolutionCandidate(primary, secondary)
         if (winner != null) {
-            val savedFile = saveImageWithQuality(winner.bytes, targetBase, quality, type)
+            val savedFile =
+                saveImageWithQuality(
+                    rawBytes = winner.bytes,
+                    targetWebpFile = targetBase,
+                    quality = quality,
+                    type = type,
+                    compressionPercent = compressionPercent,
+                    downscaleByPercent = downscaleByPercent,
+                )
             if (savedFile != null && savedFile.exists() && savedFile.length() > 0L) {
                 if (overwrite) {
                     cleanUpSiblingExtensions(savedFile)
@@ -390,8 +421,15 @@ class MediaStorageManager(
         val shouldDownloadFanart = mediaSources.contains("fanart")
         val shouldDownloadVideo = mediaSources.contains("video")
         val mediaSemaphore = Semaphore(maxConcurrentDownloads)
-        val rawLogoUrl = if (shouldDownloadBanner || shouldDownloadFanart) screenScraperData?.logoUrl else null
+        val sharedDownloadCache = ConcurrentHashMap<String, Deferred<ByteArray?>>()
+        val rawLogoUrl =
+            if (shouldDownloadBanner || shouldDownloadFanart) {
+                screenScraperData?.logoUrl ?: alphaLemuroidData?.logoUrl
+            } else {
+                null
+            }
         val rawVideoUrl = if (shouldDownloadVideo) screenScraperData?.videoUrl else null
+        val downscaleByPercent = qualityConfig.advancedDownscaleResolution
 
         val boxArtDeferred = async {
             mediaSemaphore.withPermit {
@@ -401,12 +439,16 @@ class MediaStorageManager(
                     screenScraperImageUrl = screenScraperData?.boxArtFrontUrl,
                     fallbackRemoteUrl = fallbackCoverUrl,
                     preferIgdb = preferIgdb,
-                    quality = qualityConfig.boxArt,
+                    quality = qualityConfig.downloadQualityFor(MediaQualityTarget.BOX_ART),
                     systemId = systemId,
                     romBasename = romBasename,
                     downloadedUrlMap = downloadedUrlMap,
                     overwrite = overwrite,
                     boxArtFormat = boxArtFormat,
+                    compressionPercent = qualityConfig.compressionPercentFor(MediaQualityTarget.BOX_ART),
+                    downscaleByPercent = downscaleByPercent,
+                    sharedDownloadCache = sharedDownloadCache,
+                    sharedDownloadScope = this@coroutineScope,
                 )
             }
         }
@@ -420,11 +462,15 @@ class MediaStorageManager(
                         screenScraperImageUrl = screenScraperData?.bannerUrl,
                         fallbackRemoteUrl = existingBanner,
                         preferIgdb = preferIgdb,
-                        quality = qualityConfig.banner,
+                        quality = qualityConfig.downloadQualityFor(MediaQualityTarget.BANNER),
                         systemId = systemId,
                         romBasename = romBasename,
                         downloadedUrlMap = downloadedUrlMap,
                         overwrite = overwrite,
+                        compressionPercent = qualityConfig.compressionPercentFor(MediaQualityTarget.BANNER),
+                        downscaleByPercent = downscaleByPercent,
+                        sharedDownloadCache = sharedDownloadCache,
+                        sharedDownloadScope = this@coroutineScope,
                     )
                 } ?: existingBanner
             } else {
@@ -437,15 +483,21 @@ class MediaStorageManager(
                 mediaSemaphore.withPermit {
                     resolveAndDownloadImage(
                         type = MediaType.FANART,
-                        igdbImageUrl = alphaLemuroidData?.artworks?.firstOrNull(),
+                        igdbImageUrl =
+                            alphaLemuroidData?.artworks?.getOrNull(1)
+                                ?: alphaLemuroidData?.artworks?.firstOrNull(),
                         screenScraperImageUrl = screenScraperData?.bannerUrl,
                         fallbackRemoteUrl = null,
                         preferIgdb = preferIgdb,
-                        quality = qualityConfig.fanart,
+                        quality = qualityConfig.downloadQualityFor(MediaQualityTarget.FANART),
                         systemId = systemId,
                         romBasename = romBasename,
                         downloadedUrlMap = downloadedUrlMap,
                         overwrite = overwrite,
+                        compressionPercent = qualityConfig.compressionPercentFor(MediaQualityTarget.FANART),
+                        downscaleByPercent = downscaleByPercent,
+                        sharedDownloadCache = sharedDownloadCache,
+                        sharedDownloadScope = this@coroutineScope,
                     )
                 }
             } else {
@@ -464,7 +516,9 @@ class MediaStorageManager(
                             romBasename = romBasename,
                             downloadedUrlMap = downloadedUrlMap,
                             overwrite = overwrite,
-                            quality = qualityConfig.logo,
+                            quality = qualityConfig.downloadQualityFor(MediaQualityTarget.LOGO),
+                            compressionPercent = qualityConfig.compressionPercentFor(MediaQualityTarget.LOGO),
+                            downscaleByPercent = downscaleByPercent,
                         )
                     }
                 }
@@ -474,26 +528,18 @@ class MediaStorageManager(
             }
         }
 
-        val screenshotsDeferred = screenshotUrls.mapIndexed { idx, shotUrl ->
-            async {
-                val isTitle = shotUrl.contains("sstitle", ignoreCase = true) || shotUrl.contains("title", ignoreCase = true)
-                val cat = if (isTitle) MediaType.TITLES else MediaType.SCREENSHOTS
-                val itemQuality = qualityConfig.qualityFor(qualityTargetForType(cat))
-                val candidates = AlphaLemuroidClient.buildIgdbImageCandidates(shotUrl, itemQuality, qualityTargetForType(cat))
-                val localShot = mediaSemaphore.withPermit {
-                    saveMediaFromCandidates(
-                        candidates = candidates,
-                        systemId = systemId,
-                        type = cat,
-                        romBasename = romBasename,
-                        downloadedUrlMap = downloadedUrlMap,
-                        index = idx + 1,
-                        overwrite = overwrite,
-                        quality = itemQuality,
-                    )
-                }
-                toFileUri(localShot) ?: candidates.firstOrNull() ?: shotUrl
-            }
+        val screenshotsDeferred = async {
+            downloadAndDeduplicateScreenshots(
+                screenshotUrls = screenshotUrls,
+                systemId = systemId,
+                romBasename = romBasename,
+                downloadedUrlMap = downloadedUrlMap,
+                overwrite = overwrite,
+                qualityConfig = qualityConfig,
+                mediaSemaphore = mediaSemaphore,
+                sharedDownloadCache = sharedDownloadCache,
+                sharedDownloadScope = this@coroutineScope,
+            )
         }
 
         val videoDeferred = async {
@@ -507,7 +553,7 @@ class MediaStorageManager(
                             romBasename = romBasename,
                             downloadedUrlMap = downloadedUrlMap,
                             overwrite = overwrite,
-                            quality = qualityConfig.video,
+                            quality = qualityConfig.downloadQualityFor(MediaQualityTarget.VIDEO),
                         )
                     }
                 }
@@ -523,9 +569,211 @@ class MediaStorageManager(
             backBoxArtUri = null,
             bannerUri = bannerDeferred.await(),
             logoUri = logoDeferred.await(),
-            screenshotUris = screenshotsDeferred.awaitAll(),
+            screenshotUris = screenshotsDeferred.await(),
             videoUri = videoDeferred.await(),
         )
+    }
+
+    private suspend fun fetchCandidateBytes(
+        url: String,
+        sharedDownloadCache: ConcurrentHashMap<String, Deferred<ByteArray?>>?,
+        sharedDownloadScope: CoroutineScope? = null,
+    ): ByteArray? {
+        if (sharedDownloadCache == null || sharedDownloadScope == null) {
+            return downloadBytesWithRetry(url)
+        }
+        val deferred =
+            sharedDownloadCache.computeIfAbsent(url) {
+                sharedDownloadScope.async(Dispatchers.IO) {
+                    downloadBytesWithRetry(url)
+                }
+            }
+        return deferred.await()
+    }
+
+    private data class FetchedScreenshot(
+        val type: MediaType,
+        val candidates: List<String>,
+        val matchedUrl: String?,
+        val bytes: ByteArray?,
+        val existingFile: File?,
+        val dHash: Long?,
+        val quality: MediaQuality,
+        val compressionPercent: Int?,
+    )
+
+    private suspend fun downloadAndDeduplicateScreenshots(
+        screenshotUrls: List<String>,
+        systemId: String,
+        romBasename: String,
+        downloadedUrlMap: MutableMap<String, File>,
+        overwrite: Boolean,
+        qualityConfig: MediaQualityConfig,
+        mediaSemaphore: Semaphore,
+        sharedDownloadCache: ConcurrentHashMap<String, Deferred<ByteArray?>>,
+        sharedDownloadScope: CoroutineScope,
+    ): List<String> = coroutineScope {
+        if (screenshotUrls.isEmpty()) return@coroutineScope emptyList()
+
+        var nextSsSlot = 0
+        var nextTitleSlot = 0
+        val indexedInputs =
+            screenshotUrls.map { shotUrl ->
+                val isTitle =
+                    shotUrl.contains("sstitle", ignoreCase = true) ||
+                        shotUrl.contains("title", ignoreCase = true)
+                val type = if (isTitle) MediaType.TITLES else MediaType.SCREENSHOTS
+                val slot = if (isTitle) ++nextTitleSlot else ++nextSsSlot
+                Triple(shotUrl, type, slot)
+            }
+
+        val fetched =
+            indexedInputs.map { (shotUrl, type, initialSlot) ->
+                async {
+                    val target = qualityTargetForType(type)
+                    val quality = qualityConfig.downloadQualityFor(target)
+                    val compressionPercent = qualityConfig.compressionPercentFor(target)
+                    val candidates = AlphaLemuroidClient.buildIgdbImageCandidates(shotUrl, quality, target)
+                    val validCandidates = candidates.filter { it.isNotBlank() }.distinct()
+
+                    if (!overwrite) {
+                        val cachedFile =
+                            validCandidates.firstNotNullOfOrNull { candidateUrl ->
+                                downloadedUrlMap[mediaCacheKey(type, candidateUrl)]?.takeIf {
+                                    it.exists() && it.length() > 0L
+                                }
+                            }
+                        if (cachedFile != null) {
+                            val hash = runCatching { computeImageDHash(cachedFile.readBytes()) }.getOrNull()
+                            return@async FetchedScreenshot(
+                                type = type,
+                                candidates = validCandidates,
+                                matchedUrl = validCandidates.firstOrNull(),
+                                bytes = null,
+                                existingFile = cachedFile,
+                                dHash = hash,
+                                quality = quality,
+                                compressionPercent = compressionPercent,
+                            )
+                        }
+
+                        val existing = findExistingMediaFile(systemId, type, romBasename, initialSlot)
+                        if (existing != null) {
+                            val hash = runCatching { computeImageDHash(existing.readBytes()) }.getOrNull()
+                            return@async FetchedScreenshot(
+                                type = type,
+                                candidates = validCandidates,
+                                matchedUrl = validCandidates.firstOrNull(),
+                                bytes = null,
+                                existingFile = existing,
+                                dHash = hash,
+                                quality = quality,
+                                compressionPercent = compressionPercent,
+                            )
+                        }
+                    }
+
+                    val downloaded =
+                        mediaSemaphore.withPermit {
+                            downloadFirstValidCandidate(validCandidates, sharedDownloadCache, sharedDownloadScope)
+                        }
+                    val hash = downloaded?.bytes?.let { computeImageDHash(it) }
+                    FetchedScreenshot(
+                        type = type,
+                        candidates = validCandidates,
+                        matchedUrl = downloaded?.url,
+                        bytes = downloaded?.bytes,
+                        existingFile = null,
+                        dHash = hash,
+                        quality = quality,
+                        compressionPercent = compressionPercent,
+                    )
+                }
+            }.awaitAll()
+
+        val seenHashes = mutableListOf<Long>()
+        val uniqueItems = mutableListOf<FetchedScreenshot>()
+        for (item in fetched) {
+            val hash = item.dHash
+            if (hash != null && seenHashes.any { hammingDistance(it, hash) <= DHASH_HAMMING_THRESHOLD }) {
+                continue
+            }
+            if (hash != null) {
+                seenHashes.add(hash)
+            }
+            uniqueItems.add(item)
+        }
+
+        if (overwrite) {
+            val hasScreenshots = uniqueItems.any { it.type == MediaType.SCREENSHOTS && (it.bytes != null || it.existingFile != null) }
+            val hasTitles = uniqueItems.any { it.type == MediaType.TITLES && (it.bytes != null || it.existingFile != null) }
+            if (hasScreenshots) {
+                clearRomMediaDir(systemId, MediaType.SCREENSHOTS, romBasename)
+            }
+            if (hasTitles) {
+                clearRomMediaDir(systemId, MediaType.TITLES, romBasename)
+            }
+        }
+
+        var ssIndex = 0
+        var titleIndex = 0
+        val downscale = qualityConfig.advancedDownscaleResolution
+        uniqueItems.mapNotNull { item ->
+            val slotIndex =
+                if (item.type == MediaType.TITLES) {
+                    ++titleIndex
+                } else {
+                    ++ssIndex
+                }
+            val existing = item.existingFile
+            if (existing != null && !overwrite) {
+                item.matchedUrl?.let { downloadedUrlMap[mediaCacheKey(item.type, it)] = existing }
+                return@mapNotNull toFileUri(existing)
+            }
+            val bytes = item.bytes ?: existing?.takeIf { it.exists() }?.let { runCatching { it.readBytes() }.getOrNull() }
+            if (bytes != null) {
+                val targetFile =
+                    getTargetFile(
+                        systemId = systemId,
+                        type = item.type,
+                        romBasename = romBasename,
+                        index = slotIndex,
+                        extension = "webp",
+                    )
+                val saved =
+                    saveImageWithQuality(
+                        rawBytes = bytes,
+                        targetWebpFile = targetFile,
+                        quality = item.quality,
+                        type = item.type,
+                        compressionPercent = item.compressionPercent,
+                        downscaleByPercent = downscale,
+                    )
+                if (saved != null && saved.exists() && saved.length() > 0L) {
+                    if (overwrite) {
+                        cleanUpSiblingExtensions(saved)
+                    }
+                    item.matchedUrl?.let { downloadedUrlMap[mediaCacheKey(item.type, it)] = saved }
+                    return@mapNotNull toFileUri(saved)
+                }
+            }
+            item.candidates.firstOrNull()
+        }
+    }
+
+    private fun clearRomMediaDir(
+        systemId: String,
+        type: MediaType,
+        romBasename: String,
+    ) {
+        val dir = File(getCategoryDir(systemId, type), sanitizeFilename(romBasename))
+        if (dir.exists()) {
+            dir.listFiles()?.forEach { file ->
+                if (file.isFile && !NomediaManager.isNomediaFile(file)) {
+                    file.delete()
+                }
+            }
+        }
     }
 
     private data class DownloadedImageCandidate(
@@ -538,9 +786,13 @@ class MediaStorageManager(
             get() = width.toLong() * height.toLong()
     }
 
-    private suspend fun downloadFirstValidCandidate(candidates: List<String>): DownloadedImageCandidate? {
+    private suspend fun downloadFirstValidCandidate(
+        candidates: List<String>,
+        sharedDownloadCache: ConcurrentHashMap<String, Deferred<ByteArray?>>? = null,
+        sharedDownloadScope: CoroutineScope? = null,
+    ): DownloadedImageCandidate? {
         for (candidateUrl in candidates) {
-            val bytes = downloadBytesWithRetry(candidateUrl) ?: continue
+            val bytes = fetchCandidateBytes(candidateUrl, sharedDownloadCache, sharedDownloadScope) ?: continue
             if (bytes.isEmpty()) continue
             val bounds = decodeImageBounds(bytes)
             if (bounds != null && bounds.first > 0 && bounds.second > 0) {
@@ -597,6 +849,8 @@ class MediaStorageManager(
         targetWebpFile: File,
         quality: MediaQuality,
         type: MediaType,
+        compressionPercent: Int? = null,
+        downscaleByPercent: Boolean = false,
     ): File? {
         val detectedExt = detectImageExtension(rawBytes)
         val bounds = decodeImageBounds(rawBytes)
@@ -604,14 +858,26 @@ class MediaStorageManager(
             return null
         }
 
-        if (shouldKeepNativeBytes(type, quality) && detectedExt != null) {
+        val keepNative =
+            if (compressionPercent != null) {
+                MediaQuality.clampPercent(compressionPercent) >= MediaQuality.MAX_ADVANCED_PERCENT
+            } else {
+                shouldKeepNativeBytes(type, quality)
+            }
+        if (keepNative && detectedExt != null) {
             val nativeFile = File(targetWebpFile.parentFile, "${targetWebpFile.nameWithoutExtension}.$detectedExt")
             return saveBytesAtomically(rawBytes, nativeFile)
         }
 
-        val maxDim = maxSavedDimensionPx(type, quality)
-        val reencodeQ = reencodeQualityFor(quality)
-        if (detectedExt == "webp" &&
+        val maxDim =
+            if (compressionPercent != null && bounds != null) {
+                advancedTargetDimensionPx(bounds.first, bounds.second, compressionPercent, downscaleByPercent)
+            } else {
+                maxSavedDimensionPx(type, quality)
+            }
+        val reencodeQ = compressionPercent?.let { MediaQuality.clampPercent(it) } ?: reencodeQualityFor(quality)
+        if (compressionPercent == null &&
+            detectedExt == "webp" &&
             bounds != null &&
             (maxDim == null || maxOf(bounds.first, bounds.second) <= maxDim)
         ) {
@@ -1240,6 +1506,89 @@ class MediaStorageManager(
         private const val MAX_DELETE_WORKERS = 12
         private const val DELETE_FILE_BATCH_SIZE = 32
         private const val DELETE_DIR_BATCH_SIZE = 16
+        internal const val MAX_SAFE_DECODE_DIMENSION = 2560
+        internal const val MIN_DOWNSCALED_DIMENSION = 96
+        internal const val DHASH_HAMMING_THRESHOLD = 6
+
+        internal fun advancedTargetDimensionPx(
+            width: Int,
+            height: Int,
+            percent: Int,
+            downscale: Boolean,
+        ): Int? {
+            val maxEdge = maxOf(width, height)
+            if (maxEdge <= 0) return null
+            val clampedPercent = MediaQuality.clampPercent(percent)
+            if (clampedPercent >= MediaQuality.MAX_ADVANCED_PERCENT) {
+                return null
+            }
+            if (downscale) {
+                val scaled = ((maxEdge.toFloat() * clampedPercent) / 100f).roundToInt()
+                return scaled.coerceIn(minOf(maxEdge, MIN_DOWNSCALED_DIMENSION), maxEdge)
+            }
+            return if (maxEdge > MAX_SAFE_DECODE_DIMENSION) MAX_SAFE_DECODE_DIMENSION else null
+        }
+
+        internal fun computeDHashFromLuma(luma9x8: IntArray): Long {
+            if (luma9x8.size < 72) return 0L
+            var hash = 0L
+            var bit = 0
+            for (y in 0 until 8) {
+                val rowOffset = y * 9
+                for (x in 0 until 8) {
+                    if (luma9x8[rowOffset + x] > luma9x8[rowOffset + x + 1]) {
+                        hash = hash or (1L shl bit)
+                    }
+                    bit++
+                }
+            }
+            return hash
+        }
+
+        internal fun hammingDistance(a: Long, b: Long): Int = java.lang.Long.bitCount(a xor b)
+
+        internal fun computeImageDHash(bytes: ByteArray): Long? {
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, boundsOpts) }
+            if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return null
+            val decodeOpts = BitmapFactory.Options()
+            val maxDim = maxOf(boundsOpts.outWidth, boundsOpts.outHeight)
+            if (maxDim > 128) {
+                var sample = 1
+                while ((maxDim / (sample * 2)) >= 64) {
+                    sample *= 2
+                }
+                decodeOpts.inSampleSize = sample
+            }
+            val decoded =
+                runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts) }.getOrNull()
+                    ?: return null
+            val scaled =
+                try {
+                    Bitmap.createScaledBitmap(decoded, 9, 8, true)
+                } catch (_: Throwable) {
+                    decoded.recycle()
+                    return null
+                }
+            if (scaled != decoded) {
+                decoded.recycle()
+            }
+            return try {
+                val pixels = IntArray(72)
+                scaled.getPixels(pixels, 0, 9, 0, 0, 9, 8)
+                val luma = IntArray(72)
+                for (i in 0 until 72) {
+                    val p = pixels[i]
+                    val r = (p shr 16) and 0xFF
+                    val g = (p shr 8) and 0xFF
+                    val b = p and 0xFF
+                    luma[i] = (r * 299 + g * 587 + b * 114) / 1000
+                }
+                computeDHashFromLuma(luma)
+            } finally {
+                scaled.recycle()
+            }
+        }
 
         internal fun detectImageExtension(bytes: ByteArray): String? {
             if (bytes.size >= 12 &&
@@ -1362,13 +1711,13 @@ class MediaStorageManager(
                             MediaQuality.LOW -> 0
                             MediaQuality.MEDIUM -> 400
                             MediaQuality.MAX ->
-                                if (primaryIsScreenScraper && boxArtFormat.equals("3D", ignoreCase = true)) 400 else 700
+                                if (primaryIsScreenScraper && boxArtFormat.equals("3D", ignoreCase = true)) 400 else 1000
                         }
                     MediaQualityTarget.BANNER, MediaQualityTarget.FANART ->
                         when (quality) {
                             MediaQuality.LOW -> 0
                             MediaQuality.MEDIUM -> 720
-                            MediaQuality.MAX -> 1080
+                            MediaQuality.MAX -> 1440
                         }
                     else -> 0
                 }

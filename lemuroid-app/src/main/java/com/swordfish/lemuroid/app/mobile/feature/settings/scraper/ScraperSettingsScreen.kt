@@ -34,7 +34,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +79,8 @@ import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.settingsHighlightTarget
 import com.swordfish.lemuroid.app.utils.android.settings.stringsSetPreferenceState
+import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
+import com.swordfish.lemuroid.app.utils.settings.safeGetInt
 import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -88,6 +93,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 @androidx.annotation.StringRes
 private fun MediaStorageManager.MediaType.labelRes(): Int =
@@ -115,6 +121,7 @@ private data class MediaQualitySettingItem(
     val keyRes: Int,
     val labelRes: Int,
     val descRes: Int,
+    val percentKeyRes: Int? = null,
 )
 
 private val MEDIA_QUALITY_ITEMS =
@@ -123,31 +130,37 @@ private val MEDIA_QUALITY_ITEMS =
             R.string.pref_key_box_art_quality,
             R.string.settings_media_quality_box_art,
             R.string.settings_media_quality_box_art_desc,
+            R.string.pref_key_box_art_quality_percent,
         ),
         MediaQualitySettingItem(
             R.string.pref_key_banner_quality,
             R.string.settings_media_quality_banner,
             R.string.settings_media_quality_banner_desc,
+            R.string.pref_key_banner_quality_percent,
         ),
         MediaQualitySettingItem(
             R.string.pref_key_logo_quality,
             R.string.settings_media_quality_logo,
             R.string.settings_media_quality_logo_desc,
+            R.string.pref_key_logo_quality_percent,
         ),
         MediaQualitySettingItem(
             R.string.pref_key_screenshot_quality,
             R.string.settings_media_quality_screenshots,
             R.string.settings_media_quality_screenshots_desc,
+            R.string.pref_key_screenshot_quality_percent,
         ),
         MediaQualitySettingItem(
             R.string.pref_key_title_screen_quality,
             R.string.settings_media_quality_titles,
             R.string.settings_media_quality_titles_desc,
+            R.string.pref_key_title_screen_quality_percent,
         ),
         MediaQualitySettingItem(
             R.string.pref_key_fanart_quality,
             R.string.settings_media_quality_fanart,
             R.string.settings_media_quality_fanart_desc,
+            R.string.pref_key_fanart_quality_percent,
         ),
         MediaQualitySettingItem(
             R.string.pref_key_video_quality,
@@ -155,6 +168,8 @@ private val MEDIA_QUALITY_ITEMS =
             R.string.settings_media_quality_video_desc,
         ),
     )
+
+private val MEDIA_IMAGE_QUALITY_ITEMS = MEDIA_QUALITY_ITEMS.filter { it.percentKeyRes != null }
 
 @Composable
 fun ScraperSettingsScreen(
@@ -357,19 +372,37 @@ fun ScraperSettingsScreen(
             val mediaQualityKeys = remember(context) {
                 MEDIA_QUALITY_ITEMS.map { context.getString(it.keyRes) }
             }
+            val mediaQualityAdvancedKey = remember(context) {
+                context.getString(R.string.pref_key_media_quality_advanced_enabled)
+            }
+            val mediaQualityPercentKeys = remember(context) {
+                MEDIA_IMAGE_QUALITY_ITEMS.map { context.getString(it.percentKeyRes!!) }
+            }
             fun readMediaQualities(): List<MediaQuality> =
                 mediaQualityKeys.map { key ->
                     MediaQuality.fromPreference(prefs.safeGetString(key, MediaQuality.DEFAULT.prefValue))
                 }
+            fun readMediaPercents(): List<Int> =
+                mediaQualityPercentKeys.map { key ->
+                    MediaQuality.clampPercent(prefs.safeGetInt(key, MediaQuality.DEFAULT_ADVANCED_PERCENT))
+                }
             var selectedQualities by remember(prefs, mediaQualityKeys) {
                 mutableStateOf(readMediaQualities())
             }
-            DisposableEffect(prefs, mediaQualityKeys) {
-                val keySet = mediaQualityKeys.toSet()
+            var advancedQualityEnabled by remember(prefs, mediaQualityAdvancedKey) {
+                mutableStateOf(prefs.safeGetBoolean(mediaQualityAdvancedKey, false))
+            }
+            var selectedPercents by remember(prefs, mediaQualityPercentKeys) {
+                mutableStateOf(readMediaPercents())
+            }
+            DisposableEffect(prefs, mediaQualityKeys, mediaQualityAdvancedKey, mediaQualityPercentKeys) {
+                val keySet = (mediaQualityKeys + mediaQualityAdvancedKey + mediaQualityPercentKeys).toSet()
                 val listener =
                     SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
                         if (changedKey == null || changedKey in keySet) {
                             selectedQualities = readMediaQualities()
+                            advancedQualityEnabled = prefs.safeGetBoolean(mediaQualityAdvancedKey, false)
+                            selectedPercents = readMediaPercents()
                         }
                     }
                 prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -378,8 +411,22 @@ fun ScraperSettingsScreen(
                 }
             }
             val firstQuality = selectedQualities.firstOrNull() ?: MediaQuality.DEFAULT
+            val firstPercent = selectedPercents.firstOrNull() ?: MediaQuality.DEFAULT_ADVANCED_PERCENT
             val mediaQualitySummary =
-                if (selectedQualities.all { it == firstQuality }) {
+                if (advancedQualityEnabled) {
+                    if (selectedPercents.all { it == firstPercent }) {
+                        stringResource(
+                            R.string.settings_media_quality_summary_advanced_all,
+                            firstPercent,
+                        )
+                    } else {
+                        stringResource(
+                            R.string.settings_media_quality_summary_advanced_custom,
+                            selectedPercents.minOrNull() ?: MediaQuality.MIN_ADVANCED_PERCENT,
+                            selectedPercents.maxOrNull() ?: MediaQuality.MAX_ADVANCED_PERCENT,
+                        )
+                    }
+                } else if (selectedQualities.all { it == firstQuality }) {
                     stringResource(
                         R.string.settings_media_quality_summary_all,
                         stringResource(firstQuality.labelRes()),
@@ -1119,18 +1166,26 @@ private fun MediaQualityDialog(
     keys: List<String>,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val advancedKey = remember(context) { context.getString(R.string.pref_key_media_quality_advanced_enabled) }
     fun readQualities(): List<MediaQuality> =
         keys.map { key ->
             MediaQuality.fromPreference(prefs.safeGetString(key, MediaQuality.DEFAULT.prefValue))
         }
 
     var currentQualities by remember(prefs, keys) { mutableStateOf(readQualities()) }
-    DisposableEffect(prefs, keys) {
-        val keySet = keys.toSet()
+    var advancedEnabled by remember(prefs, advancedKey) {
+        mutableStateOf(prefs.safeGetBoolean(advancedKey, false))
+    }
+    var showAdvancedDialog by remember { mutableStateOf(false) }
+
+    DisposableEffect(prefs, keys, advancedKey) {
+        val keySet = (keys + advancedKey).toSet()
         val listener =
             SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
                 if (changedKey == null || changedKey in keySet) {
                     currentQualities = readQualities()
+                    advancedEnabled = prefs.safeGetBoolean(advancedKey, false)
                 }
             }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -1169,11 +1224,25 @@ private fun MediaQualityDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (advancedEnabled) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_media_quality_advanced_active_notice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        )
+                    }
+                }
                 MediaQualitySettingRow(
                     title = stringResource(R.string.settings_media_quality_apply_all),
                     subtitle = null,
                     selected = uniformSelection,
                     isWideLayout = isWideLayout,
+                    enabled = !advancedEnabled,
                     onSelect = { tier ->
                         val editor = prefs.edit()
                         keys.forEach { key -> editor.putString(key, tier.prefValue) }
@@ -1190,6 +1259,7 @@ private fun MediaQualityDialog(
                         subtitle = stringResource(item.descRes),
                         selected = selectedQuality,
                         isWideLayout = isWideLayout,
+                        enabled = !advancedEnabled,
                         onSelect = { tier ->
                             prefs.edit().putString(itemKey, tier.prefValue).apply()
                             currentQualities =
@@ -1201,6 +1271,258 @@ private fun MediaQualityDialog(
                 }
             }
         },
+        dismissButton = {
+            TextButton(onClick = { showAdvancedDialog = true }) {
+                Text(
+                    text =
+                        stringResource(
+                            if (advancedEnabled) {
+                                R.string.settings_media_quality_advanced_on
+                            } else {
+                                R.string.settings_media_quality_advanced
+                            },
+                        ),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.close))
+            }
+        },
+    )
+
+    if (showAdvancedDialog) {
+        AdvancedMediaQualityDialog(
+            prefs = prefs,
+            onDismiss = { showAdvancedDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun AdvancedMediaQualityDialog(
+    prefs: SharedPreferences,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val advancedKey = remember(context) { context.getString(R.string.pref_key_media_quality_advanced_enabled) }
+    val downscaleKey = remember(context) { context.getString(R.string.pref_key_media_quality_advanced_downscale) }
+    val videoRawKey = remember(context) { context.getString(R.string.pref_key_video_quality_advanced_raw) }
+    val percentKeys = remember(context) {
+        MEDIA_IMAGE_QUALITY_ITEMS.map { context.getString(it.percentKeyRes!!) }
+    }
+
+    fun readPercents(): List<Int> =
+        percentKeys.map { key ->
+            MediaQuality.clampPercent(prefs.safeGetInt(key, MediaQuality.DEFAULT_ADVANCED_PERCENT))
+        }
+
+    var advancedEnabled by remember(prefs, advancedKey) {
+        mutableStateOf(prefs.safeGetBoolean(advancedKey, false))
+    }
+    var downscaleEnabled by remember(prefs, downscaleKey) {
+        mutableStateOf(prefs.safeGetBoolean(downscaleKey, false))
+    }
+    var videoRaw by remember(prefs, videoRawKey) {
+        mutableStateOf(prefs.safeGetBoolean(videoRawKey, false))
+    }
+    var percents by remember(prefs, percentKeys) { mutableStateOf(readPercents()) }
+
+    DisposableEffect(prefs, advancedKey, downscaleKey, videoRawKey, percentKeys) {
+        val keySet = (listOf(advancedKey, downscaleKey, videoRawKey) + percentKeys).toSet()
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                if (changedKey == null || changedKey in keySet) {
+                    advancedEnabled = prefs.safeGetBoolean(advancedKey, false)
+                    downscaleEnabled = prefs.safeGetBoolean(downscaleKey, false)
+                    videoRaw = prefs.safeGetBoolean(videoRawKey, false)
+                    percents = readPercents()
+                }
+            }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
+    val isWideLayout = LocalConfiguration.current.screenWidthDp >= 520
+    val firstPercent = percents.firstOrNull() ?: MediaQuality.DEFAULT_ADVANCED_PERCENT
+    val uniformPercent = if (percents.all { it == firstPercent }) firstPercent else null
+    val applyAllInitial = uniformPercent ?: (percents.sum() / percents.size.coerceAtLeast(1))
+    var applyAllSliderValue by remember(uniformPercent, percents) {
+        mutableIntStateOf(MediaQuality.clampPercent(applyAllInitial))
+    }
+
+    LemuroidAlertDialog(
+        onDismissRequest = onDismiss,
+        modifier =
+            Modifier
+                .widthIn(max = if (isWideLayout) 560.dp else 420.dp)
+                .fillMaxWidth(0.92f),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        title = { Text(text = stringResource(R.string.settings_media_quality_advanced_title)) },
+        text = {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                val next = !advancedEnabled
+                                prefs.edit().putBoolean(advancedKey, next).apply()
+                                advancedEnabled = next
+                            }
+                            .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_media_quality_advanced_enable),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_media_quality_advanced_enable_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = advancedEnabled,
+                        onCheckedChange = { checked ->
+                            prefs.edit().putBoolean(advancedKey, checked).apply()
+                            advancedEnabled = checked
+                        },
+                    )
+                }
+
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .alpha(if (advancedEnabled) 1f else 0.38f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = advancedEnabled) {
+                                val next = !downscaleEnabled
+                                prefs.edit().putBoolean(downscaleKey, next).apply()
+                                downscaleEnabled = next
+                            }
+                            .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_media_quality_advanced_downscale),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_media_quality_advanced_downscale_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = downscaleEnabled,
+                        enabled = advancedEnabled,
+                        onCheckedChange = { checked ->
+                            prefs.edit().putBoolean(downscaleKey, checked).apply()
+                            downscaleEnabled = checked
+                        },
+                    )
+                }
+
+                HorizontalDivider()
+
+                MediaQualitySliderRow(
+                    title = stringResource(R.string.settings_media_quality_advanced_apply_all_images),
+                    subtitle = null,
+                    percent = applyAllSliderValue,
+                    valueLabel = uniformPercent?.let { "$it%" } ?: "${applyAllSliderValue}%",
+                    enabled = advancedEnabled,
+                    onPercentChange = { next ->
+                        applyAllSliderValue = next
+                        percents = List(percentKeys.size) { next }
+                    },
+                    onPercentCommit = { committed ->
+                        val editor = prefs.edit()
+                        percentKeys.forEach { key -> editor.putInt(key, committed) }
+                        editor.apply()
+                    },
+                )
+
+                HorizontalDivider()
+
+                MEDIA_IMAGE_QUALITY_ITEMS.forEachIndexed { index, item ->
+                    val itemKey = percentKeys[index]
+                    val currentPercent = percents.getOrElse(index) { MediaQuality.DEFAULT_ADVANCED_PERCENT }
+                    MediaQualitySliderRow(
+                        title = stringResource(item.labelRes),
+                        subtitle = stringResource(item.descRes),
+                        percent = currentPercent,
+                        valueLabel = "${currentPercent}%",
+                        enabled = advancedEnabled,
+                        onPercentChange = { next ->
+                            percents =
+                                percents.mapIndexed { i, old ->
+                                    if (i == index) next else old
+                                }
+                        },
+                        onPercentCommit = { committed ->
+                            prefs.edit().putInt(itemKey, committed).apply()
+                        },
+                    )
+                }
+
+                HorizontalDivider()
+
+                AdvancedVideoQualityRow(
+                    title = stringResource(R.string.settings_media_quality_video),
+                    subtitle = stringResource(R.string.settings_media_quality_video_desc),
+                    isRawSelected = videoRaw,
+                    isWideLayout = isWideLayout,
+                    enabled = advancedEnabled,
+                    onSelect = { raw ->
+                        prefs.edit().putBoolean(videoRawKey, raw).apply()
+                        videoRaw = raw
+                    },
+                )
+
+                Text(
+                    text = stringResource(R.string.settings_media_quality_advanced_rescrape_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                enabled = advancedEnabled,
+                onClick = {
+                    val editor = prefs.edit()
+                    percentKeys.forEach { key -> editor.putInt(key, MediaQuality.DEFAULT_ADVANCED_PERCENT) }
+                    editor.putBoolean(downscaleKey, false)
+                    editor.putBoolean(videoRawKey, false)
+                    editor.apply()
+                    percents = List(percentKeys.size) { MediaQuality.DEFAULT_ADVANCED_PERCENT }
+                    applyAllSliderValue = MediaQuality.DEFAULT_ADVANCED_PERCENT
+                    downscaleEnabled = false
+                    videoRaw = false
+                },
+            ) {
+                Text(text = stringResource(R.string.settings_media_quality_advanced_reset))
+            }
+        },
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(text = stringResource(R.string.close))
@@ -1210,11 +1532,184 @@ private fun MediaQualityDialog(
 }
 
 @Composable
+private fun MediaQualitySliderRow(
+    title: String,
+    subtitle: String?,
+    percent: Int,
+    valueLabel: String,
+    enabled: Boolean,
+    onPercentChange: (Int) -> Unit,
+    onPercentCommit: (Int) -> Unit,
+) {
+    var latestPercent by remember(percent) { mutableIntStateOf(percent) }
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .alpha(if (enabled) 1f else 0.38f),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Text(
+                    text = valueLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+        Slider(
+            value = latestPercent.toFloat(),
+            onValueChange = { raw ->
+                val snapped = MediaQuality.clampPercent(raw.roundToInt())
+                latestPercent = snapped
+                onPercentChange(snapped)
+            },
+            onValueChangeFinished = {
+                onPercentCommit(latestPercent)
+            },
+            valueRange = MediaQuality.MIN_ADVANCED_PERCENT.toFloat()..MediaQuality.MAX_ADVANCED_PERCENT.toFloat(),
+            steps = MediaQuality.MAX_ADVANCED_PERCENT - MediaQuality.MIN_ADVANCED_PERCENT - 1,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun AdvancedVideoQualityRow(
+    title: String,
+    subtitle: String,
+    isRawSelected: Boolean,
+    isWideLayout: Boolean,
+    enabled: Boolean,
+    onSelect: (Boolean) -> Unit,
+) {
+    val labelContent: @Composable (Modifier) -> Unit = { colModifier ->
+        Column(modifier = colModifier) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    val selectorContent: @Composable (Modifier) -> Unit = { selectorModifier ->
+        Row(
+            modifier = selectorModifier,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val options =
+                listOf(
+                    false to R.string.settings_media_quality_advanced_video_normalized,
+                    true to R.string.settings_media_quality_advanced_video_raw,
+                )
+            options.forEach { (rawValue, labelRes) ->
+                val isSelected = isRawSelected == rawValue
+                val containerColor =
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    }
+                val contentColor =
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                val borderColor =
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                Surface(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = enabled) { onSelect(rawValue) },
+                    shape = RoundedCornerShape(8.dp),
+                    color = containerColor,
+                    border = BorderStroke(1.dp, borderColor),
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = contentColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (isWideLayout) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(if (enabled) 1f else 0.38f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            labelContent(Modifier.weight(1f))
+            selectorContent(Modifier.width(216.dp))
+        }
+    } else {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(if (enabled) 1f else 0.38f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            labelContent(Modifier.fillMaxWidth())
+            selectorContent(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
 private fun MediaQualitySettingRow(
     title: String,
     subtitle: String?,
     selected: MediaQuality?,
     isWideLayout: Boolean,
+    enabled: Boolean = true,
     onSelect: (MediaQuality) -> Unit,
 ) {
     val labelContent: @Composable (Modifier) -> Unit = { colModifier ->
@@ -1235,25 +1730,33 @@ private fun MediaQualitySettingRow(
     }
     if (isWideLayout) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(if (enabled) 1f else 0.38f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             labelContent(Modifier.weight(1f))
             MediaQualityTierSelector(
                 selected = selected,
+                enabled = enabled,
                 onSelect = onSelect,
                 modifier = Modifier.width(216.dp),
             )
         }
     } else {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(if (enabled) 1f else 0.38f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             labelContent(Modifier.fillMaxWidth())
             MediaQualityTierSelector(
                 selected = selected,
+                enabled = enabled,
                 onSelect = onSelect,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -1264,6 +1767,7 @@ private fun MediaQualitySettingRow(
 @Composable
 private fun MediaQualityTierSelector(
     selected: MediaQuality?,
+    enabled: Boolean = true,
     onSelect: (MediaQuality) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1296,7 +1800,7 @@ private fun MediaQualityTierSelector(
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { onSelect(tier) },
+                        .clickable(enabled = enabled) { onSelect(tier) },
                 shape = RoundedCornerShape(8.dp),
                 color = containerColor,
                 border = BorderStroke(1.dp, borderColor),

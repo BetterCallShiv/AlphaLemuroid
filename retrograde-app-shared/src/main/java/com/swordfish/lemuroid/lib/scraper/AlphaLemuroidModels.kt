@@ -17,4 +17,31 @@ data class AlphaLemuroidMetadata(
     val screenshots: List<String> = emptyList(),
     val artworks: List<String> = emptyList(),
     val videoYoutubeUrls: List<String> = emptyList(),
+    val logoUrl: String? = null,
+)
+
+fun UnifiedScrapeResult.screenScraperJeuOrNull(): org.json.JSONObject? =
+    screenScraperJeuJson?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+
+enum class ScreenScraperWorkerStatus {
+    OK,
+    NOT_FOUND,
+    ERROR,
+}
+
+enum class WorkerFailureKind {
+    NONE,
+    HOST_UNREACHABLE,
+    SHARED_QUOTA_EXCEEDED,
+    IGDB_RATE_LIMIT,
+}
+
+data class UnifiedScrapeResult(
+    val igdb: AlphaLemuroidMetadata? = null,
+    val screenScraperJeuJson: String? = null,
+    val screenScraperStatus: ScreenScraperWorkerStatus = ScreenScraperWorkerStatus.ERROR,
+    val screenScraperErrorCode: Int? = null,
+    val failureKind: WorkerFailureKind = WorkerFailureKind.NONE,
+    val reachedWorker: Boolean = false,
+    val hasExplicitScreenScraperStatus: Boolean = false,
 )
