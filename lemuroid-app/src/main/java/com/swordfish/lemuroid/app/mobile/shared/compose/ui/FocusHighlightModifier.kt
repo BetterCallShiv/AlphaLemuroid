@@ -1,20 +1,29 @@
 package com.swordfish.lemuroid.app.mobile.shared.compose.ui
 
+import android.content.Context
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -24,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,6 +43,73 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.WeakHashMap
 import kotlin.math.abs
+
+val LocalUiLaunchAnimationsEnabled = staticCompositionLocalOf { false }
+
+fun isSystemAnimatorScaleEnabled(context: Context): Boolean {
+    val scale =
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            )
+        }.getOrDefault(1f)
+    return scale > 0f
+}
+
+@Composable
+fun rememberUiAnimationsEnabled(): Boolean {
+    val userEnabled = LocalUiLaunchAnimationsEnabled.current
+    val context = LocalContext.current
+    return userEnabled && isSystemAnimatorScaleEnabled(context)
+}
+
+fun Modifier.lemuroidPressBounce(
+    interactionSource: InteractionSource,
+    enabled: Boolean = true,
+    pressedScale: Float = 0.94f,
+): Modifier = composed {
+    val animationsEnabled = rememberUiAnimationsEnabled() && enabled
+    if (!animationsEnabled) {
+        return@composed this
+    }
+
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scaleAnim = remember { Animatable(1f) }
+    var wasPressed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isPressed) {
+        if (isPressed) {
+            wasPressed = true
+            scaleAnim.animateTo(
+                targetValue = pressedScale,
+                animationSpec = tween(durationMillis = 70),
+            )
+        } else if (wasPressed) {
+            wasPressed = false
+            if (scaleAnim.value > pressedScale + 0.02f) {
+                scaleAnim.animateTo(
+                    targetValue = pressedScale,
+                    animationSpec = tween(durationMillis = 55),
+                )
+            }
+            scaleAnim.animateTo(
+                targetValue = 1.0f,
+                animationSpec = spring(
+                    dampingRatio = 0.45f,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+        }
+    }
+
+    this.graphicsLayer {
+        val currentScale = scaleAnim.value
+        scaleX = currentScale
+        scaleY = currentScale
+    }
+}
 
 fun Modifier.lemuroidFocusPopOut(
     focusedScale: Float = 1.08f,
@@ -46,19 +123,26 @@ fun Modifier.lemuroidFocusPopOut(
 ): Modifier = composed {
     var hasFocus by remember { mutableStateOf(false) }
     val inputModeManager = LocalInputModeManager.current
+    val context = LocalContext.current
     val isActiveFocus = hasFocus && inputModeManager.inputMode != InputMode.Touch
+    val allowMotion = isSystemAnimatorScaleEnabled(context)
 
     val scale by animateFloatAsState(
         targetValue = if (isActiveFocus) focusedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec =
+            if (allowMotion) {
+                spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                )
+            } else {
+                snap()
+            },
         label = "lemuroid_focus_scale",
     )
     val elevation by animateDpAsState(
         targetValue = if (isActiveFocus) focusedElevation else unfocusedElevation,
-        animationSpec = tween(durationMillis = 120),
+        animationSpec = if (allowMotion) tween(durationMillis = 120) else snap(),
         label = "lemuroid_focus_elevation",
     )
     val resolvedBorderColor = borderColor ?: MaterialTheme.colorScheme.primary

@@ -198,7 +198,16 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    baseGameScreenViewModel.requestFinish()
+                    val backOpensMenu =
+                        sharedPreferences.get().getBoolean(
+                            getString(R.string.pref_key_back_opens_menu),
+                            true,
+                        )
+                    if (backOpensMenu && !baseGameScreenViewModel.loadingState.value) {
+                        baseGameScreenViewModel.openGameMenu()
+                    } else {
+                        baseGameScreenViewModel.requestFinish()
+                    }
                 }
             },
         )
@@ -405,7 +414,14 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                             it.tiltConfigurations,
                         )
                     is GameViewModelSideEffects.UiEffect.ShowToast -> displayToast(it.message)
-                    is GameViewModelSideEffects.UiEffect.SuccessfulFinish -> performSuccessfulActivityFinish()
+                    is GameViewModelSideEffects.UiEffect.SuccessfulFinish ->
+                        performSuccessfulActivityFinish(it.exitApp)
+                    is GameViewModelSideEffects.UiEffect.RequestQuit ->
+                        baseGameScreenViewModel.requestFinish(exitApp = it.exitApp)
+                    is GameViewModelSideEffects.UiEffect.ResetGame ->
+                        lifecycleScope.launch { baseGameScreenViewModel.reset() }
+                    is GameViewModelSideEffects.UiEffect.ToggleAudioMute ->
+                        baseGameScreenViewModel.toggleAudioMute()
                     is GameViewModelSideEffects.UiEffect.FailureFinish ->
                         performErrorFinish(it.message, it.isMissingBios)
                     is GameViewModelSideEffects.UiEffect.VulkanFallbackRestart -> performVulkanFallbackRestart()
@@ -517,12 +533,13 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         return super.onKeyUp(keyCode, event)
     }
 
-    private fun performSuccessfulActivityFinish() {
+    private fun performSuccessfulActivityFinish(exitApp: Boolean = false) {
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
+                putExtra(PLAY_GAME_RESULT_EXIT_APP, exitApp)
             }
 
         setResult(RESULT_OK, resultIntent)
@@ -828,6 +845,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         const val PLAY_GAME_RESULT_LEANBACK = "PLAY_GAME_RESULT_LEANBACK"
         const val PLAY_GAME_RESULT_RESTART = "PLAY_GAME_RESULT_RESTART"
         const val PLAY_GAME_RESULT_LOAD_SAVE = "PLAY_GAME_RESULT_LOAD_SAVE"
+        const val PLAY_GAME_RESULT_EXIT_APP = "PLAY_GAME_RESULT_EXIT_APP"
         const val PLAY_GAME_RESULT_SESSION_STARTED = "PLAY_GAME_RESULT_SESSION_STARTED"
         const val PLAY_GAME_RESULT_ERROR = "PLAY_GAME_RESULT_ERROR"
         const val PLAY_GAME_RESULT_MISSING_BIOS = "PLAY_GAME_RESULT_MISSING_BIOS"

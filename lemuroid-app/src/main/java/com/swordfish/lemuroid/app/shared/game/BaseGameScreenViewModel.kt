@@ -331,17 +331,7 @@ class BaseGameScreenViewModel(
             }
 
             override fun onOverlayToggleAudioMute() {
-                retroGameView.retroGameView?.let { view ->
-                    val nextEnabled = !view.audioEnabled
-                    view.audioEnabled = nextEnabled
-                    val msg =
-                        if (nextEnabled) {
-                            appContext.getString(R.string.game_toast_audio_unmuted)
-                        } else {
-                            appContext.getString(R.string.game_toast_audio_muted)
-                        }
-                    sideEffects.showToast(msg)
-                }
+                toggleAudioMute()
             }
 
             override fun onOverlayToggleFps() {
@@ -1222,7 +1212,21 @@ class BaseGameScreenViewModel(
         }
     }
 
-    fun requestFinish() {
+    fun toggleAudioMute() {
+        retroGameView.retroGameView?.let { view ->
+            val nextEnabled = !view.audioEnabled
+            view.audioEnabled = nextEnabled
+            val msg =
+                if (nextEnabled) {
+                    appContext.getString(R.string.game_toast_audio_unmuted)
+                } else {
+                    appContext.getString(R.string.game_toast_audio_muted)
+                }
+            sideEffects.showToast(msg)
+        }
+    }
+
+    fun requestFinish(exitApp: Boolean = false) {
         if (loadingState.value) return
         isFinishRequested = true
         GameService.setOnTaskRemovedFlush(null)
@@ -1240,7 +1244,7 @@ class BaseGameScreenViewModel(
                 if (!savedSuccessfully) {
                     sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
                 }
-                sideEffects.requestSuccessfulFinish()
+                sideEffects.requestSuccessfulFinish(exitApp)
             }
         }
     }

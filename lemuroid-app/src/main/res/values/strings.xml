@@ -36,6 +36,8 @@
     <string name="settings_category_misc">Miscellaneous</string>
     <string name="settings_title_enable_autosave">Autosave state</string>
     <string name="settings_description_enable_autosave">Save state when exiting via game menu</string>
+    <string name="settings_title_back_opens_menu">Back button opens pause menu</string>
+    <string name="settings_description_back_opens_menu">Open the pause menu on swipe-back or system Back instead of exiting immediately</string>
     <string name="settings_title_enable_touch_feedback">Vibrate on touch</string>
     <string name="settings_title_hide_screenshot_button">Hide screenshot button</string>
     <string name="settings_description_hide_screenshot_button">Hide the on-screen screenshot button on all systems</string>
@@ -424,7 +426,13 @@
     <string name="gamepad_binding_update_title">Associate \"RetroPad %1$s\"</string>
     <string name="gamepad_binding_update_description">Press a button on your \"%1$s\"</string>
     <string name="shortcut_binding_update_title">Associate \"Shortcut %1$s\"</string>
-    <string name="shortcut_binding_update_description">Press the first, then second button to bind a combo on your \"%1$s\"</string>
+    <string name="shortcut_binding_update_description">Press a button or combination on \"%1$s\"</string>
+    <string name="shortcut_binding_live_keys">Captured: %1$s</string>
+    <string name="shortcut_binding_clear">Clear</string>
+    <string name="binding_conflict_title">Binding already in use</string>
+    <string name="binding_conflict_message">\"%1$s\" is already assigned to %2$s.\n\nDo you want to override it or set a new binding?</string>
+    <string name="binding_conflict_override">Override</string>
+    <string name="binding_conflict_new">Set New</string>
 
     <string name="tv_search_results">Games</string>
     <string name="tv_game_message_missing_gamepad">Gamepads are required to play. Please connect one.</string>
@@ -1097,6 +1105,8 @@
     <string name="ui_fullscreen_mode_both">Both</string>
     <string name="settings_title_hide_top_bar_on_scroll">Hide top bar on scroll</string>
     <string name="settings_description_hide_top_bar_on_scroll">Hides the top bar while scrolling down</string>
+    <string name="settings_title_ui_launch_animations">UI &amp; launch animations</string>
+    <string name="settings_description_ui_launch_animations">Animate tile presses and zoom the game cover on launch</string>
     <string name="theme_dialog_title">Choose theme color</string>
     <string name="theme_option_dynamic">System wallpaper</string>
     <string name="theme_option_dynamic_subtitle">Matches your wallpaper colour</string>

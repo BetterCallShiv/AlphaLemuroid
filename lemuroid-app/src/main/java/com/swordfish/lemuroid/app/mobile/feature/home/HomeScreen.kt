@@ -7,8 +7,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,9 +77,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -100,7 +105,9 @@ import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameCard
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalGameLaunchTransition
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
 import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
@@ -519,6 +526,12 @@ private fun ContinuePlayingHeroCard(
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     val heroShape = RoundedCornerShape(16.dp)
+    val heroInteractionSource = remember { MutableInteractionSource() }
+    val resumeInteractionSource = remember { MutableInteractionSource() }
+    val detailsInteractionSource = remember { MutableInteractionSource() }
+    val launchTransition = LocalGameLaunchTransition.current
+    var coverBoundsInRoot by remember(game.id) { mutableStateOf<Rect?>(null) }
+
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -527,12 +540,21 @@ private fun ContinuePlayingHeroCard(
                 focusedScale = 1.02f,
                 focusedElevation = 8.dp,
                 shape = heroShape,
-                useHasFocus = false,
+                useHasFocus = true,
+            )
+            .lemuroidPressBounce(
+                heroInteractionSource,
+                pressedScale = 0.98f,
             )
             .clip(heroShape)
             .combinedClickable(
+                interactionSource = heroInteractionSource,
+                indication = LocalIndication.current,
                 onClick = onClick,
-                onLongClick = onLongClick,
+                onLongClick = {
+                    launchTransition?.clearPreparedSource()
+                    onLongClick()
+                },
             ),
         shape = heroShape,
     ) {
@@ -589,7 +611,8 @@ private fun ContinuePlayingHeroCard(
                     modifier = Modifier
                         .width(coverWidth)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(10.dp)),
+                        .clip(RoundedCornerShape(10.dp))
+                        .onGloballyPositioned { coverBoundsInRoot = it.boundsInRoot() },
                 )
 
                 Column(
@@ -720,7 +743,11 @@ private fun ContinuePlayingHeroCard(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Button(
-                            onClick = onPlay,
+                            onClick = {
+                                launchTransition?.prepareSource(game.id, coverBoundsInRoot, 10.dp)
+                                onPlay()
+                            },
+                            interactionSource = resumeInteractionSource,
                             contentPadding = PaddingValues(
                                 horizontal = if (isCompactWidth) 11.dp else 14.dp,
                                 vertical = 0.dp,
@@ -734,6 +761,10 @@ private fun ContinuePlayingHeroCard(
                                         borderWidth = 1.5.dp,
                                         shape = ButtonDefaults.shape,
                                         useHasFocus = false,
+                                    )
+                                    .lemuroidPressBounce(
+                                        resumeInteractionSource,
+                                        pressedScale = 0.95f,
                                     ),
                         ) {
                             Icon(
@@ -753,6 +784,7 @@ private fun ContinuePlayingHeroCard(
 
                         FilledTonalButton(
                             onClick = onClick,
+                            interactionSource = detailsInteractionSource,
                             contentPadding = PaddingValues(
                                 horizontal = if (isCompactWidth) 10.dp else 12.dp,
                                 vertical = 0.dp,
@@ -766,6 +798,10 @@ private fun ContinuePlayingHeroCard(
                                         borderWidth = 1.5.dp,
                                         shape = ButtonDefaults.shape,
                                         useHasFocus = false,
+                                    )
+                                    .lemuroidPressBounce(
+                                        detailsInteractionSource,
+                                        pressedScale = 0.95f,
                                     ),
                         ) {
                             Icon(

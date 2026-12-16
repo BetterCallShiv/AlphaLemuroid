@@ -43,6 +43,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.swordfish.lemuroid.app.mobile.shared.controller.LocalControllerNavigationState
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -465,9 +466,12 @@ fun <T> OriginalCoverMasonryGrid(
                         val itemIndex = index - headerOffset
                         if (itemIndex in latestItems.indices) {
                             var wasFocused by remember(key) { mutableStateOf(false) }
+                            val isActiveFocus = wasFocused && inputModeManager.inputMode != InputMode.Touch
                             Box(
                                 modifier =
-                                    Modifier.onFocusChanged { focusState ->
+                                    Modifier
+                                        .zIndex(if (isActiveFocus) 1f else 0f)
+                                        .onFocusChanged { focusState ->
                                         val isFocusedNow = focusState.hasFocus
                                         if (isFocusedNow &&
                                             !wasFocused &&

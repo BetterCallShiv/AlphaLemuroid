@@ -37,24 +37,46 @@ class GameInteractor(
     private val gameLauncher: GameLauncher,
     private val customCoverManager: CustomCoverManager,
 ) {
-    fun onGamePlay(game: Game) {
+    fun onGamePlay(
+        game: Game,
+        minTransitionBeatMs: Long = 0L,
+        onLaunchRejected: (() -> Unit)? = null,
+    ): Boolean {
         if (!ensureNotBusy()) {
-            return
+            return false
         }
         if (!ensureNotificationsPermissionAvailable()) {
-            return
+            return false
         }
-        gameLauncher.launchGameAsync(activity.activity(), game, true, useLeanback)
+        return gameLauncher.launchGameAsync(
+            activity = activity.activity(),
+            game = game,
+            loadSave = true,
+            leanback = useLeanback,
+            onLaunchRejected = onLaunchRejected,
+            minLaunchBeatMs = minTransitionBeatMs,
+        )
     }
 
-    fun onGameRestart(game: Game) {
+    fun onGameRestart(
+        game: Game,
+        minTransitionBeatMs: Long = 0L,
+        onLaunchRejected: (() -> Unit)? = null,
+    ): Boolean {
         if (!ensureNotBusy()) {
-            return
+            return false
         }
         if (!ensureNotificationsPermissionAvailable()) {
-            return
+            return false
         }
-        gameLauncher.launchGameAsync(activity.activity(), game, false, useLeanback)
+        return gameLauncher.launchGameAsync(
+            activity = activity.activity(),
+            game = game,
+            loadSave = false,
+            leanback = useLeanback,
+            onLaunchRejected = onLaunchRejected,
+            minLaunchBeatMs = minTransitionBeatMs,
+        )
     }
 
     fun onFavoriteToggle(

@@ -5,13 +5,26 @@ import android.content.Intent
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.swordfish.lemuroid.R
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 
-class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, intent: Intent) {
+class InputBindingUpdater(
+    private val inputDeviceManager: InputDeviceManager,
+    intent: Intent,
+    private val confirmConflicts: Boolean = false,
+) {
     val extras = parseExtras(intent)
+    private val heldKeyCodes = mutableSetOf<Int>()
     private var activeMotionKeys: Set<Int> = emptySet()
+
+    var pendingConflict by mutableStateOf<PendingKeyConflict?>(null)
+        private set
+
     var isCompleted: Boolean = false
         private set
 
@@ -24,7 +37,27 @@ class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, in
         return context.getString(R.string.gamepad_binding_update_description, extras.device.name)
     }
 
+    fun confirmConflictOverride() {
+        val conflict = pendingConflict ?: return
+        runBlocking {
+            inputDeviceManager.updateBinding(
+                conflict.device,
+                RetroKey(extras.retroKey),
+                conflict.inputKey,
+            )
+        }
+        pendingConflict = null
+        isCompleted = true
+    }
+
+    fun dismissConflictForNewBinding() {
+        pendingConflict = null
+        heldKeyCodes.clear()
+        activeMotionKeys = emptySet()
+    }
+
     fun handleKeyEvent(event: KeyEvent): Boolean {
+        if (isCompleted || pendingConflict != null) return false
         Timber.d("Received input binding event: $event ${event.device}")
         return when (event.action) {
             KeyEvent.ACTION_DOWN -> onKeyDown(event)
@@ -34,8 +67,9 @@ class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, in
     }
 
     fun handleMotionEvent(event: MotionEvent): Boolean {
-        if (isCompleted) return false
-        if (!isTargetedDevice(event.device)) return false
+        if (isCompleted || pendingConflict != null) return false
+        val device = event.device ?: return false
+        if (!isTargetedDevice(device)) return false
         if ((event.source and InputDevice.SOURCE_CLASS_JOYSTICK) != InputDevice.SOURCE_CLASS_JOYSTICK) {
             return false
         }
@@ -47,28 +81,53 @@ class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, in
             return currentKeys.isNotEmpty()
         }
 
-        runBlocking {
-            inputDeviceManager.updateBinding(event.device, RetroKey(extras.retroKey), InputKey(releasedKey))
-        }
-        isCompleted = true
+        commitKeyBinding(device, InputKey(releasedKey))
         return true
     }
 
     private fun onKeyDown(event: KeyEvent): Boolean {
-        if (isCompleted) return false
-        return isTargetedDevice(event.device)
+        if (isCompleted || pendingConflict != null) return false
+        if (!isTargetedDevice(event.device)) return false
+        heldKeyCodes.add(event.keyCode)
+        return true
     }
 
     private fun onKeyUp(event: KeyEvent): Boolean {
-        if (isCompleted) return false
-        if (!isTargetedDevice(event.device)) return false
+        if (isCompleted || pendingConflict != null) return false
+        val device = event.device ?: return false
+        if (!isTargetedDevice(device)) return false
+        if (!heldKeyCodes.remove(event.keyCode)) return false
 
         activeMotionKeys = emptySet()
+        commitKeyBinding(device, InputKey(event.keyCode))
+        return true
+    }
+
+    private fun commitKeyBinding(device: InputDevice, inputKey: InputKey) {
+        if (confirmConflicts) {
+            val conflictingRetroKey =
+                runBlocking {
+                    inputDeviceManager.findConflictingRetroKey(
+                        inputDevice = device,
+                        targetRetroKey = RetroKey(extras.retroKey),
+                        inputKey = inputKey,
+                    )
+                }
+            if (conflictingRetroKey != null) {
+                pendingConflict =
+                    PendingKeyConflict(
+                        device = device,
+                        inputKey = inputKey,
+                        keysLabel = inputKey.displayName(),
+                        conflictingRetroKey = conflictingRetroKey,
+                    )
+                return
+            }
+        }
         runBlocking {
-            inputDeviceManager.updateBinding(event.device, RetroKey(extras.retroKey), InputKey(event.keyCode))
+            inputDeviceManager.updateBinding(device, RetroKey(extras.retroKey), inputKey)
         }
         isCompleted = true
-        return true
     }
 
     private fun isTargetedDevice(device: InputDevice?): Boolean {
@@ -88,6 +147,14 @@ class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, in
     }
 
     data class IntentExtras(val device: InputDevice, val retroKey: Int)
+
+    @Immutable
+    data class PendingKeyConflict(
+        val device: InputDevice,
+        val inputKey: InputKey,
+        val keysLabel: String,
+        val conflictingRetroKey: RetroKey,
+    )
 
     companion object {
         const val REQUEST_DEVICE = "REQUEST_DEVICE"

@@ -33,7 +33,19 @@ enum class GameShortcutType {
     QUICK_SAVE,
     TOGGLE_FAST_FORWARD,
     REWIND,
+    QUIT,
+    EXIT_APP,
+    RESET,
+    CAPTURE_SCREENSHOT,
+    TOGGLE_AUDIO_MUTE,
     ;
 
-    fun displayName() = name.split('_').joinToString(" ") { it.lowercase().replaceFirstChar { it.uppercase() } }
+    fun displayName(): String =
+        when (this) {
+            QUIT -> "Exit to Library"
+            EXIT_APP -> "Exit App"
+            CAPTURE_SCREENSHOT -> "Capture Screenshot"
+            TOGGLE_AUDIO_MUTE -> "Mute / Unmute Audio"
+            else -> name.split('_').joinToString(" ") { it.lowercase().replaceFirstChar { c -> c.uppercase() } }
+        }
 }

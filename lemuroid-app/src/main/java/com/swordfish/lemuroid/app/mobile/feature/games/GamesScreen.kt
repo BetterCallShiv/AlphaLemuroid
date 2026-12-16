@@ -4,9 +4,11 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,8 +58,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -72,8 +77,10 @@ import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GameQuickPlayBadge
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalGameLaunchTransition
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.centerFocusedItemInGrid
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
 import com.swordfish.lemuroid.app.mobile.shared.controller.rememberGameLibraryControllerNavigation
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -800,6 +807,9 @@ fun GameGridCard(
                 .build()
         }
     val cardShape = RoundedCornerShape(12.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val launchTransition = LocalGameLaunchTransition.current
+    var coverBoundsInRoot by remember(game.id) { mutableStateOf<Rect?>(null) }
 
     ElevatedCard(
         modifier =
@@ -810,9 +820,18 @@ fun GameGridCard(
                     shape = cardShape,
                     useHasFocus = true,
                 )
+                .lemuroidPressBounce(interactionSource)
                 .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = {
+                        launchTransition?.prepareSource(game.id, coverBoundsInRoot, 12.dp)
+                        onClick()
+                    },
+                    onLongClick = {
+                        launchTransition?.clearPreparedSource()
+                        onLongClick()
+                    },
                 ),
         shape = cardShape,
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
@@ -823,7 +842,8 @@ fun GameGridCard(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(effectiveAspectRatio)
-                        .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
+                        .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp))
+                        .onGloballyPositioned { coverBoundsInRoot = it.boundsInRoot() },
             ) {
                 AsyncImage(
                     model = imageRequest,
@@ -917,7 +937,10 @@ fun GameGridCard(
 
                 if (onQuickPlayClick != null) {
                     GameQuickPlayBadge(
-                        onClick = onQuickPlayClick,
+                        onClick = {
+                            launchTransition?.prepareSource(game.id, coverBoundsInRoot, 12.dp)
+                            onQuickPlayClick()
+                        },
                         compact = compactCornerBadges,
                     )
                 }

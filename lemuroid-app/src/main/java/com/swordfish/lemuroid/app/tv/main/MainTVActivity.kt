@@ -83,10 +83,15 @@ class MainTVActivity : BaseTVActivity(), BusyActivity {
         when (requestCode) {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
                 val isRestart = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_RESTART) == true
+                val exitApp = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_EXIT_APP) == true
                 GlobalScope.safeLaunch {
                     gameLaunchTaskHandler.handleGameFinish(false, this@MainTVActivity, resultCode, data)
                     ChannelUpdateWork.enqueue(applicationContext)
-                    if (isRestart) {
+                    if (exitApp) {
+                        withContext(Dispatchers.Main) {
+                            finishAffinity()
+                        }
+                    } else if (isRestart) {
                         val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as? Game
                         val loadSave = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LOAD_SAVE) == true
                         if (game != null) {

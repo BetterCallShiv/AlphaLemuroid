@@ -141,6 +141,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
                 val isLeanback = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LEANBACK) == true
                 val isRestart = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_RESTART) == true
+                val exitApp = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_EXIT_APP) == true
 
                 GlobalScope.safeLaunch {
                     if (isLeanback) {
@@ -148,7 +149,11 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
                     }
                     gameLaunchTaskHandler.handleGameFinish(false, this@ExternalGameLauncherActivity, resultCode, data)
                     val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as? Game
-                    if (isRestart && game != null) {
+                    if (exitApp) {
+                        withContext(Dispatchers.Main) {
+                            finishAffinity()
+                        }
+                    } else if (isRestart && game != null) {
                         val loadSave = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LOAD_SAVE) == true
                         GameProcessLock.waitForProcessExit(applicationContext)
                         withContext(Dispatchers.Main) {

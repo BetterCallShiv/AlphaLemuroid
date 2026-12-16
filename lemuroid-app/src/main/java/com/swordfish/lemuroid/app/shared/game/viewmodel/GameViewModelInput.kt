@@ -97,6 +97,7 @@ class GameViewModelInput(
     private val hardwarePressedKeys = mutableSetOf<Int>()
     private val motionPressedKeys = mutableSetOf<Int>()
     private val activePort0BoundKeys = mutableMapOf<Int, Int>()
+    private val suppressedShortcutKeys = mutableSetOf<Int>()
     private val motionResetGeneration = MutableStateFlow(0)
     private var activeHoldShortcut: GameShortcut? = null
 
@@ -105,6 +106,9 @@ class GameViewModelInput(
 
     @Volatile
     private var enabledDeviceIds: Set<Int>? = null
+
+    @Volatile
+    private var activeShortcutKeyCodes: Set<Int> = emptySet()
 
     @Volatile
     private var currentBindingsProvider: (InputDevice?) -> Map<InputKey, RetroKey> = { emptyMap() }
@@ -242,11 +246,12 @@ class GameViewModelInput(
         event: KeyEvent,
     ): Boolean {
         val device = event.device
+        if (device?.isVirtual == true) return false
+        val isBoundShortcutKey = keyCode != KeyEvent.KEYCODE_UNKNOWN && keyCode in activeShortcutKeyCodes
         val enabledIds = enabledDeviceIds
-        if (device != null && enabledIds != null && device.id !in enabledIds) {
-            return false
-        }
-        if (InputKey(keyCode) in device.getInputClass().getInputKeys()) {
+        val isDeviceEnabled = device == null || enabledIds == null || device.id in enabledIds
+        val isStandardPadKey = isDeviceEnabled && InputKey(keyCode) in device.getInputClass().getInputKeys()
+        if (isStandardPadKey || isBoundShortcutKey) {
             keyEventsFlow.tryEmit(KeyEvent(event))
             return true
         }
@@ -357,6 +362,16 @@ class GameViewModelInput(
         }
 
         owner.launchOnState(Lifecycle.State.CREATED) {
+            inputDeviceManager.getGameShortcutsObservable().safeCollect { allShortcuts ->
+                activeShortcutKeyCodes =
+                    allShortcuts.values
+                        .flatten()
+                        .flatMap { it.keys }
+                        .toSet()
+            }
+        }
+
+        owner.launchOnState(Lifecycle.State.CREATED) {
             inputDeviceManager.getInputBindingsObservable().safeCollect { provider ->
                 currentBindingsProvider = provider
             }
@@ -398,6 +413,7 @@ class GameViewModelInput(
         synchronized(inputStateLock) {
             hardwarePressedKeys.clear()
             motionPressedKeys.clear()
+            suppressedShortcutKeys.clear()
             keysToRelease = activePort0BoundKeys.values.distinct()
             activePort0BoundKeys.clear()
             shouldReleaseRewind = activeHoldShortcut?.type == GameShortcutType.REWIND
@@ -419,6 +435,11 @@ class GameViewModelInput(
             GameShortcutType.QUICK_SAVE -> sideEffects.saveQuickSave()
             GameShortcutType.TOGGLE_FAST_FORWARD -> sideEffects.toggleFastForward()
             GameShortcutType.REWIND -> sideEffects.sendRewindInput(true)
+            GameShortcutType.QUIT -> sideEffects.requestQuit(exitApp = false)
+            GameShortcutType.EXIT_APP -> sideEffects.requestQuit(exitApp = true)
+            GameShortcutType.RESET -> sideEffects.requestReset()
+            GameShortcutType.CAPTURE_SCREENSHOT -> sideEffects.captureScreenshot()
+            GameShortcutType.TOGGLE_AUDIO_MUTE -> sideEffects.toggleAudioMute()
         }
     }
 
@@ -448,18 +469,24 @@ class GameViewModelInput(
                         showMenu = true
                     } else {
                         val combinedPressed = hardwarePressedKeys + motionPressedKeys
-                        val deviceShortcuts =
+                        val candidateShortcuts =
                             shortcuts.entries
                                 .firstOrNull { it.key.id == device?.id }
                                 ?.value
+                                ?: shortcuts.values.flatten()
                         shortcutToTrigger =
-                            deviceShortcuts?.firstOrNull { shortcut ->
-                                shortcut.keys.isNotEmpty() &&
-                                    rawKeyCode in shortcut.keys &&
-                                    combinedPressed.containsAll(shortcut.keys)
-                            }
+                            candidateShortcuts
+                                .filter { shortcut ->
+                                    shortcut.keys.isNotEmpty() &&
+                                        rawKeyCode in shortcut.keys &&
+                                        combinedPressed.containsAll(shortcut.keys)
+                                }
+                                .maxByOrNull { it.keys.size }
                         if (shortcutToTrigger?.type == GameShortcutType.REWIND) {
                             activeHoldShortcut = shortcutToTrigger
+                        }
+                        if (shortcutToTrigger != null) {
+                            suppressedShortcutKeys.add(rawKeyCode)
                         }
                         shouldForwardKey = forwardToRetroView && shortcutToTrigger == null
                         if (shouldForwardKey) {
@@ -475,7 +502,10 @@ class GameViewModelInput(
                     activeHoldShortcut = null
                     releaseRewindShortcut = true
                 }
-                shouldForwardKey = forwardToRetroView && !stillActive && boundKeyCode != KeyEvent.KEYCODE_BUTTON_MODE
+                val wasSuppressedShortcut = !stillActive && suppressedShortcutKeys.remove(rawKeyCode)
+                shouldForwardKey =
+                    forwardToRetroView && !stillActive && !wasSuppressedShortcut &&
+                    boundKeyCode != KeyEvent.KEYCODE_BUTTON_MODE
                 if (!stillActive) {
                     activePort0BoundKeys.remove(rawKeyCode)
                 }
@@ -559,13 +589,13 @@ class GameViewModelInput(
                         ?.takeUnless { it == KeyEvent.KEYCODE_UNKNOWN }
                         ?: keyCode
 
-                if (port == 0) {
+                if (port == 0 || (port == null && keyCode in activeShortcutKeyCodes)) {
                     dispatchPort0PhysicalInput(
                         rawKeyCode = keyCode,
                         boundKeyCode = bindKeyCode,
                         action = action,
                         isMotionSource = false,
-                        forwardToRetroView = true,
+                        forwardToRetroView = port == 0,
                         device = device,
                         shortcuts = shortcuts,
                     )

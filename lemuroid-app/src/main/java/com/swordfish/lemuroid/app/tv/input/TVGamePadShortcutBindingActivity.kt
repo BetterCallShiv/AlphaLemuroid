@@ -30,24 +30,15 @@ class TVGamePadShortcutBindingActivity : BaseTVActivity() {
         }
     }
 
-    override fun onKeyDown(
-        keyCode: Int,
-        event: KeyEvent,
-    ): Boolean {
-        return shortcutBindingUpdater.handleKeyEvent(event)
-    }
-
-    override fun onKeyUp(
-        keyCode: Int,
-        event: KeyEvent,
-    ): Boolean {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val result = shortcutBindingUpdater.handleKeyEvent(event)
-
-        if (result) {
+        if (shortcutBindingUpdater.isCompleted) {
             finish()
         }
-
-        return result
+        if (result) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {

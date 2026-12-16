@@ -43,6 +43,12 @@ fun GameplaySettingsScreen(
                 title = { Text(text = stringResource(id = R.string.settings_title_grid_quick_play)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_grid_quick_play)) },
             )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.BACK_OPENS_MENU, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_back_opens_menu, true),
+                title = { Text(text = stringResource(id = R.string.settings_title_back_opens_menu)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_back_opens_menu)) },
+            )
             LemuroidSettingsList(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.FAST_FORWARD_SPEED, highlightKey),
                 state =

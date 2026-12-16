@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,14 +71,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -88,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidModalBottomSheet
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
@@ -238,7 +243,17 @@ fun GameDetailAchievementsSection(
                         modifier = Modifier.weight(1f),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    IconButton(onClick = onRefresh) {
+                    IconButton(
+                        onClick = onRefresh,
+                        modifier =
+                            Modifier.lemuroidFocusPopOut(
+                                focusedScale = 1.12f,
+                                focusedElevation = 4.dp,
+                                borderWidth = 1.5.dp,
+                                shape = CircleShape,
+                                useHasFocus = false,
+                            ),
+                    ) {
                         Icon(
                             imageVector = Icons.Filled.Refresh,
                             contentDescription = stringResource(R.string.retry),
@@ -296,7 +311,17 @@ private fun UnsupportedVersionAchievementsCard(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onRefresh) {
+                IconButton(
+                    onClick = onRefresh,
+                    modifier =
+                        Modifier.lemuroidFocusPopOut(
+                            focusedScale = 1.12f,
+                            focusedElevation = 4.dp,
+                            borderWidth = 1.5.dp,
+                            shape = CircleShape,
+                            useHasFocus = false,
+                        ),
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Refresh,
                         contentDescription = stringResource(R.string.retry),
@@ -313,12 +338,44 @@ private fun UnsupportedVersionAchievementsCard(
             val gameId = state.gameId
             if (gameId != null && gameId > 0) {
                 Spacer(modifier = Modifier.height(10.dp))
+                val inputModeManager = LocalInputModeManager.current
+                var isHashesFocused by remember { mutableStateOf(false) }
+                val isHashesActiveFocus = isHashesFocused && inputModeManager.inputMode != InputMode.Touch
                 OutlinedButton(
                     onClick = {
                         runCatching {
                             uriHandler.openUri("https://retroachievements.org/game/$gameId/hashes")
                         }
                     },
+                    border =
+                        BorderStroke(
+                            width = if (isHashesActiveFocus) 2.2.dp else 1.dp,
+                            color =
+                                if (isHashesActiveFocus) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline
+                                },
+                        ),
+                    colors =
+                        ButtonDefaults.outlinedButtonColors(
+                            containerColor =
+                                if (isHashesActiveFocus) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                } else {
+                                    Color.Transparent
+                                },
+                        ),
+                    modifier =
+                        Modifier
+                            .onFocusChanged { isHashesFocused = it.isFocused }
+                            .lemuroidFocusPopOut(
+                                focusedScale = 1.04f,
+                                focusedElevation = 4.dp,
+                                borderWidth = 0.dp,
+                                shape = RoundedCornerShape(10.dp),
+                                useHasFocus = false,
+                            ),
                     shape = RoundedCornerShape(10.dp),
                 ) {
                     Icon(
@@ -512,6 +569,13 @@ fun AchievementBadgeThumbnail(
     Box(
         modifier = Modifier
             .size(size)
+            .lemuroidFocusPopOut(
+                focusedScale = 1.08f,
+                focusedElevation = 6.dp,
+                borderWidth = 2.dp,
+                shape = RoundedCornerShape(10.dp),
+                useHasFocus = false,
+            )
             .clip(RoundedCornerShape(10.dp))
             .border(
                 width = if (isUnlocked) 1.5.dp else 1.dp,

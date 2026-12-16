@@ -197,6 +197,9 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     fun autoplayVideoPreviewFlow() =
         sharedPreferences.getBoolean(getString(R.string.pref_key_autoplay_video_preview), false).asFlow()
 
+    fun uiLaunchAnimationsFlow() =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_ui_launch_animations), false).asFlow()
+
     suspend fun screenScraperUser() = stringPreference(R.string.pref_key_screenscraper_user, "")
 
     suspend fun screenScraperPassword() = stringPreference(R.string.pref_key_screenscraper_password, "")

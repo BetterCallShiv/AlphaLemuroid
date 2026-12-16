@@ -16,6 +16,7 @@
     <string name="pref_key_tilt_sensitivity_index" translatable="false">tilt_sensitivity_index</string>
     <string name="pref_key_hd_mode_quality" translatable="false">hd_mode_quality</string>
     <string name="pref_key_autosave" translatable="false">autosave</string>
+    <string name="pref_key_back_opens_menu" translatable="false">back_opens_menu</string>
     <string name="pref_key_reset_settings" translatable="false">reset_settings</string>
     <string name="pref_key_low_latency_audio" translatable="false">low_latency_audio</string>
     <string name="pref_key_low_latency_video" translatable="false">low_latency_video</string>
@@ -254,6 +255,7 @@
     </string-array>
 
     <string translatable="false" name="pref_key_hide_top_bar_on_scroll">hide_top_bar_on_scroll</string>
+    <string translatable="false" name="pref_key_ui_launch_animations">ui_launch_animations</string>
     <string translatable="false" name="pref_key_original_cover_grid">original_cover_grid</string>
     <string translatable="false" name="pref_key_grid_columns_portrait">grid_columns_portrait</string>
     <string translatable="false" name="pref_key_grid_columns_landscape">grid_columns_landscape</string>

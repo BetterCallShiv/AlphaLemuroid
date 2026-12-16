@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game
 
 import android.app.Activity
+import android.os.SystemClock
 import androidx.appcompat.app.AlertDialog
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.showImmersiveIfNeeded
@@ -14,6 +15,7 @@ import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -32,19 +34,24 @@ class GameLauncher(
         loadSave: Boolean,
         leanback: Boolean,
         onLaunchRejected: (() -> Unit)? = null,
+        minLaunchBeatMs: Long = 0L,
     ): Boolean {
         if (!launchInProgress.compareAndSet(false, true)) {
             return false
         }
 
         val appContext = activity.applicationContext
+        val startUptimeMs = SystemClock.uptimeMillis()
         GlobalScope.launch(Dispatchers.IO) {
+            var launched = false
+            var rejectedInvoked = false
             try {
                 val dataRootStatus = directoriesManager.getCustomDataRootStatus()
                 if (dataRootStatus != DirectoriesManager.DataRootStatus.DEFAULT &&
                     dataRootStatus != DirectoriesManager.DataRootStatus.CUSTOM_ACCESSIBLE
                 ) {
                     val configuredPath = directoriesManager.getConfiguredCustomDataFolderPath().orEmpty()
+                    rejectedInvoked = true
                     withContext(Dispatchers.Main) {
                         if (!activity.isFinishing && !activity.isDestroyed) {
                             showDataFolderErrorDialog(activity, dataRootStatus, configuredPath)
@@ -57,6 +64,7 @@ class GameLauncher(
                 // Allow a recently closed :game process a brief window to finish flushing and exit
                 // instead of rejecting rapid exits/relaunches immediately.
                 if (!GameProcessLock.waitForProcessExit(appContext)) {
+                    rejectedInvoked = true
                     withContext(Dispatchers.Main) {
                         if (!activity.isFinishing && !activity.isDestroyed) {
                             activity.displayToast(R.string.game_process_another_game_running)
@@ -70,12 +78,25 @@ class GameLauncher(
                 val coreConfig = coresSelection.getCoreConfigForSystem(system)
                 gameLaunchTaskHandler.handleGameStart(appContext, game)
                 withContext(Dispatchers.Main) {
+                    val remainingBeatMs = minLaunchBeatMs - (SystemClock.uptimeMillis() - startUptimeMs)
+                    if (remainingBeatMs > 0L) {
+                        delay(remainingBeatMs)
+                    }
                     if (!activity.isFinishing && !activity.isDestroyed) {
+                        launched = true
                         BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)
+                    } else {
+                        rejectedInvoked = true
+                        onLaunchRejected?.invoke()
                     }
                 }
             } finally {
                 launchInProgress.set(false)
+                if (!launched && !rejectedInvoked) {
+                    GlobalScope.launch(Dispatchers.Main) {
+                        onLaunchRejected?.invoke()
+                    }
+                }
             }
         }
 

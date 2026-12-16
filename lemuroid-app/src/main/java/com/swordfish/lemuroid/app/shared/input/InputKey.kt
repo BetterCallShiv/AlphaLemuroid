@@ -12,7 +12,12 @@ value class InputKey(val keyCode: Int) {
             KeyEvent.KEYCODE_BUTTON_THUMBL -> "L3"
             KeyEvent.KEYCODE_BUTTON_THUMBR -> "R3"
             KeyEvent.KEYCODE_BUTTON_MODE -> "Options"
+            KeyEvent.KEYCODE_BACK -> "Back"
             KeyEvent.KEYCODE_UNKNOWN -> " - "
+            in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 ->
+                "Button ${keyCode - KeyEvent.KEYCODE_BUTTON_1 + 1}"
+            in 313..316 ->
+                "Macro ${keyCode - 313 + 1}"
             else ->
                 KeyEvent.keyCodeToString(keyCode)
                     .split("_")

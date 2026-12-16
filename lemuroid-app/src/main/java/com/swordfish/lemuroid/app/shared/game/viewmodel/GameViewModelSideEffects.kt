@@ -20,7 +20,13 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
 
         data class ShowToast(val message: String) : UiEffect
 
-        data object SuccessfulFinish : UiEffect
+        data class SuccessfulFinish(val exitApp: Boolean = false) : UiEffect
+
+        data class RequestQuit(val exitApp: Boolean) : UiEffect
+
+        data object ResetGame : UiEffect
+
+        data object ToggleAudioMute : UiEffect
 
         data class FailureFinish(
             val message: String,
@@ -93,10 +99,34 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         }
     }
 
-    fun requestSuccessfulFinish() {
+    fun requestSuccessfulFinish(exitApp: Boolean = false) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.send(UiEffect.SuccessfulFinish)
+                uiEffects.send(UiEffect.SuccessfulFinish(exitApp))
+            }
+        }
+    }
+
+    fun requestQuit(exitApp: Boolean) {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.send(UiEffect.RequestQuit(exitApp))
+            }
+        }
+    }
+
+    fun requestReset() {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.send(UiEffect.ResetGame)
+            }
+        }
+    }
+
+    fun toggleAudioMute() {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.send(UiEffect.ToggleAudioMute)
             }
         }
     }

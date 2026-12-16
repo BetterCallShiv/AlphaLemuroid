@@ -222,6 +222,12 @@ fun AppearanceSettingsScreen(
                 title = { Text(text = stringResource(id = R.string.settings_title_hide_top_bar_on_scroll)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_hide_top_bar_on_scroll)) },
             )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.UI_LAUNCH_ANIMATIONS, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_ui_launch_animations, false),
+                title = { Text(text = stringResource(id = R.string.settings_title_ui_launch_animations)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_ui_launch_animations)) },
+            )
         }
     }
 

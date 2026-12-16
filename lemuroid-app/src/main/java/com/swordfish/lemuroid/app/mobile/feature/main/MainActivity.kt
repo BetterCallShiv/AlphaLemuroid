@@ -49,12 +49,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -62,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -118,8 +124,13 @@ import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsScreen
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GameLaunchTransitionController
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GameLaunchTransitionOverlay
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalGameLaunchTransition
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalUiLaunchAnimationsEnabled
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.isSystemAnimatorScaleEnabled
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerLetterOverlay
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationCoordinator
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationEffects
@@ -333,6 +344,53 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 .collectAsState(initial = false)
                 .value
 
+            val uiLaunchAnimationsEnabled = settingsManager.uiLaunchAnimationsFlow()
+                .collectAsState(initial = false)
+                .value
+
+            val launchContext = LocalContext.current
+            val launchCoroutineScope = rememberCoroutineScope()
+            val latestLaunchAnimationsEnabled = rememberUpdatedState(
+                uiLaunchAnimationsEnabled && isSystemAnimatorScaleEnabled(launchContext),
+            )
+            val launchTransitionController = remember(launchCoroutineScope) {
+                GameLaunchTransitionController(
+                    scope = launchCoroutineScope,
+                    isAnimationsEnabled = { latestLaunchAnimationsEnabled.value },
+                )
+            }
+            val screenLifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(screenLifecycleOwner, launchTransitionController) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        launchTransitionController.dismiss()
+                    }
+                }
+                screenLifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    screenLifecycleOwner.lifecycle.removeObserver(observer)
+                }
+            }
+
+            val launchGamePlay: (Game) -> Unit = { game ->
+                launchTransitionController.launchWithTransition(game) { minBeatMs, onRejected ->
+                    gameInteractor.onGamePlay(
+                        game = game,
+                        minTransitionBeatMs = minBeatMs,
+                        onLaunchRejected = onRejected,
+                    )
+                }
+            }
+            val launchGameRestart: (Game) -> Unit = { game ->
+                launchTransitionController.launchWithTransition(game) { minBeatMs, onRejected ->
+                    gameInteractor.onGameRestart(
+                        game = game,
+                        minTransitionBeatMs = minBeatMs,
+                        onLaunchRejected = onRejected,
+                    )
+                }
+            }
+
             val recentSearches by settingsManager.recentSearchesFlow()
                 .collectAsState(initial = emptyList())
 
@@ -340,7 +398,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 val isResumed = navController.currentBackStackEntry?.lifecycle?.currentState ==
                     androidx.lifecycle.Lifecycle.State.RESUMED
                 if (isResumed && SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L) {
-                    gameInteractor.onGamePlay(game)
+                    launchGamePlay(game)
                 }
             }
 
@@ -349,8 +407,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     androidx.lifecycle.Lifecycle.State.RESUMED
                 if (isResumed && SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L) {
                     if (directPlayOnTap) {
-                        gameInteractor.onGamePlay(game)
+                        launchGamePlay(game)
                     } else {
+                        launchTransitionController.clearPreparedSource()
                         navController.navigateToGameDetails(game.id)
                     }
                 }
@@ -597,7 +656,10 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 LocalMainLayoutConfig provides layoutConfig,
                 LocalImmersiveUi provides layoutConfig.isFullscreen,
                 LocalControllerNavigationState provides controllerNavigation,
+                LocalUiLaunchAnimationsEnabled provides uiLaunchAnimationsEnabled,
+                LocalGameLaunchTransition provides launchTransitionController,
             ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             MainAdaptiveScaffold(
                 layoutConfig = layoutConfig,
                 currentRoute = currentRoute,
@@ -1073,7 +1135,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         ),
                                 ),
                             onBack = { navController.popBackStack() },
-                            onPlayGame = { gameInteractor.onGamePlay(it) },
+                            onPlayGame = launchGamePlay,
                             onOpenCheats = { startActivity(GameCheatsActivity.newIntent(this@MainActivity, it)) },
                             onSystemClick = { clickedGame ->
                                 selectedSystemGenres = emptySet()
@@ -1170,8 +1232,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             MainGameContextActions(
                 selectedGameState = selectedGameState,
                 shortcutSupported = gameInteractor.supportShortcuts(),
-                onGamePlay = { gameInteractor.onGamePlay(it) },
-                onGameRestart = { gameInteractor.onGameRestart(it) },
+                onGamePlay = launchGamePlay,
+                onGameRestart = launchGameRestart,
                 onGameInfo = { navController.navigateToGameDetails(it.id) },
                 onManageCheats = { game ->
                     startActivity(GameCheatsActivity.newIntent(this@MainActivity, game))
@@ -1612,6 +1674,10 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     onSkipClick = { mainViewModel.skipAvailableUpdate() },
                 )
             }
+            GameLaunchTransitionOverlay(
+                request = launchTransitionController.activeRequest,
+            )
+            }
             }
         }
     }
@@ -1630,14 +1696,19 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         when (requestCode) {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
                 val isRestart = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_RESTART) == true
+                val exitApp = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_EXIT_APP) == true
                 GlobalScope.safeLaunch {
                     gameLaunchTaskHandler.handleGameFinish(
-                        !isRestart,
+                        !isRestart && !exitApp,
                         this@MainActivity,
                         resultCode,
                         data,
                     )
-                    if (isRestart) {
+                    if (exitApp) {
+                        withContext(Dispatchers.Main) {
+                            finishAffinity()
+                        }
+                    } else if (isRestart) {
                         val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as? Game
                         val loadSave = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LOAD_SAVE) == true
                         if (game != null) {

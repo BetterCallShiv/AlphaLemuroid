@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -98,12 +99,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
@@ -122,6 +126,11 @@ import coil.request.ImageRequest
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalGameLaunchTransition
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameImage
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.common.kotlin.cleanDescriptionText
@@ -354,10 +363,9 @@ fun GameDetailScreen(
     }
 
     val cheatsButton: @Composable (Modifier, PaddingValues) -> Unit = { btnModifier, contentPadding ->
-        OutlinedButton(
+        GameDetailOutlinedButton(
             onClick = { onOpenCheats(game) },
             modifier = btnModifier,
-            shape = RoundedCornerShape(12.dp),
             contentPadding = contentPadding,
         ) {
             Icon(
@@ -375,11 +383,10 @@ fun GameDetailScreen(
         }
     }
     val manualButton: @Composable (Modifier, PaddingValues) -> Unit = { btnModifier, contentPadding ->
-        OutlinedButton(
+        GameDetailOutlinedButton(
             onClick = onManualClick,
             enabled = !manualState.isLoading,
             modifier = btnModifier,
-            shape = RoundedCornerShape(12.dp),
             contentPadding = contentPadding,
         ) {
             if (manualState.isLoading) {
@@ -447,7 +454,7 @@ fun GameDetailScreen(
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             ) {
                 if (!videoUrl.isNullOrBlank()) {
                     item(key = "game_video_preview") {
@@ -466,12 +473,20 @@ fun GameDetailScreen(
 
                 items(validScreenshots.size, key = { index -> "${validScreenshots[index]}_$index" }) { index ->
                     val url = validScreenshots[index]
+                    val shotShape = RoundedCornerShape(12.dp)
                     Card(
                         modifier = Modifier
                             .width(screenshotWidth)
                             .aspectRatio(16f / 9f)
+                            .lemuroidFocusPopOut(
+                                focusedScale = 1.05f,
+                                focusedElevation = 8.dp,
+                                borderWidth = 2.dp,
+                                shape = shotShape,
+                                useHasFocus = false,
+                            )
                             .clickable { previewLightbox = validScreenshots to index },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = shotShape,
                         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                     ) {
                         AsyncImage(
@@ -548,6 +563,13 @@ fun GameDetailScreen(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.End)
+                                .lemuroidFocusPopOut(
+                                    focusedScale = 1.06f,
+                                    focusedElevation = 0.dp,
+                                    borderWidth = 1.5.dp,
+                                    shape = RoundedCornerShape(8.dp),
+                                    useHasFocus = false,
+                                )
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { synopsisExpanded = !synopsisExpanded }
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -569,9 +591,8 @@ fun GameDetailScreen(
         }
 
         if (!hasMedia && synopsis.isNullOrBlank() && !state.isScraping) {
-            OutlinedButton(
+            GameDetailOutlinedButton(
                 onClick = { showEditMetadataDialog = true },
-                shape = RoundedCornerShape(12.dp),
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -809,102 +830,86 @@ fun GameDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = Color.Black.copy(alpha = 0.48f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                            GameDetailTopIconButton(
+                                onClick = onBack,
+                                buttonSize = 38.dp,
+                                containerAlpha = 0.48f,
+                                subtleBorder = true,
                             ) {
-                                IconButton(
-                                    onClick = onBack,
-                                    modifier = Modifier.size(38.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = stringResource(R.string.back),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.back),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
 
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Color.Black.copy(alpha = 0.48f),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                                GameDetailTopIconButton(
+                                    onClick = { viewModel.toggleFavorite() },
+                                    buttonSize = 38.dp,
+                                    containerAlpha = 0.48f,
+                                    subtleBorder = true,
                                 ) {
-                                    IconButton(
-                                        onClick = { viewModel.toggleFavorite() },
-                                        modifier = Modifier.size(38.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = if (game.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                                            contentDescription = stringResource(R.string.content_desc_favorite),
-                                            tint = if (game.isFavorite) Color.Red else Color.White,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = if (game.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                        contentDescription = stringResource(R.string.content_desc_favorite),
+                                        tint = if (game.isFavorite) Color.Red else Color.White,
+                                        modifier = Modifier.size(20.dp),
+                                    )
                                 }
 
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Color.Black.copy(alpha = 0.48f),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                                GameDetailTopIconButton(
+                                    onClick = { showEditMetadataDialog = true },
+                                    buttonSize = 38.dp,
+                                    containerAlpha = 0.48f,
+                                    subtleBorder = true,
                                 ) {
-                                    IconButton(
-                                        onClick = { showEditMetadataDialog = true },
-                                        modifier = Modifier.size(38.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Edit,
-                                            contentDescription = stringResource(R.string.content_desc_edit_game_metadata),
-                                            tint = Color.White,
-                                            modifier = Modifier.size(19.dp),
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Filled.Edit,
+                                        contentDescription = stringResource(R.string.content_desc_edit_game_metadata),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(19.dp),
+                                    )
                                 }
 
                                 if (state.scrapingEnabled || state.isScraping) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = Color.Black.copy(alpha = 0.48f),
-                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                                    ) {
-                                        IconButton(
-                                            onClick = {
-                                                if (state.isScraping) {
-                                                    viewModel.cancelScrape()
-                                                } else {
-                                                    viewModel.rescrape()
-                                                }
-                                            },
-                                            modifier = Modifier.size(38.dp),
-                                        ) {
+                                    GameDetailTopIconButton(
+                                        onClick = {
                                             if (state.isScraping) {
-                                                Box(
-                                                    contentAlignment = Alignment.Center,
-                                                    modifier = Modifier.size(20.dp),
-                                                ) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.fillMaxSize(),
-                                                        color = Color.White,
-                                                        strokeWidth = 2.dp,
-                                                    )
-                                                    Icon(
-                                                        imageVector = Icons.Filled.Close,
-                                                        contentDescription = stringResource(R.string.content_desc_cancel_scraping),
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(11.dp),
-                                                    )
-                                                }
+                                                viewModel.cancelScrape()
                                             } else {
+                                                viewModel.rescrape()
+                                            }
+                                        },
+                                        buttonSize = 38.dp,
+                                        containerAlpha = 0.48f,
+                                        subtleBorder = true,
+                                    ) {
+                                        if (state.isScraping) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.size(20.dp),
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    color = Color.White,
+                                                    strokeWidth = 2.dp,
+                                                )
                                                 Icon(
-                                                    imageVector = Icons.Filled.Refresh,
-                                                    contentDescription = stringResource(R.string.content_desc_refresh_metadata),
+                                                    imageVector = Icons.Filled.Close,
+                                                    contentDescription = stringResource(R.string.content_desc_cancel_scraping),
                                                     tint = Color.White,
-                                                    modifier = Modifier.size(20.dp),
+                                                    modifier = Modifier.size(11.dp),
                                                 )
                                             }
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Filled.Refresh,
+                                                contentDescription = stringResource(R.string.content_desc_refresh_metadata),
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp),
+                                            )
                                         }
                                     }
                                 }
@@ -947,6 +952,7 @@ fun GameDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             PrimaryPlayButton(
+                                gameId = game.id,
                                 onClick = { onPlayGame(game) },
                                 buttonHeight = 42.dp,
                                 modifier = Modifier.fillMaxWidth(),
@@ -1315,6 +1321,7 @@ fun GameDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         PrimaryPlayButton(
+                            gameId = game.id,
                             onClick = { onPlayGame(game) },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -1344,6 +1351,7 @@ fun GameDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         PrimaryPlayButton(
+                            gameId = game.id,
                             onClick = { onPlayGame(game) },
                             modifier = Modifier.weight(1f),
                         )
@@ -1377,17 +1385,12 @@ fun GameDetailScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.55f),
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = Color.White,
-                        )
-                    }
+                GameDetailTopIconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        tint = Color.White,
+                    )
                 }
 
                 AnimatedVisibility(
@@ -1396,11 +1399,7 @@ fun GameDetailScreen(
                     exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f, animationSpec = tween(150)),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.55f),
-                    ) {
-                        IconButton(
+                        GameDetailTopIconButton(
                             onClick = { viewModel.toggleFavorite() },
                             enabled = showTopRightActions,
                         ) {
@@ -1410,13 +1409,8 @@ fun GameDetailScreen(
                                 tint = if (game.isFavorite) Color.Red else Color.White,
                             )
                         }
-                    }
 
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.55f),
-                    ) {
-                        IconButton(
+                        GameDetailTopIconButton(
                             onClick = { showEditMetadataDialog = true },
                             enabled = showTopRightActions,
                         ) {
@@ -1426,14 +1420,9 @@ fun GameDetailScreen(
                                 tint = Color.White,
                             )
                         }
-                    }
 
-                    if (state.scrapingEnabled || state.isScraping) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.Black.copy(alpha = 0.55f),
-                        ) {
-                            IconButton(
+                        if (state.scrapingEnabled || state.isScraping) {
+                            GameDetailTopIconButton(
                                 enabled = showTopRightActions,
                                 onClick = {
                                     if (state.isScraping) {
@@ -1470,7 +1459,6 @@ fun GameDetailScreen(
                             }
                         }
                     }
-                }
                 }
             }
 
@@ -2008,10 +1996,24 @@ private fun GameDetailTag(
     icon: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    val tagShape = RoundedCornerShape(10.dp)
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = tagShape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        modifier =
+            if (onClick != null) {
+                Modifier
+                    .lemuroidFocusPopOut(
+                        focusedScale = 1.06f,
+                        focusedElevation = 4.dp,
+                        borderWidth = 1.5.dp,
+                        shape = tagShape,
+                        useHasFocus = false,
+                    )
+                    .clickable(onClick = onClick)
+            } else {
+                Modifier
+            },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
@@ -2042,9 +2044,16 @@ private fun GameDetailCoverCard(
     subtleBorder: Boolean = false,
     fitToImageAspectRatio: Boolean = false,
 ) {
+    val launchTransition = LocalGameLaunchTransition.current
+    androidx.compose.runtime.DisposableEffect(game.id, launchTransition) {
+        onDispose {
+            launchTransition?.clearDetailCoverBounds(game.id)
+        }
+    }
     var isTransparentBoxArt by remember(frontCoverUrl, coverReloadKey) { mutableStateOf(false) }
     var coverLoadFailed by remember(frontCoverUrl, coverReloadKey) { mutableStateOf(false) }
     var coverAspectRatio by remember(frontCoverUrl, coverReloadKey) { mutableStateOf(0.72f) }
+    val coverShape = if (isTransparentBoxArt) RoundedCornerShape(0.dp) else RoundedCornerShape(12.dp)
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center,
@@ -2059,8 +2068,24 @@ private fun GameDetailCoverCard(
                             Modifier.fillMaxSize()
                         },
                     )
+                    .then(
+                        if (clickable) {
+                            Modifier.lemuroidFocusPopOut(
+                                focusedScale = 1.03f,
+                                focusedElevation = 12.dp,
+                                borderWidth = 2.dp,
+                                shape = coverShape,
+                                useHasFocus = false,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .onGloballyPositioned { coords ->
+                        launchTransition?.updateDetailCoverBounds(game.id, coords.boundsInRoot(), 12.dp)
+                    }
                     .clickable(enabled = clickable, onClick = onClick),
-            shape = if (isTransparentBoxArt) RoundedCornerShape(0.dp) else RoundedCornerShape(12.dp),
+            shape = coverShape,
             border =
                 if (subtleBorder && !isTransparentBoxArt) {
                     BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
@@ -2110,15 +2135,109 @@ private fun GameDetailCoverCard(
 }
 
 @Composable
+private fun GameDetailTopIconButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    buttonSize: Dp? = null,
+    containerAlpha: Float = 0.55f,
+    subtleBorder: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = Color.Black.copy(alpha = containerAlpha),
+        border = if (subtleBorder) BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)) else null,
+        modifier =
+            Modifier.lemuroidFocusPopOut(
+                focusedScale = 1.12f,
+                focusedElevation = 6.dp,
+                borderWidth = 2.dp,
+                borderColor = Color.White,
+                shape = CircleShape,
+                useHasFocus = true,
+            ),
+    ) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = if (buttonSize != null) Modifier.size(buttonSize) else Modifier,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun GameDetailOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val inputModeManager = LocalInputModeManager.current
+    var isFocused by remember { mutableStateOf(false) }
+    val isActiveFocus = isFocused && inputModeManager.inputMode != InputMode.Touch
+    val buttonShape = RoundedCornerShape(12.dp)
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = buttonShape,
+        border =
+            BorderStroke(
+                width = if (isActiveFocus) 2.2.dp else 1.dp,
+                color = if (isActiveFocus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            ),
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                containerColor = if (isActiveFocus) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+            ),
+        contentPadding = contentPadding,
+        modifier =
+            modifier
+                .onFocusChanged { isFocused = it.isFocused }
+                .lemuroidFocusPopOut(
+                    focusedScale = 1.04f,
+                    focusedElevation = 6.dp,
+                    borderWidth = 0.dp,
+                    shape = buttonShape,
+                    useHasFocus = false,
+                ),
+        content = content,
+    )
+}
+
+@Composable
 private fun PrimaryPlayButton(
+    gameId: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     buttonHeight: Dp = 48.dp,
 ) {
+    val launchTransition = LocalGameLaunchTransition.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val inputModeManager = LocalInputModeManager.current
+    var isFocused by remember { mutableStateOf(false) }
+    val isActiveFocus = isFocused && inputModeManager.inputMode != InputMode.Touch
+    val buttonShape = RoundedCornerShape(12.dp)
     Button(
-        onClick = onClick,
-        modifier = modifier.height(buttonHeight),
-        shape = RoundedCornerShape(12.dp),
+        onClick = {
+            launchTransition?.promoteDetailCoverSource(gameId)
+            onClick()
+        },
+        interactionSource = interactionSource,
+        border = if (isActiveFocus) BorderStroke(2.5.dp, Color.White) else null,
+        modifier = modifier
+            .height(buttonHeight)
+            .onFocusChanged { isFocused = it.isFocused }
+            .lemuroidFocusPopOut(
+                focusedScale = 1.04f,
+                focusedElevation = 10.dp,
+                borderWidth = 0.dp,
+                shape = buttonShape,
+                useHasFocus = false,
+            )
+            .lemuroidPressBounce(interactionSource, pressedScale = 0.96f),
+        shape = buttonShape,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,

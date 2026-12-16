@@ -24,11 +24,13 @@ object SettingsSearchIds {
     const val GRID_COLUMNS_LANDSCAPE = "grid_columns_landscape"
     const val UI_FULLSCREEN_MODE = "ui_fullscreen_mode"
     const val HIDE_TOP_BAR_ON_SCROLL = "hide_top_bar_on_scroll"
+    const val UI_LAUNCH_ANIMATIONS = "ui_launch_animations"
 
     // Gameplay & Saves
     const val AUTOSAVE = "autosave"
     const val DIRECT_PLAY_ON_TAP = "direct_play_on_tap"
     const val GRID_QUICK_PLAY = "grid_quick_play"
+    const val BACK_OPENS_MENU = "back_opens_menu"
     const val FAST_FORWARD_SPEED = "fast_forward_speed"
     const val REWIND_ENABLED = "rewind_enabled"
     const val REWIND_MODE = "rewind_mode"
@@ -224,6 +226,14 @@ object SettingsSearchRegistry {
                 keywords = listOf("toolbar", "top bar", "collapse", "scroll"),
                 targetRoute = MainRoute.SETTINGS_APPEARANCE,
             ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.UI_LAUNCH_ANIMATIONS,
+                titleRes = R.string.settings_title_ui_launch_animations,
+                subtitleRes = R.string.settings_description_ui_launch_animations,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("animation", "transition", "zoom", "bounce", "wobble", "launch"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
             // Gameplay & Saves
             SettingsSearchEntry(
                 id = SettingsSearchIds.AUTOSAVE,
@@ -247,6 +257,14 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_grid_quick_play,
                 categoryTitleRes = R.string.settings_category_gameplay,
                 keywords = listOf("play button", "grid", "shortcut"),
+                targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.BACK_OPENS_MENU,
+                titleRes = R.string.settings_title_back_opens_menu,
+                subtitleRes = R.string.settings_description_back_opens_menu,
+                categoryTitleRes = R.string.settings_category_gameplay,
+                keywords = listOf("back", "swipe", "pause", "menu", "exit", "gesture"),
                 targetRoute = MainRoute.SETTINGS_GAMEPLAY,
             ),
             SettingsSearchEntry(

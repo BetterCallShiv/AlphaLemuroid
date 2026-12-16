@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.PairSerializer
 import kotlinx.serialization.json.Json
@@ -97,15 +98,18 @@ class InputDeviceManager(
         device: InputDevice,
         type: GameShortcutType,
     ): GameShortcut {
-        return if (preference.isNullOrEmpty()) {
-            GameShortcut.getDefault(device, type) ?: GameShortcut(type = type, keys = emptySet())
+        if (preference.isNullOrEmpty()) {
+            return GameShortcut.getDefault(device, type) ?: GameShortcut(type = type, keys = emptySet())
+        }
+        val decodedList = runCatching { Json.decodeFromString(bindingsListSerializer, preference) }.getOrNull()
+        if (decodedList != null) {
+            return GameShortcut(type = type, keys = decodedList.map { it.keyCode }.toSet())
+        }
+        val legacyCombo = runCatching { Json.decodeFromString(bindingsComboSerializer, preference) }.getOrNull()
+        return if (legacyCombo != null) {
+            GameShortcut(type = type, keys = setOf(legacyCombo.first.keyCode, legacyCombo.second.keyCode))
         } else {
-            val decoded = runCatching { Json.decodeFromString(bindingsComboSerializer, preference) }
-            val combo =
-                decoded.getOrNull()
-                    ?: return GameShortcut.getDefault(device, type)
-                        ?: GameShortcut(type = type, keys = emptySet())
-            GameShortcut(type = type, keys = setOf(combo.first.keyCode, combo.second.keyCode))
+            GameShortcut.getDefault(device, type) ?: GameShortcut(type = type, keys = emptySet())
         }
     }
 
@@ -142,6 +146,19 @@ class InputDeviceManager(
         return decoded.getOrDefault(defaultBindings)
     }
 
+    suspend fun findConflictingRetroKey(
+        inputDevice: InputDevice,
+        targetRetroKey: RetroKey,
+        inputKey: InputKey,
+    ): RetroKey? =
+        withContext(Dispatchers.IO) {
+            findConflictingRetroKey(
+                bindings = getCurrentBindings(inputDevice),
+                targetRetroKey = targetRetroKey,
+                inputKey = inputKey,
+            )
+        }
+
     suspend fun updateBinding(
         inputDevice: InputDevice,
         retroKey: RetroKey,
@@ -161,14 +178,49 @@ class InputDeviceManager(
         }
     }
 
+    suspend fun findConflictingShortcuts(
+        inputDevice: InputDevice,
+        targetShortcutType: GameShortcutType,
+        inputKeys: List<InputKey>,
+    ): List<GameShortcut> =
+        withContext(Dispatchers.IO) {
+            findConflictingShortcuts(
+                shortcuts = getCurrentShortcuts(inputDevice),
+                targetShortcutType = targetShortcutType,
+                inputKeys = inputKeys,
+            )
+        }
+
+    suspend fun overrideShortcutBinding(
+        inputDevice: InputDevice,
+        shortcutType: GameShortcutType,
+        inputKeys: List<InputKey>,
+        conflictsToClear: List<GameShortcutType>,
+    ) = withContext(Dispatchers.IO) {
+        sharedPreferences.edit(commit = true) {
+            conflictsToClear
+                .filter { it != shortcutType }
+                .forEach { conflictingType ->
+                    putString(
+                        computeGameShortcutPreference(inputDevice, conflictingType),
+                        Json.encodeToString(bindingsListSerializer, emptyList()),
+                    )
+                }
+            putString(
+                computeGameShortcutPreference(inputDevice, shortcutType),
+                Json.encodeToString(bindingsListSerializer, inputKeys.distinct()),
+            )
+        }
+    }
+
     suspend fun updateShortcutBinding(
         inputDevice: InputDevice,
         shortcutType: GameShortcutType,
-        inputKeys: Pair<InputKey, InputKey>,
+        inputKeys: List<InputKey>,
     ) = withContext(Dispatchers.IO) {
         sharedPreferences.edit(commit = true) {
             val key = computeGameShortcutPreference(inputDevice, shortcutType)
-            val value = Json.encodeToString(bindingsComboSerializer, inputKeys)
+            val value = Json.encodeToString(bindingsListSerializer, inputKeys.distinct())
             putString(key, value)
         }
     }
@@ -264,6 +316,7 @@ class InputDeviceManager(
         private const val GAME_PAD_ENABLED_PREFERENCE_BASE_KEY = "pref_key_gamepad_enabled"
 
         private val bindingsMapSerializer = MapSerializer(InputKey.serializer(), RetroKey.serializer())
+        private val bindingsListSerializer = ListSerializer(InputKey.serializer())
         private val bindingsComboSerializer = PairSerializer(InputKey.serializer(), InputKey.serializer())
 
         private fun getSharedPreferencesId(inputDevice: InputDevice) = inputDevice.descriptor
@@ -292,6 +345,29 @@ class InputDeviceManager(
         ): String {
             val keyCode = retroKey.keyCode
             return "${GAME_PAD_BINDING_PREFERENCE_BASE_KEY}_${getSharedPreferencesId(inputDevice)}_$keyCode"
+        }
+
+        internal fun findConflictingRetroKey(
+            bindings: Map<InputKey, RetroKey>,
+            targetRetroKey: RetroKey,
+            inputKey: InputKey,
+        ): RetroKey? {
+            val existing = bindings[inputKey] ?: return null
+            return existing.takeIf { it != targetRetroKey }
+        }
+
+        internal fun findConflictingShortcuts(
+            shortcuts: List<GameShortcut>,
+            targetShortcutType: GameShortcutType,
+            inputKeys: List<InputKey>,
+        ): List<GameShortcut> {
+            val normalizedKeys = inputKeys.map { it.keyCode }.toSet()
+            if (normalizedKeys.isEmpty()) {
+                return emptyList()
+            }
+            return shortcuts.filter { existing ->
+                existing.type != targetShortcutType && existing.keys == normalizedKeys
+            }
         }
 
         val OUTPUT_KEYS: List<RetroKey> =
