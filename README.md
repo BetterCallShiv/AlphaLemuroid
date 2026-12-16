@@ -97,6 +97,9 @@
 * **Landscape UI Mode:**
   * Adaptive navigation rail and widescreen layouts across Home, Systems, Games, Favorites and Settings for phones and handhelds.
 
+* **UI & Launch Animations:**
+  * Optional **UI & launch animations** toggle under **Settings → Appearance** for tactile card press bounce feedback and a smooth blackout cover-zoom game launch transition.
+
 ---
 
 ### 🌐 3. High-Performance Metadata & Offline Media Scraper
@@ -140,6 +143,9 @@
 
 * **Sort Options:**
   * Sort by Name (A–Z / Z–A), Recently Played, Most Played, Highest Rated, Most Rated (highest user rating count) or Release Date.
+
+* **Controller UI Navigation:**
+  * Navigate the entire interface with a physical controller using **L1 / R1** tab switching, **L2 / R2** alphabetical quick-jump, right-stick scrolling and clear focus pop-out highlights across Home, Grids, Search, Game Details and Settings.
 
 ---
 
@@ -211,8 +217,8 @@
   * Clean Material 3 context menu accessible via the 3-dots button (`⋮`) or by long-pressing any state card.
 
 * **Cheat Support, Online Cheat Search & Auto .cht Discovery:**
-  * Built-in cheat injection for NES, SNES, Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Sega Genesis / Mega Drive, Sega CD, Sega Master System, Game Gear and PlayStation.
-  * Supports Game Genie, Pro Action Replay, Action Replay, GameShark, CodeBreaker and Raw codes.
+  * Built-in cheat injection for NES, SNES, Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Sega Genesis / Mega Drive, Sega CD, Sega Master System, Game Gear, PlayStation and PlayStation Portable.
+  * Supports Game Genie, Pro Action Replay, Action Replay, GameShark, CodeBreaker, CWCheat and Raw codes.
   * Built-in Online Cheat Search powered by the [Libretro](https://github.com/libretro/libretro-database) cheat database.
   * Automatically detects `.cht` cheat files in your ROM folder (e.g. `GameName.cht` for `GameName.zip` or `GameName.7z`) as well as any `.cht` files inside `.zip` and `.7z` archives.
   * Import and export standard `.cht` files with live search, selective checkboxes and Merge / Replace modes before applying.
@@ -224,7 +230,8 @@
 
 * **Expanded Keyboard & Controller Shortcuts:**
   * Bind Space, Backspace, Tab, number keys and Shift / Ctrl / Alt on external keyboards.
-  * Bind dedicated gamepad shortcuts for Quick Save, Quick Load, Fast-Forward and Rewind alongside the in-game Menu shortcut.
+  * Assign single gamepad buttons or multi-key combos across 10 hotkey actions like Pause Menu, Quick Save, Quick Load, Fast-Forward, Rewind, Reset, Capture Screenshot, Mute Audio, Exit to Library and Exit App with extra gamepad key compatibility and duplicate-binding override prompts.
+  * Configure whether swipe-back or system Back opens the pause menu under **Settings → Gameplay**.
 
 * **DS & 3DS Dual-Screen Layouts & Stylus Multitouch:**
   * Switch between **Top-Bottom**, **Left-Right / Side-by-Side**, **Hybrid Top**, **Hybrid Bottom**, **Large/Small** and **Single Screen (Top / Bottom Only)** layouts for Nintendo DS and Nintendo 3DS.
