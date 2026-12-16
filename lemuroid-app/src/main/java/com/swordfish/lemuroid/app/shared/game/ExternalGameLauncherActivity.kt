@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import javax.inject.Inject
 
 /**
@@ -144,14 +145,16 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
                 val exitApp = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_EXIT_APP) == true
 
                 GlobalScope.safeLaunch {
-                    if (isLeanback) {
-                        ChannelUpdateWork.enqueue(applicationContext)
-                    }
-                    gameLaunchTaskHandler.handleGameFinish(false, this@ExternalGameLauncherActivity, resultCode, data)
+                    runCatching {
+                        if (isLeanback) {
+                            ChannelUpdateWork.enqueue(applicationContext)
+                        }
+                        gameLaunchTaskHandler.handleGameFinish(false, this@ExternalGameLauncherActivity, resultCode, data)
+                    }.onFailure { Timber.e(it, "Failed to handle game finish") }
                     val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as? Game
                     if (exitApp) {
                         withContext(Dispatchers.Main) {
-                            finishAffinity()
+                            finishAndRemoveTask()
                         }
                     } else if (isRestart && game != null) {
                         val loadSave = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LOAD_SAVE) == true

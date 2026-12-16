@@ -171,6 +171,7 @@ import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import dagger.Provides
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
+import timber.log.Timber
 import javax.inject.Inject
 
 @OptIn(DelicateCoroutinesApi::class)
@@ -1698,15 +1699,17 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 val isRestart = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_RESTART) == true
                 val exitApp = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_EXIT_APP) == true
                 GlobalScope.safeLaunch {
-                    gameLaunchTaskHandler.handleGameFinish(
-                        !isRestart && !exitApp,
-                        this@MainActivity,
-                        resultCode,
-                        data,
-                    )
+                    runCatching {
+                        gameLaunchTaskHandler.handleGameFinish(
+                            !isRestart && !exitApp,
+                            this@MainActivity,
+                            resultCode,
+                            data,
+                        )
+                    }.onFailure { Timber.e(it, "Failed to handle game finish") }
                     if (exitApp) {
                         withContext(Dispatchers.Main) {
-                            finishAffinity()
+                            finishAndRemoveTask()
                         }
                     } else if (isRestart) {
                         val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as? Game
