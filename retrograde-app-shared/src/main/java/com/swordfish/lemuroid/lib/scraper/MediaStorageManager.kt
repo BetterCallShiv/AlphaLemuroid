@@ -80,11 +80,21 @@ class MediaStorageManager(
         .readTimeout(45, TimeUnit.SECONDS)
         .build(),
 ) {
+    private fun isHttpUrl(url: String): Boolean =
+        url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+
+    private fun isTempMediaFile(fileName: String?): Boolean =
+        fileName?.endsWith(".tmp", ignoreCase = true) == true
+
     private suspend fun downloadBytesWithRetry(url: String): ByteArray? {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", "AlphaLemuroid")
-            .build()
+        if (!isHttpUrl(url)) return null
+        val request =
+            runCatching {
+                Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "AlphaLemuroid")
+                    .build()
+            }.getOrNull() ?: return null
         var refreshedCreds = false
         for (attempt in 0..2) {
             var retryDelayMs: Long? = null
@@ -627,90 +637,128 @@ class MediaStorageManager(
                 Triple(shotUrl, type, slot)
             }
 
-        val fetched =
-            indexedInputs.map { (shotUrl, type, initialSlot) ->
-                async {
-                    val target = qualityTargetForType(type)
-                    val quality = qualityConfig.downloadQualityFor(target)
-                    val compressionPercent = qualityConfig.compressionPercentFor(target)
-                    val candidates = AlphaLemuroidClient.buildIgdbImageCandidates(shotUrl, quality, target)
-                    val validCandidates = candidates.filter { it.isNotBlank() }.distinct()
+        suspend fun fetchOne(
+            shotUrl: String,
+            type: MediaType,
+            initialSlot: Int,
+        ): FetchedScreenshot {
+            val target = qualityTargetForType(type)
+            val quality = qualityConfig.downloadQualityFor(target)
+            val compressionPercent = qualityConfig.compressionPercentFor(target)
+            val candidates = AlphaLemuroidClient.buildIgdbImageCandidates(shotUrl, quality, target)
+            val validCandidates = candidates.filter { it.isNotBlank() }.distinct()
 
-                    if (!overwrite) {
-                        val cachedFile =
-                            validCandidates.firstNotNullOfOrNull { candidateUrl ->
-                                downloadedUrlMap[mediaCacheKey(type, candidateUrl)]?.takeIf {
-                                    it.exists() && it.length() > 0L
-                                }
-                            }
-                        if (cachedFile != null) {
-                            val hash = runCatching { computeImageDHash(cachedFile.readBytes()) }.getOrNull()
-                            return@async FetchedScreenshot(
-                                type = type,
-                                candidates = validCandidates,
-                                matchedUrl = validCandidates.firstOrNull(),
-                                bytes = null,
-                                existingFile = cachedFile,
-                                dHash = hash,
-                                quality = quality,
-                                compressionPercent = compressionPercent,
-                            )
-                        }
-
-                        val existing = findExistingMediaFile(systemId, type, romBasename, initialSlot)
-                        if (existing != null) {
-                            val hash = runCatching { computeImageDHash(existing.readBytes()) }.getOrNull()
-                            return@async FetchedScreenshot(
-                                type = type,
-                                candidates = validCandidates,
-                                matchedUrl = validCandidates.firstOrNull(),
-                                bytes = null,
-                                existingFile = existing,
-                                dHash = hash,
-                                quality = quality,
-                                compressionPercent = compressionPercent,
-                            )
+            if (!overwrite) {
+                val cachedFile =
+                    validCandidates.firstNotNullOfOrNull { candidateUrl ->
+                        downloadedUrlMap[mediaCacheKey(type, candidateUrl)]?.takeIf {
+                            it.exists() && it.length() > 0L
                         }
                     }
-
-                    val downloaded =
-                        mediaSemaphore.withPermit {
-                            downloadFirstValidCandidate(validCandidates, sharedDownloadCache, sharedDownloadScope)
-                        }
-                    val hash = downloaded?.bytes?.let { computeImageDHash(it) }
-                    FetchedScreenshot(
+                if (cachedFile != null) {
+                    val hash = runCatching { computeImageDHash(cachedFile.readBytes()) }.getOrNull()
+                    return FetchedScreenshot(
                         type = type,
                         candidates = validCandidates,
-                        matchedUrl = downloaded?.url,
-                        bytes = downloaded?.bytes,
-                        existingFile = null,
+                        matchedUrl = validCandidates.firstOrNull(),
+                        bytes = null,
+                        existingFile = cachedFile,
                         dHash = hash,
                         quality = quality,
                         compressionPercent = compressionPercent,
                     )
                 }
+
+                val existing = findExistingMediaFile(systemId, type, romBasename, initialSlot)
+                if (existing != null) {
+                    val hash = runCatching { computeImageDHash(existing.readBytes()) }.getOrNull()
+                    return FetchedScreenshot(
+                        type = type,
+                        candidates = validCandidates,
+                        matchedUrl = validCandidates.firstOrNull(),
+                        bytes = null,
+                        existingFile = existing,
+                        dHash = hash,
+                        quality = quality,
+                        compressionPercent = compressionPercent,
+                    )
+                }
+            }
+
+            val downloaded =
+                mediaSemaphore.withPermit {
+                    downloadFirstValidCandidate(validCandidates, sharedDownloadCache, sharedDownloadScope)
+                }
+            val hash = downloaded?.bytes?.let { computeImageDHash(it) }
+            return FetchedScreenshot(
+                type = type,
+                candidates = validCandidates,
+                matchedUrl = downloaded?.url,
+                bytes = downloaded?.bytes,
+                existingFile = null,
+                dHash = hash,
+                quality = quality,
+                compressionPercent = compressionPercent,
+            )
+        }
+
+        val maxSavedScreenshots = 12
+        val maxSavedTitles = 4
+        val gameplayInputs = indexedInputs.filter { it.second == MediaType.SCREENSHOTS }
+        val titleInputs = indexedInputs.filter { it.second == MediaType.TITLES }
+
+        val wave1Titles = titleInputs.take(maxSavedTitles)
+        val wave1GameplayCount = (maxSavedScreenshots - wave1Titles.size).coerceAtLeast(0)
+        val wave1Gameplay = gameplayInputs.take(wave1GameplayCount)
+
+        val fetchedWave1 =
+            (wave1Gameplay + wave1Titles).map { (shotUrl, type, slot) ->
+                async { fetchOne(shotUrl, type, slot) }
             }.awaitAll()
 
         val seenHashes = mutableListOf<Long>()
         val uniqueItems = mutableListOf<FetchedScreenshot>()
-        for (item in fetched) {
-            val hash = item.dHash
-            if (hash != null && seenHashes.any { hammingDistance(it, hash) <= DHASH_HAMMING_THRESHOLD }) {
-                continue
+
+        fun acceptFetched(items: List<FetchedScreenshot>) {
+            for (item in items) {
+                val hash = item.dHash
+                if (hash != null && seenHashes.any { hammingDistance(it, hash) <= DHASH_HAMMING_THRESHOLD }) {
+                    continue
+                }
+                if (hash != null) {
+                    seenHashes.add(hash)
+                }
+                uniqueItems.add(item)
             }
-            if (hash != null) {
-                seenHashes.add(hash)
-            }
-            uniqueItems.add(item)
+        }
+
+        acceptFetched(fetchedWave1)
+
+        val wave1ValidTitles = uniqueItems.count { it.type == MediaType.TITLES && (it.bytes != null || it.existingFile != null) }
+        val wave1ValidGameplay = uniqueItems.count { it.type == MediaType.SCREENSHOTS && (it.bytes != null || it.existingFile != null) }
+        val spareTitles = titleInputs.drop(wave1Titles.size)
+        val spareGameplay = gameplayInputs.drop(wave1Gameplay.size)
+        val neededTitles = (maxSavedTitles - wave1ValidTitles).coerceAtLeast(0)
+        val projectedTitleCount = minOf(maxSavedTitles, wave1ValidTitles + spareTitles.take(neededTitles).size)
+        val neededGameplay = ((maxSavedScreenshots - projectedTitleCount) - wave1ValidGameplay).coerceAtLeast(0)
+
+        val wave2Gameplay = if (neededGameplay > 0) spareGameplay.take(neededGameplay + 2) else emptyList()
+        val wave2Titles = if (neededTitles > 0) spareTitles.take(neededTitles + 1) else emptyList()
+        val wave2Inputs = wave2Gameplay + wave2Titles
+        if (wave2Inputs.isNotEmpty()) {
+            val fetchedWave2 =
+                wave2Inputs.map { (shotUrl, type, slot) ->
+                    async { fetchOne(shotUrl, type, slot) }
+                }.awaitAll()
+            acceptFetched(fetchedWave2)
         }
 
         val resolvedUnique = uniqueItems.filter { it.bytes != null || it.existingFile != null }
-            .ifEmpty { uniqueItems }
-        val maxSavedScreenshots = 12
-        val cappedTitles = resolvedUnique.filter { it.type == MediaType.TITLES }.take(4)
+        val cappedTitles = resolvedUnique.filter { it.type == MediaType.TITLES }.take(maxSavedTitles)
         val cappedGameplay = resolvedUnique.filter { it.type == MediaType.SCREENSHOTS }
             .take((maxSavedScreenshots - cappedTitles.size).coerceAtLeast(0))
         val finalItems = cappedGameplay + cappedTitles
+        if (finalItems.isEmpty()) return@coroutineScope emptyList()
 
         if (overwrite) {
             val hasScreenshots = finalItems.any { it.type == MediaType.SCREENSHOTS && (it.bytes != null || it.existingFile != null) }
@@ -723,21 +771,42 @@ class MediaStorageManager(
             }
         }
 
+        val usedSsSlots = mutableSetOf<Int>()
+        val usedTitleSlots = mutableSetOf<Int>()
+        if (!overwrite) {
+            finalItems.forEach { item ->
+                val existing = item.existingFile ?: return@forEach
+                val prefix = if (item.type == MediaType.TITLES) "title_" else "ss_"
+                val name = existing.nameWithoutExtension
+                if (name.startsWith(prefix)) {
+                    name.substring(prefix.length).toIntOrNull()?.let { slot ->
+                        if (item.type == MediaType.TITLES) usedTitleSlots.add(slot) else usedSsSlots.add(slot)
+                    }
+                }
+            }
+        }
+
         var ssIndex = 0
         var titleIndex = 0
         val downscale = qualityConfig.advancedDownscaleResolution
         finalItems.mapNotNull { item ->
-            val slotIndex =
-                if (item.type == MediaType.TITLES) {
-                    ++titleIndex
-                } else {
-                    ++ssIndex
-                }
             val existing = item.existingFile
             if (existing != null && !overwrite) {
                 item.matchedUrl?.let { downloadedUrlMap[mediaCacheKey(item.type, it)] = existing }
                 return@mapNotNull toFileUri(existing)
             }
+            val slotIndex =
+                if (item.type == MediaType.TITLES) {
+                    do {
+                        ++titleIndex
+                    } while (!usedTitleSlots.add(titleIndex))
+                    titleIndex
+                } else {
+                    do {
+                        ++ssIndex
+                    } while (!usedSsSlots.add(ssIndex))
+                    ssIndex
+                }
             val bytes = item.bytes ?: existing?.takeIf { it.exists() }?.let { runCatching { it.readBytes() }.getOrNull() }
             if (bytes != null) {
                 val targetFile =
@@ -765,7 +834,7 @@ class MediaStorageManager(
                     return@mapNotNull toFileUri(saved)
                 }
             }
-            item.candidates.firstOrNull()
+            null
         }
     }
 
@@ -946,7 +1015,7 @@ class MediaStorageManager(
 
     private fun saveBytesAtomically(bytes: ByteArray, destination: File): File? {
         destination.parentFile?.mkdirs()
-        val tempFile = File(destination.parentFile, "${destination.name}.tmp")
+        val tempFile = File(destination.parentFile, "${destination.name}.${Thread.currentThread().id}.${System.nanoTime()}.tmp")
         return try {
             FileOutputStream(tempFile).use { it.write(bytes) }
             if (tempFile.renameTo(destination)) {
@@ -1085,7 +1154,7 @@ class MediaStorageManager(
                 if (NomediaManager.isNomediaFile(child)) continue
                 if (child.isDirectory) {
                     stack.addLast(child)
-                } else if (child.isFile) {
+                } else if (child.isFile && !isTempMediaFile(child.name)) {
                     return true
                 }
             }
@@ -1128,7 +1197,7 @@ class MediaStorageManager(
         var rootBytes = 0L
         var rootCount = 0
         for (child in children) {
-            if (!child.isDirectory && child.isFile && !NomediaManager.isNomediaFile(child)) {
+            if (!child.isDirectory && child.isFile && !NomediaManager.isNomediaFile(child) && !isTempMediaFile(child.name)) {
                 rootBytes += child.length()
                 rootCount++
             }
@@ -1162,7 +1231,10 @@ class MediaStorageManager(
                             attrs: BasicFileAttributes,
                         ): FileVisitResult {
                             if (!isStillActive()) return FileVisitResult.TERMINATE
-                            if (attrs.isRegularFile && file.fileName?.toString() != NomediaManager.NOMEDIA_FILE_NAME) {
+                            if (attrs.isRegularFile &&
+                                file.fileName?.toString() != NomediaManager.NOMEDIA_FILE_NAME &&
+                                !isTempMediaFile(file.fileName?.toString())
+                            ) {
                                 val len = attrs.size()
                                 sysBytes += len
                                 sysFiles++
@@ -1191,7 +1263,7 @@ class MediaStorageManager(
                 if (!isStillActive()) return@forEach
                 if (child.isDirectory) {
                     stack.addLast(child to typeByFolderName[child.name])
-                } else if (child.isFile && !NomediaManager.isNomediaFile(child)) {
+                } else if (child.isFile && !NomediaManager.isNomediaFile(child) && !isTempMediaFile(child.name)) {
                     sysBytes += child.length()
                     sysFiles++
                 }
@@ -1203,7 +1275,7 @@ class MediaStorageManager(
                     if (!isStillActive()) break
                     if (entry.isDirectory) {
                         stack.addLast(entry to mediaType)
-                    } else if (entry.isFile && !NomediaManager.isNomediaFile(entry)) {
+                    } else if (entry.isFile && !NomediaManager.isNomediaFile(entry) && !isTempMediaFile(entry.name)) {
                         val len = entry.length()
                         sysBytes += len
                         sysFiles++
@@ -1717,14 +1789,14 @@ class MediaStorageManager(
                     MediaQualityTarget.BOX_ART ->
                         when (quality) {
                             MediaQuality.LOW -> 0
-                            MediaQuality.MEDIUM -> 400
+                            MediaQuality.MEDIUM -> 200
                             MediaQuality.MAX ->
                                 if (primaryIsScreenScraper && boxArtFormat.equals("3D", ignoreCase = true)) 400 else 1000
                         }
                     MediaQualityTarget.BANNER, MediaQualityTarget.FANART ->
                         when (quality) {
                             MediaQuality.LOW -> 0
-                            MediaQuality.MEDIUM -> 720
+                            MediaQuality.MEDIUM -> 320
                             MediaQuality.MAX -> 1440
                         }
                     else -> 0

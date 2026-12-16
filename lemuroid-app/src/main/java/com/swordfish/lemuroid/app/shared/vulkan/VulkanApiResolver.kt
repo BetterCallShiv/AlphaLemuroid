@@ -56,7 +56,7 @@ object VulkanApiResolver {
         if (!probe.available) return "probe: ${probe.failureReason}"
 
         if (!VulkanCoreRegistry.supports(coreId, probe)) return "core requirements not met by this device"
-        val coreIdentity = VulkanDeviceState.coreIdentity(coreLibraryPath)
+        val coreIdentity = VulkanDeviceState.coreIdentity(coreLibraryPath, context)
         if (VulkanDeviceState.checkBlockForLaunch(context, coreId, probe.driverVersion, coreIdentity)) {
             return "Vulkan blocked for this core"
         }

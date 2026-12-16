@@ -43,6 +43,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.swordfish.lemuroid.app.mobile.shared.controller.LocalControllerNavigationState
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +59,9 @@ class OriginalCoverMasonryState(
         internal set
     private var maxScrollOffset: Int = 0
     private var fractionalRemainder = 0f
+    private var itemTopsPx: IntArray = IntArray(0)
+    private var itemHeightsPx: IntArray = IntArray(0)
+    private var topPaddingPx: Int = 0
 
     val scrollableState =
         ScrollableState { delta ->
@@ -80,6 +84,39 @@ class OriginalCoverMasonryState(
             scrollOffset = 0
             fractionalRemainder = 0f
         }
+    }
+
+    fun firstVisibleItemIndex(): Int {
+        val tops = itemTopsPx
+        val heights = itemHeightsPx
+        if (tops.isEmpty() || heights.size != tops.size) return 0
+        val threshold = scrollOffset + topPaddingPx
+        for (i in tops.indices) {
+            if (tops[i] + heights[i] > threshold) {
+                return i
+            }
+        }
+        return tops.lastIndex
+    }
+
+    suspend fun scrollToItemIndex(index: Int) {
+        val tops = itemTopsPx
+        if (index !in tops.indices) return
+        val target = (tops[index] - topPaddingPx).coerceIn(0, maxScrollOffset)
+        scrollableState.scroll(MutatePriority.PreventUserInput) {
+            scrollOffset = target
+            fractionalRemainder = 0f
+        }
+    }
+
+    internal fun updateLayoutMetrics(
+        itemTops: IntArray,
+        itemHeights: IntArray,
+        topPadding: Int,
+    ) {
+        itemTopsPx = itemTops
+        itemHeightsPx = itemHeights
+        topPaddingPx = topPadding
     }
 
     suspend fun animateScrollToOffset(targetOffset: Int) {
@@ -361,6 +398,7 @@ fun <T> OriginalCoverMasonryGrid(
     val latestItemContent by rememberUpdatedState(itemContent)
     val coroutineScope = rememberCoroutineScope()
     val inputModeManager = LocalInputModeManager.current
+    val controllerCoordinator = LocalControllerNavigationState.current
     val focusScrollJobHolder = remember { arrayOfNulls<Job>(1) }
     val viewportMetricsHolder = remember { IntArray(3) }
 
@@ -431,7 +469,11 @@ fun <T> OriginalCoverMasonryGrid(
                                 modifier =
                                     Modifier.onFocusChanged { focusState ->
                                         val isFocusedNow = focusState.hasFocus
-                                        if (isFocusedNow && !wasFocused && inputModeManager.inputMode != InputMode.Touch) {
+                                        if (isFocusedNow &&
+                                            !wasFocused &&
+                                            inputModeManager.inputMode != InputMode.Touch &&
+                                            controllerCoordinator?.shouldSuppressFocusCentering() != true
+                                        ) {
                                             focusScrollJobHolder[0]?.cancel()
                                             focusScrollJobHolder[0] =
                                                 coroutineScope.launch {
@@ -573,6 +615,7 @@ fun <T> OriginalCoverMasonryGrid(
                 }
 
             val maxScroll = (plan.totalHeightPx - heightPx).coerceAtLeast(0)
+            state.updateLayoutMetrics(plan.itemTops, plan.itemHeights, topPadPx)
             state.updateMaxScrollOffset(maxScroll)
             val currentScroll = state.scrollOffset.coerceIn(0, maxScroll)
 

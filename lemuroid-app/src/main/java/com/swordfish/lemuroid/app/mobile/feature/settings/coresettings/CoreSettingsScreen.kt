@@ -82,6 +82,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchI
 import com.swordfish.lemuroid.app.mobile.feature.settings.threeds.ThreeDsSystemSettingsSection
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
+import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
@@ -600,11 +601,13 @@ fun CoreSettingsDetailScreen(
             selectedCore.coreID.coreDisplayName
         }
 
+    val detailScrollState = rememberScrollState()
+    RegisterControllerScrollTarget(detailScrollState)
     Column(
         modifier =
             modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(detailScrollState),
     ) {
         ActiveCoreBanner(
             coreDisplayName = activeCoreTitle,

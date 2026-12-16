@@ -43,6 +43,7 @@ import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.centerFocusedItemInGrid
+import com.swordfish.lemuroid.app.mobile.shared.controller.rememberGameLibraryControllerNavigation
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 private val GENRE_SPLIT_REGEX = Regex("[,|/•]")
@@ -195,6 +196,18 @@ fun FavoritesScreen(
 
     val hasFilterRow = availableGenres.isNotEmpty() || hasTopStaffFavorites || selectedTopStaff
 
+    val controllerState =
+        rememberGameLibraryControllerNavigation(
+            games = filteredGames,
+            sortOrder = sortOrder,
+            isGridView = isGridView,
+            useOriginalCoverGrid = useOriginalCoverGrid,
+            hasFilterRow = hasFilterRow,
+            listState = listState,
+            gridState = gridState,
+            masonryState = masonryState,
+        )
+
     if (filteredGames.isEmpty()) {
         Column(modifier = modifier.fillMaxSize()) {
             if (hasFilterRow) {
@@ -279,6 +292,7 @@ fun FavoritesScreen(
             ) { item ->
                 val game = item.game
                 GameGridCard(
+                    modifier = controllerState.itemFocusModifier(game.id),
                     game = game,
                     rating = item.rating,
                     showTitle = showCardTitle,
@@ -329,7 +343,11 @@ fun FavoritesScreen(
                 ) { item ->
                     val game = item.game
                     GameGridCard(
-                        modifier = Modifier.animateItem().centerFocusedItemInGrid(gridState, game.id),
+                        modifier =
+                            Modifier
+                                .animateItem()
+                                .centerFocusedItemInGrid(gridState, game.id)
+                                .then(controllerState.itemFocusModifier(game.id)),
                         game = game,
                         rating = item.rating,
                         showTitle = showCardTitle,
@@ -376,6 +394,7 @@ fun FavoritesScreen(
             ) { item ->
                 val game = item.game
                 LemuroidGameListRow(
+                    modifier = controllerState.itemFocusModifier(game.id),
                     game = game,
                     rating = item.rating,
                     onClick = { onGameClick(game) },

@@ -27,6 +27,7 @@ import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.core.assetsmanager.BlueMSXAssetsManager
+import com.swordfish.lemuroid.lib.core.assetsmanager.PPSSPPAssetsManager
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.LemuroidLibrary
@@ -163,6 +164,18 @@ class GameLoader(
 
                     if (systemCoreConfig.coreID == CoreID.BLUEMSX) {
                         BlueMSXAssetsManager.ensureInstalled(appContext, systemDirectory)
+                    }
+
+                    if (systemCoreConfig.coreID == CoreID.PPSSPP) {
+                        PPSSPPAssetsManager.ensureMemoryStickDirectories(savesDirectory)
+                        val installed = PPSSPPAssetsManager.ensureInstalled(appContext, systemDirectory)
+                        if (!installed) {
+                            runCatching {
+                                coreUpdater.downloadCores(appContext, listOf(CoreID.PPSSPP))
+                            }.onFailure {
+                                Timber.w(it, "Failed fallback download of PPSSPP assets")
+                            }
+                        }
                     }
 
                     val readyState =

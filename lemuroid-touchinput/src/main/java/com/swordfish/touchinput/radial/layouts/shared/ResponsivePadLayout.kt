@@ -35,6 +35,12 @@ import gg.padkit.ids.Id
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 
+private fun Dp.coerceInSafe(min: Dp, max: Dp): Dp {
+    val safeMax = max.coerceAtLeast(0.dp)
+    val safeMin = min.coerceAtMost(safeMax)
+    return coerceIn(safeMin, safeMax)
+}
+
 internal data class ResponsivePadDimensions(
     val buttonSize: Dp,
     val primarySize: Dp,
@@ -156,7 +162,7 @@ internal fun PadKitScope.PortraitTwoButtonSplitLeft(
         val marginShift = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX * 0.5f
         val dpadX =
             (halfW * 0.49f - dims.primarySize / 2f + marginShift)
-                .coerceIn(0.dp, (halfW - dims.primarySize).coerceAtLeast(0.dp))
+                .coerceInSafe(0.dp, halfW - dims.primarySize)
 
         Box(modifier = Modifier.size(halfW, dims.totalHeight)) {
             if (includeSelect) {
@@ -283,7 +289,7 @@ internal fun PadKitScope.PortraitTwoButtonSplitRight(
         val marginShift = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX * 0.5f
         val faceX =
             (halfW * 0.51f - dims.primarySize / 2f - marginShift)
-                .coerceIn(0.dp, (halfW - dims.primarySize).coerceAtLeast(0.dp))
+                .coerceInSafe(0.dp, halfW - dims.primarySize)
         val ssCenterFraction = if (includeSelect) 0.40f else 0.20f
         val menuCenterFraction = if (includeSelect) 0.80f else 0.60f
 
@@ -351,18 +357,18 @@ internal fun PadKitScope.LandscapeTwoButtonSideLeft(
     val marginShift = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX * 0.5f
     val dpadX =
         ((sideW - dims.primarySize) * 0.5f + marginShift)
-            .coerceIn(0.dp, (sideW - dims.primarySize).coerceAtLeast(0.dp))
+            .coerceInSafe(0.dp, sideW - dims.primarySize)
 
     if (includeSelect) {
         val triRowCenterY =
             (halfH * 0.398f)
-                .coerceIn(dims.topOffset + dims.buttonSize * 1.85f, halfH - dims.primarySize - dims.buttonSize * 0.65f)
+                .coerceInSafe(dims.topOffset + dims.buttonSize * 1.85f, halfH - dims.primarySize - dims.buttonSize * 0.65f)
         val ffCenterY =
             minOf(halfH * 0.207f, triRowCenterY - dims.buttonSize * 1.32f)
                 .coerceAtLeast(dims.topOffset + dims.buttonSize * 0.5f)
         val dpadY =
             (halfH * 0.704f - dims.primarySize / 2f - dims.bottomOffset)
-                .coerceIn(triRowCenterY + dims.buttonSize * 0.5f + 8.dp, halfH - dims.primarySize)
+                .coerceInSafe(triRowCenterY + dims.buttonSize * 0.5f + 8.dp, halfH - dims.primarySize)
         val startCenterX = (sideW * 0.45f).coerceAtLeast(dims.buttonSize * 0.5f)
         val selectCenterX = (sideW * 0.80f).coerceAtMost(sideW - dims.buttonSize * 0.5f)
         val ffCenterX = (startCenterX + selectCenterX) * 0.5f
@@ -406,14 +412,14 @@ internal fun PadKitScope.LandscapeTwoButtonSideLeft(
             )
         }
     } else {
-        val utilityCenterX = (sideW * 0.68f).coerceIn(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
+        val utilityCenterX = (sideW * 0.68f).coerceInSafe(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
         val ffCenterY = maxOf(halfH * 0.097f, dims.topOffset + dims.buttonSize * 0.5f)
         val startCenterY =
             minOf(halfH * 0.296f, halfH - dims.primarySize - dims.buttonSize * 0.65f)
                 .coerceAtLeast(ffCenterY + dims.buttonSize * 1.35f)
         val dpadY =
             (halfH * 0.653f - dims.primarySize / 2f - dims.bottomOffset)
-                .coerceIn(startCenterY + dims.buttonSize * 0.5f + 10.dp, halfH - dims.primarySize)
+                .coerceInSafe(startCenterY + dims.buttonSize * 0.5f + 10.dp, halfH - dims.primarySize)
 
         Box(modifier = modifier.size(sideW, halfH)) {
             LemuroidControlButton(
@@ -461,15 +467,15 @@ internal fun PadKitScope.LandscapeTwoButtonSideRight(
     val marginShift = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX * 0.5f
     val faceX =
         ((sideW - dims.primarySize) * 0.5f - marginShift)
-            .coerceIn(0.dp, (sideW - dims.primarySize).coerceAtLeast(0.dp))
-    val utilityCenterX = (sideW * 0.32f).coerceIn(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
+            .coerceInSafe(0.dp, sideW - dims.primarySize)
+    val utilityCenterX = (sideW * 0.32f).coerceInSafe(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
     val ssCenterY = maxOf(halfH * 0.097f, dims.topOffset + dims.buttonSize * 0.5f)
     val menuCenterY =
         minOf(halfH * 0.296f, halfH - dims.primarySize - dims.buttonSize * 0.65f)
             .coerceAtLeast(ssCenterY + dims.buttonSize * 1.35f)
     val faceY =
         (halfH * 0.653f - dims.primarySize / 2f - dims.bottomOffset)
-            .coerceIn(menuCenterY + dims.buttonSize * 0.5f + 10.dp, halfH - dims.primarySize)
+            .coerceInSafe(menuCenterY + dims.buttonSize * 0.5f + 10.dp, halfH - dims.primarySize)
 
     Box(modifier = modifier.size(sideW, halfH)) {
         if (!LocalHideScreenshotButton.current) {
@@ -518,10 +524,11 @@ private fun computeLandscapeShoulderGeometry(dims: LandscapeSideDimensions): Lan
     val bottomPad = (dims.containerHeight.value * 0.03f).coerceIn(10f, 14f).dp
     val padY =
         (dims.containerHeight - dims.primarySize - bottomPad - dims.bottomOffset)
-            .coerceIn(minPadY, (dims.containerHeight - dims.primarySize).coerceAtLeast(0.dp))
+            .coerceInSafe(minPadY, dims.containerHeight - dims.primarySize)
+    val maxSafeRow3CenterY = (padY - 6.dp - dims.buttonSize * 0.5f).coerceAtLeast(row1CenterY)
     val row3CenterY =
         (padY - 10.dp - dims.buttonSize * 0.5f)
-            .coerceAtLeast(row1CenterY + dims.buttonSize * 2.15f)
+            .coerceInSafe(row1CenterY + dims.buttonSize * 2.15f, maxSafeRow3CenterY)
     val row2CenterY = (row1CenterY + row3CenterY) * 0.5f
     return LandscapeShoulderGeometry(
         padY = padY,
@@ -544,9 +551,9 @@ internal fun PadKitScope.LandscapeShoulderSideLeft(
     val marginShift = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX * 0.5f
     val dpadX =
         ((sideW - dims.primarySize) * 0.5f + marginShift)
-            .coerceIn(0.dp, (sideW - dims.primarySize).coerceAtLeast(0.dp))
-    val innerCenterX = (sideW * 0.72f).coerceIn(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
-    val outerCenterX = (sideW * 0.25f).coerceIn(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
+            .coerceInSafe(0.dp, sideW - dims.primarySize)
+    val innerCenterX = (sideW * 0.72f).coerceInSafe(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
+    val outerCenterX = (sideW * 0.25f).coerceInSafe(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
 
     Box(modifier = modifier.size(sideW, dims.containerHeight)) {
         LemuroidControlButton(
@@ -617,9 +624,9 @@ internal fun PadKitScope.LandscapeShoulderSideRight(
     val marginShift = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginX * 0.5f
     val faceX =
         ((sideW - dims.primarySize) * 0.5f - marginShift)
-            .coerceIn(0.dp, (sideW - dims.primarySize).coerceAtLeast(0.dp))
-    val innerCenterX = (sideW * 0.28f).coerceIn(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
-    val outerCenterX = (sideW * 0.75f).coerceIn(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
+            .coerceInSafe(0.dp, sideW - dims.primarySize)
+    val innerCenterX = (sideW * 0.28f).coerceInSafe(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
+    val outerCenterX = (sideW * 0.75f).coerceInSafe(dims.buttonSize * 0.5f, sideW - dims.buttonSize * 0.5f)
 
     Box(modifier = modifier.size(sideW, dims.containerHeight)) {
         if (!LocalHideScreenshotButton.current) {
@@ -673,8 +680,8 @@ internal fun Modifier.compactSideControlPlacement(
     controlSize: Dp,
     controlId: String? = null,
 ): Modifier {
-    val x = (centerXFromSideLeft - controlSize / 2f).coerceIn(0.dp, (dims.sideWidth - controlSize).coerceAtLeast(0.dp))
-    val y = (centerY - controlSize / 2f).coerceIn(0.dp, (dims.containerHeight - controlSize).coerceAtLeast(0.dp))
+    val x = (centerXFromSideLeft - controlSize / 2f).coerceInSafe(0.dp, dims.sideWidth - controlSize)
+    val y = (centerY - controlSize / 2f).coerceInSafe(0.dp, dims.containerHeight - controlSize)
     return this.offset(x = x, y = y).size(controlSize).let {
         if (controlId != null) it.trackHudBounds(controlId) else it
     }

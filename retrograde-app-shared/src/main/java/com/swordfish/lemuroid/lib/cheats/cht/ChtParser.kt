@@ -6,6 +6,8 @@ import java.nio.charset.Charset
 
 object ChtParser {
     private val CHEAT_PROPERTY_REGEX = Regex("""^cheat(\d+)_(.+)$""", RegexOption.IGNORE_CASE)
+    private val CWCHEAT_HEADER_REGEX = Regex("""^_C(\d+)(?:\s+(.*))?$""", RegexOption.IGNORE_CASE)
+    private val CWCHEAT_LINE_REGEX = Regex("""^_[LM]\b.*$""", RegexOption.IGNORE_CASE)
     private val KNOWN_PROPS =
         setOf(
             "desc",
@@ -87,10 +89,77 @@ object ChtParser {
                 )
             }
 
+        if (entries.isEmpty() && declaredCount == null) {
+            val cwCheatEntries = parseCwCheatIni(cleanContent)
+            if (cwCheatEntries.isNotEmpty()) {
+                return ChtFile(
+                    cheatCountHeader = cwCheatEntries.size,
+                    entries = cwCheatEntries,
+                )
+            }
+        }
+
         return ChtFile(
             cheatCountHeader = declaredCount,
             entries = entries,
         )
+    }
+
+    private fun parseCwCheatIni(cleanContent: String): List<ChtEntry> {
+        val result = mutableListOf<ChtEntry>()
+        var currentTitle: String? = null
+        var currentEnabled = false
+        val currentLines = mutableListOf<String>()
+
+        fun flushCurrent() {
+            val title = currentTitle
+            if (title != null && currentLines.isNotEmpty()) {
+                val idx = result.size
+                result.add(
+                    ChtEntry(
+                        index = idx,
+                        description = title.ifEmpty { "Cheat $idx" },
+                        code = currentLines.joinToString("\n"),
+                        enabled = currentEnabled,
+                    ),
+                )
+            }
+            currentTitle = null
+            currentEnabled = false
+            currentLines.clear()
+        }
+
+        for (rawLine in cleanContent.lineSequence()) {
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith(";") || line.startsWith("//")) {
+                continue
+            }
+            if (line.startsWith("_S", ignoreCase = true) || line.startsWith("_G", ignoreCase = true)) {
+                flushCurrent()
+                continue
+            }
+            val headerMatch = CWCHEAT_HEADER_REGEX.matchEntire(line)
+            if (headerMatch != null) {
+                flushCurrent()
+                val flag = headerMatch.groupValues[1].toIntOrNull() ?: 0
+                currentEnabled = flag != 0
+                currentTitle = headerMatch.groupValues[2].trim()
+                continue
+            }
+            if (currentTitle != null && CWCHEAT_LINE_REGEX.matches(line)) {
+                val cleanCodeLine =
+                    line
+                        .substringBefore("//")
+                        .substringBefore(";")
+                        .substringBefore("#")
+                        .trim()
+                if (cleanCodeLine.isNotEmpty()) {
+                    currentLines.add(cleanCodeLine)
+                }
+            }
+        }
+        flushCurrent()
+        return result
     }
 
     fun parse(inputStream: InputStream): ChtFile {

@@ -19,6 +19,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAllSystemsCar
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSystemCard
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.centerFocusedItemInGrid
+import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 
 @Composable
 fun MetaSystemsScreen(
@@ -61,6 +62,7 @@ private fun MetaSystemsScreen(
     val minCellSize = if (layoutConfig.compactSpacing) 132.dp else 144.dp
 
     val gridState = rememberLazyGridState()
+    RegisterControllerScrollTarget(gridState)
     LazyVerticalGrid(
         state = gridState,
         modifier = modifier.fillMaxSize(),

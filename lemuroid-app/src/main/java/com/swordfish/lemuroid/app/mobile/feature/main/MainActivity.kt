@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
@@ -16,6 +18,7 @@ import androidx.activity.viewModels
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +43,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -114,6 +120,10 @@ import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
+import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerLetterOverlay
+import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationCoordinator
+import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationEffects
+import com.swordfish.lemuroid.app.mobile.shared.controller.LocalControllerNavigationState
 import com.swordfish.lemuroid.app.shared.GameInteractor
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
@@ -200,6 +210,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     lateinit var lemuroidLibrary: LemuroidLibrary
 
     private val reviewManager = ReviewManager()
+    private val controllerNavigation = ControllerNavigationCoordinator()
     private var isUiFullscreenEnabled: Boolean = false
 
     private val mainViewModel: MainViewModel by viewModels {
@@ -225,9 +236,30 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && isUiFullscreenEnabled) {
+        if (!hasFocus) {
+            controllerNavigation.clearTransientInput()
+        } else if (isUiFullscreenEnabled) {
             applySystemBarsVisibility(true)
         }
+    }
+
+    override fun onPause() {
+        controllerNavigation.clearTransientInput()
+        super.onPause()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (controllerNavigation.handleKeyEvent(event)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (controllerNavigation.handleGenericMotionEvent(event)) {
+            return true
+        }
+        return super.onGenericMotionEvent(event)
     }
 
     private fun applySystemBarsVisibility(fullscreen: Boolean) {
@@ -499,9 +531,72 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
+            val focusManager = LocalFocusManager.current
+            val softwareKeyboardController = LocalSoftwareKeyboardController.current
+            val anyActivityModalOpen =
+                selectedGameState.value != null ||
+                    showBatchScrapeDialog ||
+                    showBatchScrapeAllDialog ||
+                    showSortDialog ||
+                    showGridColumnsDialog ||
+                    gameForCollectionDialog != null ||
+                    availableUpdate != null
+
+            LaunchedEffect(anyActivityModalOpen) {
+                controllerNavigation.externalBlockActive = anyActivityModalOpen
+                if (anyActivityModalOpen) {
+                    controllerNavigation.clearTransientInput()
+                }
+            }
+
+            DisposableEffect(controllerNavigation, currentRoute) {
+                val controllerTabs =
+                    listOf(
+                        MainRoute.HOME,
+                        MainRoute.FAVORITES,
+                        MainRoute.SYSTEMS,
+                        MainRoute.SEARCH,
+                        MainRoute.SETTINGS,
+                    )
+                controllerNavigation.onTabStep = { delta ->
+                    val currentIdx = controllerTabs.indexOf(currentRoute.root)
+                    if (currentIdx < 0) {
+                        false
+                    } else {
+                        val nextIdx = (currentIdx + delta).mod(controllerTabs.size)
+                        val targetRoute = controllerTabs[nextIdx].route
+                        isSystemSearchActive = false
+                        systemSearchQuery = ""
+                        isFavoritesSearchActive = false
+                        favoritesSearchQuery = ""
+                        isSettingsSearchActive = false
+                        settingsSearchQuery = ""
+                        focusManager.clearFocus(force = true)
+                        softwareKeyboardController?.hide()
+                        controllerNavigation.dismissLetterOverlay()
+                        navigateTopLevelDestination(navController, targetRoute)
+                        true
+                    }
+                }
+                controllerNavigation.onRequireNameSortHint = {
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.controller_letter_jump_requires_name_sort),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                onDispose {
+                    controllerNavigation.onTabStep = null
+                    controllerNavigation.onRequireNameSortHint = null
+                }
+            }
+
+            ControllerNavigationEffects(controllerNavigation)
+
             CompositionLocalProvider(
                 LocalMainLayoutConfig provides layoutConfig,
                 LocalImmersiveUi provides layoutConfig.isFullscreen,
+                LocalControllerNavigationState provides controllerNavigation,
             ) {
             MainAdaptiveScaffold(
                 layoutConfig = layoutConfig,
@@ -573,7 +668,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     }
                 },
             ) { padding ->
-                NavHost(
+                Box(modifier = Modifier.fillMaxSize()) {
+                    NavHost(
                     modifier = Modifier.fillMaxSize(),
                     navController = navController,
                     startDestination = MainRoute.HOME.route,
@@ -1063,6 +1159,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             },
                         )
                     }
+                }
+
+                    ControllerLetterOverlay(
+                        overlayState = controllerNavigation.activeLetterOverlay,
+                    )
                 }
             }
 

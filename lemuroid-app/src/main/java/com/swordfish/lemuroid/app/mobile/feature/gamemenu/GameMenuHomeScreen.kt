@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.mobile.feature.gamemenu
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -39,7 +40,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -60,7 +60,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -132,8 +134,10 @@ fun GameMenuHomeScreen(
     gameMenuRequest: GameMenuActivity.GameMenuRequest,
     onResult: KFunction1<Intent.() -> Unit, Unit>,
     onProfileChanged: () -> Unit = {},
+    showBottomQuit: Boolean = true,
 ) {
     val context = LocalContext.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val prefs = remember { SharedPreferencesHelper.getSharedPreferences(context) }
     val gameplayKeys = remember { SettingsManager.globalGameplayKeys(context) }
     val systemLabel =
@@ -229,8 +233,8 @@ fun GameMenuHomeScreen(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = 14.dp, vertical = if (isLandscape) 8.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 8.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -240,6 +244,7 @@ fun GameMenuHomeScreen(
                         label = stringResource(R.string.game_menu_save),
                         icon = painterResource(R.drawable.ic_menu_save),
                         enabled = statesSupported,
+                        compact = isLandscape,
                         modifier = Modifier.weight(1f),
                         onClick = { navController.navigateToRoute(GameMenuRoute.SAVE) },
                     )
@@ -247,6 +252,7 @@ fun GameMenuHomeScreen(
                         label = stringResource(R.string.game_menu_load),
                         icon = painterResource(R.drawable.ic_menu_load),
                         enabled = statesSupported && !isHardcore,
+                        compact = isLandscape,
                         modifier = Modifier.weight(1f),
                         onClick = { navController.navigateToRoute(GameMenuRoute.LOAD) },
                     )
@@ -254,6 +260,7 @@ fun GameMenuHomeScreen(
                         label = stringResource(R.string.game_menu_restart),
                         icon = painterResource(R.drawable.ic_menu_restart),
                         enabled = true,
+                        compact = isLandscape,
                         modifier = Modifier.weight(1f),
                         onClick = {
                             onResult {
@@ -276,6 +283,7 @@ fun GameMenuHomeScreen(
                         icon = painterResource(R.drawable.ic_menu_mute),
                         checked = isMuted,
                         enabled = true,
+                        compact = isLandscape,
                         modifier = Modifier.weight(1f),
                         onClick = {
                             val next = !isMuted
@@ -289,6 +297,7 @@ fun GameMenuHomeScreen(
                             icon = painterResource(R.drawable.ic_menu_fast_forward),
                             checked = isFastForward,
                             enabled = true,
+                            compact = isLandscape,
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 val next = !isFastForward
@@ -304,6 +313,7 @@ fun GameMenuHomeScreen(
                             icon = painterResource(R.drawable.ic_menu_rewind),
                             checked = isRewindEnabled && !isHardcore,
                             enabled = !isHardcore,
+                            compact = isLandscape,
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 val next = !isRewindEnabled
@@ -538,43 +548,45 @@ fun GameMenuHomeScreen(
             }
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) {
-            Surface(
-                onClick = {
-                    onResult { putExtra(GameMenuContract.RESULT_QUIT, true) }
-                },
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth(),
+        if (showBottomQuit) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 11.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    onClick = {
+                        onResult { putExtra(GameMenuContract.RESULT_QUIT, true) }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_menu_quit),
-                        contentDescription = stringResource(id = R.string.game_menu_quit),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(id = R.string.game_menu_quit),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 11.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_menu_quit),
+                            contentDescription = stringResource(id = R.string.game_menu_quit),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(id = R.string.game_menu_quit),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
         }
@@ -1163,45 +1175,64 @@ fun GameMenuHomeScreen(
 }
 
 @Composable
+private fun QuickMenuTileContent(
+    label: String,
+    icon: Painter,
+    contentColor: Color,
+    fontWeight: FontWeight,
+    compact: Boolean,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = if (compact) 5.dp else 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            painter = icon,
+            contentDescription = label,
+            tint = contentColor,
+            modifier = Modifier.size(if (compact) 17.dp else 20.dp),
+        )
+        Spacer(modifier = Modifier.height(if (compact) 2.dp else 5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = fontWeight,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
 private fun QuickMenuActionTile(
     label: String,
     icon: Painter,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(if (compact) 11.dp else 14.dp)
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(14.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
         modifier = modifier.alpha(if (enabled) 1f else 0.38f),
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                painter = icon,
-                contentDescription = label,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.height(5.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        QuickMenuTileContent(
+            label = label,
+            icon = icon,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Medium,
+            compact = compact,
+        )
     }
 }
 
@@ -1213,6 +1244,7 @@ private fun QuickMenuToggleTile(
     checked: Boolean,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -1234,15 +1266,16 @@ private fun QuickMenuToggleTile(
         } else {
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)
         }
+    val shape = RoundedCornerShape(if (compact) 11.dp else 14.dp)
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = shape,
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
         modifier =
             modifier
                 .alpha(if (enabled) 1f else 0.38f)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(shape)
                 .combinedClickable(
                     enabled = enabled,
                     role = Role.Switch,
@@ -1250,30 +1283,13 @@ private fun QuickMenuToggleTile(
                     onLongClick = onLongClick,
                 ),
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                painter = icon,
-                contentDescription = label,
-                tint = contentColor,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.height(5.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        QuickMenuTileContent(
+            label = label,
+            icon = icon,
+            contentColor = contentColor,
+            fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
+            compact = compact,
+        )
     }
 }
 

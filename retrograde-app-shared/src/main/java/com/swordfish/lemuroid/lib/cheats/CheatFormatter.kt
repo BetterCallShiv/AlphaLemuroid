@@ -7,6 +7,7 @@ object CheatFormatter {
     private val GBA_TOKEN_SPLIT_REGEX = Regex("[\\r\\n+\\s]+")
     private val PSX_TOKEN_SPLIT_REGEX = Regex("[\\r\\n+\\s:]+")
     private val SEMICOLON_PAIRED_SPLIT_REGEX = Regex("[\\r\\n+;\\s:]+")
+    private val PSP_TOKEN_SPLIT_REGEX = Regex("[\\r\\n+;\\s]+")
     private val WHITESPACE_REGEX = Regex("\\s+")
     private val GBC_9X_REGEX = Regex("^9[0-7][0-9A-F]{6}$")
 
@@ -30,6 +31,8 @@ object CheatFormatter {
                 normalizeN64Lines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
             systemId.equals(SystemID.NDS.dbname, ignoreCase = true) ->
                 normalizeNdsLines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
+            systemId.equals(SystemID.PSP.dbname, ignoreCase = true) ->
+                normalizePspLines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
             else -> newlineNormalized
         }
     }
@@ -45,6 +48,40 @@ object CheatFormatter {
 
     internal fun normalizeNdsLines(rawCode: String): List<String> =
         normalizePairedLines(rawCode, SEMICOLON_PAIRED_SPLIT_REGEX, allow16DigitPairs = true)
+
+    internal fun normalizePspLines(rawCode: String): List<String> {
+        val rawLines = rawCode.trim().split(LINE_SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
+        if (rawLines.isEmpty()) return emptyList()
+
+        val rawTokens = rawCode.trim().split(PSP_TOKEN_SPLIT_REGEX).filter { it.isNotEmpty() }
+        if (rawTokens.any { it.equals("_M", ignoreCase = true) }) {
+            return rawLines
+        }
+
+        val hexTokens =
+            rawTokens
+                .filterNot { it.equals("_L", ignoreCase = true) }
+                .map { token ->
+                    val cleaned = token.replace("-", "").replace(":", "").uppercase()
+                    if (cleaned.startsWith("0X")) cleaned.substring(2) else cleaned
+                }
+                .filter { it.isNotEmpty() }
+
+        if (hexTokens.isNotEmpty() &&
+            hexTokens.size % 2 == 0 &&
+            hexTokens.all { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'A'..'F' } }
+        ) {
+            return hexTokens.chunked(2).map { "_L 0x${it[0]} 0x${it[1]}" }
+        }
+
+        if (hexTokens.isNotEmpty() &&
+            hexTokens.all { it.length == 16 && it.all { c -> c in '0'..'9' || c in 'A'..'F' } }
+        ) {
+            return hexTokens.map { "_L 0x${it.substring(0, 8)} 0x${it.substring(8)}" }
+        }
+
+        return rawLines
+    }
 
     private fun normalizePairedLines(
         rawCode: String,
@@ -96,6 +133,9 @@ object CheatFormatter {
         }
         if (type == CheatType.NDS_ACTION_REPLAY) {
             return normalizeNdsLines(rawCode)
+        }
+        if (type == CheatType.PSP_CWCHEAT) {
+            return normalizePspLines(rawCode)
         }
         val rawLines = rawCode.trim().split(LINE_SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
         if (rawLines.isEmpty()) return emptyList()
@@ -202,6 +242,7 @@ object CheatFormatter {
                 CheatType.PSX_GAMESHARK,
                 CheatType.N64_GAMESHARK,
                 CheatType.NDS_ACTION_REPLAY,
+                CheatType.PSP_CWCHEAT,
                 -> Unit
             }
         }
@@ -348,6 +389,23 @@ object CheatFormatter {
                     } else {
                         cleaned
                     }
+                }
+            }
+            CheatType.PSP_CWCHEAT -> {
+                val hexTokens =
+                    line.trim()
+                        .split(WHITESPACE_REGEX)
+                        .filter { it.isNotEmpty() && !it.equals("_L", ignoreCase = true) }
+                        .map { token ->
+                            val upper = token.replace("-", "").replace(":", "").uppercase()
+                            if (upper.startsWith("0X")) upper.substring(2) else upper
+                        }
+                if (hexTokens.size == 2 && hexTokens[0].length == 8 && hexTokens[1].length == 8) {
+                    "_L 0x${hexTokens[0]} 0x${hexTokens[1]}"
+                } else if (hexTokens.size == 1 && hexTokens[0].length == 16) {
+                    "_L 0x${hexTokens[0].substring(0, 8)} 0x${hexTokens[0].substring(8)}"
+                } else {
+                    line.trim()
                 }
             }
         }

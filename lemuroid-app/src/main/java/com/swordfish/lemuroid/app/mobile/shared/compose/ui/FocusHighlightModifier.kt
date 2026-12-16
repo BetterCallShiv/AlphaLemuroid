@@ -28,10 +28,11 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import java.util.WeakHashMap
-import kotlin.math.abs
+import com.swordfish.lemuroid.app.mobile.shared.controller.LocalControllerNavigationState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.util.WeakHashMap
+import kotlin.math.abs
 
 fun Modifier.lemuroidFocusPopOut(
     focusedScale: Float = 1.08f,
@@ -94,11 +95,16 @@ fun Modifier.centerFocusedItemInGrid(
     itemKey: Any,
 ): Modifier = composed {
     val inputModeManager = LocalInputModeManager.current
+    val controllerCoordinator = LocalControllerNavigationState.current
     val coroutineScope = rememberCoroutineScope()
     var wasFocused by remember(itemKey) { mutableStateOf(false) }
     onFocusChanged { focusState ->
         val isFocusedNow = focusState.hasFocus
-        if (isFocusedNow && !wasFocused && inputModeManager.inputMode != InputMode.Touch) {
+        if (isFocusedNow &&
+            !wasFocused &&
+            inputModeManager.inputMode != InputMode.Touch &&
+            controllerCoordinator?.shouldSuppressFocusCentering() != true
+        ) {
             gridFocusScrollJobs.remove(gridState)?.cancel()
             gridFocusScrollJobs[gridState] =
                 coroutineScope.launch {

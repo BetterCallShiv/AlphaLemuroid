@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -263,7 +264,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     factory = GameMenuCheatsViewModel.Factory(applicationContext, gameMenuRequest, retrogradeDb.cheatDao()),
                 )
 
-            SideMenu(onDismiss = { onResult { } }) { isCompactHeight ->
+            SideMenu(onDismiss = { onResult { } }) { isCompactHeight, isLandscape ->
                 val navIcon: @Composable () -> Unit = {
                     AnimatedContent(targetState = currentRoute.canGoBack(), label = "Back") { canGoBack ->
                         if (canGoBack) {
@@ -284,7 +285,14 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     }
                 }
                 val actionContent: @Composable () -> Unit = {
-                    if (currentRoute == GameMenuRoute.CHEATS) {
+                    if (currentRoute == GameMenuRoute.HOME && isLandscape) {
+                        IconButton(onClick = { onResult { putExtra(GameMenuContract.RESULT_QUIT, true) } }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = stringResource(R.string.game_menu_quit),
+                            )
+                        }
+                    } else if (currentRoute == GameMenuRoute.CHEATS) {
                         CheatsOverflowMenu(viewModel = cheatsViewModel)
                     }
                 }
@@ -329,7 +337,13 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     exitTransition = { fadeOut() },
                 ) {
                     composable(GameMenuRoute.HOME) {
-                        GameMenuHomeScreen(navController, gameMenuRequest, ::onResult, ::markProfileChanged)
+                        GameMenuHomeScreen(
+                            navController = navController,
+                            gameMenuRequest = gameMenuRequest,
+                            onResult = ::onResult,
+                            onProfileChanged = ::markProfileChanged,
+                            showBottomQuit = !isLandscape,
+                        )
                     }
                     composable(GameMenuRoute.SAVE) {
                         GameMenuStatesScreen(
@@ -421,7 +435,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
     @Composable
     private fun SideMenu(
         onDismiss: () -> Unit,
-        content: @Composable (isCompactHeight: Boolean) -> Unit,
+        content: @Composable (isCompactHeight: Boolean, isLandscape: Boolean) -> Unit,
     ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
@@ -471,7 +485,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                                 ),
                             ),
                 ) {
-                    content(isCompactHeight)
+                    content(isCompactHeight, isLandscape)
                 }
             }
         }

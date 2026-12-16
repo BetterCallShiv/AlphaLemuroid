@@ -48,6 +48,7 @@ class ScreenScraperClient(
         const val MIN_USER_API_THREADS = 1
         const val MAX_USER_API_THREADS = 3
         const val DEFAULT_API_THREADS = 3
+        private const val RECOVERY_SUCCESS_STREAK = 6
         private const val PREF_KEY_SCREENSCRAPER_THREADS = "screenscraper_threads"
         private val RETRYABLE_HTTP_CODES = setOf(429, 503)
         private val QUOTA_STOP_HTTP_CODES = setOf(401, 430, 431)
@@ -88,8 +89,10 @@ class ScreenScraperClient(
 
         private class DynamicThreadGate(initialLimit: Int = DEFAULT_API_THREADS) {
             private val lock = Any()
-            private var limit = initialLimit.coerceIn(MIN_USER_API_THREADS, MAX_USER_API_THREADS)
+            private var maxConfiguredLimit = initialLimit.coerceIn(MIN_USER_API_THREADS, MAX_USER_API_THREADS)
+            private var limit = maxConfiguredLimit
             private var inUse = 0
+            private var consecutiveSuccesses = 0
             private val waiters = ArrayDeque<CompletableDeferred<Unit>>()
 
             suspend fun <T> withPermit(block: suspend () -> T): T {
@@ -135,6 +138,8 @@ class ScreenScraperClient(
             fun updateLimit(newLimit: Int) {
                 val clamped = newLimit.coerceIn(MIN_USER_API_THREADS, MAX_USER_API_THREADS)
                 synchronized(lock) {
+                    maxConfiguredLimit = clamped
+                    consecutiveSuccesses = 0
                     if (clamped != limit) {
                         limit = clamped
                         drainWaitersLocked()
@@ -144,8 +149,24 @@ class ScreenScraperClient(
 
             fun stepDownOnRateLimit() {
                 synchronized(lock) {
+                    consecutiveSuccesses = 0
                     if (limit > 1) {
                         limit--
+                    }
+                }
+            }
+
+            fun recordSuccess() {
+                synchronized(lock) {
+                    if (limit < maxConfiguredLimit) {
+                        consecutiveSuccesses++
+                        if (consecutiveSuccesses >= RECOVERY_SUCCESS_STREAK) {
+                            consecutiveSuccesses = 0
+                            limit++
+                            drainWaitersLocked()
+                        }
+                    } else {
+                        consecutiveSuccesses = 0
                     }
                 }
             }
@@ -308,6 +329,7 @@ class ScreenScraperClient(
 
         fun sanitizeMediaUrl(rawUrl: String): String {
             val trimmed = rawUrl.trim()
+            if (trimmed.isEmpty() || trimmed.equals("null", ignoreCase = true)) return ""
             val parsed = trimmed.toHttpUrlOrNull() ?: return trimmed
             val targetUrl = rewriteLegacyProxyMedia(parsed) ?: parsed
             if (!targetUrl.host.contains("screenscraper.fr", ignoreCase = true)) {
@@ -319,12 +341,14 @@ class ScreenScraperClient(
         }
 
         fun invalidateCachedDevCreds(context: Context? = null) {
-            cachedDevCreds = null
-            cachedDevCredsStamp = 0L
-            context?.getSharedPreferences(CONFIG_PREFS_NAME, Context.MODE_PRIVATE)
-                ?.edit()
-                ?.clear()
-                ?.apply()
+            synchronized(blockingCredsLock) {
+                cachedDevCreds = null
+                cachedDevCredsStamp = 0L
+                context?.getSharedPreferences(CONFIG_PREFS_NAME, Context.MODE_PRIVATE)
+                    ?.edit()
+                    ?.clear()
+                    ?.apply()
+            }
         }
 
         fun getUserCredentials(context: Context?): Pair<String, String>? {
@@ -567,6 +591,7 @@ class ScreenScraperClient(
                     .build()
                 okHttpClient.newCall(req).execute().use { resp ->
                     if (resp.isSuccessful) {
+                        apiThreadGate.recordSuccess()
                         return resp.code to resp.body?.string()
                     }
                     if (resp.code !in RETRYABLE_HTTP_CODES || attempt == MAX_RETRY_ATTEMPTS) {
@@ -605,16 +630,11 @@ class ScreenScraperClient(
     private fun syncThreadGateIdentity(creds: DevCredentials, cleanUser: String?) {
         val configuredThreads = getConfiguredApiThreads(context)
         val gateKey = "${creds.devId}:${cleanUser.orEmpty()}:$configuredThreads"
-        val switched = synchronized(threadGateKeyLock) {
+        synchronized(threadGateKeyLock) {
             if (lastThreadGateKey != gateKey) {
                 lastThreadGateKey = gateKey
-                true
-            } else {
-                false
+                apiThreadGate.updateLimit(configuredThreads)
             }
-        }
-        if (switched) {
-            apiThreadGate.updateLimit(configuredThreads)
         }
     }
 
@@ -637,7 +657,6 @@ class ScreenScraperClient(
             if (result.first == 403 && customDevId.isNullOrBlank() && customDevPassword.isNullOrBlank()) {
                 val refreshedCreds = resolveDevCreds(forceRefresh = true) ?: return@withPermit result
                 if (refreshedCreds != initialCreds) {
-                    syncThreadGateIdentity(refreshedCreds, cleanUser)
                     return@withPermit executeSsGet(buildUrl(refreshedCreds))
                 }
             }
@@ -937,15 +956,15 @@ class ScreenScraperClient(
         if (mediasArray != null) {
             for (i in 0 until mediasArray.length()) {
                 val m = mediasArray.optJSONObject(i) ?: continue
-                val url = sanitizeMediaUrl(m.optString("url"))
+                val url = sanitizeMediaUrl(m.optScalarText("url").orEmpty())
                 if (url.isNotBlank()) {
                     medias.add(
                         ScreenScraperMedia(
-                            type = m.optString("type").takeIf { it.isNotBlank() },
-                            parent = m.optString("parent").takeIf { it.isNotBlank() },
+                            type = m.optScalarText("type"),
+                            parent = m.optScalarText("parent"),
                             url = url,
-                            region = m.optString("region").takeIf { it.isNotBlank() },
-                            format = m.optString("format").takeIf { it.isNotBlank() },
+                            region = m.optScalarText("region"),
+                            format = m.optScalarText("format"),
                         )
                     )
                 }
@@ -1160,7 +1179,7 @@ class ScreenScraperClient(
         screenScraperScreenshots: List<String>?,
         includeGameplay: Boolean,
         includeTitles: Boolean,
-        maxCount: Int = 24,
+        maxCount: Int = 16,
     ): List<String> {
         if (!includeGameplay && !includeTitles) return emptyList()
         val titles = if (includeTitles) {

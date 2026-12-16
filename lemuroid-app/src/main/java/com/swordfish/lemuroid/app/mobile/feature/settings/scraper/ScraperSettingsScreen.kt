@@ -841,7 +841,13 @@ fun ScraperSettingsScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Text(
                         text =
                             if (hasFiles) {
@@ -971,7 +977,13 @@ fun ScraperSettingsScreen(
             onDismissRequest = { if (!isVerifying) showDialog = false },
             title = { Text(text = stringResource(R.string.settings_title_screenscraper_account)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Text(
                         text = stringResource(R.string.settings_screenscraper_dialog_description),
                         style = MaterialTheme.typography.bodySmall,

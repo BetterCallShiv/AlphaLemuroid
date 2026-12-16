@@ -1145,9 +1145,14 @@ data class GameSystem(
                             defaultSettings =
                                 listOf(
                                     CoreVariable("ppsspp_frame_duplication", "enabled"),
+                                    CoreVariable("ppsspp_cheats", "enabled"),
                                 ),
                             exposedSettings =
                                 listOf(
+                                    ExposedSetting(
+                                        "ppsspp_cheats",
+                                        R.string.setting_ppsspp_cheats,
+                                    ),
                                     ExposedSetting(
                                         "ppsspp_auto_frameskip",
                                         R.string.setting_ppsspp_auto_frameskip,

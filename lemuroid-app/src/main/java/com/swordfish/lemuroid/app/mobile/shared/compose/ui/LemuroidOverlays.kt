@@ -58,6 +58,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.PopupProperties
+import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -461,6 +462,7 @@ fun LemuroidDropdownMenu(
     BackHandler(enabled = expanded) {
         onDismissRequest()
     }
+    AcquireControllerModalBlock(expanded)
 
     val backgroundColor =
         if (isAmoled) {
@@ -490,10 +492,12 @@ fun LemuroidDropdownMenu(
         offset = offset,
         properties =
             PopupProperties(
-                focusable = !isImmersive,
+                focusable = true,
                 dismissOnBackPress = true,
                 dismissOnClickOutside = true,
             ),
-        content = content,
-    )
+    ) {
+        ImmersiveOverlayWindowEffect(enabled = isImmersive)
+        content()
+    }
 }

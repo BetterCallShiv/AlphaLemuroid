@@ -172,6 +172,7 @@ class BaseGameScreenViewModel(
             viewModelScope,
             isRewindToggleMode = { cachedRewindMode == "toggle" },
         )
+    @Volatile
     private var currentCheats: List<Cheat> = emptyList()
     private var periodicSramFlushJob: Job? = null
     private var rewindEventsJob: Job? = null
@@ -425,7 +426,14 @@ class BaseGameScreenViewModel(
         force: Boolean = false,
     ) {
         if (view == null || isHardcoreActive()) return
-        CheatManager.applyCheats(view, game.systemId, currentCheats, force = force)
+        CheatManager.applyCheats(
+            retroGameView = view,
+            systemId = game.systemId,
+            cheats = currentCheats,
+            force = force,
+            context = appContext,
+            gameId = game.id,
+        )
     }
 
     fun reapplyCheats(force: Boolean = false) {
@@ -524,7 +532,14 @@ class BaseGameScreenViewModel(
                 hasRenderedFrame = true
                 refreshRewindConfiguration()
                 if (!isHardcore) {
-                    CheatManager.applyCheats(result, game.systemId, currentCheats, force = true)
+                    CheatManager.applyCheats(
+                        retroGameView = result,
+                        systemId = game.systemId,
+                        cheats = currentCheats,
+                        force = true,
+                        context = appContext,
+                        gameId = game.id,
+                    )
                 }
             } catch (e: Throwable) {
                 Timber.e(e, "Error applying initial cheats")
@@ -1193,15 +1208,19 @@ class BaseGameScreenViewModel(
         ).fastForwardSpeed
     }
 
-    suspend fun reset() =
+    suspend fun reset() {
+        if (loadingState.value) return
         withLoading {
             try {
+                saves.cancelPendingAutoSaveRestore()
                 delay(appContext.longAnimationDuration().toLong())
-                retroGameView.retroGameViewFlow().reset()
+                val view = retroGameView.retroGameViewFlow()
+                withContext(Dispatchers.IO) { view.reset() }
             } catch (e: Throwable) {
                 Timber.e(e, "Error in reset")
             }
         }
+    }
 
     fun requestFinish() {
         if (loadingState.value) return
@@ -1306,7 +1325,7 @@ class BaseGameScreenViewModel(
         if (isFinishRequested) {
             GameService.setOnTaskRemovedFlush(null)
         }
-        CheatManager.clearCheats(retroGameView.retroGameView)
+        CheatManager.clearCheats(retroGameView.retroGameView, game.systemId)
         super.onDestroy(owner)
         com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager.shutdownSession()
     }

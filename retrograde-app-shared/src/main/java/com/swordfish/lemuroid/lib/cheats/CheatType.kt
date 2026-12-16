@@ -136,6 +136,14 @@ enum class CheatType(
         systemIds = setOf(SystemID.NDS.dbname),
         isMultiLineSupported = true,
     ),
+
+    PSP_CWCHEAT(
+        id = "PSP_CWCHEAT",
+        displayName = "CWCheat",
+        formatHint = "e.g. _L 0x20123456 0x00000001",
+        systemIds = setOf(SystemID.PSP.dbname),
+        isMultiLineSupported = true,
+    ),
     ;
 
     companion object {

@@ -1,20 +1,48 @@
 package com.swordfish.lemuroid.app.shared.cheats
 
+import android.content.Context
 import com.swordfish.lemuroid.lib.cheats.CheatFormatter
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.RetroView
 import timber.log.Timber
 import java.lang.ref.WeakReference
 
 object CheatManager {
-    @Volatile
-    private var lastAppliedView: WeakReference<RetroView>? = null
+    private const val PREF_PSP_INAPP_CHEATS_MANAGED_PREFIX = "pref_key_psp_inapp_cheats_managed_"
+    private val PSP_LINE_PREFIX_REGEX = Regex("^_L\\s+", RegexOption.IGNORE_CASE)
+    private val stateLock = Any()
 
-    @Volatile
+    private var lastAppliedView: WeakReference<RetroView>? = null
     private var lastAppliedSignature: String? = null
+    private var hasAppliedCheatsInSession: Boolean = false
+
+    private fun isPspSystem(systemId: String?): Boolean =
+        systemId != null && systemId.equals(SystemID.PSP.dbname, ignoreCase = true)
+
+    private fun isPspInAppCheatsManaged(
+        context: Context?,
+        gameId: Int?,
+    ): Boolean {
+        if (context == null || gameId == null) return false
+        return SharedPreferencesHelper.getSharedPreferences(context)
+            .getBoolean("$PREF_PSP_INAPP_CHEATS_MANAGED_PREFIX$gameId", false)
+    }
+
+    private fun setPspInAppCheatsManaged(
+        context: Context?,
+        gameId: Int?,
+        managed: Boolean,
+    ) {
+        if (context == null || gameId == null) return
+        SharedPreferencesHelper.getSharedPreferences(context)
+            .edit()
+            .putBoolean("$PREF_PSP_INAPP_CHEATS_MANAGED_PREFIX$gameId", managed)
+            .apply()
+    }
 
     fun filterApplicableCheats(cheats: List<Cheat>): List<Cheat> {
         val enabledCheats = cheats.filter { it.enabled }
@@ -81,6 +109,15 @@ object CheatManager {
                 separator = " ",
             )
         }
+        if (isPspSystem(systemId)) {
+            return applicable.mapNotNull { cheat ->
+                val codeTokens =
+                    CheatFormatter.formatLinesForCore(systemId, cheat.cheatType, cheat.code)
+                        .map { line -> line.replaceFirst(PSP_LINE_PREFIX_REGEX, "").trim() }
+                        .filter { it.isNotEmpty() }
+                if (codeTokens.isNotEmpty()) cheat to codeTokens.joinToString(" ") else null
+            }
+        }
         if (!systemId.equals(SystemID.GBA.dbname, ignoreCase = true)) {
             return applicable.flatMap { cheat ->
                 CheatFormatter.formatLinesForCore(systemId, cheat.cheatType, cheat.code)
@@ -136,24 +173,51 @@ object CheatManager {
         systemId: String,
         cheats: List<Cheat>,
         force: Boolean = false,
+        context: Context? = null,
+        gameId: Int? = null,
     ) {
         if (retroGameView == null) return
 
         val applicable = filterApplicableCheats(cheats)
         val linesToSend = collectLinesForCore(systemId, applicable)
+        val isPsp = isPspSystem(systemId)
 
         val signature =
             linesToSend.joinToString("|") { (cheat, line) ->
                 "${cheat.id}:${cheat.cheatType}:$line"
             }
 
-        if (!force && lastAppliedView?.get() === retroGameView && lastAppliedSignature == signature) {
-            Timber.d("Skipping redundant cheat apply ($systemId, count=${linesToSend.size})")
-            return
-        }
+        var prevView: WeakReference<RetroView>? = null
+        var prevSignature: String? = null
+        var prevManagedInSession = false
 
-        lastAppliedView = WeakReference(retroGameView)
-        lastAppliedSignature = signature
+        synchronized(stateLock) {
+            if (isPsp && linesToSend.isEmpty()) {
+                val wasManaged = hasAppliedCheatsInSession || isPspInAppCheatsManaged(context, gameId)
+                if (!wasManaged) {
+                    lastAppliedView = WeakReference(retroGameView)
+                    lastAppliedSignature = ""
+                    return
+                }
+            }
+
+            if (!force && lastAppliedView?.get() === retroGameView && lastAppliedSignature == signature) {
+                Timber.d("Skipping redundant cheat apply ($systemId, count=${linesToSend.size})")
+                return
+            }
+
+            prevView = lastAppliedView
+            prevSignature = lastAppliedSignature
+            prevManagedInSession = hasAppliedCheatsInSession
+
+            lastAppliedView = WeakReference(retroGameView)
+            lastAppliedSignature = signature
+            if (isPsp) {
+                val nowManaged = linesToSend.isNotEmpty()
+                hasAppliedCheatsInSession = nowManaged
+                setPspInAppCheatsManaged(context, gameId, nowManaged)
+            }
+        }
 
         runCatching {
             retroGameView.queueRenderEvent {
@@ -173,13 +237,30 @@ object CheatManager {
                     Timber.e(e, "Error applying cheats to core")
                 }
             }
-        }.onFailure { Timber.w(it, "Cannot queue cheats on the game view") }
+        }.onFailure { error ->
+            synchronized(stateLock) {
+                if (lastAppliedView?.get() === retroGameView && lastAppliedSignature == signature) {
+                    lastAppliedView = prevView
+                    lastAppliedSignature = prevSignature
+                    hasAppliedCheatsInSession = prevManagedInSession
+                }
+            }
+            Timber.w(error, "Cannot queue cheats on the game view")
+        }
     }
 
-    fun clearCheats(retroGameView: RetroView?) {
-        lastAppliedView = null
-        lastAppliedSignature = null
-        if (retroGameView == null) return
+    fun clearCheats(
+        retroGameView: RetroView?,
+        systemId: String? = null,
+    ) {
+        synchronized(stateLock) {
+            if (retroGameView == null || lastAppliedView?.get() === retroGameView) {
+                lastAppliedView = null
+                lastAppliedSignature = null
+                hasAppliedCheatsInSession = false
+            }
+        }
+        if (retroGameView == null || isPspSystem(systemId)) return
 
         runCatching {
             retroGameView.queueRenderEvent {

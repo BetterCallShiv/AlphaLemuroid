@@ -13,6 +13,7 @@ import com.swordfish.lemuroid.lib.cheats.CheatFormatter
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.cheats.CheatValidator
 import com.swordfish.lemuroid.lib.cheats.ValidationResult
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.dao.CheatDao
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -68,7 +69,7 @@ object ChtDiscoveryManager {
             runCatching {
                 val entries = LibretroDroidSevenZipBackend.listEntriesForUri(context, fileUri).orEmpty()
                 for (entry in entries) {
-                    if (!entry.isDirectory && entry.name.endsWith(".cht", ignoreCase = true)) {
+                    if (!entry.isDirectory && isSupportedCheatFile(entry.name, game.systemId)) {
                         val bytes =
                             LibretroDroidSevenZipBackend.readEntryHeadForUri(
                                 context = context,
@@ -97,7 +98,7 @@ object ChtDiscoveryManager {
                         val entries = zip.entries()
                         while (entries.hasMoreElements()) {
                             val entry = entries.nextElement()
-                            if (!entry.isDirectory && entry.name.endsWith(".cht", ignoreCase = true)) {
+                            if (!entry.isDirectory && isSupportedCheatFile(entry.name, game.systemId)) {
                                 val bytes = zip.getInputStream(entry).use { it.readBytes() }
                                 val simpleName = File(entry.name).name
                                 results.add(
@@ -116,7 +117,7 @@ object ChtDiscoveryManager {
                         input.toBufferedZipInputStream().use { zip ->
                             var entry = zip.nextEntry
                             while (entry != null) {
-                                if (!entry.isDirectory && entry.name.endsWith(".cht", ignoreCase = true)) {
+                                if (!entry.isDirectory && isSupportedCheatFile(entry.name, game.systemId)) {
                                     val bytes = zip.readBytes()
                                     val simpleName = File(entry.name).name
                                     results.add(
@@ -167,7 +168,7 @@ object ChtDiscoveryManager {
                                 while (cursor.moveToNext()) {
                                     val childDocId = cursor.getString(0)
                                     val childName = cursor.getString(1)
-                                    if (childName != null && childName.endsWith(".cht", ignoreCase = true)) {
+                                    if (childName != null && isSupportedCheatFile(childName, game.systemId)) {
                                         val childBase = childName.substringBeforeLast('.')
                                         if (matchesRomBaseName(childBase, romBaseName)) {
                                             val childUri = DocumentsContract.buildDocumentUriUsingTree(rootUri, childDocId)
@@ -199,7 +200,7 @@ object ChtDiscoveryManager {
                 val romBaseName = localFile.nameWithoutExtension
                 val parent = localFile.parentFile
                 if (parent != null && parent.isDirectory) {
-                    parent.listFiles()?.filter { it.isFile && it.name.endsWith(".cht", ignoreCase = true) }?.forEach { child ->
+                    parent.listFiles()?.filter { it.isFile && isSupportedCheatFile(it.name, game.systemId) }?.forEach { child ->
                         val childBase = child.nameWithoutExtension
                         if (matchesRomBaseName(childBase, romBaseName)) {
                             val bytes = child.readBytes()
@@ -310,6 +311,11 @@ object ChtDiscoveryManager {
     fun clearAutoChtHash(context: Context, gameId: Int) {
         val prefs = SharedPreferencesHelper.getSharedPreferences(context)
         prefs.edit().remove("$PREFS_AUTO_CHT_HASH_PREFIX$gameId").apply()
+    }
+
+    private fun isSupportedCheatFile(fileName: String, systemId: String): Boolean {
+        return fileName.endsWith(".cht", ignoreCase = true) ||
+            (systemId.equals(SystemID.PSP.dbname, ignoreCase = true) && fileName.endsWith(".ini", ignoreCase = true))
     }
 
     private fun matchesRomBaseName(childBase: String, romBaseName: String): Boolean {

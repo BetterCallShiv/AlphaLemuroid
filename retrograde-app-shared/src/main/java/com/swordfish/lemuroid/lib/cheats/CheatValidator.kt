@@ -198,6 +198,14 @@ object CheatValidator {
                     null
                 }
             }
+            SystemID.PSP.dbname -> {
+                val normalized = CheatFormatter.normalizePspLines(code)
+                if (isPspCwCheat(normalized)) {
+                    CheatType.PSP_CWCHEAT
+                } else {
+                    null
+                }
+            }
             else -> null
         }
     }
@@ -257,6 +265,7 @@ object CheatValidator {
             CheatType.PSX_GAMESHARK -> validatePsxGameShark(line)
             CheatType.N64_GAMESHARK -> validateN64GameShark(line)
             CheatType.NDS_ACTION_REPLAY -> validateNdsActionReplay(line)
+            CheatType.PSP_CWCHEAT -> validatePspCwCheat(line)
         }
     }
 
@@ -375,6 +384,32 @@ object CheatValidator {
 
     private fun validateNdsActionReplay(line: String): ValidationResult {
         return validate8Plus8Hex(line, "Nintendo DS Action Replay code must be 16 hex characters (XXXXXXXX YYYYYYYY)")
+    }
+
+    private fun stripPspLinePrefix(line: String): String {
+        return line.trim()
+            .split(WHITESPACE_REGEX)
+            .filter { it.isNotEmpty() && !it.equals("_L", ignoreCase = true) }
+            .joinToString(" ") { token ->
+                val upper = token.uppercase()
+                if (upper.startsWith("0X")) token.substring(2) else token
+            }
+    }
+
+    private fun isPspCwCheat(lines: List<String>): Boolean {
+        if (lines.isEmpty()) return false
+        if (lines.any { it.trim().startsWith("_M", ignoreCase = true) }) return false
+        val strippedFirst = stripPspLinePrefix(lines.first())
+        return is8Plus8Pair(listOf(strippedFirst))
+    }
+
+    private fun validatePspCwCheat(line: String): ValidationResult {
+        val tokens = line.trim().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
+        if (tokens.any { it.equals("_M", ignoreCase = true) }) {
+            return ValidationResult.Invalid("PSP _M (PSPAR) codes are not supported here; use CWCheat (_L) format")
+        }
+        val stripped = stripPspLinePrefix(line)
+        return validate8Plus8Hex(stripped, "PSP CWCheat code must be _L 0xXXXXXXXX 0xYYYYYYYY (8+8 hex digits)")
     }
 
     private fun validate8Plus8Hex(

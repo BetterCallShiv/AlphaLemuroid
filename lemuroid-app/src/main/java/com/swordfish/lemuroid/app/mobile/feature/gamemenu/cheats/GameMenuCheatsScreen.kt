@@ -75,6 +75,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.cheats.cht.ChtExportManager
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 
 @Composable
@@ -269,7 +270,7 @@ fun GameMenuCheatsScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = stringResource(R.string.cheat_import_cht_file))
+                            Text(text = stringResource(importFileLabelRes(viewModel.systemId)))
                         }
                     }
                 }
@@ -438,6 +439,13 @@ fun GameMenuCheatsScreen(
         }
     }
 
+private fun importFileLabelRes(systemId: String): Int =
+    if (systemId.equals(SystemID.PSP.dbname, ignoreCase = true)) {
+        R.string.cheat_import_file_psp
+    } else {
+        R.string.cheat_import_cht_file
+    }
+
 @Composable
 fun CheatsOverflowMenu(
     viewModel: GameMenuCheatsViewModel,
@@ -466,7 +474,7 @@ fun CheatsOverflowMenu(
                 },
             )
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.cheat_import_cht_file)) },
+                text = { Text(stringResource(importFileLabelRes(viewModel.systemId))) },
                 leadingIcon = { Icon(Icons.Default.FileDownload, contentDescription = null) },
                 onClick = {
                     expanded = false

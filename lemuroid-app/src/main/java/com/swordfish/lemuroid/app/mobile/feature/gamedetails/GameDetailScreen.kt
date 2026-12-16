@@ -114,6 +114,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.app.shared.retroachievements.AchievementsUiState
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import coil.compose.AsyncImage
@@ -704,6 +705,7 @@ fun GameDetailScreen(
         modifier = modifier.fillMaxSize(),
     ) {
         val scrollState = rememberScrollState()
+        RegisterControllerScrollTarget(scrollState)
 
         if (isLandscape) {
             val leftPaneWidth = (screenWidthDp * 0.34f).coerceIn(220f, 300f).dp

@@ -6,6 +6,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.common.graphics.GraphicsUtils
 import com.swordfish.lemuroid.common.graphics.takeScreenshot
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SaveStateSupportMode
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
@@ -16,8 +17,14 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.libretrodroid.GLRetroView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -51,6 +58,12 @@ class GameViewModelSaves(
     private var hasRestoredInitialAutoSave: Boolean = false
 
     @Volatile
+    private var cancelAutoSaveRestore: Boolean = false
+
+    @Volatile
+    private var autoSaveRestoreJob: Job? = null
+
+    @Volatile
     private var hasUnsavedGameplaySession: Boolean = true
 
     @Volatile
@@ -75,6 +88,7 @@ class GameViewModelSaves(
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
             return
         }
+        cancelPendingAutoSaveRestore()
         val state = captureSaveStateLocked()
         if (state != null) {
             runCatching {
@@ -99,6 +113,7 @@ class GameViewModelSaves(
         }
         try {
             statesManager.getSlotSave(game, systemCoreConfig.coreID, index)?.let {
+                cancelPendingAutoSaveRestore()
                 val loaded = loadSaveStateLocked(it)
 
                 if (!loaded) {
@@ -346,18 +361,47 @@ class GameViewModelSaves(
         return crc.value
     }
 
+    suspend fun cancelPendingAutoSaveRestore() {
+        cancelAutoSaveRestore = true
+        autoSaveRestoreJob?.cancelAndJoin()
+    }
+
     // On some cores unserialize fails with no reason. So we need to try multiple times.
     suspend fun restoreAutoSaveAsync(saveState: SaveState) {
         // PPSSPP and Mupen64 initialize some state while rendering the first frame, so we have to wait before restoring
         // the autosave. Do not change thread here. Stick to the GL one to avoid issues with PPSSPP.
-        if (hasRestoredInitialAutoSave || !isAutoSaveEnabled()) return
+        if (hasRestoredInitialAutoSave || cancelAutoSaveRestore || !isAutoSaveEnabled()) return
         hasRestoredInitialAutoSave = true
 
         try {
-            retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
-            restoreQuickSave(saveState)
+            coroutineScope {
+                val job =
+                    launch(start = CoroutineStart.LAZY) {
+                        retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+                        if (cancelAutoSaveRestore) return@launch
+                        if (systemCoreConfig.coreID == CoreID.PPSSPP && retroGameView.isVulkanSession()) {
+                            delay(PPSSPP_VULKAN_WARMUP_DELAY_MS)
+                            if (cancelAutoSaveRestore) return@launch
+                            retroGameView.waitGLEvents<GLRetroView.GLRetroEvents.FrameRendered>(
+                                PPSSPP_VULKAN_WARMUP_FRAMES,
+                            )
+                            if (cancelAutoSaveRestore) return@launch
+                        }
+                        restoreQuickSave(saveState)
+                    }
+                autoSaveRestoreJob = job
+                if (!cancelAutoSaveRestore) {
+                    job.start()
+                } else {
+                    job.cancel()
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Timber.e(e, "Error while loading auto-save")
+        } finally {
+            autoSaveRestoreJob = null
         }
     }
 
@@ -407,11 +451,10 @@ class GameViewModelSaves(
         }
     }
 
-    // Now that we wait for the first rendered frame this is probably no longer needed, but we'll keep it just to be sure
     private suspend fun restoreQuickSave(saveState: SaveState) {
         var times = 10
 
-        while (!withContext(Dispatchers.IO) { loadSaveState(saveState) } && times > 0) {
+        while (!cancelAutoSaveRestore && !loadSaveStateLocked(saveState) && times > 0) {
             delay(200)
             times--
         }
@@ -458,6 +501,7 @@ class GameViewModelSaves(
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
             return
         }
+        cancelPendingAutoSaveRestore()
         currentQuickSave = null
         val state = captureSaveStateLocked()
         if (state != null) {
@@ -477,6 +521,7 @@ class GameViewModelSaves(
             sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
             return
         }
+        cancelPendingAutoSaveRestore()
         val state = currentQuickSave ?: return
         val loaded = try {
             loadSaveStateLocked(state)
@@ -489,5 +534,10 @@ class GameViewModelSaves(
         } else {
             sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
         }
+    }
+
+    companion object {
+        private const val PPSSPP_VULKAN_WARMUP_DELAY_MS = 350L
+        private const val PPSSPP_VULKAN_WARMUP_FRAMES = 30
     }
 }

@@ -17,6 +17,7 @@ object CheatSupport {
             SystemID.PSX.dbname,
             SystemID.N64.dbname,
             SystemID.NDS.dbname,
+            SystemID.PSP.dbname,
         )
 
     fun isSystemSupported(systemId: String): Boolean {

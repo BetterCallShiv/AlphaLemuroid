@@ -154,10 +154,15 @@ class AlphaLemuroidClient(
                 try {
                     okHttpClient.newCall(request).execute().use { response ->
                         if (response.isSuccessful) {
-                            return response.body?.string()
+                            val bodyText = response.body?.string()
+                            if (!bodyText.isNullOrBlank() && !bodyText.trimStart().startsWith("<")) {
+                                return bodyText
+                            }
+                            moveToNextHost = true
+                            return@use
                         }
                         if (response.code !in RETRYABLE_HTTP_CODES || attempt == MAX_RETRY_ATTEMPTS) {
-                            if (response.code in 400..499 && response.code != 429) {
+                            if (response.code in 400..499 && response.code !in setOf(403, 404, 429)) {
                                 return null
                             }
                             moveToNextHost = true
@@ -254,7 +259,7 @@ class AlphaLemuroidClient(
     private fun parseResponse(jsonString: String): AlphaLemuroidMetadata? {
         return runCatching {
             val root = JSONObject(jsonString)
-            if (root.has("error")) return null
+            if (!root.isNull("error")) return null
 
             val name = root.optNonBlankString("name")?.decodeHtmlEntities()
             val summary = root.optNonBlankString("summary")?.cleanDescriptionText()
@@ -296,8 +301,28 @@ class AlphaLemuroidClient(
                 calendar.get(java.util.Calendar.YEAR).toString()
             }
 
+            val igdbId = root.optLong("id", -1L).takeIf { it > 0 }
+            val upgradedCover = upgradeIgdbImageUrl(coverUrl, preferWebp = true)
+            val hasUsefulData =
+                igdbId != null ||
+                    name != null ||
+                    summary != null ||
+                    storyline != null ||
+                    upgradedCover != null ||
+                    screenshots.isNotEmpty() ||
+                    artworks.isNotEmpty() ||
+                    genres.isNotEmpty() ||
+                    themes.isNotEmpty() ||
+                    gameModes.isNotEmpty() ||
+                    developers.isNotEmpty() ||
+                    publishers.isNotEmpty() ||
+                    releaseYear != null ||
+                    rating != null ||
+                    videoYoutubeUrls.isNotEmpty()
+            if (!hasUsefulData) return null
+
             AlphaLemuroidMetadata(
-                id = root.optLong("id", -1L).takeIf { it > 0 },
+                id = igdbId,
                 name = name,
                 summary = summary,
                 storyline = storyline,
@@ -309,7 +334,7 @@ class AlphaLemuroidClient(
                 gameModes = gameModes,
                 developers = developers,
                 publishers = publishers,
-                coverUrl = upgradeIgdbImageUrl(coverUrl, preferWebp = true),
+                coverUrl = upgradedCover,
                 screenshots = screenshots,
                 artworks = artworks,
                 videoYoutubeUrls = videoYoutubeUrls,

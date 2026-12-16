@@ -57,13 +57,14 @@ fun MainNavigationBar(
 internal fun navigateTopLevelDestination(
     navController: NavController,
     route: String,
+    restoreTabState: Boolean = true,
 ) {
     navController.navigate(route) {
         popUpTo(navController.graph.findStartDestination().id) {
-            saveState = false
+            saveState = true
         }
         launchSingleTop = true
-        restoreState = false
+        restoreState = restoreTabState
     }
 }
 
@@ -96,7 +97,11 @@ private fun LemuroidNavigationBar(
                 label = { Text(stringResource(destination.titleId)) },
                 selected = isSelected,
                 onClick = {
-                    navigateTopLevelDestination(navController, destination.route.route)
+                    navigateTopLevelDestination(
+                        navController = navController,
+                        route = destination.route.route,
+                        restoreTabState = !isSelected,
+                    )
                 },
             )
         }
@@ -135,7 +140,11 @@ fun LandscapeTopNavigationTabs(
                             )
                             .clip(pillShape)
                             .clickable {
-                                navigateTopLevelDestination(navController, destination.route.route)
+                                navigateTopLevelDestination(
+                                    navController = navController,
+                                    route = destination.route.route,
+                                    restoreTabState = !isSelected,
+                                )
                             },
                 ) {
                     Row(
@@ -188,7 +197,11 @@ fun LandscapeTopNavigationTabs(
                             )
                             .clip(itemShape)
                             .clickable {
-                                navigateTopLevelDestination(navController, destination.route.route)
+                                navigateTopLevelDestination(
+                                    navController = navController,
+                                    route = destination.route.route,
+                                    restoreTabState = !isSelected,
+                                )
                             },
                     contentAlignment = Alignment.Center,
                 ) {

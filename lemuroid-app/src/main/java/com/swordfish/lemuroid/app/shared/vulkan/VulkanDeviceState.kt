@@ -107,11 +107,37 @@ object VulkanDeviceState {
             .onFailure { Timber.e(it, "Cannot write the Vulkan device state") }
     }
 
-    fun coreIdentity(coreLibraryPath: String?): String {
-        if (coreLibraryPath.isNullOrEmpty()) return ""
-        val file = File(coreLibraryPath)
-        return runCatching { if (file.isFile) "${file.length()}-${file.lastModified()}" else "" }.getOrDefault("")
+    fun coreIdentity(
+        coreLibraryPath: String?,
+        context: Context? = null,
+    ): String {
+        val parts =
+            buildList {
+                coreLibraryPath
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { fileIdentity(File(it)) }
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { add(it) }
+                appBinaryIdentity(context)?.let { add(it) }
+            }
+        return parts.joinToString(":")
     }
+
+    private fun appBinaryIdentity(context: Context?): String? {
+        if (context == null) return null
+        val nativeDir = context.applicationInfo?.nativeLibraryDir
+        val libretroDroid = nativeDir?.let { File(it, "liblibretrodroid.so") }
+        val appBinary =
+            when {
+                libretroDroid != null && libretroDroid.isFile -> libretroDroid
+                !context.applicationInfo?.sourceDir.isNullOrEmpty() -> File(context.applicationInfo.sourceDir)
+                else -> null
+            }
+        return appBinary?.let { fileIdentity(it) }?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun fileIdentity(file: File): String =
+        runCatching { if (file.isFile) "${file.length()}-${file.lastModified()}" else "" }.getOrDefault("")
 
     fun isVulkanDisabled(context: Context): Boolean =
         runCatching { prefs(context).getBoolean(KEY_VULKAN_DISABLED, false) }.getOrDefault(false)
@@ -124,7 +150,7 @@ object VulkanDeviceState {
         return fields.getOrNull(0) == "1"
     }
 
-    private fun cachedProbeDriverVersion(context: Context): Long? = probeFields(context)?.getOrNull(2)?.toLongOrNull()
+    internal fun cachedProbeDriverVersion(context: Context): Long? = probeFields(context)?.getOrNull(2)?.toLongOrNull()
 
     fun cachedProbeFeatures(context: Context): VulkanCoreRegistry.DeviceFeatures? {
         val fields = probeFields(context) ?: return null
@@ -195,7 +221,7 @@ object VulkanDeviceState {
         coreId: CoreID,
     ): Boolean {
         val record = readString(context, "$BLOCK_PREFIX${coreId.name}")?.let { BlockRecord.parse(it) } ?: return false
-        return isActive(record, cachedProbeDriverVersion(context), null)
+        return isActive(record, cachedProbeDriverVersion(context), null, appBinaryIdentity(context))
     }
 
     fun checkBlockForLaunch(
@@ -206,7 +232,7 @@ object VulkanDeviceState {
     ): Boolean {
         val key = "$BLOCK_PREFIX${coreId.name}"
         val record = readString(context, key)?.let { BlockRecord.parse(it) } ?: return false
-        if (!isActive(record, driverVersion, coreIdentity)) {
+        if (!isActive(record, driverVersion, coreIdentity, appBinaryIdentity(context))) {
             Timber.i("Vulkan block for $coreId (${record.reason}) expired, trying Vulkan again")
             edit(context) { remove(key) }
             return false
@@ -230,11 +256,19 @@ object VulkanDeviceState {
         record: BlockRecord,
         driverVersion: Long?,
         coreIdentity: String?,
+        appIdentity: String? = null,
     ): Boolean {
         if (record.fingerprint != Build.FINGERPRINT) return false
         if (record.driverVersion != null && driverVersion != null && record.driverVersion != driverVersion) return false
-        if (record.coreIdentity.isNotEmpty() && !coreIdentity.isNullOrEmpty() && record.coreIdentity != coreIdentity) {
-            return false
+        if (record.coreIdentity.isNotEmpty()) {
+            if (!coreIdentity.isNullOrEmpty()) {
+                if (record.coreIdentity != coreIdentity) return false
+            } else if (!appIdentity.isNullOrEmpty() &&
+                !record.coreIdentity.endsWith(":$appIdentity") &&
+                record.coreIdentity != appIdentity
+            ) {
+                return false
+            }
         }
         if (record.reason == BLOCK_REASON_TIMEOUT) {
             if (record.launches >= TIMEOUT_MAX_LAUNCHES) return false

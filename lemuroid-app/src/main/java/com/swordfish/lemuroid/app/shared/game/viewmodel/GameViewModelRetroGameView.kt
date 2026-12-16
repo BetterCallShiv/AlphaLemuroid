@@ -489,11 +489,17 @@ class GameViewModelRetroGameView(
         retroGameViewFlow()
     }
 
-    suspend inline fun <reified T> waitGLEvent() {
+    suspend inline fun <reified T> waitGLEvents(count: Int) {
+        if (count <= 0) return
         val retroView = retroGameViewFlow()
         retroView.getGLRetroEvents()
             .filterIsInstance<T>()
-            .first()
+            .take(count)
+            .collect { }
+    }
+
+    suspend inline fun <reified T> waitGLEvent() {
+        waitGLEvents<T>(1)
     }
 
     private fun buildRetroViewData(
@@ -861,8 +867,13 @@ class GameViewModelRetroGameView(
         reason: String,
     ) {
         withContext(Dispatchers.IO) {
-            val driverVersion = runCatching { LibretroDroid.queryVulkanSupport().driverVersion }.getOrDefault(0L)
-            val coreIdentity = VulkanDeviceState.coreIdentity(coreLibraryPath)
+            val driverVersion =
+                runCatching { LibretroDroid.queryVulkanSupport().driverVersion }
+                    .getOrDefault(0L)
+                    .takeIf { it > 0L }
+                    ?: VulkanDeviceState.cachedProbeDriverVersion(appContext)
+                    ?: 0L
+            val coreIdentity = VulkanDeviceState.coreIdentity(coreLibraryPath, appContext)
             VulkanDeviceState.block(appContext, coreId, reason, driverVersion, coreIdentity)
         }
     }

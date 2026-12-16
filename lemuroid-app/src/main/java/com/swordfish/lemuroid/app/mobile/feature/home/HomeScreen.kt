@@ -101,6 +101,8 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameCard
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
+import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
+import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
 import com.swordfish.lemuroid.app.utils.android.rememberAllFilesAccessLauncher
@@ -214,13 +216,21 @@ private fun HomeScreenContent(
     var showLibraryStatsDialog by remember { mutableStateOf(false) }
     var collectionToRename by remember { mutableStateOf<GameCollection?>(null) }
     var collectionToDelete by remember { mutableStateOf<GameCollection?>(null) }
+    val scrollState = rememberScrollState()
+    RegisterControllerScrollTarget(scrollState)
+    AcquireControllerModalBlock(
+        showCreateDialog ||
+            showLibraryStatsDialog ||
+            collectionToRename != null ||
+            collectionToDelete != null,
+    )
     val layoutConfig = LocalMainLayoutConfig.current
     val sectionSpacing = if (layoutConfig.compactSpacing) 4.dp else 8.dp
 
     Column(
         modifier =
             modifier
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(
                     top = if (layoutConfig.compactSpacing) 6.dp else 8.dp,
                     bottom = if (layoutConfig.compactSpacing) 10.dp else 16.dp,

@@ -51,6 +51,8 @@ import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
+import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.lib.library.GameSystem
 import de.charlex.compose.material3.HtmlText
 
@@ -58,12 +60,15 @@ import de.charlex.compose.material3.HtmlText
 fun AboutScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var showHelpDialog by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    RegisterControllerScrollTarget(scrollState)
+    AcquireControllerModalBlock(showHelpDialog)
 
     Column(
         modifier =
             modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

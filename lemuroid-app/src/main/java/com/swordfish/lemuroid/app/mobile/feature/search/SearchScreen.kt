@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
@@ -42,6 +43,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
+import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 @Composable
@@ -136,7 +138,10 @@ private fun RecentSearchesView(
     onRemoveRecentSearch: (String) -> Unit,
     onClearRecentSearches: () -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    RegisterControllerScrollTarget(listState)
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 4.dp),
     ) {
@@ -224,7 +229,12 @@ private fun SearchResultsView(
     onGameLongClick: (Game) -> Unit,
     onGameFavoriteToggle: (Game, Boolean) -> Unit,
 ) {
-    LazyColumn(modifier = modifier) {
+    val listState = rememberLazyListState()
+    RegisterControllerScrollTarget(listState)
+    LazyColumn(
+        state = listState,
+        modifier = modifier,
+    ) {
         items(games.itemCount, key = { index -> "${games[index]?.id}_$index" }) { index ->
             val game = games[index] ?: return@items
 

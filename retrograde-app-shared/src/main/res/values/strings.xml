@@ -72,6 +72,7 @@
     <string name="setting_pcsx_rearmed_spu_interpolation">Sound interpolation</string>
     <string name="setting_pcsx_rearmed_spu_reverb">Sound reverb</string>
     <string name="setting_pcsx_rearmed_vibration">Vibration</string>
+    <string name="setting_ppsspp_cheats">Internal cheats support</string>
     <string name="setting_ppsspp_auto_frameskip">Auto frameskip</string>
     <string name="setting_ppsspp_frameskip">Frameskip</string>
     <string name="setting_ppsspp_cpu_core">Dynamic recompiler</string>
