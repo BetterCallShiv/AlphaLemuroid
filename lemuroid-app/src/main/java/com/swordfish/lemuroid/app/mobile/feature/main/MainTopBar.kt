@@ -5,8 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,14 +60,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -918,8 +912,6 @@ private fun LemuroidSearchView(
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var allowTextFieldFocus by remember(skipFocus) { mutableStateOf(false) }
-    var hadTextFieldFocus by remember(skipFocus) { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (autoFocusWhenEmpty && query.isEmpty()) {
@@ -929,15 +921,8 @@ private fun LemuroidSearchView(
 
     LaunchedEffect(focusRequestToken) {
         if (focusRequestToken > 0) {
-            if (skipFocus) {
-                allowTextFieldFocus = true
-                withFrameNanos { }
-            }
             withFrameNanos { }
-            val focusResult = runCatching { focusRequester.requestFocus() }
-            if (focusResult.isFailure && skipFocus) {
-                allowTextFieldFocus = false
-            }
+            runCatching { focusRequester.requestFocus() }
             onFocusRequestHandled()
         }
     }
@@ -974,29 +959,6 @@ private fun LemuroidSearchView(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .pointerInput(skipFocus) {
-                                if (!skipFocus) return@pointerInput
-                                awaitEachGesture {
-                                    awaitFirstDown(
-                                        requireUnconsumed = false,
-                                        pass = PointerEventPass.Initial,
-                                    )
-                                    allowTextFieldFocus = true
-                                }
-                            }
-                            .focusProperties {
-                                canFocus = !skipFocus || allowTextFieldFocus
-                            }
-                            .onFocusChanged { state ->
-                                if (skipFocus) {
-                                    if (state.hasFocus) {
-                                        allowTextFieldFocus = true
-                                    } else if (hadTextFieldFocus) {
-                                        allowTextFieldFocus = false
-                                    }
-                                    hadTextFieldFocus = state.hasFocus
-                                }
-                            }
                             .trackControllerTextInputFocus()
                             .focusRequester(focusRequester),
                     singleLine = true,

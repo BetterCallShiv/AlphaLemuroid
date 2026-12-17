@@ -172,7 +172,7 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
         return ShortcutBindingUpdater(
             inputDeviceManager = inputDeviceManager,
             intent =
-                baseIntent.apply {
+                Intent(baseIntent).apply {
                     putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, shortcutTypeName)
                 },
             confirmConflicts = true,
