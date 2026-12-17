@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -93,6 +94,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -136,6 +138,7 @@ fun HomeScreen(
     onGameLongClick: (Game) -> Unit,
     onGameFavoriteToggle: (Game, Boolean) -> Unit,
     onOpenCoreSelection: () -> Unit,
+    onOpenAppearanceSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     val applicationContext = context.applicationContext
@@ -173,6 +176,7 @@ fun HomeScreen(
         onGameLongClick = onGameLongClick,
         onGameFavoriteToggle = onGameFavoriteToggle,
         onOpenCoreSelection = onOpenCoreSelection,
+        onOpenAppearanceSettings = onOpenAppearanceSettings,
         onEnableNotificationsClicked = {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 return@HomeScreenContent
@@ -206,6 +210,7 @@ private fun HomeScreenContent(
     onGameLongClick: (Game) -> Unit,
     onGameFavoriteToggle: (Game, Boolean) -> Unit,
     onOpenCoreSelection: () -> Unit,
+    onOpenAppearanceSettings: () -> Unit,
     onEnableNotificationsClicked: () -> Unit,
     onEnableMicrophoneClicked: () -> Unit,
     onDismissMicrophoneClicked: () -> Unit,
@@ -312,7 +317,7 @@ private fun HomeScreenContent(
             onGameFavoriteToggle = onGameFavoriteToggle,
         )
 
-        if (!state.showNoGamesCard && state.collections.isNotEmpty()) {
+        if (state.showCollectionsSection && !state.showNoGamesCard && state.collections.isNotEmpty()) {
             CollectionsSection(
                 collections = state.collections,
                 ratingsByGameId = state.ratingsByGameId,
@@ -340,76 +345,84 @@ private fun HomeScreenContent(
             onGameFavoriteToggle = onGameFavoriteToggle,
         )
 
-        HomeRow(
-            title = stringResource(id = R.string.home_top_rated),
-            icon = Icons.Default.Star,
-            iconTint = Color(0xFFFFC107),
-            games = state.topRatedGames,
-            ratingsByGameId = state.ratingsByGameId,
-            showQuickPlayButton = showQuickPlayButton,
-            onGameClicked = onGameClicked,
-            onGamePlay = onGamePlay,
-            onGameLongClick = onGameLongClick,
-            onGameFavoriteToggle = onGameFavoriteToggle,
-            trailingAction = {
-                IconButton(
-                    onClick = onShuffleTopRated,
-                    modifier =
-                        Modifier
-                            .size(34.dp)
-                            .lemuroidFocusPopOut(
-                                focusedScale = 1.1f,
-                                focusedElevation = 0.dp,
-                                borderWidth = 1.5.dp,
-                                shape = CircleShape,
-                                useHasFocus = false,
-                            ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Shuffle,
-                        contentDescription = stringResource(id = R.string.home_top_rated),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            },
-        )
+        if (state.showTopRatedSection) {
+            HomeRow(
+                title = stringResource(id = R.string.home_top_rated),
+                icon = Icons.Default.Star,
+                iconTint = Color(0xFFFFC107),
+                games = state.topRatedGames,
+                ratingsByGameId = state.ratingsByGameId,
+                showQuickPlayButton = showQuickPlayButton,
+                onGameClicked = onGameClicked,
+                onGamePlay = onGamePlay,
+                onGameLongClick = onGameLongClick,
+                onGameFavoriteToggle = onGameFavoriteToggle,
+                trailingAction = {
+                    IconButton(
+                        onClick = onShuffleTopRated,
+                        modifier =
+                            Modifier
+                                .size(34.dp)
+                                .lemuroidFocusPopOut(
+                                    focusedScale = 1.1f,
+                                    focusedElevation = 0.dp,
+                                    borderWidth = 1.5.dp,
+                                    shape = CircleShape,
+                                    useHasFocus = false,
+                                ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shuffle,
+                            contentDescription = stringResource(id = R.string.home_top_rated),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                },
+            )
+        }
 
-        HomeRow(
-            title = stringResource(id = R.string.discover),
-            icon = Icons.Default.Explore,
-            games = state.discoveryGames,
-            ratingsByGameId = state.ratingsByGameId,
-            showQuickPlayButton = showQuickPlayButton,
-            onGameClicked = onGameClicked,
-            onGamePlay = onGamePlay,
-            onGameLongClick = onGameLongClick,
-            onGameFavoriteToggle = onGameFavoriteToggle,
-            trailingAction = {
-                IconButton(
-                    onClick = onShuffleDiscovery,
-                    modifier =
-                        Modifier
-                            .size(34.dp)
-                            .lemuroidFocusPopOut(
-                                focusedScale = 1.1f,
-                                focusedElevation = 0.dp,
-                                borderWidth = 1.5.dp,
-                                shape = CircleShape,
-                                useHasFocus = false,
-                            ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Shuffle,
-                        contentDescription = stringResource(id = R.string.discover),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            },
-        )
+        if (state.showDiscoverSection) {
+            HomeRow(
+                title = stringResource(id = R.string.discover),
+                icon = Icons.Default.Explore,
+                games = state.discoveryGames,
+                ratingsByGameId = state.ratingsByGameId,
+                showQuickPlayButton = showQuickPlayButton,
+                onGameClicked = onGameClicked,
+                onGamePlay = onGamePlay,
+                onGameLongClick = onGameLongClick,
+                onGameFavoriteToggle = onGameFavoriteToggle,
+                trailingAction = {
+                    IconButton(
+                        onClick = onShuffleDiscovery,
+                        modifier =
+                            Modifier
+                                .size(34.dp)
+                                .lemuroidFocusPopOut(
+                                    focusedScale = 1.1f,
+                                    focusedElevation = 0.dp,
+                                    borderWidth = 1.5.dp,
+                                    shape = CircleShape,
+                                    useHasFocus = false,
+                                ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shuffle,
+                            contentDescription = stringResource(id = R.string.discover),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                },
+            )
+        }
 
-        if (!state.showNoGamesCard && state.collections.isEmpty()) {
+        if (!state.isLoading &&
+            state.showCollectionsSection &&
+            !state.showNoGamesCard &&
+            state.collections.isEmpty()
+        ) {
             CollectionsSection(
                 collections = state.collections,
                 ratingsByGameId = state.ratingsByGameId,
@@ -425,13 +438,19 @@ private fun HomeScreenContent(
             )
         }
 
-        if (!state.showNoGamesCard && state.libraryStats.totalGames > 0) {
+        if (state.showLibraryStatsSection && !state.showNoGamesCard && state.libraryStats.totalGames > 0) {
             LibraryStatsSummaryCard(
                 stats = state.libraryStats,
                 onClick = {
                     onLibraryStatsOpened()
                     showLibraryStatsDialog = true
                 },
+            )
+        }
+
+        if (!state.isLoading && !state.hasAnyVisibleSection) {
+            AllHomeSectionsHiddenCard(
+                onOpenAppearanceSettings = onOpenAppearanceSettings,
             )
         }
     }
@@ -493,6 +512,48 @@ private fun HomeScreenContent(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun AllHomeSectionsHiddenCard(
+    onOpenAppearanceSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedCard(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.VisibilityOff,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.home_all_sections_hidden_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.home_all_sections_hidden_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            FilledTonalButton(onClick = onOpenAppearanceSettings) {
+                Text(stringResource(R.string.home_manage_sections_action))
+            }
+        }
     }
 }
 

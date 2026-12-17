@@ -275,6 +275,12 @@ interface GameDao {
         lastPlayedAt: Long?,
     )
 
+    @Query("UPDATE games SET totalPlayTimeMs = 0 WHERE totalPlayTimeMs != 0")
+    suspend fun resetTotalPlayTime()
+
+    @Query("UPDATE games SET lastPlayedAt = NULL WHERE lastPlayedAt IS NOT NULL")
+    suspend fun clearRecentPlayHistory()
+
     @Query("SELECT * FROM games WHERE coverFrontUrl IS NOT NULL OR customCoverUri IS NOT NULL")
     suspend fun selectGamesWithUrls(): List<Game>
 

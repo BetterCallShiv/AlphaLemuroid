@@ -229,6 +229,35 @@ fun AppearanceSettingsScreen(
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_ui_launch_animations)) },
             )
         }
+
+        LemuroidCardSettingsGroup(
+            title = { Text(text = stringResource(id = R.string.settings_group_home_screen)) },
+        ) {
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.HOME_SHOW_TOP_RATED, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_home_show_top_rated, true),
+                title = { Text(text = stringResource(id = R.string.settings_title_home_show_top_rated)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_home_show_top_rated)) },
+            )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.HOME_SHOW_COLLECTIONS, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_home_show_collections, true),
+                title = { Text(text = stringResource(id = R.string.settings_title_home_show_collections)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_home_show_collections)) },
+            )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.HOME_SHOW_DISCOVER, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_home_show_discover, true),
+                title = { Text(text = stringResource(id = R.string.settings_title_home_show_discover)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_home_show_discover)) },
+            )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.HOME_SHOW_LIBRARY_STATS, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_home_show_library_stats, true),
+                title = { Text(text = stringResource(id = R.string.settings_title_home_show_library_stats)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_home_show_library_stats)) },
+            )
+        }
     }
 
     if (showThemeDialog) {

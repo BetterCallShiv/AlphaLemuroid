@@ -757,6 +757,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             onGameLongClick = onGameLongClick,
                             onGameFavoriteToggle = onGameFavoriteToggle,
                             onOpenCoreSelection = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
+                            onOpenAppearanceSettings = { navController.navigateToRoute(MainRoute.SETTINGS_APPEARANCE) },
                         )
                     }
                     composable(MainRoute.FAVORITES) {

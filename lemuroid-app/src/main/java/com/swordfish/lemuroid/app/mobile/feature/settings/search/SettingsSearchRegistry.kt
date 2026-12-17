@@ -14,6 +14,8 @@ object SettingsSearchIds {
     const val CHANGE_DATA_FOLDER = "change_data_folder"
     const val SAVE_SYNC = "save_sync"
     const val BACKUP_RESTORE = "backup_restore"
+    const val RESET_TOTAL_PLAYTIME = "reset_total_playtime"
+    const val CLEAR_RECENT_HISTORY = "clear_recent_history"
 
     // Appearance & Library UI
     const val APP_THEME = "app_theme"
@@ -25,6 +27,10 @@ object SettingsSearchIds {
     const val UI_FULLSCREEN_MODE = "ui_fullscreen_mode"
     const val HIDE_TOP_BAR_ON_SCROLL = "hide_top_bar_on_scroll"
     const val UI_LAUNCH_ANIMATIONS = "ui_launch_animations"
+    const val HOME_SHOW_TOP_RATED = "home_show_top_rated"
+    const val HOME_SHOW_COLLECTIONS = "home_show_collections"
+    const val HOME_SHOW_DISCOVER = "home_show_discover"
+    const val HOME_SHOW_LIBRARY_STATS = "home_show_library_stats"
 
     // Gameplay & Saves
     const val AUTOSAVE = "autosave"
@@ -166,6 +172,22 @@ object SettingsSearchRegistry {
                 keywords = listOf("export", "import", "zip", "backup", "restore", "saves", "states"),
                 targetRoute = MainRoute.SETTINGS_BACKUP_RESTORE,
             ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.RESET_TOTAL_PLAYTIME,
+                titleRes = R.string.settings_title_reset_total_playtime,
+                subtitleRes = R.string.settings_description_reset_total_playtime,
+                categoryTitleRes = R.string.settings_category_library_storage,
+                keywords = listOf("playtime", "play time", "stats", "reset", "clear", "played"),
+                targetRoute = MainRoute.SETTINGS_STORAGE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.CLEAR_RECENT_HISTORY,
+                titleRes = R.string.settings_title_clear_recent_history,
+                subtitleRes = R.string.settings_description_clear_recent_history,
+                categoryTitleRes = R.string.settings_category_library_storage,
+                keywords = listOf("recent", "history", "continue playing", "clear", "reset"),
+                targetRoute = MainRoute.SETTINGS_STORAGE,
+            ),
             // Appearance & Library UI
             SettingsSearchEntry(
                 id = SettingsSearchIds.APP_THEME,
@@ -232,6 +254,38 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_ui_launch_animations,
                 categoryTitleRes = R.string.settings_category_appearance,
                 keywords = listOf("animation", "transition", "zoom", "bounce", "wobble", "launch"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HOME_SHOW_TOP_RATED,
+                titleRes = R.string.settings_title_home_show_top_rated,
+                subtitleRes = R.string.settings_description_home_show_top_rated,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("home", "home screen", "top rated", "section", "hide", "show"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HOME_SHOW_COLLECTIONS,
+                titleRes = R.string.settings_title_home_show_collections,
+                subtitleRes = R.string.settings_description_home_show_collections,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("home", "home screen", "collections", "section", "hide", "show"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HOME_SHOW_DISCOVER,
+                titleRes = R.string.settings_title_home_show_discover,
+                subtitleRes = R.string.settings_description_home_show_discover,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("home", "home screen", "discover", "section", "hide", "show"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HOME_SHOW_LIBRARY_STATS,
+                titleRes = R.string.settings_title_home_show_library_stats,
+                subtitleRes = R.string.settings_description_home_show_library_stats,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("home", "home screen", "library stats", "stats", "section", "hide", "show"),
                 targetRoute = MainRoute.SETTINGS_APPEARANCE,
             ),
             // Gameplay & Saves

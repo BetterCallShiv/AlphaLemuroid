@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -26,6 +27,7 @@ import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -112,6 +115,8 @@ class SettingsViewModel(
     val dataFolderUiState: StateFlow<DataFolderUiState> = _dataFolderUiState.asStateFlow()
     private val _mediaClearUiState = MutableStateFlow(MediaClearUiState())
     val mediaClearUiState: StateFlow<MediaClearUiState> = _mediaClearUiState.asStateFlow()
+    private val _isUpdatingPlayHistory = MutableStateFlow(false)
+    val isUpdatingPlayHistory: StateFlow<Boolean> = _isUpdatingPlayHistory.asStateFlow()
     private var inspectJob: Job? = null
     private val migrationCancelRequested = AtomicBoolean(false)
 
@@ -504,6 +509,56 @@ class SettingsViewModel(
 
     suspend fun clearScrapedMetadata() {
         lemuroidLibrary.clearScrapedMetadata()
+    }
+
+    fun resetTotalPlayTime() =
+        runPlayHistoryMutation(
+            successMessageRes = R.string.toast_playtime_reset,
+            mutation = { lemuroidLibrary.resetTotalPlayTime() },
+        )
+
+    fun clearRecentPlayHistory() =
+        runPlayHistoryMutation(
+            successMessageRes = R.string.toast_recent_history_cleared,
+            mutation = { lemuroidLibrary.clearRecentPlayHistory() },
+        )
+
+    private fun runPlayHistoryMutation(
+        @StringRes successMessageRes: Int,
+        mutation: suspend () -> Unit,
+    ) {
+        if (!_isUpdatingPlayHistory.compareAndSet(expect = false, update = true)) return
+
+        viewModelScope.launch {
+            try {
+                if (anyBackgroundOperationInProgress.first()) {
+                    Toast.makeText(
+                        context,
+                        R.string.settings_play_history_busy_background,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@launch
+                }
+                withContext(NonCancellable) {
+                    mutation()
+                    withContext(Dispatchers.Main.immediate) {
+                        Toast.makeText(context, successMessageRes, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    Toast.makeText(
+                        context,
+                        R.string.toast_play_history_action_failed,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            } finally {
+                _isUpdatingPlayHistory.value = false
+            }
+        }
     }
 
     fun startMediaClear(

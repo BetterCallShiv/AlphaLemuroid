@@ -10,6 +10,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.fredporciuncula.flow.preferences.FlowSharedPreferences
+import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.settings.StorageFrameworkPickerLauncher
@@ -87,6 +89,7 @@ class HomeViewModel(
     )
 
     data class UIState(
+        val isLoading: Boolean = true,
         val continuePlayingGame: Game? = null,
         val favoritesGames: List<Game> = emptyList(),
         val recentGames: List<Game> = emptyList(),
@@ -101,7 +104,21 @@ class HomeViewModel(
         val showAllFilesAccessCard: Boolean = false,
         val showNoGamesCard: Boolean = false,
         val showDesmumeDeprecatedCard: Boolean = false,
-    )
+        val showTopRatedSection: Boolean = true,
+        val showCollectionsSection: Boolean = true,
+        val showDiscoverSection: Boolean = true,
+        val showLibraryStatsSection: Boolean = true,
+    ) {
+        val hasAnyVisibleSection: Boolean
+            get() = showNoGamesCard ||
+                continuePlayingGame != null ||
+                recentGames.isNotEmpty() ||
+                favoritesGames.isNotEmpty() ||
+                (showTopRatedSection && topRatedGames.isNotEmpty()) ||
+                (showCollectionsSection && !showNoGamesCard) ||
+                (showDiscoverSection && discoveryGames.isNotEmpty()) ||
+                (showLibraryStatsSection && !showNoGamesCard && libraryStats.totalGames > 0)
+    }
 
     private data class NotificationFlags(
         val indexInProgress: Boolean,
@@ -120,8 +137,22 @@ class HomeViewModel(
         val ratingsByGameId: Map<Int, Float>,
     )
 
+    private data class HomeSectionsVisibility(
+        val showTopRated: Boolean,
+        val showCollections: Boolean,
+        val showDiscover: Boolean,
+        val showLibraryStats: Boolean,
+    )
+
+    private data class HomeUiInputs(
+        val flags: NotificationFlags,
+        val stats: StatsBundle,
+        val sections: HomeSectionsVisibility,
+    )
+
     private val applicationContext = appContext.applicationContext
     private val sharedPreferences = SharedPreferencesHelper.getSharedPreferences(appContext)
+    private val flowSharedPreferences by lazy { FlowSharedPreferences(sharedPreferences) }
     private val mediaStorageManager = MediaStorageManager(appContext)
     private val mediaStatsState = MutableStateFlow(MediaStorageManager.MediaStorageStats())
     private val systemRomBytesState = MutableStateFlow<Map<String, Long>>(
@@ -138,7 +169,28 @@ class HomeViewModel(
     private val allFilesAccessBannerDismissedState =
         MutableStateFlow(sharedPreferences.getBoolean(PREF_ALL_FILES_ACCESS_BANNER_DISMISSED, false))
     private val notificationsPermissionEnabledState = MutableStateFlow(true)
-    private val uiStates = MutableStateFlow(UIState())
+    private val uiStates = MutableStateFlow(initialUiState())
+
+    private fun initialUiState(): UIState =
+        UIState(
+            isLoading = true,
+            showTopRatedSection = sharedPreferences.getBoolean(
+                applicationContext.getString(R.string.pref_key_home_show_top_rated),
+                true,
+            ),
+            showCollectionsSection = sharedPreferences.getBoolean(
+                applicationContext.getString(R.string.pref_key_home_show_collections),
+                true,
+            ),
+            showDiscoverSection = sharedPreferences.getBoolean(
+                applicationContext.getString(R.string.pref_key_home_show_discover),
+                true,
+            ),
+            showLibraryStatsSection = sharedPreferences.getBoolean(
+                applicationContext.getString(R.string.pref_key_home_show_library_stats),
+                true,
+            ),
+        )
 
     fun dismissMicrophoneBanner() {
         microphoneBannerDismissedState.value = true
@@ -301,10 +353,12 @@ class HomeViewModel(
         recentGames: List<Game>,
         discoveryGames: List<Game>,
         collections: List<CollectionWithGames>,
-        flagsAndStats: Pair<NotificationFlags, StatsBundle>,
+        inputs: HomeUiInputs,
     ): UIState {
-        val (flags, statsBundle) = flagsAndStats
-        val noGames = recentGames.isEmpty() && favoritesGames.isEmpty() && discoveryGames.isEmpty()
+        val flags = inputs.flags
+        val statsBundle = inputs.stats
+        val sections = inputs.sections
+        val noGames = statsBundle.raw.totalGames == 0
         val continuePlaying = (recentGames + favoritesGames)
             .filter { it.lastPlayedAt != null }
             .maxByOrNull { it.lastPlayedAt ?: 0L }
@@ -329,6 +383,7 @@ class HomeViewModel(
         )
 
         return UIState(
+            isLoading = false,
             continuePlayingGame = continuePlaying,
             favoritesGames = favoritesGames,
             recentGames = remainingRecents,
@@ -343,6 +398,10 @@ class HomeViewModel(
             showAllFilesAccessCard = flags.showAllFilesAccessCard,
             showNoGamesCard = noGames,
             showDesmumeDeprecatedCard = flags.showDesmumeWarning,
+            showTopRatedSection = sections.showTopRated,
+            showCollectionsSection = sections.showCollections,
+            showDiscoverSection = sections.showDiscover,
+            showLibraryStatsSection = sections.showLibraryStats,
         )
     }
 
@@ -399,8 +458,8 @@ class HomeViewModel(
                 StatsBundle(raw, systems, mediaStats, romBytes, topRated, ratingsMap)
             }
 
-            val flagsAndStatsFlow = combine(notificationsFlow, statsFlow) { flags, stats ->
-                flags to stats
+            val flagsAndStatsFlow = combine(notificationsFlow, statsFlow, homeSectionsVisibility()) { flags, stats, sections ->
+                HomeUiInputs(flags, stats, sections)
             }
 
             val uiStatesFlow = combine(
@@ -421,6 +480,29 @@ class HomeViewModel(
 
     private fun indexingInProgress(appContext: Context) =
         PendingOperationsMonitor(appContext).anyLibraryOperationInProgress()
+
+    private fun homeSectionsVisibility(): Flow<HomeSectionsVisibility> =
+        combine(
+            flowSharedPreferences
+                .getBoolean(applicationContext.getString(R.string.pref_key_home_show_top_rated), true)
+                .asFlow(),
+            flowSharedPreferences
+                .getBoolean(applicationContext.getString(R.string.pref_key_home_show_collections), true)
+                .asFlow(),
+            flowSharedPreferences
+                .getBoolean(applicationContext.getString(R.string.pref_key_home_show_discover), true)
+                .asFlow(),
+            flowSharedPreferences
+                .getBoolean(applicationContext.getString(R.string.pref_key_home_show_library_stats), true)
+                .asFlow(),
+        ) { showTopRated, showCollections, showDiscover, showLibraryStats ->
+            HomeSectionsVisibility(
+                showTopRated = showTopRated,
+                showCollections = showCollections,
+                showDiscover = showDiscover,
+                showLibraryStats = showLibraryStats,
+            )
+        }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun discoveryGames(retrogradeDb: RetrogradeDatabase): Flow<List<Game>> =

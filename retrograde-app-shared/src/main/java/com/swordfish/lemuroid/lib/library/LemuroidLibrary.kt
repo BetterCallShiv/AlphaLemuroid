@@ -641,6 +641,14 @@ class LemuroidLibrary(
             }
         }
 
+    suspend fun resetTotalPlayTime() {
+        retrogradedb.gameDao().resetTotalPlayTime()
+    }
+
+    suspend fun clearRecentPlayHistory() {
+        retrogradedb.gameDao().clearRecentPlayHistory()
+    }
+
     companion object {
         // We batch database updates to avoid unnecessary UI updates.
         const val MAX_BUFFER_SIZE = 200

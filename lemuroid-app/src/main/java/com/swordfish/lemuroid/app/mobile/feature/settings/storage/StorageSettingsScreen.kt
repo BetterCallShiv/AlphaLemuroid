@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,6 +79,7 @@ fun StorageSettingsScreen(
     val scanInProgress = viewModel.directoryScanInProgress.collectAsState(false).value
     val indexingInProgress = viewModel.indexingInProgress.collectAsState(false).value
     val anyOperationInProgress = viewModel.anyBackgroundOperationInProgress.collectAsState(false).value
+    val isUpdatingPlayHistory by viewModel.isUpdatingPlayHistory.collectAsState()
     val dataFolderState by viewModel.dataFolderUiState.collectAsState()
     val context = LocalContext.current
 
@@ -133,6 +135,14 @@ fun StorageSettingsScreen(
             },
             onResetFolderClick = { viewModel.requestResetDataFolderToDefault() },
             onResolveWarningClick = requestAllFilesAccess,
+            highlightKey = highlightKey,
+        )
+
+        PlayHistorySettings(
+            operationsInProgress = anyOperationInProgress,
+            isUpdatingPlayHistory = isUpdatingPlayHistory,
+            onResetTotalPlayTime = { viewModel.resetTotalPlayTime() },
+            onClearRecentPlayHistory = { viewModel.clearRecentPlayHistory() },
             highlightKey = highlightKey,
         )
 
@@ -474,6 +484,129 @@ private fun DataFolderSettings(
                 onClick = onResetFolderClick,
             )
         }
+    }
+}
+
+@Composable
+private fun PlayHistorySettings(
+    operationsInProgress: Boolean,
+    isUpdatingPlayHistory: Boolean,
+    onResetTotalPlayTime: () -> Unit,
+    onClearRecentPlayHistory: () -> Unit,
+    highlightKey: String?,
+) {
+    var showResetPlayTimeDialog by rememberSaveable { mutableStateOf(false) }
+    var showClearHistoryDialog by rememberSaveable { mutableStateOf(false) }
+
+    val canModifyPlayHistory = !operationsInProgress && !isUpdatingPlayHistory
+
+    LemuroidCardSettingsGroup(
+        title = { Text(text = stringResource(id = R.string.settings_group_play_history)) },
+    ) {
+        LemuroidSettingsMenuLink(
+            modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.RESET_TOTAL_PLAYTIME, highlightKey),
+            enabled = canModifyPlayHistory,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = null,
+                )
+            },
+            title = { Text(text = stringResource(id = R.string.settings_title_reset_total_playtime)) },
+            subtitle = {
+                Text(
+                    text =
+                        stringResource(
+                            id =
+                                if (operationsInProgress) {
+                                    R.string.settings_play_history_busy_background
+                                } else {
+                                    R.string.settings_description_reset_total_playtime
+                                },
+                        ),
+                )
+            },
+            onClick = { showResetPlayTimeDialog = true },
+        )
+        LemuroidSettingsMenuLink(
+            modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.CLEAR_RECENT_HISTORY, highlightKey),
+            enabled = canModifyPlayHistory,
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = null,
+                )
+            },
+            title = { Text(text = stringResource(id = R.string.settings_title_clear_recent_history)) },
+            subtitle = {
+                Text(
+                    text =
+                        stringResource(
+                            id =
+                                if (operationsInProgress) {
+                                    R.string.settings_play_history_busy_background
+                                } else {
+                                    R.string.settings_description_clear_recent_history
+                                },
+                        ),
+                )
+            },
+            onClick = { showClearHistoryDialog = true },
+        )
+    }
+
+    if (showResetPlayTimeDialog) {
+        LemuroidAlertDialog(
+            onDismissRequest = { showResetPlayTimeDialog = false },
+            title = { Text(text = stringResource(R.string.settings_reset_total_playtime_confirm_title)) },
+            text = { Text(text = stringResource(R.string.settings_reset_total_playtime_confirm_message)) },
+            confirmButton = {
+                TextButton(
+                    enabled = canModifyPlayHistory,
+                    onClick = {
+                        showResetPlayTimeDialog = false
+                        onResetTotalPlayTime()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_reset_total_playtime_action),
+                        color = if (canModifyPlayHistory) MaterialTheme.colorScheme.error else Color.Unspecified,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetPlayTimeDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showClearHistoryDialog) {
+        LemuroidAlertDialog(
+            onDismissRequest = { showClearHistoryDialog = false },
+            title = { Text(text = stringResource(R.string.settings_clear_recent_history_confirm_title)) },
+            text = { Text(text = stringResource(R.string.settings_clear_recent_history_confirm_message)) },
+            confirmButton = {
+                TextButton(
+                    enabled = canModifyPlayHistory,
+                    onClick = {
+                        showClearHistoryDialog = false
+                        onClearRecentPlayHistory()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_clear_recent_history_action),
+                        color = if (canModifyPlayHistory) MaterialTheme.colorScheme.error else Color.Unspecified,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 
