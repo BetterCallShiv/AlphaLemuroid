@@ -19,6 +19,7 @@ import androidx.activity.viewModels
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,12 +49,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -608,18 +611,20 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val allUiShortcuts by inputDeviceManager.getUiNavigationShortcutsObservable()
                 .collectAsState(initial = emptyMap<InputDevice, List<UiNavigationShortcut>>())
 
-            var focusDestinationPending by remember { mutableStateOf(false) }
+            var focusDestinationToken by remember { mutableIntStateOf(0) }
             val navHostFocusRequester = remember { FocusRequester() }
+
+            fun activeMainRoute(): MainRoute =
+                navController.currentBackStackEntry?.destination?.route
+                    ?.let { MainRoute.findByRoute(it) }
+                    ?: MainRoute.HOME
 
             fun navigateToTopLevel(
                 targetRoute: MainRoute,
                 restoreTabState: Boolean = true,
                 focusDestination: Boolean = false,
             ) {
-                val activeRoute =
-                    navController.currentBackStackEntry?.destination?.route
-                        ?.let { MainRoute.findByRoute(it) }
-                        ?: MainRoute.HOME
+                val activeRoute = activeMainRoute()
                 if (activeRoute == targetRoute) {
                     return
                 }
@@ -632,16 +637,21 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 focusManager.clearFocus(force = true)
                 softwareKeyboardController?.hide()
                 controllerNavigation.dismissLetterOverlay()
-                navigateTopLevelDestination(navController, targetRoute.route, restoreTabState)
+                navigateTopLevelDestination(
+                    navController,
+                    targetRoute.route,
+                    restoreTabState && activeRoute.root != targetRoute,
+                )
                 if (focusDestination) {
-                    focusDestinationPending = true
+                    focusDestinationToken++
                 }
             }
 
-            LaunchedEffect(focusDestinationPending) {
-                if (focusDestinationPending) {
+            LaunchedEffect(focusDestinationToken, currentRoute) {
+                if (focusDestinationToken > 0) {
+                    withFrameNanos { }
                     runCatching { navHostFocusRequester.requestFocus() }
-                    focusDestinationPending = false
+                    focusDestinationToken = 0
                 }
             }
 
@@ -655,28 +665,38 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         if (shortcuts != null) {
                             val matching = shortcuts.firstOrNull { it.keys.contains(keyCode) }
                             matching?.let { shortcut ->
-                                result = when (shortcut.type) {
-                                    UiNavigationShortcutType.SEARCH -> {
-                                        if (currentRoute == MainRoute.SEARCH) {
-                                            focusSearch()
-                                        } else {
-                                            navigateToTopLevel(MainRoute.SEARCH)
-                                        }
-                                        true
-                                    }
-                                    UiNavigationShortcutType.SETTINGS -> {
-                                        if (currentRoute.root == MainRoute.SETTINGS) {
+                                result =
+                                    when (shortcut.type) {
+                                        UiNavigationShortcutType.SEARCH -> {
+                                            if (activeMainRoute() == MainRoute.SEARCH) {
+                                                focusSearch()
+                                            } else {
+                                                val hasQuery = mainUIState.searchQuery.isNotEmpty()
+                                                navigateToTopLevel(
+                                                    targetRoute = MainRoute.SEARCH,
+                                                    focusDestination = hasQuery,
+                                                )
+                                                if (!hasQuery) {
+                                                    focusSearch()
+                                                }
+                                            }
                                             true
-                                        } else {
-                                            navigateToTopLevel(MainRoute.SETTINGS)
+                                        }
+                                        UiNavigationShortcutType.SETTINGS -> {
+                                            navigateToTopLevel(
+                                                targetRoute = MainRoute.SETTINGS,
+                                                focusDestination = true,
+                                            )
+                                            true
+                                        }
+                                        else -> {
+                                            navigateToTopLevel(
+                                                targetRoute = mainRouteFor(shortcut.type),
+                                                focusDestination = true,
+                                            )
                                             true
                                         }
                                     }
-                                    else -> {
-                                        navigateToTopLevel(mainRouteFor(shortcut.type))
-                                        true
-                                    }
-                                }
                             }
                         }
                     }
@@ -684,8 +704,10 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 },
             )
 
-            DisposableEffect(controllerNavigation, onUiShortcut) {
-                controllerNavigation.onUiShortcut = onUiShortcut
+            DisposableEffect(controllerNavigation) {
+                controllerNavigation.onUiShortcut = { keyCode, device ->
+                    onUiShortcut(keyCode, device)
+                }
                 onDispose {
                     controllerNavigation.onUiShortcut = null
                 }
@@ -693,10 +715,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
             val currentOnTabStep by rememberUpdatedState(
                 newValue = { delta: Int ->
-                    val activeRoute =
-                        navController.currentBackStackEntry?.destination?.route
-                            ?.let { MainRoute.findByRoute(it) }
-                            ?: MainRoute.HOME
+                    val activeRoute = activeMainRoute()
                     if (!activeRoute.isTopLevelRoute) {
                         false
                     } else {
@@ -845,7 +864,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 },
             ) { padding ->
                 Box(
-                    modifier = Modifier.fillMaxSize().focusRequester(navHostFocusRequester),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .focusRequester(navHostFocusRequester)
+                            .focusGroup(),
                 ) {
                     NavHost(
                     modifier = Modifier.fillMaxSize(),

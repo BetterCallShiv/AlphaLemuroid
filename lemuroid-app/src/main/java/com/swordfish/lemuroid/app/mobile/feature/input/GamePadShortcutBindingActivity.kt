@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,9 +27,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,12 +56,12 @@ import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingHandler
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
 import com.swordfish.lemuroid.app.shared.input.UiNavigationShortcutHandler
+import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.shared.settings.GameShortcut
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcut
 import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcutType
 import com.swordfish.lemuroid.lib.android.RetrogradeActivity
-import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -73,9 +75,9 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
     // Single-shot mode (settings screen): initialized once in onCreate, finished on capture complete.
     private var shortcutBindingUpdater: ShortcutBindingUpdater<*>? = null
 
-    // List mode: active capture dialog updater held as class state so dispatchKeyEvent/onGenericMotionEvent
-    // can route events to it without finishing the activity on capture complete.
-    private var activeUpdater: ShortcutBindingUpdater<*>? = null
+    private var activeUpdater by mutableStateOf<ShortcutBindingUpdater<*>?>(null)
+
+    private var refreshTrigger by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,9 +86,10 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
             intent.extras?.getParcelable<InputDevice>(ShortcutBindingUpdater.REQUEST_DEVICE)
                 ?: throw IllegalArgumentException("REQUEST_DEVICE has not been passed")
 
-        baseIntent = Intent().apply {
-            putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
-        }
+        baseIntent =
+            Intent().apply {
+                putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
+            }
 
         val isLandscapeNow =
             resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
@@ -111,37 +114,29 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
 
             AppTheme {
                 CompositionLocalProvider(LocalImmersiveUi provides isFullscreen) {
-                    val context = LocalContext.current
-                    val dialogScope = rememberCoroutineScope()
-
                     var gameShortcuts by remember { mutableStateOf<List<GameShortcut>>(emptyList()) }
                     var uiShortcuts by remember { mutableStateOf<List<UiNavigationShortcut>>(emptyList()) }
-                    var refreshTrigger by remember { mutableStateOf(0) }
 
                     // Only load shortcut lists in list mode (single-shot mode skips this).
                     if (requestedShortcutType == null) {
                         LaunchedEffect(device, refreshTrigger) {
-                            dialogScope.launch {
-                                gameShortcuts = inputDeviceManager.getCurrentShortcuts(device)
-                                uiShortcuts = inputDeviceManager.getCurrentUiNavigationShortcuts(device)
-                            }
+                            gameShortcuts =
+                                inputDeviceManager.getCurrentShortcuts(device)
+                                    .filter {
+                                        it.type in device.getLemuroidInputDevice().getSupportedShortcuts()
+                                    }
+                            uiShortcuts = inputDeviceManager.getCurrentUiNavigationShortcuts(device)
                         }
-                    }
-
-                    var showCapture by remember { mutableStateOf(false) }
-
-                    val onCaptureComplete = {
-                        showCapture = false
-                        activeUpdater = null
-                        shortcutBindingUpdater = null
-                        refreshTrigger += 1
                     }
 
                     if (requestedShortcutType != null) {
                         // Single-shot capture mode: bind one specific shortcut (used by settings screens).
                         CaptureDialog(
                             updater = shortcutBindingUpdater!!,
-                            onComplete = { finish() },
+                            onComplete = {
+                                shortcutBindingUpdater = null
+                                finish()
+                            },
                         )
                     } else {
                         // List mode: two clearly separated sections — in-game shortcuts and UI navigation shortcuts.
@@ -150,17 +145,15 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
                             uiShortcuts = uiShortcuts,
                             onBindGameShortcut = { type ->
                                 activeUpdater = createUpdater(type.name)
-                                showCapture = true
                             },
                             onBindUiShortcut = { type ->
-                                activeUpdater = createUpdater(type.name, maxChordKeys = 1)
-                                showCapture = true
+                                activeUpdater = createUpdater(type.name)
                             },
                         )
-                        if (showCapture && activeUpdater != null) {
+                        activeUpdater?.let { updater ->
                             CaptureDialog(
-                                updater = activeUpdater!!,
-                                onComplete = onCaptureComplete,
+                                updater = updater,
+                                onComplete = ::completeActiveCapture,
                             )
                         }
                     }
@@ -169,42 +162,48 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
         }
     }
 
-    private fun createUpdater(
-        shortcutTypeName: String,
-        maxChordKeys: Int = ShortcutBindingUpdater.MAX_CHORD_KEYS_DEFAULT,
-    ): ShortcutBindingUpdater<*> {
-        val handler: ShortcutBindingHandler<*> = when {
-            GameShortcutType.entries.any { it.name == shortcutTypeName } -> GameShortcutHandler()
-            else -> UiNavigationShortcutHandler()
-        }
+    private fun createUpdater(shortcutTypeName: String): ShortcutBindingUpdater<*> {
+        val handler: ShortcutBindingHandler<*> =
+            if (GameShortcutType.entries.any { it.name == shortcutTypeName }) {
+                GameShortcutHandler()
+            } else {
+                UiNavigationShortcutHandler()
+            }
         return ShortcutBindingUpdater(
             inputDeviceManager = inputDeviceManager,
-            intent = baseIntent.apply {
-                putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, shortcutTypeName)
-            },
+            intent =
+                baseIntent.apply {
+                    putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, shortcutTypeName)
+                },
             confirmConflicts = true,
             handler = handler,
-            maxChordKeys = maxChordKeys,
+            maxChordKeys =
+                if (handler is UiNavigationShortcutHandler) {
+                    1
+                } else {
+                    ShortcutBindingUpdater.MAX_CHORD_KEYS_DEFAULT
+                },
         )
     }
 
     private fun setupUpdater(shortcutTypeName: String) {
-        val handler: ShortcutBindingHandler<*> = when {
-            GameShortcutType.entries.any { it.name == shortcutTypeName } -> GameShortcutHandler()
-            else -> UiNavigationShortcutHandler()
-        }
-        shortcutBindingUpdater = createUpdater(
-            shortcutTypeName,
-            maxChordKeys = if (handler is UiNavigationShortcutHandler) 1 else ShortcutBindingUpdater.MAX_CHORD_KEYS_DEFAULT,
-        )
+        shortcutBindingUpdater = createUpdater(shortcutTypeName)
+    }
+
+    private fun completeActiveCapture() {
+        activeUpdater = null
+        refreshTrigger += 1
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (isFinishing) return super.dispatchKeyEvent(event)
+
         // Single-shot mode: activity-level updater, finish when capture completes.
         if (requestedShortcutType != null) {
             shortcutBindingUpdater?.let { updater ->
                 if (updater.handleKeyEvent(event)) {
                     if (updater.isCompleted) {
+                        shortcutBindingUpdater = null
                         finish()
                     }
                     return true
@@ -215,7 +214,7 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
         activeUpdater?.let { updater ->
             if (updater.handleKeyEvent(event)) {
                 if (updater.isCompleted) {
-                    activeUpdater = null
+                    completeActiveCapture()
                 }
                 return true
             }
@@ -224,10 +223,13 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (isFinishing) return super.onGenericMotionEvent(event)
+
         if (requestedShortcutType != null) {
             shortcutBindingUpdater?.let { updater ->
                 if (updater.handleMotionEvent(event)) {
                     if (updater.isCompleted) {
+                        shortcutBindingUpdater = null
                         finish()
                     }
                     return true
@@ -237,7 +239,7 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
         activeUpdater?.let { updater ->
             if (updater.handleMotionEvent(event)) {
                 if (updater.isCompleted) {
-                    activeUpdater = null
+                    completeActiveCapture()
                 }
                 return true
             }
@@ -260,68 +262,73 @@ private fun ShortcutListScreen(
     onBindUiShortcut: (UiNavigationShortcutType) -> Unit,
 ) {
     val context = LocalContext.current
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        // Single LazyColumn so the UI Navigation Shortcuts section is never pushed off-screen.
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-            // Section: In-Game Shortcuts
-            stickyHeader {
-                androidx.compose.material3.Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = context.getString(R.string.section_in_game_shortcuts),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-            }
-            if (gameShortcuts.isEmpty()) {
-                item {
-                    Text(
-                        text = context.getString(R.string.shortcut_list_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-            } else {
-                items(gameShortcuts, key = { it.type.name }) { shortcut ->
-                    ShortcutRow(
-                        title = shortcut.type.displayName(),
-                        subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
-                        onClick = { onBindGameShortcut(shortcut.type) },
-                    )
-                }
-            }
-
-            // Section: UI Navigation Shortcuts
-            stickyHeader {
-                androidx.compose.material3.Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+    val isImmersive = LocalImmersiveUi.current
+    Surface(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .then(if (isImmersive) Modifier else Modifier.systemBarsPadding()),
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                stickyHeader {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(
-                            text = context.getString(R.string.section_ui_navigation_shortcuts),
+                            text = context.getString(R.string.section_in_game_shortcuts),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = context.getString(R.string.ui_navigation_shortcuts_description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
                         )
                     }
                 }
-            }
-            items(uiShortcuts, key = { it.type.name }) { shortcut ->
-                ShortcutRow(
-                    title = shortcut.type.displayName(),
-                    subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
-                    onClick = { onBindUiShortcut(shortcut.type) },
-                )
+                if (gameShortcuts.isEmpty()) {
+                    item {
+                        Text(
+                            text = context.getString(R.string.shortcut_list_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                } else {
+                    items(gameShortcuts, key = { "game_${it.type.name}" }) { shortcut ->
+                        ShortcutRow(
+                            title = shortcut.type.displayName(),
+                            subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
+                            onClick = { onBindGameShortcut(shortcut.type) },
+                        )
+                    }
+                }
+                stickyHeader {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = context.getString(R.string.section_ui_navigation_shortcuts),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = context.getString(R.string.ui_navigation_shortcuts_description),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                items(uiShortcuts, key = { "ui_${it.type.name}" }) { shortcut ->
+                    ShortcutRow(
+                        title = shortcut.type.displayName(),
+                        subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
+                        onClick = { onBindUiShortcut(shortcut.type) },
+                    )
+                }
             }
         }
     }
@@ -337,7 +344,10 @@ private fun ShortcutRow(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
     ) {
-        Column(horizontalAlignment = Alignment.Start) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Start,
+        ) {
             Text(text = title, style = MaterialTheme.typography.bodyMedium)
             Text(
                 text = subtitle,
@@ -477,7 +487,7 @@ private fun CaptureDialog(
                 )
             } else {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(text = updater.getMessage(context))
                     if (updater.capturedKeysPreview.isNotEmpty()) {

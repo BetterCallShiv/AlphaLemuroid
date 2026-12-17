@@ -5,6 +5,7 @@ import android.view.InputDevice
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerInputMath
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.RetroKey
@@ -94,7 +95,15 @@ class InputDevicesSettingsViewModel(
                     allShortcuts[device]?.filter {
                         it.type in device.getLemuroidInputDevice().getSupportedShortcuts()
                     } ?: emptyList()
-                val uiShortcuts = allUiShortcuts[device] ?: emptyList()
+                val uiShortcuts =
+                    if (ControllerInputMath.isGamepadOrJoystick(device.sources)) {
+                        allUiShortcuts.entries
+                            .firstOrNull { it.key.descriptor == device.descriptor }
+                            ?.value
+                            ?: emptyList()
+                    } else {
+                        emptyList()
+                    }
                 val keys = allBindings(device).reverseLookup()
 
                 BindingsView(keys, shortcuts, uiShortcuts)

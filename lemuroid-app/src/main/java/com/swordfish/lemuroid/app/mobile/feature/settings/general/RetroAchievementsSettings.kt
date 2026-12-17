@@ -188,7 +188,10 @@ fun RetroAchievementsSettings(highlightKey: String? = null) {
                         label = { Text(text = stringResource(id = R.string.ra_dialog_password_label)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .trackControllerTextInputFocus(),
                         enabled = !isLoggingIn,
                     )
 

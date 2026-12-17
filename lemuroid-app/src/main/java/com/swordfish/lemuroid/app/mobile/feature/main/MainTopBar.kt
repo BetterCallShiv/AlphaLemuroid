@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,14 +57,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -220,6 +227,10 @@ fun LemuroidTopAppBar(
             (route == MainRoute.FAVORITES && isFavoritesSearchActive) ||
             (route == MainRoute.SEARCH && !useInlineNavTabs)
 
+    val isInlineSearchActive =
+        isSystemSearchActive || isFavoritesSearchActive || isSettingsSearchActive
+    val inlineSkipFocus = skipFocus && !isInlineSearchActive
+
     val navigationIconContent: @Composable () -> Unit = {
         AnimatedVisibility(
             visible = showBackButton,
@@ -227,7 +238,7 @@ fun LemuroidTopAppBar(
             exit = fadeOut(),
         ) {
             IconButton(
-                modifier = Modifier.skipControllerFocus(skipFocus),
+                modifier = Modifier.skipControllerFocus(inlineSkipFocus),
                 onClick = {
                     if (route == MainRoute.SYSTEM_GAMES && isSystemSearchActive) {
                         onSystemSearchQueryChange?.invoke("")
@@ -277,6 +288,7 @@ fun LemuroidTopAppBar(
                         focusRequestToken = searchFocusRequestToken,
                         onFocusRequestHandled = onSearchFocusRequestHandled,
                         skipFocus = skipFocus,
+                        autoFocusWhenEmpty = false,
                         onClose = {
                             if (mainUIState.searchQuery.isNotEmpty()) {
                                 onUpdateQueryString("")
@@ -293,7 +305,7 @@ fun LemuroidTopAppBar(
                 placeholder = stringResource(R.string.search_hint_game_or_genre),
                 onUpdateQueryString = { onSystemSearchQueryChange?.invoke(it) },
                 compactMode = compactMode,
-                skipFocus = skipFocus,
+                skipFocus = inlineSkipFocus,
                 onClose = {
                     if (systemSearchQuery.isNotEmpty()) {
                         onSystemSearchQueryChange?.invoke("")
@@ -308,7 +320,7 @@ fun LemuroidTopAppBar(
                 placeholder = stringResource(R.string.search_hint_game_or_genre),
                 onUpdateQueryString = { onFavoritesSearchQueryChange?.invoke(it) },
                 compactMode = compactMode,
-                skipFocus = skipFocus,
+                skipFocus = inlineSkipFocus,
                 onClose = {
                     if (favoritesSearchQuery.isNotEmpty()) {
                         onFavoritesSearchQueryChange?.invoke("")
@@ -323,7 +335,7 @@ fun LemuroidTopAppBar(
                 placeholder = stringResource(R.string.search_hint_settings),
                 onUpdateQueryString = { onSettingsSearchQueryChange?.invoke(it) },
                 compactMode = compactMode,
-                skipFocus = skipFocus,
+                skipFocus = inlineSkipFocus,
                 onClose = {
                     if (settingsSearchQuery.isNotEmpty()) {
                         onSettingsSearchQueryChange?.invoke("")
@@ -900,15 +912,32 @@ private fun LemuroidSearchView(
     compactMode: Boolean = false,
     focusRequestToken: Int = 0,
     onFocusRequestHandled: () -> Unit = {},
+    autoFocusWhenEmpty: Boolean = true,
     skipFocus: Boolean = false,
     onClose: (() -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    var allowTextFieldFocus by remember(skipFocus) { mutableStateOf(false) }
+    var hadTextFieldFocus by remember(skipFocus) { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (autoFocusWhenEmpty && query.isEmpty()) {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
 
     LaunchedEffect(focusRequestToken) {
-        if (focusRequestToken > 0 || query.isEmpty()) {
-            runCatching { focusRequester.requestFocus() }
+        if (focusRequestToken > 0) {
+            if (skipFocus) {
+                allowTextFieldFocus = true
+                withFrameNanos { }
+            }
+            withFrameNanos { }
+            val focusResult = runCatching { focusRequester.requestFocus() }
+            if (focusResult.isFailure && skipFocus) {
+                allowTextFieldFocus = false
+            }
             onFocusRequestHandled()
         }
     }
@@ -945,6 +974,29 @@ private fun LemuroidSearchView(
                     modifier =
                         Modifier
                             .weight(1f)
+                            .pointerInput(skipFocus) {
+                                if (!skipFocus) return@pointerInput
+                                awaitEachGesture {
+                                    awaitFirstDown(
+                                        requireUnconsumed = false,
+                                        pass = PointerEventPass.Initial,
+                                    )
+                                    allowTextFieldFocus = true
+                                }
+                            }
+                            .focusProperties {
+                                canFocus = !skipFocus || allowTextFieldFocus
+                            }
+                            .onFocusChanged { state ->
+                                if (skipFocus) {
+                                    if (state.hasFocus) {
+                                        allowTextFieldFocus = true
+                                    } else if (hadTextFieldFocus) {
+                                        allowTextFieldFocus = false
+                                    }
+                                    hadTextFieldFocus = state.hasFocus
+                                }
+                            }
                             .trackControllerTextInputFocus()
                             .focusRequester(focusRequester),
                     singleLine = true,
