@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Toast
@@ -60,6 +61,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -135,11 +138,14 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerLetterOverl
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationCoordinator
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationEffects
 import com.swordfish.lemuroid.app.mobile.shared.controller.LocalControllerNavigationState
+import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.GameInteractor
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
+import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcut
+import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcutType
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.app.shared.scraper.BatchScraperScheduler
@@ -593,6 +599,131 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
             val focusManager = LocalFocusManager.current
             val softwareKeyboardController = LocalSoftwareKeyboardController.current
+
+            var searchFocusRequestToken by remember { mutableStateOf(0) }
+            val focusSearch = { searchFocusRequestToken++ }
+
+            // Observe UI navigation shortcut bindings reactively so rebinding takes effect immediately.
+            // Scoped per device (keyed by descriptor) so a shortcut only fires for its own controller.
+            val allUiShortcuts by inputDeviceManager.getUiNavigationShortcutsObservable()
+                .collectAsState(initial = emptyMap<InputDevice, List<UiNavigationShortcut>>())
+
+            var focusDestinationPending by remember { mutableStateOf(false) }
+            val navHostFocusRequester = remember { FocusRequester() }
+
+            fun navigateToTopLevel(
+                targetRoute: MainRoute,
+                restoreTabState: Boolean = true,
+                focusDestination: Boolean = false,
+            ) {
+                val activeRoute =
+                    navController.currentBackStackEntry?.destination?.route
+                        ?.let { MainRoute.findByRoute(it) }
+                        ?: MainRoute.HOME
+                if (activeRoute == targetRoute) {
+                    return
+                }
+                isSystemSearchActive = false
+                systemSearchQuery = ""
+                isFavoritesSearchActive = false
+                favoritesSearchQuery = ""
+                isSettingsSearchActive = false
+                settingsSearchQuery = ""
+                focusManager.clearFocus(force = true)
+                softwareKeyboardController?.hide()
+                controllerNavigation.dismissLetterOverlay()
+                navigateTopLevelDestination(navController, targetRoute.route, restoreTabState)
+                if (focusDestination) {
+                    focusDestinationPending = true
+                }
+            }
+
+            LaunchedEffect(focusDestinationPending) {
+                if (focusDestinationPending) {
+                    runCatching { navHostFocusRequester.requestFocus() }
+                    focusDestinationPending = false
+                }
+            }
+
+            val onUiShortcut by rememberUpdatedState(
+                newValue = { keyCode: Int, device: InputDevice? ->
+                    var result = false
+                    if (device != null) {
+                        val descriptor = device.descriptor
+                        val entry = allUiShortcuts.entries.firstOrNull { it.key.descriptor == descriptor }
+                        val shortcuts = entry?.value
+                        if (shortcuts != null) {
+                            val matching = shortcuts.firstOrNull { it.keys.contains(keyCode) }
+                            matching?.let { shortcut ->
+                                result = when (shortcut.type) {
+                                    UiNavigationShortcutType.SEARCH -> {
+                                        if (currentRoute == MainRoute.SEARCH) {
+                                            focusSearch()
+                                        } else {
+                                            navigateToTopLevel(MainRoute.SEARCH)
+                                        }
+                                        true
+                                    }
+                                    UiNavigationShortcutType.SETTINGS -> {
+                                        if (currentRoute.root == MainRoute.SETTINGS) {
+                                            true
+                                        } else {
+                                            navigateToTopLevel(MainRoute.SETTINGS)
+                                            true
+                                        }
+                                    }
+                                    else -> {
+                                        navigateToTopLevel(mainRouteFor(shortcut.type))
+                                        true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    result
+                },
+            )
+
+            DisposableEffect(controllerNavigation, onUiShortcut) {
+                controllerNavigation.onUiShortcut = onUiShortcut
+                onDispose {
+                    controllerNavigation.onUiShortcut = null
+                }
+            }
+
+            val currentOnTabStep by rememberUpdatedState(
+                newValue = { delta: Int ->
+                    val activeRoute =
+                        navController.currentBackStackEntry?.destination?.route
+                            ?.let { MainRoute.findByRoute(it) }
+                            ?: MainRoute.HOME
+                    if (!activeRoute.isTopLevelRoute) {
+                        false
+                    } else {
+                        val currentIdx = MainRoute.topLevelRoutes.indexOf(activeRoute)
+                        if (currentIdx < 0) {
+                            false
+                        } else {
+                            val nextIdx = (currentIdx + delta).mod(MainRoute.topLevelRoutes.size)
+                            navigateToTopLevel(
+                                targetRoute = MainRoute.topLevelRoutes[nextIdx],
+                                focusDestination = true,
+                            )
+                            true
+                        }
+                    }
+                },
+            )
+
+            val skipTopLevelFocus = currentRoute.isTopLevelRoute
+            val onNavigateTopLevelFromUi: (MainRoute) -> Unit = { targetRoute ->
+                navigateToTopLevel(
+                    targetRoute = targetRoute,
+                    restoreTabState = currentRoute.root != targetRoute,
+                    focusDestination = true,
+                )
+            }
+
             val anyActivityModalOpen =
                 selectedGameState.value != null ||
                     showBatchScrapeDialog ||
@@ -609,35 +740,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
-            DisposableEffect(controllerNavigation, currentRoute) {
-                val controllerTabs =
-                    listOf(
-                        MainRoute.HOME,
-                        MainRoute.FAVORITES,
-                        MainRoute.SYSTEMS,
-                        MainRoute.SEARCH,
-                        MainRoute.SETTINGS,
-                    )
-                controllerNavigation.onTabStep = { delta ->
-                    val currentIdx = controllerTabs.indexOf(currentRoute.root)
-                    if (currentIdx < 0) {
-                        false
-                    } else {
-                        val nextIdx = (currentIdx + delta).mod(controllerTabs.size)
-                        val targetRoute = controllerTabs[nextIdx].route
-                        isSystemSearchActive = false
-                        systemSearchQuery = ""
-                        isFavoritesSearchActive = false
-                        favoritesSearchQuery = ""
-                        isSettingsSearchActive = false
-                        settingsSearchQuery = ""
-                        focusManager.clearFocus(force = true)
-                        softwareKeyboardController?.hide()
-                        controllerNavigation.dismissLetterOverlay()
-                        navigateTopLevelDestination(navController, targetRoute)
-                        true
-                    }
-                }
+            DisposableEffect(controllerNavigation) {
+                controllerNavigation.onTabStep = { delta -> currentOnTabStep(delta) }
                 controllerNavigation.onRequireNameSortHint = {
                     Toast.makeText(
                         this@MainActivity,
@@ -722,16 +826,27 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             },
                             onGridColumnsPressed = { showGridColumnsDialog = true },
                             isScrapingEnabled = isScrapingEnabled,
+                            onNavigateTopLevel = onNavigateTopLevelFromUi,
+                            skipFocus = skipTopLevelFocus,
+                            searchFocusRequestToken = searchFocusRequestToken,
+                            onSearchFocusRequestHandled = { searchFocusRequestToken = 0 },
                         )
                     }
                 },
                 bottomBar = {
                     if (!layoutConfig.useTopBarNavigation && currentRoute.showBottomNavigation) {
-                        MainNavigationBar(currentRoute, navController)
+                        MainNavigationBar(
+                            currentRoute = currentRoute,
+                            navController = navController,
+                            skipFocus = skipTopLevelFocus,
+                            onNavigateTopLevel = onNavigateTopLevelFromUi,
+                        )
                     }
                 },
             ) { padding ->
-                Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().focusRequester(navHostFocusRequester),
+                ) {
                     NavHost(
                     modifier = Modifier.fillMaxSize(),
                     navController = navController,
@@ -1615,7 +1730,10 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                     onValueChange = { newCollectionName = it },
                                     singleLine = true,
                                     label = { Text(stringResource(R.string.collection_name_hint)) },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .trackControllerTextInputFocus(),
                                 )
                             }
                         }
@@ -1687,6 +1805,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     override fun activity(): Activity = this
 
     override fun isBusy(): Boolean = mainViewModel.state.value.operationInProgress ?: false
+
+    private fun mainRouteFor(type: UiNavigationShortcutType): MainRoute =
+        when (type) {
+            UiNavigationShortcutType.HOME -> MainRoute.HOME
+            UiNavigationShortcutType.SEARCH -> MainRoute.SEARCH
+            UiNavigationShortcutType.FAVORITES -> MainRoute.FAVORITES
+            UiNavigationShortcutType.SYSTEMS -> MainRoute.SYSTEMS
+            UiNavigationShortcutType.SETTINGS -> MainRoute.SETTINGS
+        }
 
     override fun onActivityResult(
         requestCode: Int,

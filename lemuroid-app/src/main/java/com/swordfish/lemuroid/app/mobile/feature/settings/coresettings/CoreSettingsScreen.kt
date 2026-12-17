@@ -83,6 +83,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.threeds.ThreeDsSystemS
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
+import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
@@ -208,7 +209,10 @@ fun CoreSettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .trackControllerTextInputFocus(),
                     )
                 }
                 if (searchQuery.isNotEmpty()) {

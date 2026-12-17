@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.lib.threeds.ThreeDsConfigManager
 import com.swordfish.lemuroid.lib.threeds.ThreeDsNandManager
 
@@ -368,7 +369,10 @@ fun ThreeDsNicknameDialog(
                                 ),
                         )
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .trackControllerTextInputFocus(),
                 )
             }
         },

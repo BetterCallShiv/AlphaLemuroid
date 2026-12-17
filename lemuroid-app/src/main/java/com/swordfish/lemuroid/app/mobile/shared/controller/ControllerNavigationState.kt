@@ -15,10 +15,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.channels.Channel
@@ -184,6 +188,7 @@ class ControllerNavigationCoordinator {
         internal set
 
     var onTabStep: ((Int) -> Boolean)? = null
+    var onUiShortcut: ((Int, InputDevice?) -> Boolean)? = null
     var onRequireNameSortHint: (() -> Unit)? = null
 
     var rightStickNormalizedY by mutableFloatStateOf(0f)
@@ -211,9 +216,22 @@ class ControllerNavigationCoordinator {
     private val rightTriggerDetector = TriggerEdgeDetector()
     private var consumedL1 = false
     private var consumedR1 = false
+    private val consumedShortcutKeyCodes = mutableSetOf<Int>()
+    private var textInputFocusCount = 0
 
     val isBlocked: Boolean
         get() = externalBlockActive || modalBlockCount > 0
+
+    val isTextInputFocused: Boolean
+        get() = textInputFocusCount > 0
+
+    internal fun acquireTextInputFocus() {
+        textInputFocusCount += 1
+    }
+
+    internal fun releaseTextInputFocus() {
+        textInputFocusCount = (textInputFocusCount - 1).coerceAtLeast(0)
+    }
 
     val activeScrollTarget: ScrollableState?
         get() = scrollTargets.lastOrNull()?.state
@@ -257,6 +275,7 @@ class ControllerNavigationCoordinator {
         heldTriggerDirection = 0
         consumedL1 = false
         consumedR1 = false
+        consumedShortcutKeyCodes.clear()
         while (pendingTriggerSteps.tryReceive().isSuccess) {
         }
         leftTriggerDetector.reset()
@@ -268,72 +287,108 @@ class ControllerNavigationCoordinator {
     }
 
     fun handleKeyEvent(event: KeyEvent): Boolean {
-        if (!ControllerInputMath.isGamepadOrJoystick(event.source)) return false
-        if (isBlocked) return false
+        val action = event.action
+        if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) return false
+        val keyCode = event.keyCode
+        val isGamepad = ControllerInputMath.isGamepadOrJoystick(event.source)
+
+        // Finish consuming handled sequences even if focus/overlay state changed before key-up.
+        if (keyCode in consumedShortcutKeyCodes) {
+            if (action == KeyEvent.ACTION_UP) {
+                consumedShortcutKeyCodes.remove(keyCode)
+            }
+            return true
+        }
+        if (isGamepad && (keyCode == KeyEvent.KEYCODE_BUTTON_L1 || keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
+            val isLeft = keyCode == KeyEvent.KEYCODE_BUTTON_L1
+            val wasConsumed = if (isLeft) consumedL1 else consumedR1
+            if (wasConsumed) {
+                if (action == KeyEvent.ACTION_UP) {
+                    if (isLeft) {
+                        consumedL1 = false
+                    } else {
+                        consumedR1 = false
+                    }
+                }
+                return true
+            }
+        }
+
+        if (isBlocked || isTextInputFocused) return false
 
         val nowMs = SystemClock.uptimeMillis()
-        return when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_L1 -> {
-                when (event.action) {
-                    KeyEvent.ACTION_DOWN -> {
-                        if (event.repeatCount == 0) {
-                            consumedL1 = onTabStep?.invoke(-1) == true
-                        }
-                        consumedL1
-                    }
-                    KeyEvent.ACTION_UP -> {
-                        val wasConsumed = consumedL1
-                        consumedL1 = false
-                        wasConsumed
-                    }
-                    else -> false
-                }
-            }
 
-            KeyEvent.KEYCODE_BUTTON_R1 -> {
-                when (event.action) {
-                    KeyEvent.ACTION_DOWN -> {
-                        if (event.repeatCount == 0) {
-                            consumedR1 = onTabStep?.invoke(+1) == true
-                        }
-                        consumedR1
-                    }
-                    KeyEvent.ACTION_UP -> {
-                        val wasConsumed = consumedR1
-                        consumedR1 = false
-                        wasConsumed
-                    }
-                    else -> false
-                }
-            }
+        if (isGamepad && (keyCode == KeyEvent.KEYCODE_BUTTON_L1 || keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
+            return handleShoulderTabKey(event, isLeft = keyCode == KeyEvent.KEYCODE_BUTTON_L1)
+        }
 
+        if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && isGamepad) {
+            if (onUiShortcut?.invoke(keyCode, event.device) == true) {
+                consumedShortcutKeyCodes.add(keyCode)
+                return true
+            }
+        }
+
+        if (!isGamepad) return false
+
+        return when (keyCode) {
             KeyEvent.KEYCODE_BUTTON_L2 -> {
                 if (!hasLetterJumpHandler) return false
-                val action =
+                val triggerAction =
                     leftTriggerDetector.onDigitalEvent(
-                        isDown = event.action == KeyEvent.ACTION_DOWN,
+                        isDown = action == KeyEvent.ACTION_DOWN,
                         repeatCount = event.repeatCount,
                         nowMs = nowMs,
                     )
-                handleTriggerTransition(-1, action)
+                handleTriggerTransition(-1, triggerAction)
                 true
             }
 
             KeyEvent.KEYCODE_BUTTON_R2 -> {
                 if (!hasLetterJumpHandler) return false
-                val action =
+                val triggerAction =
                     rightTriggerDetector.onDigitalEvent(
-                        isDown = event.action == KeyEvent.ACTION_DOWN,
+                        isDown = action == KeyEvent.ACTION_DOWN,
                         repeatCount = event.repeatCount,
                         nowMs = nowMs,
                     )
-                handleTriggerTransition(+1, action)
+                handleTriggerTransition(+1, triggerAction)
                 true
             }
 
             else -> false
         }
     }
+
+    private fun handleShoulderTabKey(
+        event: KeyEvent,
+        isLeft: Boolean,
+    ): Boolean =
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (event.repeatCount == 0) {
+                    val handled = onTabStep?.invoke(if (isLeft) -1 else +1) == true
+                    if (isLeft) {
+                        consumedL1 = handled
+                    } else {
+                        consumedR1 = handled
+                    }
+                }
+                if (isLeft) consumedL1 else consumedR1
+            }
+
+            KeyEvent.ACTION_UP -> {
+                val wasConsumed = if (isLeft) consumedL1 else consumedR1
+                if (isLeft) {
+                    consumedL1 = false
+                } else {
+                    consumedR1 = false
+                }
+                wasConsumed
+            }
+
+            else -> false
+        }
 
     fun handleGenericMotionEvent(event: MotionEvent): Boolean {
         if ((event.source and InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK &&
@@ -533,5 +588,23 @@ fun AcquireControllerModalBlock(active: Boolean) {
         onDispose {
             coordinator.releaseModalBlock()
         }
+    }
+}
+
+fun Modifier.trackControllerTextInputFocus(): Modifier = composed {
+    val coordinator = LocalControllerNavigationState.current
+    var isFocused by remember { mutableStateOf(false) }
+    DisposableEffect(coordinator, isFocused) {
+        if (isFocused) {
+            coordinator?.acquireTextInputFocus()
+        }
+        onDispose {
+            if (isFocused) {
+                coordinator?.releaseTextInputFocus()
+            }
+        }
+    }
+    onFocusChanged { state ->
+        isFocused = state.hasFocus
     }
 }

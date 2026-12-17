@@ -75,6 +75,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidModalBottomSheet
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSmallGameImage
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
+import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import timber.log.Timber
@@ -338,7 +339,10 @@ private fun ContextActionContent(
                             value = nameInput,
                             onValueChange = { nameInput = it },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .trackControllerTextInputFocus(),
                         )
                     }
 

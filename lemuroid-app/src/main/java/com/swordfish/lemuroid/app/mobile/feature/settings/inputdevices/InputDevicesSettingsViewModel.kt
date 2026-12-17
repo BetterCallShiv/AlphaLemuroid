@@ -10,6 +10,7 @@ import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.RetroKey
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.shared.settings.GameShortcut
+import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcut
 import com.swordfish.lemuroid.common.kotlin.reverseLookup
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +41,7 @@ class InputDevicesSettingsViewModel(
     data class BindingsView(
         val keys: Map<RetroKey, InputKey> = emptyMap(),
         val shortcuts: List<GameShortcut> = emptyList(),
+        val uiShortcuts: List<UiNavigationShortcut> = emptyList(),
     )
 
     data class State(
@@ -83,16 +85,19 @@ class InputDevicesSettingsViewModel(
         val devicesFlow = inputDeviceManager.getEnabledInputsObservable()
         val bindingsFlow = inputDeviceManager.getInputBindingsObservable()
         val shortcutsFlow = inputDeviceManager.getGameShortcutsObservable()
+        val uiShortcutsFlow = inputDeviceManager.getUiNavigationShortcutsObservable()
 
-        return combine(devicesFlow, bindingsFlow, shortcutsFlow) { devices, allBindings, allShortcuts ->
+        return combine(devicesFlow, bindingsFlow, shortcutsFlow, uiShortcutsFlow) {
+            devices, allBindings, allShortcuts, allUiShortcuts ->
             devices.associateWith { device ->
                 val shortcuts =
                     allShortcuts[device]?.filter {
                         it.type in device.getLemuroidInputDevice().getSupportedShortcuts()
                     } ?: emptyList()
+                val uiShortcuts = allUiShortcuts[device] ?: emptyList()
                 val keys = allBindings(device).reverseLookup()
 
-                BindingsView(keys, shortcuts)
+                BindingsView(keys, shortcuts, uiShortcuts)
             }
         }
     }

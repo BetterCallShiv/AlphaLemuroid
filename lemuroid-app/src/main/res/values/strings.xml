@@ -434,6 +434,11 @@
     <string name="binding_conflict_override">Override</string>
     <string name="binding_conflict_new">Set New</string>
 
+    <string name="section_in_game_shortcuts">In-Game Shortcuts</string>
+    <string name="section_ui_navigation_shortcuts">UI Navigation Shortcuts</string>
+    <string name="ui_navigation_shortcuts_description">Assign gamepad buttons to navigate the app (Home, Search, Favorites, Systems, Settings). All default to Unassigned.</string>
+    <string name="shortcut_list_empty">No bindings configured.</string>
+
     <string name="tv_search_results">Games</string>
     <string name="tv_game_message_missing_gamepad">Gamepads are required to play. Please connect one.</string>
 

@@ -68,6 +68,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.feature.settings.general.SettingsViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.scraper.BatchScraperScheduler
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
@@ -994,7 +995,10 @@ fun ScraperSettingsScreen(
                         label = { Text(stringResource(R.string.settings_screenscraper_username)) },
                         singleLine = true,
                         enabled = !isVerifying,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .trackControllerTextInputFocus(),
                     )
                     OutlinedTextField(
                         value = tempPass,
@@ -1003,7 +1007,10 @@ fun ScraperSettingsScreen(
                         singleLine = true,
                         enabled = !isVerifying,
                         visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .trackControllerTextInputFocus(),
                     )
                     OutlinedTextField(
                         value = tempThreads,
@@ -1016,7 +1023,10 @@ fun ScraperSettingsScreen(
                         singleLine = true,
                         enabled = !isVerifying,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .trackControllerTextInputFocus(),
                     )
                     if (isVerifying) {
                         Row(

@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.leanback.app.GuidedStepSupportFragment
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
+import com.swordfish.lemuroid.app.shared.input.GameShortcutHandler
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
 import com.swordfish.lemuroid.app.tv.shared.BaseTVActivity
 import javax.inject.Inject
@@ -13,12 +14,16 @@ class TVGamePadShortcutBindingActivity : BaseTVActivity() {
     @Inject
     lateinit var inputDeviceManager: InputDeviceManager
 
-    private lateinit var shortcutBindingUpdater: ShortcutBindingUpdater
+    private lateinit var shortcutBindingUpdater: ShortcutBindingUpdater<*>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        shortcutBindingUpdater = ShortcutBindingUpdater(inputDeviceManager, intent)
+        shortcutBindingUpdater = ShortcutBindingUpdater(
+            inputDeviceManager = inputDeviceManager,
+            intent = intent,
+            handler = GameShortcutHandler(),
+        )
 
         if (null == savedInstanceState) {
             val fragment =

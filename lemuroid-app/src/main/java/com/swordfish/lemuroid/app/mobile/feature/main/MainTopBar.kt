@@ -77,6 +77,8 @@ import androidx.navigation.NavHostController
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.skipControllerFocus
+import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.savesync.SaveSyncWork
 import kotlin.math.roundToInt
 
@@ -116,6 +118,10 @@ fun MainTopBar(
     onToggleOriginalCoverGrid: (() -> Unit)? = null,
     onGridColumnsPressed: (() -> Unit)? = null,
     isScrapingEnabled: Boolean = true,
+    onNavigateTopLevel: ((MainRoute) -> Unit)? = null,
+    searchFocusRequestToken: Int = 0,
+    onSearchFocusRequestHandled: () -> Unit = {},
+    skipFocus: Boolean = false,
 ) {
     Column {
         LemuroidTopAppBar(
@@ -152,6 +158,10 @@ fun MainTopBar(
             onToggleOriginalCoverGrid = onToggleOriginalCoverGrid,
             onGridColumnsPressed = onGridColumnsPressed,
             isScrapingEnabled = isScrapingEnabled,
+            onNavigateTopLevel = onNavigateTopLevel,
+            searchFocusRequestToken = searchFocusRequestToken,
+            onSearchFocusRequestHandled = onSearchFocusRequestHandled,
+            skipFocus = skipFocus,
         )
 
         AnimatedVisibility(mainUIState.operationInProgress) {
@@ -196,6 +206,10 @@ fun LemuroidTopAppBar(
     onToggleOriginalCoverGrid: (() -> Unit)? = null,
     onGridColumnsPressed: (() -> Unit)? = null,
     isScrapingEnabled: Boolean = true,
+    onNavigateTopLevel: ((MainRoute) -> Unit)? = null,
+    searchFocusRequestToken: Int = 0,
+    onSearchFocusRequestHandled: () -> Unit = {},
+    skipFocus: Boolean = false,
 ) {
     val context = LocalContext.current
     val useInlineNavTabs = showTopNavigationTabs && route.showBottomNavigation
@@ -213,6 +227,7 @@ fun LemuroidTopAppBar(
             exit = fadeOut(),
         ) {
             IconButton(
+                modifier = Modifier.skipControllerFocus(skipFocus),
                 onClick = {
                     if (route == MainRoute.SYSTEM_GAMES && isSystemSearchActive) {
                         onSystemSearchQueryChange?.invoke("")
@@ -248,6 +263,8 @@ fun LemuroidTopAppBar(
                         currentRoute = route,
                         navController = navController,
                         showActiveLabel = false,
+                        skipFocus = skipFocus,
+                        onNavigateTopLevel = onNavigateTopLevel,
                     )
                 }
                 Box(modifier = Modifier.weight(1f)) {
@@ -257,6 +274,9 @@ fun LemuroidTopAppBar(
                         onUpdateQueryString = onUpdateQueryString,
                         onSubmit = onSearchSubmit,
                         compactMode = compactMode,
+                        focusRequestToken = searchFocusRequestToken,
+                        onFocusRequestHandled = onSearchFocusRequestHandled,
+                        skipFocus = skipFocus,
                         onClose = {
                             if (mainUIState.searchQuery.isNotEmpty()) {
                                 onUpdateQueryString("")
@@ -273,6 +293,7 @@ fun LemuroidTopAppBar(
                 placeholder = stringResource(R.string.search_hint_game_or_genre),
                 onUpdateQueryString = { onSystemSearchQueryChange?.invoke(it) },
                 compactMode = compactMode,
+                skipFocus = skipFocus,
                 onClose = {
                     if (systemSearchQuery.isNotEmpty()) {
                         onSystemSearchQueryChange?.invoke("")
@@ -287,6 +308,7 @@ fun LemuroidTopAppBar(
                 placeholder = stringResource(R.string.search_hint_game_or_genre),
                 onUpdateQueryString = { onFavoritesSearchQueryChange?.invoke(it) },
                 compactMode = compactMode,
+                skipFocus = skipFocus,
                 onClose = {
                     if (favoritesSearchQuery.isNotEmpty()) {
                         onFavoritesSearchQueryChange?.invoke("")
@@ -301,6 +323,7 @@ fun LemuroidTopAppBar(
                 placeholder = stringResource(R.string.search_hint_settings),
                 onUpdateQueryString = { onSettingsSearchQueryChange?.invoke(it) },
                 compactMode = compactMode,
+                skipFocus = skipFocus,
                 onClose = {
                     if (settingsSearchQuery.isNotEmpty()) {
                         onSettingsSearchQueryChange?.invoke("")
@@ -314,6 +337,8 @@ fun LemuroidTopAppBar(
                 currentRoute = route,
                 navController = navController,
                 showActiveLabel = true,
+                skipFocus = skipFocus,
+                onNavigateTopLevel = onNavigateTopLevel,
             )
         } else if (useInlineNavTabs && route == MainRoute.SYSTEM_GAMES) {
             Row(
@@ -339,6 +364,8 @@ fun LemuroidTopAppBar(
                     currentRoute = route,
                     navController = navController,
                     showActiveLabel = false,
+                    skipFocus = skipFocus,
+                    onNavigateTopLevel = onNavigateTopLevel,
                 )
             }
         } else {
@@ -382,6 +409,8 @@ fun LemuroidTopAppBar(
             onToggleOriginalCoverGrid = onToggleOriginalCoverGrid,
             onGridColumnsPressed = onGridColumnsPressed,
             isScrapingEnabled = isScrapingEnabled,
+            onNavigateTopLevel = onNavigateTopLevel,
+            skipFocus = skipFocus,
         )
     }
 
@@ -518,14 +547,18 @@ fun LemuroidTopBarActions(
     onToggleOriginalCoverGrid: (() -> Unit)? = null,
     onGridColumnsPressed: (() -> Unit)? = null,
     isScrapingEnabled: Boolean = true,
+    onNavigateTopLevel: ((MainRoute) -> Unit)? = null,
+    skipFocus: Boolean = false,
 ) {
     val actionFocusModifier =
-        Modifier.lemuroidFocusPopOut(
-            focusedScale = 1.12f,
-            focusedElevation = 0.dp,
-            borderWidth = 0.dp,
-            useHasFocus = false,
-        )
+        Modifier
+            .lemuroidFocusPopOut(
+                focusedScale = 1.12f,
+                focusedElevation = 0.dp,
+                borderWidth = 0.dp,
+                useHasFocus = false,
+            )
+            .skipControllerFocus(skipFocus)
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (route == MainRoute.SYSTEM_GAMES) {
             if (!isSystemSearchActive) {
@@ -578,10 +611,14 @@ fun LemuroidTopBarActions(
             IconButton(
                 modifier = actionFocusModifier,
                 onClick = {
-                    navController.navigate(MainRoute.SEARCH.route) {
-                        popUpTo(MainRoute.HOME.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+                    if (onNavigateTopLevel != null) {
+                        onNavigateTopLevel(MainRoute.SEARCH)
+                    } else {
+                        navController.navigate(MainRoute.SEARCH.route) {
+                            popUpTo(MainRoute.HOME.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 },
             ) {
@@ -595,10 +632,14 @@ fun LemuroidTopBarActions(
                 IconButton(
                     modifier = actionFocusModifier,
                     onClick = {
-                        navController.navigate(MainRoute.SEARCH.route) {
-                            popUpTo(MainRoute.HOME.route) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
+                        if (onNavigateTopLevel != null) {
+                            onNavigateTopLevel(MainRoute.SEARCH)
+                        } else {
+                            navController.navigate(MainRoute.SEARCH.route) {
+                                popUpTo(MainRoute.HOME.route) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
                     },
                 ) {
@@ -811,7 +852,13 @@ fun LemuroidTopBarActions(
                             },
                             onClick = {
                                 showOverflowMenu = false
-                                navController.navigate(MainRoute.SETTINGS.route)
+                                if (onNavigateTopLevel != null) {
+                                    onNavigateTopLevel(MainRoute.SETTINGS)
+                                } else {
+                                    navController.navigate(MainRoute.SETTINGS.route) {
+                                        launchSingleTop = true
+                                    }
+                                }
                             },
                         )
                     }
@@ -826,8 +873,12 @@ fun LemuroidTopBarActions(
             IconButton(
                 modifier = actionFocusModifier,
                 onClick = {
-                    navController.navigate(MainRoute.SETTINGS.route) {
-                        launchSingleTop = true
+                    if (onNavigateTopLevel != null) {
+                        onNavigateTopLevel(MainRoute.SETTINGS)
+                    } else {
+                        navController.navigate(MainRoute.SETTINGS.route) {
+                            launchSingleTop = true
+                        }
                     }
                 },
             ) {
@@ -847,14 +898,18 @@ private fun LemuroidSearchView(
     onUpdateQueryString: (String) -> Unit,
     onSubmit: (() -> Unit)? = null,
     compactMode: Boolean = false,
+    focusRequestToken: Int = 0,
+    onFocusRequestHandled: () -> Unit = {},
+    skipFocus: Boolean = false,
     onClose: (() -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
-    LaunchedEffect(Unit) {
-        if (query.isEmpty()) {
-            focusRequester.requestFocus()
+    LaunchedEffect(focusRequestToken) {
+        if (focusRequestToken > 0 || query.isEmpty()) {
+            runCatching { focusRequester.requestFocus() }
+            onFocusRequestHandled()
         }
     }
 
@@ -890,6 +945,7 @@ private fun LemuroidSearchView(
                     modifier =
                         Modifier
                             .weight(1f)
+                            .trackControllerTextInputFocus()
                             .focusRequester(focusRequester),
                     singleLine = true,
                     textStyle =
@@ -931,7 +987,10 @@ private fun LemuroidSearchView(
                 if (onClose != null) {
                     IconButton(
                         onClick = onClose,
-                        modifier = Modifier.size(32.dp),
+                        modifier =
+                            Modifier
+                                .skipControllerFocus(skipFocus)
+                                .size(32.dp),
                     ) {
                         Icon(
                             Icons.Filled.Close,

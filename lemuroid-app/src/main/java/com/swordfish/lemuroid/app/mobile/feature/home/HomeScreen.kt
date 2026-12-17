@@ -112,6 +112,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
 import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
+import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
 import com.swordfish.lemuroid.app.utils.android.rememberAllFilesAccessLauncher
@@ -1265,7 +1266,10 @@ private fun CollectionNameDialog(
                 onValueChange = { name = it },
                 singleLine = true,
                 label = { Text(stringResource(R.string.collection_name_hint)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .trackControllerTextInputFocus(),
             )
         },
         confirmButton = {

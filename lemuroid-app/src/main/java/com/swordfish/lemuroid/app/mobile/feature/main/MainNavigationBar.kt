@@ -39,18 +39,21 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.skipControllerFocus
 
 @Composable
 fun MainNavigationBar(
     currentRoute: MainRoute?,
     navController: NavHostController,
+    skipFocus: Boolean = false,
+    onNavigateTopLevel: ((MainRoute) -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = currentRoute?.showBottomNavigation != false,
         enter = expandVertically(),
         exit = shrinkVertically(),
     ) {
-        LemuroidNavigationBar(currentRoute, navController)
+        LemuroidNavigationBar(currentRoute, navController, skipFocus, onNavigateTopLevel)
     }
 }
 
@@ -72,6 +75,8 @@ internal fun navigateTopLevelDestination(
 private fun LemuroidNavigationBar(
     currentRoute: MainRoute?,
     navController: NavHostController,
+    skipFocus: Boolean,
+    onNavigateTopLevel: ((MainRoute) -> Unit)?,
 ) {
     val isFullscreen = LocalMainLayoutConfig.current.isFullscreen
     NavigationBar(
@@ -88,6 +93,7 @@ private fun LemuroidNavigationBar(
             val iconDrawable = if (isSelected) destination.selectedIcon else destination.unselectedIcon
 
             NavigationBarItem(
+                modifier = Modifier.skipControllerFocus(skipFocus),
                 icon = {
                     Icon(
                         imageVector = iconDrawable,
@@ -97,11 +103,15 @@ private fun LemuroidNavigationBar(
                 label = { Text(stringResource(destination.titleId)) },
                 selected = isSelected,
                 onClick = {
-                    navigateTopLevelDestination(
-                        navController = navController,
-                        route = destination.route.route,
-                        restoreTabState = !isSelected,
-                    )
+                    if (onNavigateTopLevel != null) {
+                        onNavigateTopLevel(destination.route)
+                    } else {
+                        navigateTopLevelDestination(
+                            navController = navController,
+                            route = destination.route.route,
+                            restoreTabState = !isSelected,
+                        )
+                    }
                 },
             )
         }
@@ -113,6 +123,8 @@ fun LandscapeTopNavigationTabs(
     currentRoute: MainRoute?,
     navController: NavController,
     showActiveLabel: Boolean = true,
+    skipFocus: Boolean = false,
+    onNavigateTopLevel: ((MainRoute) -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -138,13 +150,18 @@ fun LandscapeTopNavigationTabs(
                                 shape = pillShape,
                                 useHasFocus = false,
                             )
+                            .skipControllerFocus(skipFocus)
                             .clip(pillShape)
                             .clickable {
-                                navigateTopLevelDestination(
-                                    navController = navController,
-                                    route = destination.route.route,
-                                    restoreTabState = !isSelected,
-                                )
+                                if (onNavigateTopLevel != null) {
+                                    onNavigateTopLevel(destination.route)
+                                } else {
+                                    navigateTopLevelDestination(
+                                        navController = navController,
+                                        route = destination.route.route,
+                                        restoreTabState = !isSelected,
+                                    )
+                                }
                             },
                 ) {
                     Row(
@@ -195,13 +212,18 @@ fun LandscapeTopNavigationTabs(
                                 shape = itemShape,
                                 useHasFocus = false,
                             )
+                            .skipControllerFocus(skipFocus)
                             .clip(itemShape)
                             .clickable {
-                                navigateTopLevelDestination(
-                                    navController = navController,
-                                    route = destination.route.route,
-                                    restoreTabState = !isSelected,
-                                )
+                                if (onNavigateTopLevel != null) {
+                                    onNavigateTopLevel(destination.route)
+                                } else {
+                                    navigateTopLevelDestination(
+                                        navController = navController,
+                                        route = destination.route.route,
+                                        restoreTabState = !isSelected,
+                                    )
+                                }
                             },
                     contentAlignment = Alignment.Center,
                 ) {

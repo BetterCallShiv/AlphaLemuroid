@@ -1,16 +1,19 @@
 package com.swordfish.lemuroid.app.mobile.feature.settings.inputdevices
 
-import android.content.Context
 import android.content.Intent
 import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.input.GamePadBindingActivity
 import com.swordfish.lemuroid.app.mobile.feature.input.GamePadShortcutBindingActivity
@@ -19,6 +22,7 @@ import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.shared.settings.GameShortcut
+import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcut
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
@@ -71,28 +75,55 @@ private fun DeviceBindingCategory(
         }
 
         bindings.shortcuts.forEach {
-            DeviceShortcutBinding(context, device, it)
+            DeviceShortcutBinding(
+                title = it.type.displayName(),
+                subtitle = it.name.ifBlank { context.getString(R.string.none) },
+                onClick = {
+                    val intent =
+                        Intent(context, GamePadShortcutBindingActivity::class.java).apply {
+                            putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
+                            putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, it.type.name)
+                        }
+                    context.startActivity(intent)
+                },
+            )
+        }
+
+        if (bindings.uiShortcuts.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.section_ui_navigation_shortcuts),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp),
+            )
+            bindings.uiShortcuts.forEach { shortcut ->
+                DeviceShortcutBinding(
+                    title = shortcut.type.displayName(),
+                    subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
+                    onClick = {
+                        val intent =
+                            Intent(context, GamePadShortcutBindingActivity::class.java).apply {
+                                putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
+                                putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, shortcut.type.name)
+                            }
+                        context.startActivity(intent)
+                    },
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun DeviceShortcutBinding(
-    context: Context,
-    device: InputDevice,
-    shortcut: GameShortcut,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
 ) {
     LemuroidSettingsMenuLink(
-        title = { Text(text = shortcut.type.displayName()) },
-        subtitle = { Text(text = shortcut.name.ifBlank { " - " }) },
-        onClick = {
-            val intent =
-                Intent(context, GamePadShortcutBindingActivity::class.java).apply {
-                    putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
-                    putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, shortcut.type.name)
-                }
-            context.startActivity(intent)
-        },
+        title = { Text(text = title) },
+        subtitle = { Text(text = subtitle) },
+        onClick = onClick,
     )
 }
 

@@ -10,6 +10,8 @@ import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.shared.settings.GameShortcut
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
+import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcut
+import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcutType
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,6 +62,58 @@ class InputDeviceManager(
                 val allShortcutFlows = devices.map { device -> getShortcutBindingsFlow(device).map { device to it } }
                 combine(allShortcutFlows) { it.toMap() }
             }
+    }
+
+    fun getUiNavigationShortcutsObservable(): Flow<Map<InputDevice, List<UiNavigationShortcut>>> {
+        return getEnabledInputsObservable()
+            .flatMapLatest { devices ->
+                if (devices.isEmpty()) {
+                    return@flatMapLatest flowOf(emptyMap())
+                }
+                val allShortcutFlows =
+                    devices.map { device -> getUiNavigationShortcutBindingsFlow(device).map { device to it } }
+                combine(allShortcutFlows) { it.toMap() }
+            }
+    }
+
+    private fun getUiNavigationShortcutBindingsFlow(device: InputDevice): Flow<List<UiNavigationShortcut>> {
+        val flows =
+            UiNavigationShortcutType.entries.map { type ->
+                flowSharedPreferences.getString(computeUiNavigationShortcutPreference(device, type))
+                    .asFlow()
+                    .map { parseUiNavigationShortcutPreference(it, device, type) }
+            }
+        return if (flows.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            combine(flows) { shortcuts -> shortcuts.toList() }
+        }.flowOn(Dispatchers.IO)
+    }
+
+    private fun parseUiNavigationShortcutPreference(
+        preference: String?,
+        device: InputDevice,
+        type: UiNavigationShortcutType,
+    ): UiNavigationShortcut {
+        if (preference.isNullOrEmpty()) {
+            return UiNavigationShortcut.getDefault(device, type) ?: UiNavigationShortcut(type = type, keys = emptySet())
+        }
+        val decodedList = runCatching { Json.decodeFromString(bindingsListSerializer, preference) }.getOrNull()
+        return if (decodedList != null) {
+            UiNavigationShortcut(type = type, keys = decodedList.map { it.keyCode }.toSet())
+        } else {
+            UiNavigationShortcut.getDefault(device, type) ?: UiNavigationShortcut(type = type, keys = emptySet())
+        }
+    }
+
+    suspend fun getCurrentUiNavigationShortcuts(inputDevice: InputDevice): List<UiNavigationShortcut> {
+        return withContext(Dispatchers.IO) {
+            UiNavigationShortcutType.entries.map { type ->
+                val preference =
+                    sharedPreferences.getString(computeUiNavigationShortcutPreference(inputDevice, type), "")
+                parseUiNavigationShortcutPreference(preference, inputDevice, type)
+            }
+        }
     }
 
     fun getGamePadsPortMapperObservable(): Flow<(InputDevice?) -> Int?> {
@@ -225,6 +279,53 @@ class InputDeviceManager(
         }
     }
 
+    suspend fun findConflictingUiNavigationShortcuts(
+        inputDevice: InputDevice,
+        targetShortcutType: UiNavigationShortcutType,
+        inputKeys: List<InputKey>,
+    ): List<UiNavigationShortcutType> =
+        withContext(Dispatchers.IO) {
+            findConflictingUiNavigationShortcuts(
+                shortcuts = getCurrentUiNavigationShortcuts(inputDevice),
+                targetShortcutType = targetShortcutType,
+                inputKeys = inputKeys,
+            )
+        }
+
+    suspend fun updateUiNavigationShortcutBinding(
+        inputDevice: InputDevice,
+        shortcutType: UiNavigationShortcutType,
+        inputKeys: List<InputKey>,
+    ) = withContext(Dispatchers.IO) {
+        sharedPreferences.edit(commit = true) {
+            val key = computeUiNavigationShortcutPreference(inputDevice, shortcutType)
+            val value = Json.encodeToString(bindingsListSerializer, inputKeys.distinct())
+            putString(key, value)
+        }
+    }
+
+    suspend fun overrideUiNavigationShortcutBinding(
+        inputDevice: InputDevice,
+        shortcutType: UiNavigationShortcutType,
+        inputKeys: List<InputKey>,
+        conflictsToClear: List<UiNavigationShortcutType>,
+    ) = withContext(Dispatchers.IO) {
+        sharedPreferences.edit(commit = true) {
+            conflictsToClear
+                .filter { it != shortcutType }
+                .forEach { conflictingType ->
+                    putString(
+                        computeUiNavigationShortcutPreference(inputDevice, conflictingType),
+                        Json.encodeToString(bindingsListSerializer, emptyList()),
+                    )
+                }
+            putString(
+                computeUiNavigationShortcutPreference(inputDevice, shortcutType),
+                Json.encodeToString(bindingsListSerializer, inputKeys.distinct()),
+            )
+        }
+    }
+
     suspend fun resetAllBindings() =
         withContext(Dispatchers.IO) {
             sharedPreferences.edit(commit = true) {
@@ -336,6 +437,11 @@ class InputDeviceManager(
             type: GameShortcutType,
         ) = "${GAME_PAD_BINDING_PREFERENCE_BASE_KEY}_${getSharedPreferencesId(inputDevice)}_shortcut_$type."
 
+        fun computeUiNavigationShortcutPreference(
+            inputDevice: InputDevice,
+            type: UiNavigationShortcutType,
+        ) = "${GAME_PAD_BINDING_PREFERENCE_BASE_KEY}_${getSharedPreferencesId(inputDevice)}_uishortcut_$type."
+
         fun computeKeyBindingGamePadPreference(inputDevice: InputDevice) =
             "${GAME_PAD_BINDING_PREFERENCE_BASE_KEY}_${getSharedPreferencesId(inputDevice)}"
 
@@ -368,6 +474,22 @@ class InputDeviceManager(
             return shortcuts.filter { existing ->
                 existing.type != targetShortcutType && existing.keys == normalizedKeys
             }
+        }
+
+        internal fun findConflictingUiNavigationShortcuts(
+            shortcuts: List<UiNavigationShortcut>,
+            targetShortcutType: UiNavigationShortcutType,
+            inputKeys: List<InputKey>,
+        ): List<UiNavigationShortcutType> {
+            val normalizedKeys = inputKeys.map { it.keyCode }.toSet()
+            if (normalizedKeys.isEmpty()) {
+                return emptyList()
+            }
+            return shortcuts
+                .filter { existing ->
+                    existing.type != targetShortcutType && existing.keys == normalizedKeys
+                }
+                .map { it.type }
         }
 
         val OUTPUT_KEYS: List<RetroKey> =

@@ -236,11 +236,17 @@ enum class MainRoute(
 
     val root = root()
 
+    val isTopLevelRoute: Boolean
+        get() = this in topLevelRoutes
+
     private fun root(): MainRoute {
         return parent?.root() ?: this
     }
 
     companion object {
+        val topLevelRoutes: List<MainRoute> =
+            listOf(HOME, FAVORITES, SYSTEMS, SEARCH, SETTINGS)
+
         fun findByRoute(route: String?): MainRoute {
             if (route == null) return HOME
             return values().firstOrNull { 

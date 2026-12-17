@@ -1,7 +1,9 @@
 package com.swordfish.lemuroid.app.mobile.feature.input
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -10,18 +12,31 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,9 +49,17 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.applyImmersiveSystemBarsToWindow
+import com.swordfish.lemuroid.app.shared.input.GameShortcutHandler
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
+import com.swordfish.lemuroid.app.shared.input.ShortcutBindingHandler
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
+import com.swordfish.lemuroid.app.shared.input.UiNavigationShortcutHandler
+import com.swordfish.lemuroid.app.shared.settings.GameShortcut
+import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
+import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcut
+import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcutType
 import com.swordfish.lemuroid.lib.android.RetrogradeActivity
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -44,10 +67,26 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
     @Inject
     lateinit var inputDeviceManager: InputDeviceManager
 
-    private lateinit var shortcutBindingUpdater: ShortcutBindingUpdater
+    private lateinit var device: InputDevice
+    private lateinit var baseIntent: Intent
+
+    // Single-shot mode (settings screen): initialized once in onCreate, finished on capture complete.
+    private var shortcutBindingUpdater: ShortcutBindingUpdater<*>? = null
+
+    // List mode: active capture dialog updater held as class state so dispatchKeyEvent/onGenericMotionEvent
+    // can route events to it without finishing the activity on capture complete.
+    private var activeUpdater: ShortcutBindingUpdater<*>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        device =
+            intent.extras?.getParcelable<InputDevice>(ShortcutBindingUpdater.REQUEST_DEVICE)
+                ?: throw IllegalArgumentException("REQUEST_DEVICE has not been passed")
+
+        baseIntent = Intent().apply {
+            putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
+        }
 
         val isLandscapeNow =
             resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
@@ -56,12 +95,12 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
             applyImmersiveSystemBarsToWindow(window)
         }
 
-        shortcutBindingUpdater =
-            ShortcutBindingUpdater(
-                inputDeviceManager = inputDeviceManager,
-                intent = intent,
-                confirmConflicts = true,
-            )
+        val requestedShortcutType = intent.extras?.getString(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE)
+
+        // Single-shot mode: initialize the updater once outside of composition.
+        if (requestedShortcutType != null) {
+            setupUpdater(requestedShortcutType)
+        }
 
         setContent {
             val configuration = LocalConfiguration.current
@@ -72,189 +111,274 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
 
             AppTheme {
                 CompositionLocalProvider(LocalImmersiveUi provides isFullscreen) {
-                    val focusRequester = remember { FocusRequester() }
-                    val previewText = shortcutBindingUpdater.capturedKeysPreview
-                    val pendingConflict = shortcutBindingUpdater.pendingConflict
-                    val captureFocusRequested = remember { booleanArrayOf(false) }
-                    if (pendingConflict != null) {
-                        captureFocusRequested[0] = false
+                    val context = LocalContext.current
+                    val dialogScope = rememberCoroutineScope()
+
+                    var gameShortcuts by remember { mutableStateOf<List<GameShortcut>>(emptyList()) }
+                    var uiShortcuts by remember { mutableStateOf<List<UiNavigationShortcut>>(emptyList()) }
+                    var refreshTrigger by remember { mutableStateOf(0) }
+
+                    // Only load shortcut lists in list mode (single-shot mode skips this).
+                    if (requestedShortcutType == null) {
+                        LaunchedEffect(device, refreshTrigger) {
+                            dialogScope.launch {
+                                gameShortcuts = inputDeviceManager.getCurrentShortcuts(device)
+                                uiShortcuts = inputDeviceManager.getCurrentUiNavigationShortcuts(device)
+                            }
+                        }
                     }
 
-                    LemuroidAlertDialog(
-                        modifier =
-                            if (pendingConflict == null) {
-                                Modifier
-                                    .focusRequester(focusRequester)
-                                    .focusable()
-                                    .onKeyEvent { handleKeyEvent(it.nativeKeyEvent) }
-                                    .onGloballyPositioned {
-                                        if (!captureFocusRequested[0] &&
-                                            runCatching { focusRequester.requestFocus() }.isSuccess
-                                        ) {
-                                            captureFocusRequested[0] = true
-                                        }
-                                    }
-                            } else {
-                                Modifier
-                            },
-                        properties =
-                            DialogProperties(
-                                dismissOnBackPress = false,
-                                dismissOnClickOutside = true,
-                            ),
-                        title = {
-                            Text(
-                                text =
-                                    if (pendingConflict != null) {
-                                        stringResource(R.string.binding_conflict_title)
-                                    } else {
-                                        shortcutBindingUpdater.getTitle(applicationContext)
-                                    },
-                            )
-                        },
-                        text = {
-                            val dialogView = LocalView.current
-                            DisposableEffect(dialogView, pendingConflict != null) {
-                                val dialogWindow = findDialogWindow(dialogView)
-                                val previousCallback = dialogWindow?.callback
-                                if (dialogWindow != null && previousCallback != null) {
-                                    dialogWindow.callback =
-                                        object : Window.Callback by previousCallback {
-                                            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-                                                if (handleKeyEvent(event)) {
-                                                    return true
-                                                }
-                                                val isVirtualBack =
-                                                    event.keyCode == KeyEvent.KEYCODE_BACK &&
-                                                        (event.device == null || event.device.isVirtual)
-                                                if (isVirtualBack && event.action == KeyEvent.ACTION_UP) {
-                                                    if (shortcutBindingUpdater.pendingConflict != null) {
-                                                        shortcutBindingUpdater.dismissConflictForNewBinding()
-                                                    } else {
-                                                        finish()
-                                                    }
-                                                    return true
-                                                }
-                                                return previousCallback.dispatchKeyEvent(event)
-                                            }
+                    var showCapture by remember { mutableStateOf(false) }
 
-                                            override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-                                                if (handleMotionEvent(event)) {
-                                                    return true
-                                                }
-                                                return previousCallback.dispatchGenericMotionEvent(event)
-                                            }
-                                        }
-                                }
-                                val rootView = dialogView.rootView
-                                rootView.setOnGenericMotionListener { _, event ->
-                                    handleMotionEvent(event)
-                                }
-                                onDispose {
-                                    rootView.setOnGenericMotionListener(null)
-                                    if (dialogWindow != null && previousCallback != null) {
-                                        dialogWindow.callback = previousCallback
-                                    }
-                                }
-                            }
-                            if (pendingConflict != null) {
-                                Text(
-                                    text =
-                                        stringResource(
-                                            R.string.binding_conflict_message,
-                                            pendingConflict.keysLabel,
-                                            pendingConflict.conflictTargetLabel,
-                                        ),
-                                )
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(text = shortcutBindingUpdater.getMessage(applicationContext))
-                                    if (previewText.isNotEmpty()) {
-                                        Text(
-                                            text = stringResource(R.string.shortcut_binding_live_keys, previewText),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        dismissButton = {
-                            if (pendingConflict != null) {
-                                TextButton(
-                                    onClick = {
-                                        shortcutBindingUpdater.dismissConflictForNewBinding()
-                                    },
-                                ) {
-                                    Text(text = stringResource(R.string.binding_conflict_new))
-                                }
-                            } else {
-                                TextButton(
-                                    onClick = {
-                                        shortcutBindingUpdater.clearShortcut()
-                                        finish()
-                                    },
-                                ) {
-                                    Text(text = stringResource(R.string.shortcut_binding_clear))
-                                }
-                            }
-                        },
-                        confirmButton = {
-                            if (pendingConflict != null) {
-                                TextButton(
-                                    onClick = {
-                                        shortcutBindingUpdater.confirmConflictOverride()
-                                        finish()
-                                    },
-                                ) {
-                                    Text(text = stringResource(R.string.binding_conflict_override))
-                                }
-                            } else {
-                                TextButton(onClick = { finish() }) {
-                                    Text(text = stringResource(android.R.string.cancel))
-                                }
-                            }
-                        },
-                        onDismissRequest = { finish() },
-                    )
+                    val onCaptureComplete = {
+                        showCapture = false
+                        activeUpdater = null
+                        shortcutBindingUpdater = null
+                        refreshTrigger += 1
+                    }
+
+                    if (requestedShortcutType != null) {
+                        // Single-shot capture mode: bind one specific shortcut (used by settings screens).
+                        CaptureDialog(
+                            updater = shortcutBindingUpdater!!,
+                            onComplete = { finish() },
+                        )
+                    } else {
+                        // List mode: two clearly separated sections — in-game shortcuts and UI navigation shortcuts.
+                        ShortcutListScreen(
+                            gameShortcuts = gameShortcuts,
+                            uiShortcuts = uiShortcuts,
+                            onBindGameShortcut = { type ->
+                                activeUpdater = createUpdater(type.name)
+                                showCapture = true
+                            },
+                            onBindUiShortcut = { type ->
+                                activeUpdater = createUpdater(type.name, maxChordKeys = 1)
+                                showCapture = true
+                            },
+                        )
+                        if (showCapture && activeUpdater != null) {
+                            CaptureDialog(
+                                updater = activeUpdater!!,
+                                onComplete = onCaptureComplete,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 
+    private fun createUpdater(
+        shortcutTypeName: String,
+        maxChordKeys: Int = ShortcutBindingUpdater.MAX_CHORD_KEYS_DEFAULT,
+    ): ShortcutBindingUpdater<*> {
+        val handler: ShortcutBindingHandler<*> = when {
+            GameShortcutType.entries.any { it.name == shortcutTypeName } -> GameShortcutHandler()
+            else -> UiNavigationShortcutHandler()
+        }
+        return ShortcutBindingUpdater(
+            inputDeviceManager = inputDeviceManager,
+            intent = baseIntent.apply {
+                putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, shortcutTypeName)
+            },
+            confirmConflicts = true,
+            handler = handler,
+            maxChordKeys = maxChordKeys,
+        )
+    }
+
+    private fun setupUpdater(shortcutTypeName: String) {
+        val handler: ShortcutBindingHandler<*> = when {
+            GameShortcutType.entries.any { it.name == shortcutTypeName } -> GameShortcutHandler()
+            else -> UiNavigationShortcutHandler()
+        }
+        shortcutBindingUpdater = createUpdater(
+            shortcutTypeName,
+            maxChordKeys = if (handler is UiNavigationShortcutHandler) 1 else ShortcutBindingUpdater.MAX_CHORD_KEYS_DEFAULT,
+        )
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (handleKeyEvent(event)) {
-            return true
+        // Single-shot mode: activity-level updater, finish when capture completes.
+        if (requestedShortcutType != null) {
+            shortcutBindingUpdater?.let { updater ->
+                if (updater.handleKeyEvent(event)) {
+                    if (updater.isCompleted) {
+                        finish()
+                    }
+                    return true
+                }
+            }
+        }
+        // List mode: dialog-level updater, close dialog (not activity) when capture completes.
+        activeUpdater?.let { updater ->
+            if (updater.handleKeyEvent(event)) {
+                if (updater.isCompleted) {
+                    activeUpdater = null
+                }
+                return true
+            }
         }
         return super.dispatchKeyEvent(event)
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (handleMotionEvent(event)) {
-            return true
+        if (requestedShortcutType != null) {
+            shortcutBindingUpdater?.let { updater ->
+                if (updater.handleMotionEvent(event)) {
+                    if (updater.isCompleted) {
+                        finish()
+                    }
+                    return true
+                }
+            }
+        }
+        activeUpdater?.let { updater ->
+            if (updater.handleMotionEvent(event)) {
+                if (updater.isCompleted) {
+                    activeUpdater = null
+                }
+                return true
+            }
         }
         return super.onGenericMotionEvent(event)
     }
 
-    private fun handleMotionEvent(event: MotionEvent): Boolean {
-        val result = shortcutBindingUpdater.handleMotionEvent(event)
-        if (shortcutBindingUpdater.isCompleted) {
-            finish()
+    private val requestedShortcutType: String?
+        get() = intent.extras?.getString(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE)
+
+    @dagger.Module
+    abstract class Module
+}
+
+@Composable
+private fun ShortcutListScreen(
+    gameShortcuts: List<GameShortcut>,
+    uiShortcuts: List<UiNavigationShortcut>,
+    onBindGameShortcut: (GameShortcutType) -> Unit,
+    onBindUiShortcut: (UiNavigationShortcutType) -> Unit,
+) {
+    val context = LocalContext.current
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        // Single LazyColumn so the UI Navigation Shortcuts section is never pushed off-screen.
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+            // Section: In-Game Shortcuts
+            stickyHeader {
+                androidx.compose.material3.Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = context.getString(R.string.section_in_game_shortcuts),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+            if (gameShortcuts.isEmpty()) {
+                item {
+                    Text(
+                        text = context.getString(R.string.shortcut_list_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            } else {
+                items(gameShortcuts, key = { it.type.name }) { shortcut ->
+                    ShortcutRow(
+                        title = shortcut.type.displayName(),
+                        subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
+                        onClick = { onBindGameShortcut(shortcut.type) },
+                    )
+                }
+            }
+
+            // Section: UI Navigation Shortcuts
+            stickyHeader {
+                androidx.compose.material3.Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = context.getString(R.string.section_ui_navigation_shortcuts),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = context.getString(R.string.ui_navigation_shortcuts_description),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            items(uiShortcuts, key = { it.type.name }) { shortcut ->
+                ShortcutRow(
+                    title = shortcut.type.displayName(),
+                    subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
+                    onClick = { onBindUiShortcut(shortcut.type) },
+                )
+            }
         }
-        return result
+    }
+}
+
+@Composable
+private fun ShortcutRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.Start) {
+            Text(text = title, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CaptureDialog(
+    updater: ShortcutBindingUpdater<*>,
+    onComplete: () -> Unit,
+) {
+    val context = LocalContext.current
+    val focusRequester = remember { FocusRequester() }
+    val pendingConflict = updater.pendingConflict
+    val captureFocusRequested = remember { booleanArrayOf(false) }
+    if (pendingConflict != null) {
+        captureFocusRequested[0] = false
     }
 
-    private fun handleKeyEvent(event: KeyEvent): Boolean {
+    fun handleKeyEvent(event: KeyEvent): Boolean {
         Timber.i("Received key event: $event")
-        val result = shortcutBindingUpdater.handleKeyEvent(event)
-        if (shortcutBindingUpdater.isCompleted) {
-            finish()
+        val result = updater.handleKeyEvent(event)
+        if (updater.isCompleted) {
+            onComplete()
         }
         return result
     }
 
-    private fun findDialogWindow(view: View): Window? {
+    fun handleMotionEvent(event: MotionEvent): Boolean {
+        val result = updater.handleMotionEvent(event)
+        if (updater.isCompleted) {
+            onComplete()
+        }
+        return result
+    }
+
+    fun findDialogWindow(view: View): Window? {
         var parent = view.parent
         while (parent != null) {
             if (parent is DialogWindowProvider) {
@@ -265,6 +389,144 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
         return null
     }
 
-    @dagger.Module
-    abstract class Module
+    LemuroidAlertDialog(
+        modifier =
+            if (pendingConflict == null) {
+                Modifier
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .onKeyEvent { handleKeyEvent(it.nativeKeyEvent) }
+                    .onGloballyPositioned {
+                        if (!captureFocusRequested[0] &&
+                            runCatching { focusRequester.requestFocus() }.isSuccess
+                        ) {
+                            captureFocusRequested[0] = true
+                        }
+                    }
+            } else {
+                Modifier
+            },
+        properties =
+            DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = true,
+            ),
+        title = {
+            Text(
+                text =
+                    if (pendingConflict != null) {
+                        stringResource(R.string.binding_conflict_title)
+                    } else {
+                        updater.getTitle(context)
+                    },
+            )
+        },
+        text = {
+            val dialogView = LocalView.current
+            DisposableEffect(dialogView, pendingConflict != null) {
+                val dialogWindow = findDialogWindow(dialogView)
+                val previousCallback = dialogWindow?.callback
+                if (dialogWindow != null && previousCallback != null) {
+                    dialogWindow.callback =
+                        object : Window.Callback by previousCallback {
+                            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                                if (handleKeyEvent(event)) {
+                                    return true
+                                }
+                                val isVirtualBack =
+                                    event.keyCode == KeyEvent.KEYCODE_BACK &&
+                                        (event.device == null || event.device.isVirtual)
+                                if (isVirtualBack && event.action == KeyEvent.ACTION_UP) {
+                                    if (updater.pendingConflict != null) {
+                                        updater.dismissConflictForNewBinding()
+                                    } else {
+                                        onComplete()
+                                    }
+                                    return true
+                                }
+                                return previousCallback.dispatchKeyEvent(event)
+                            }
+
+                            override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+                                if (handleMotionEvent(event)) {
+                                    return true
+                                }
+                                return previousCallback.dispatchGenericMotionEvent(event)
+                            }
+                        }
+                }
+                val rootView = dialogView.rootView
+                rootView.setOnGenericMotionListener { _, event ->
+                    handleMotionEvent(event)
+                }
+                onDispose {
+                    rootView.setOnGenericMotionListener(null)
+                    if (dialogWindow != null && previousCallback != null) {
+                        dialogWindow.callback = previousCallback
+                    }
+                }
+            }
+            if (pendingConflict != null) {
+                Text(
+                    text =
+                        stringResource(
+                            R.string.binding_conflict_message,
+                            pendingConflict.keysLabel,
+                            pendingConflict.conflictTargetLabel,
+                        ),
+                )
+            } else {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(text = updater.getMessage(context))
+                    if (updater.capturedKeysPreview.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.shortcut_binding_live_keys, updater.capturedKeysPreview),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            if (pendingConflict != null) {
+                TextButton(
+                    onClick = {
+                        updater.dismissConflictForNewBinding()
+                    },
+                ) {
+                    Text(text = stringResource(R.string.binding_conflict_new))
+                }
+            } else {
+                TextButton(
+                    onClick = {
+                        updater.clearShortcut()
+                        onComplete()
+                    },
+                ) {
+                    Text(text = stringResource(R.string.shortcut_binding_clear))
+                }
+            }
+        },
+        confirmButton = {
+            if (pendingConflict != null) {
+                TextButton(
+                    onClick = {
+                        updater.confirmConflictOverride()
+                        onComplete()
+                    },
+                ) {
+                    Text(text = stringResource(R.string.binding_conflict_override))
+                }
+            } else {
+                TextButton(onClick = { onComplete() }) {
+                    Text(text = stringResource(android.R.string.cancel))
+                }
+            }
+        },
+        onDismissRequest = { onComplete() },
+    )
 }

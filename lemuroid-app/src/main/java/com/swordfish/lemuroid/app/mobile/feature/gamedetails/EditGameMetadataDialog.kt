@@ -73,6 +73,8 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
+import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
 import kotlinx.coroutines.launch
@@ -194,6 +196,7 @@ fun EditGameMetadataDialog(
             !game.customCoverUri.isNullOrBlank() ||
             details?.scraperSource == "Custom"
 
+    AcquireControllerModalBlock(true)
     Dialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -281,7 +284,7 @@ fun EditGameMetadataDialog(
                                     label = { Text(stringResource(R.string.edit_metadata_field_title)) },
                                     singleLine = true,
                                     enabled = !isSaving,
-                                    modifier = fieldMod,
+                                    modifier = fieldMod.trackControllerTextInputFocus(),
                                 )
                             },
                             second = { fieldMod ->
@@ -291,7 +294,7 @@ fun EditGameMetadataDialog(
                                     label = { Text(stringResource(R.string.edit_metadata_field_developer)) },
                                     singleLine = true,
                                     enabled = !isSaving,
-                                    modifier = fieldMod,
+                                    modifier = fieldMod.trackControllerTextInputFocus(),
                                 )
                             },
                         )
@@ -306,7 +309,7 @@ fun EditGameMetadataDialog(
                                     label = { Text(stringResource(R.string.edit_metadata_field_release)) },
                                     singleLine = true,
                                     enabled = !isSaving,
-                                    modifier = fieldMod,
+                                    modifier = fieldMod.trackControllerTextInputFocus(),
                                 )
                             },
                             second = { fieldMod ->
@@ -340,7 +343,7 @@ fun EditGameMetadataDialog(
                                     singleLine = true,
                                     enabled = !isSaving,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = fieldMod,
+                                    modifier = fieldMod.trackControllerTextInputFocus(),
                                 )
                             },
                         )
@@ -354,7 +357,7 @@ fun EditGameMetadataDialog(
                                     label = { Text(stringResource(R.string.edit_metadata_field_genres)) },
                                     singleLine = true,
                                     enabled = !isSaving,
-                                    modifier = fieldMod,
+                                    modifier = fieldMod.trackControllerTextInputFocus(),
                                 )
                             },
                             second = { fieldMod ->
@@ -364,7 +367,7 @@ fun EditGameMetadataDialog(
                                     label = { Text(stringResource(R.string.edit_metadata_field_families)) },
                                     singleLine = true,
                                     enabled = !isSaving,
-                                    modifier = fieldMod,
+                                    modifier = fieldMod.trackControllerTextInputFocus(),
                                 )
                             },
                         )
@@ -375,7 +378,10 @@ fun EditGameMetadataDialog(
                             minLines = if (isLandscape) 2 else 3,
                             maxLines = if (isLandscape) 5 else 6,
                             enabled = !isSaving,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .trackControllerTextInputFocus(),
                         )
                     } else {
                         val mediaSlots =

@@ -225,6 +225,7 @@ fun LemuroidDialog(
     properties: DialogProperties = DialogProperties(),
     content: @Composable () -> Unit,
 ) {
+    AcquireControllerModalBlock(true)
     val isImmersive = LocalImmersiveUi.current
     val effectiveProperties =
         if (isImmersive && properties.decorFitsSystemWindows) {
@@ -415,6 +416,7 @@ fun LemuroidModalBottomSheet(
     contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.windowInsets },
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    AcquireControllerModalBlock(true)
     val isImmersive = LocalImmersiveUi.current
     val isAmoled = LocalAmoledBlack.current
     val effectiveContainerColor =
