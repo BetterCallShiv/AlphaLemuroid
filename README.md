@@ -441,3 +441,20 @@ Build the release APK:
 * **[libretro/glsl-shaders](https://github.com/libretro/glsl-shaders)** contributors for the open-source CRT, handheld, interpolation, vector-smoothing and temporal shader algorithms ported to mobile GLSL ES.
 * **[Libretro](https://www.libretro.com/)** and core maintainers for cross-platform emulation backends.
 * **[Hasheous](https://hasheous.org/)**, **[ScreenScraper](https://www.screenscraper.fr/)** and **[IGDB](https://www.igdb.com/)** for ROM identification, metadata and media assets.
+
+
+---
+
+## ⭐ Star History
+
+<a href="https://www.star-history.com/?repos=BetterCallShiv%2FAlphaLemuroid&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=BetterCallShiv/AlphaLemuroid&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=BetterCallShiv/AlphaLemuroid&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=BetterCallShiv/AlphaLemuroid&type=date&legend=top-left" />
+ </picture>
+</a>
+
+
+
+
