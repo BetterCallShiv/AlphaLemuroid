@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 data class BackupSuccessInfo(
     val filePath: String,
@@ -141,6 +142,7 @@ class BackupRestoreViewModel(
                     )
                 },
                 onFailure = { error ->
+                    Timber.e(error, "Backup creation failed")
                     val errorMsg = error.localizedMessage ?: app.getString(com.swordfish.lemuroid.R.string.backup_unknown_error)
                     _uiState.value = _uiState.value.copy(
                         isOperating = false,
@@ -178,6 +180,7 @@ class BackupRestoreViewModel(
                     showConfirmRestoreDialog = true,
                 )
             } else {
+                Timber.w("Selected backup file is invalid or unreadable")
                 _uiState.value = _uiState.value.copy(
                     isOperating = false,
                     isAnalyzingOperation = false,

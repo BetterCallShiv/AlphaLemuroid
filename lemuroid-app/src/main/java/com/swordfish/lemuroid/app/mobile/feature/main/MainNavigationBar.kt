@@ -78,14 +78,17 @@ private fun LemuroidNavigationBar(
     skipFocus: Boolean,
     onNavigateTopLevel: ((MainRoute) -> Unit)?,
 ) {
-    val isFullscreen = LocalMainLayoutConfig.current.isFullscreen
+    val layoutConfig = LocalMainLayoutConfig.current
     NavigationBar(
         modifier = Modifier.fillMaxWidth(),
         windowInsets =
-            if (isFullscreen) {
-                WindowInsets.displayCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-            } else {
-                NavigationBarDefaults.windowInsets
+            when {
+                layoutConfig.isFullscreen && layoutConfig.avoidDisplayCutout ->
+                    WindowInsets.displayCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                layoutConfig.isFullscreen ->
+                    WindowInsets(0, 0, 0, 0)
+                else ->
+                    NavigationBarDefaults.windowInsets
             },
     ) {
         MainNavigationRoutes.values().forEach { destination ->
@@ -126,11 +129,12 @@ fun LandscapeTopNavigationTabs(
     skipFocus: Boolean = false,
     onNavigateTopLevel: ((MainRoute) -> Unit)? = null,
 ) {
+    val tabs = MainNavigationRoutes.entries.filter { it != MainNavigationRoutes.SEARCH }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        MainNavigationRoutes.values().forEach { destination ->
+        tabs.forEach { destination ->
             val isSelected = currentRoute?.root == destination.route
             val iconDrawable = if (isSelected) destination.selectedIcon else destination.unselectedIcon
             val title = stringResource(destination.titleId)

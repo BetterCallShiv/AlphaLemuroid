@@ -18,6 +18,7 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
 
 class GameLauncher(
@@ -51,6 +52,7 @@ class GameLauncher(
                     dataRootStatus != DirectoriesManager.DataRootStatus.CUSTOM_ACCESSIBLE
                 ) {
                     val configuredPath = directoriesManager.getConfiguredCustomDataFolderPath().orEmpty()
+                    Timber.w("Game launch blocked: data root status=%s path=%s", dataRootStatus, configuredPath)
                     rejectedInvoked = true
                     withContext(Dispatchers.Main) {
                         if (!activity.isFinishing && !activity.isDestroyed) {
@@ -64,6 +66,7 @@ class GameLauncher(
                 // Allow a recently closed :game process a brief window to finish flushing and exit
                 // instead of rejecting rapid exits/relaunches immediately.
                 if (!GameProcessLock.waitForProcessExit(appContext)) {
+                    Timber.w("Game launch blocked: previous :game process still active")
                     rejectedInvoked = true
                     withContext(Dispatchers.Main) {
                         if (!activity.isFinishing && !activity.isDestroyed) {
@@ -83,6 +86,14 @@ class GameLauncher(
                         delay(remainingBeatMs)
                     }
                     if (!activity.isFinishing && !activity.isDestroyed) {
+                        Timber.i(
+                            "Launching gameId=%d (%s) system=%s core=%s loadSave=%b",
+                            game.id,
+                            game.fileName,
+                            system.id.dbname,
+                            coreConfig.coreID.coreName,
+                            loadSave,
+                        )
                         launched = true
                         BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)
                     } else {

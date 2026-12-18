@@ -375,6 +375,45 @@
     <string name="core_settings_probe_blocked_active_game">A game is currently running. Close it before inspecting uncached core options.</string>
     <string name="core_settings_invalid_system">System not found.</string>
     <string name="core_settings_renderer_global_label">Global (%1$s)</string>
+    <string name="core_settings_transfer_group_title">Backup &amp; Transfer</string>
+    <string name="core_settings_export_all_title">Export Core Settings</string>
+    <string name="core_settings_export_all_subtitle">Save presets and overrides to a JSON file</string>
+    <string name="core_settings_import_all_title">Import Core Settings</string>
+    <string name="core_settings_import_all_subtitle">Load presets from an exported JSON file</string>
+    <string name="core_settings_export_short">Export</string>
+    <string name="core_settings_import_short">Import</string>
+    <string name="core_settings_export_dialog_all_title">Export Core Settings</string>
+    <string name="core_settings_export_dialog_core_title">Export %1$s</string>
+    <string name="core_settings_export_summary_all">%1$d of %2$d installed cores modified</string>
+    <string name="core_settings_export_summary_core">%1$s • %2$d modified setting(s)</string>
+    <string name="core_settings_export_include_games">Per-game overrides (%1$d)</string>
+    <string name="core_settings_export_include_unmodified">Include unmodified cores (%1$d total)</string>
+    <string name="core_settings_export_nothing_notice">No modified cores found. Enable \"Include unmodified cores\" to export defaults.</string>
+    <string name="core_settings_export_action">Export</string>
+    <string name="core_settings_export_success">Exported settings for %1$d core(s)</string>
+    <string name="core_settings_export_failed">Export failed: %1$s</string>
+    <string name="core_settings_import_dialog_title">Import Core Settings</string>
+    <string name="core_settings_import_meta">%1$d core(s) • %2$s</string>
+    <string name="core_settings_import_core_row_summary">%1$d setting(s)</string>
+    <string name="core_settings_import_core_row_games">%1$d/%2$d game(s)</string>
+    <string name="core_settings_import_sibling_notice">Applies %1$s options to %2$s.</string>
+    <string name="core_settings_import_skipped_notice">%1$d core(s) skipped (not installed)</string>
+    <string name="core_settings_import_mode_replace">Replace</string>
+    <string name="core_settings_import_mode_replace_desc">Clears current overrides before applying.</string>
+    <string name="core_settings_import_mode_merge">Merge</string>
+    <string name="core_settings_import_mode_merge_desc">Keeps existing overrides not in file.</string>
+    <string name="core_settings_import_include_games">Per-game overrides (%1$d/%2$d)</string>
+    <string name="core_settings_import_restore_active_core">Active core selections</string>
+    <string name="core_settings_import_action">Import</string>
+    <string name="core_settings_import_error_title">Cannot Import Settings</string>
+    <string name="core_settings_import_error_read">Could not read the selected file.</string>
+    <string name="core_settings_import_error_format">Selected file is not a valid core settings export.</string>
+    <string name="core_settings_import_error_version">This export was created with a newer format version (%1$s).</string>
+    <string name="core_settings_import_error_no_match">No matching installed core found in this export.</string>
+    <string name="core_settings_import_error_no_match_detail">No settings found for this core. File contains: %1$s</string>
+    <string name="core_settings_import_success">Imported settings for %1$d core(s)</string>
+    <string name="core_settings_import_success_games">Imported %1$d core(s) and %2$d game override(s)</string>
+    <string name="core_settings_import_3ds_active_game_hint">Close running game to update 3DS nickname.</string>
 
     <string name="game_menu_title">Game menu</string>
 
@@ -428,6 +467,7 @@
     <string name="shortcut_binding_update_title">Associate \"Shortcut %1$s\"</string>
     <string name="shortcut_binding_update_description">Press a button or combination on \"%1$s\"</string>
     <string name="shortcut_binding_live_keys">Captured: %1$s</string>
+    <string name="shortcut_binding_reserved_key">%1$s is reserved for UI navigation.</string>
     <string name="shortcut_binding_clear">Clear</string>
     <string name="binding_conflict_title">Binding already in use</string>
     <string name="binding_conflict_message">\"%1$s\" is already assigned to %2$s.\n\nDo you want to override it or set a new binding?</string>
@@ -436,7 +476,11 @@
 
     <string name="section_in_game_shortcuts">In-Game Shortcuts</string>
     <string name="section_ui_navigation_shortcuts">UI Navigation Shortcuts</string>
-    <string name="ui_navigation_shortcuts_description">Assign gamepad buttons to navigate the app (Home, Search, Favorites, Systems, Settings). All default to Unassigned.</string>
+    <string name="ui_navigation_shortcuts_description">Assign gamepad buttons to navigate the app. Defaults: Previous/Next Tab (L1/R1), Quick Jump (L2/R2), Search (Start), Home (Select).</string>
+    <string name="settings_title_controller_scroll_stick">Stick scrolling</string>
+    <string name="controller_scroll_stick_right">Right stick (Default)</string>
+    <string name="controller_scroll_stick_left">Left stick</string>
+    <string name="controller_scroll_stick_off">Disabled</string>
     <string name="shortcut_list_empty">No bindings configured.</string>
 
     <string name="tv_search_results">Games</string>
@@ -1098,6 +1142,10 @@
     <string name="menu_uniform_cover_grid">Uniform grid</string>
     <string name="settings_title_original_cover_grid">Original cover grid</string>
     <string name="settings_description_original_cover_grid">Display full uncropped game covers at their original aspect ratio</string>
+    <string name="settings_title_carousel_view">Carousel view</string>
+    <string name="settings_description_carousel_view">Browse systems and games in a horizontal carousel view</string>
+    <string name="settings_title_amoled_system_tray">AMOLED system tray</string>
+    <string name="settings_description_amoled_system_tray">Remove colored card backgrounds on Systems for a clean AMOLED look</string>
     <string name="menu_grid_columns">Grid columns</string>
     <string name="settings_title_grid_columns_portrait">Portrait grid columns</string>
     <string name="settings_title_grid_columns_landscape">Landscape grid columns</string>
@@ -1373,5 +1421,27 @@
     <string name="threeds_nand_import_none_found">No valid 3DS nand or sysdata files found in selection</string>
     <string name="threeds_nand_import_blocked_game">Close the running game before updating 3DS system files</string>
     <string name="threeds_nand_import_failed">3DS import failed: %1$s</string>
+
+    <string name="settings_category_logging">Diagnostics &amp; Logs</string>
+    <string name="settings_title_live_logs">Live logs</string>
+    <string name="logging_session_title">In-app logging</string>
+    <string name="logging_start">Start</string>
+    <string name="logging_status_recording">Recording • %1$s</string>
+    <string name="logging_status_stopped">Stopped • %1$s</string>
+    <string name="logging_verbose_title">Verbose</string>
+    <string name="logging_verbose_subtitle">Include per-frame, VFS &amp; GLES debug traces (heavy)</string>
+    <string name="logging_save_zip">Save logs</string>
+    <string name="logging_share_logs">Share logs</string>
+    <string name="logging_clear_logs">Clear logs</string>
+    <string name="logging_saved_toast">Saved %1$s</string>
+    <string name="logging_export_failed">Export failed: %1$s</string>
+    <string name="logging_cleared_toast">Logs cleared</string>
+    <string name="logging_copied_toast">Copied %1$d lines</string>
+    <string name="logging_filter_errors">Errors</string>
+    <string name="logging_filter_warnings">Warn+</string>
+    <string name="logging_filter_native">Native</string>
+    <string name="logging_filter_app">App</string>
+    <string name="logging_search_hint">Filter logs…</string>
+    <string name="logging_empty_state">No logs to display</string>
 
 </resources>

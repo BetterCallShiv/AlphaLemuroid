@@ -18,6 +18,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import timber.log.Timber
 import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -422,7 +423,10 @@ class ScreenScraperClient(
                         .get()
                         .build()
                     client.newCall(req).execute().use { resp ->
-                        if (!resp.isSuccessful) return@use null
+                        if (!resp.isSuccessful) {
+                            Timber.tag("ScreenScraperClient").w("Dev creds fetch failed: HTTP %d from %s", resp.code, req.url.host)
+                            return@use null
+                        }
                         val body = resp.body?.string() ?: return@use null
                         val obj = JSONObject(body)
                         val devId = obj.optString("devid").trim()
@@ -432,6 +436,9 @@ class ScreenScraperClient(
                             DevCredentials(devId, devPass, softName)
                         } else null
                     }
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    Timber.tag("ScreenScraperClient").w("Dev creds fetch error: %s", it.javaClass.simpleName)
                 }.getOrNull()
                 if (parsed != null) {
                     persistDevCreds(context, parsed)
@@ -598,9 +605,11 @@ class ScreenScraperClient(
                         if (resp.code == 429) {
                             apiThreadGate.stepDownOnRateLimit()
                         }
-                        android.util.Log.w(
-                            "ScreenScraperClient",
-                            "ScreenScraper HTTP ${resp.code} on ${url.encodedPath} (attempt=${attempt + 1})",
+                        Timber.tag("ScreenScraperClient").w(
+                            "ScreenScraper HTTP %d on %s (attempt=%d)",
+                            resp.code,
+                            url.encodedPath,
+                            attempt + 1,
                         )
                         return resp.code to null
                     }
@@ -616,8 +625,11 @@ class ScreenScraperClient(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Throwable) {
-                if (attempt == MAX_RETRY_ATTEMPTS) return 0 to null
+            } catch (t: Throwable) {
+                if (attempt == MAX_RETRY_ATTEMPTS) {
+                    Timber.tag("ScreenScraperClient").w("Request failed on %s: %s", url.encodedPath, t.javaClass.simpleName)
+                    return 0 to null
+                }
                 retryDelayMs = 450L * (attempt + 1)
             }
             if (retryDelayMs != null) {

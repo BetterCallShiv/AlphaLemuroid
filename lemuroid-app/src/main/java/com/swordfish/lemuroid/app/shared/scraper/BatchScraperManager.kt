@@ -40,6 +40,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import timber.log.Timber
 
 data class BatchScrapeProgress(
     val inProgress: Boolean = false,
@@ -248,7 +249,7 @@ class BatchScraperManager(
             )
             finalScrapedCount
         } catch (e: CancellationException) {
-            android.util.Log.i("BatchScraperManager", "scrapePlatform cancelled")
+            Timber.tag("BatchScraperManager").i("scrapePlatform cancelled")
             dismissNotification()
             throw e
         } finally {
@@ -414,7 +415,7 @@ class BatchScraperManager(
             )
             finalScrapedCount
         } catch (e: CancellationException) {
-            android.util.Log.i("BatchScraperManager", "scrapeAllPlatforms cancelled")
+            Timber.tag("BatchScraperManager").i("scrapeAllPlatforms cancelled")
             dismissNotification()
             throw e
         } finally {
@@ -803,7 +804,7 @@ class BatchScraperManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            android.util.Log.e("BatchScraperManager", "Error scraping game ${game.id}: ${e.message}", e)
+            Timber.tag("BatchScraperManager").e(e, "Error scraping game ${game.id}")
             ScrapeOutcome.FAILED
         }
     }

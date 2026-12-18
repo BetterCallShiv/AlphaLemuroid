@@ -263,4 +263,19 @@
     <string translatable="false" name="pref_key_original_cover_grid">original_cover_grid</string>
     <string translatable="false" name="pref_key_grid_columns_portrait">grid_columns_portrait</string>
     <string translatable="false" name="pref_key_grid_columns_landscape">grid_columns_landscape</string>
+    <string translatable="false" name="pref_key_controller_scroll_stick">controller_scroll_stick</string>
+    <string translatable="false" name="pref_key_carousel_view">carousel_view</string>
+    <string translatable="false" name="pref_key_amoled_system_tray">amoled_system_tray</string>
+
+    <string-array translatable="false" name="pref_key_controller_scroll_stick_values">
+        <item>right</item>
+        <item>left</item>
+        <item>off</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_controller_scroll_stick_display_names">
+        <item>@string/controller_scroll_stick_right</item>
+        <item>@string/controller_scroll_stick_left</item>
+        <item>@string/controller_scroll_stick_off</item>
+    </string-array>
 </resources>

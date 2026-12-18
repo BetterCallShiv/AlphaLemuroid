@@ -133,6 +133,7 @@ class CoreUpdaterImpl(
             }
             destFile
         } catch (e: Throwable) {
+            Timber.e(e, "Failed downloading core %s", coreID.coreName)
             tempFile.safeDelete()
             destFile.safeDelete()
             throw e

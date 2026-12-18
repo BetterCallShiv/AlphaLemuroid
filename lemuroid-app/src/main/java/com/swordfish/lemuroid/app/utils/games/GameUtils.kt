@@ -9,10 +9,12 @@ class GameUtils {
         fun getGameSubtitle(
             context: Context,
             game: Game,
+            publisher: String? = null,
         ): String {
             val systemName = getSystemNameForGame(context, game)
-            return if (game.developer?.isNotBlank() == true) {
-                "$systemName • ${game.developer}"
+            val studio = publisher?.trim()?.takeIf { it.isNotEmpty() } ?: game.developer?.trim()?.takeIf { it.isNotEmpty() }
+            return if (studio != null) {
+                "$systemName • $studio"
             } else {
                 systemName
             }

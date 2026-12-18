@@ -12,6 +12,7 @@ import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.library.db.dao.DataFileDao
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.libretrodroid.DetachedVirtualFile
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
@@ -614,6 +615,7 @@ class RetroAchievementsRepository(
     private fun computeRomMd5Hashes(game: Game, uri: android.net.Uri): List<String> {
         val consoleId = RetroAchievementsManager.getConsoleId(game.systemId, game.fileName)
         if (consoleId <= 0) return emptyList()
+        AppLoggingManager.ensureNativeLoggingConfigured(context)
 
         val isArcade = game.systemId.equals("fbneo", ignoreCase = true) ||
             game.systemId.equals("mame2003plus", ignoreCase = true) ||

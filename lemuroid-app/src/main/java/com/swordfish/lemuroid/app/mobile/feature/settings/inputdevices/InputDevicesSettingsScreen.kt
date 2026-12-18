@@ -22,10 +22,14 @@ import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
+import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
+import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
+import com.swordfish.lemuroid.app.utils.android.stringListResource
+import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStickMode
 
 @Composable
 fun InputDevicesSettingsScreen(
@@ -41,6 +45,11 @@ fun InputDevicesSettingsScreen(
         EnabledDeviceCategory(state)
         state.bindings.forEach { (device, bindings) ->
             DeviceBindingCategory(device, bindings)
+        }
+        state.bindings.forEach { (device, bindings) ->
+            if (bindings.uiShortcuts.isNotEmpty()) {
+                UiNavigationBindingsCategory(device, bindings)
+            }
         }
         GeneralOptionsCategory(viewModel)
     }
@@ -72,42 +81,55 @@ private fun DeviceBindingCategory(
             )
         }
 
-        bindings.shortcuts.forEach {
-            DeviceShortcutBinding(
-                title = it.type.displayName(),
-                subtitle = it.name.ifBlank { context.getString(R.string.none) },
-                onClick = {
-                    val intent =
-                        Intent(context, GamePadShortcutBindingActivity::class.java).apply {
-                            putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
-                            putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, it.type.name)
-                        }
-                    context.startActivity(intent)
-                },
-            )
-        }
-
-        if (bindings.uiShortcuts.isNotEmpty()) {
+        if (bindings.shortcuts.isNotEmpty()) {
             Text(
-                text = stringResource(R.string.section_ui_navigation_shortcuts),
+                text = stringResource(R.string.section_in_game_shortcuts),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp),
             )
-            bindings.uiShortcuts.forEach { shortcut ->
+            bindings.shortcuts.forEach {
                 DeviceShortcutBinding(
-                    title = shortcut.type.displayName(),
-                    subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
+                    title = it.type.displayName(),
+                    subtitle = it.name.ifBlank { context.getString(R.string.none) },
                     onClick = {
                         val intent =
                             Intent(context, GamePadShortcutBindingActivity::class.java).apply {
                                 putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
-                                putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, shortcut.type.name)
+                                putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, it.type.name)
                             }
                         context.startActivity(intent)
                     },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun UiNavigationBindingsCategory(
+    device: InputDevice,
+    bindings: InputDevicesSettingsViewModel.BindingsView,
+) {
+    val context = LocalContext.current
+    LemuroidCardSettingsGroup(
+        title = {
+            Text(text = "${stringResource(R.string.section_ui_navigation_shortcuts)} — ${device.name}")
+        },
+    ) {
+        bindings.uiShortcuts.forEach { shortcut ->
+            DeviceShortcutBinding(
+                title = shortcut.type.displayName(),
+                subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
+                onClick = {
+                    val intent =
+                        Intent(context, GamePadShortcutBindingActivity::class.java).apply {
+                            putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
+                            putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, shortcut.type.name)
+                        }
+                    context.startActivity(intent)
+                },
+            )
         }
     }
 }
@@ -140,6 +162,16 @@ private fun EnabledDeviceCategory(state: InputDevicesSettingsViewModel.State) {
 @Composable
 private fun GeneralOptionsCategory(viewModel: InputDevicesSettingsViewModel) {
     LemuroidCardSettingsGroup(title = { Text(text = stringResource(R.string.settings_gamepad_category_general)) }) {
+        LemuroidSettingsList(
+            state =
+                indexPreferenceState(
+                    R.string.pref_key_controller_scroll_stick,
+                    ControllerScrollStickMode.RIGHT.prefValue,
+                    stringListResource(R.array.pref_key_controller_scroll_stick_values),
+                ),
+            title = { Text(text = stringResource(R.string.settings_title_controller_scroll_stick)) },
+            items = stringListResource(R.array.pref_key_controller_scroll_stick_display_names),
+        )
         LemuroidSettingsMenuLink(
             title = { Text(text = stringResource(R.string.settings_gamepad_title_reset_bindings)) },
             onClick = { viewModel.resetAllBindings() },

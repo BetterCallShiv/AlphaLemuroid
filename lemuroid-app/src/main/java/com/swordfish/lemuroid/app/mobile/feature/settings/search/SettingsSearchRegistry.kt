@@ -22,6 +22,8 @@ object SettingsSearchIds {
     const val AMOLED_BLACK = "amoled_black"
     const val HANDHELD_COMPACT_MODE = "handheld_compact_mode"
     const val ORIGINAL_COVER_GRID = "original_cover_grid"
+    const val CAROUSEL_VIEW = "carousel_view"
+    const val AMOLED_SYSTEM_TRAY = "amoled_system_tray"
     const val GRID_COLUMNS_PORTRAIT = "grid_columns_portrait"
     const val GRID_COLUMNS_LANDSCAPE = "grid_columns_landscape"
     const val UI_FULLSCREEN_MODE = "ui_fullscreen_mode"
@@ -96,6 +98,10 @@ object SettingsSearchIds {
     const val MAX_CACHE_SIZE = "max_cache_size"
     const val DIRECT_GAME_LOAD = "direct_game_load"
     const val RESET_SETTINGS = "reset_settings"
+    const val LOGGING_SESSION = "logging_session"
+    const val LIVE_LOGS = "live_logs"
+    const val VERBOSE_NATIVE_LOGGING = "verbose_native_logging"
+    const val CLEAR_LOGS = "clear_logs"
 
     // Updates & About (Root Hub + About sub-page)
     const val CHECK_UPDATES = "check_updates"
@@ -217,6 +223,22 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_original_cover_grid,
                 categoryTitleRes = R.string.settings_category_appearance,
                 keywords = listOf("cover", "aspect", "grid", "box art"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.CAROUSEL_VIEW,
+                titleRes = R.string.settings_title_carousel_view,
+                subtitleRes = R.string.settings_description_carousel_view,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("systems", "carousel", "view", "mode", "coverflow", "horizontal", "platforms", "grid"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.AMOLED_SYSTEM_TRAY,
+                titleRes = R.string.settings_title_amoled_system_tray,
+                subtitleRes = R.string.settings_description_amoled_system_tray,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("systems", "tray", "icons", "amoled", "oled", "transparent", "minimal", "background"),
                 targetRoute = MainRoute.SETTINGS_APPEARANCE,
             ),
             SettingsSearchEntry(
@@ -602,7 +624,7 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_core_settings,
                 subtitleRes = R.string.settings_description_core_settings,
                 categoryTitleRes = R.string.settings_category_system,
-                keywords = listOf("core", "settings", "options", "reset", "override", "vulkan", "opengl", "recovery"),
+                keywords = listOf("core", "settings", "options", "reset", "override", "vulkan", "opengl", "recovery", "export", "import", "backup", "preset"),
                 targetRoute = MainRoute.SETTINGS_CORE_SETTINGS,
             ),
             SettingsSearchEntry(
@@ -697,6 +719,47 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_reset_settings,
                 categoryTitleRes = R.string.settings_title_advanced_settings,
                 keywords = listOf("reset", "factory", "default", "wipe"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.LOGGING_SESSION,
+                titleRes = R.string.logging_session_title,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("log", "logging", "record", "debug", "diagnostics", "crash"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.LIVE_LOGS,
+                titleRes = R.string.settings_title_live_logs,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords =
+                    listOf(
+                        "live logs",
+                        "console",
+                        "logcat",
+                        "core logs",
+                        "vulkan logs",
+                        "export logs",
+                        "share logs",
+                        "bug report",
+                        "zip",
+                        "diagnostics",
+                    ),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.VERBOSE_NATIVE_LOGGING,
+                titleRes = R.string.logging_verbose_title,
+                subtitleRes = R.string.logging_verbose_subtitle,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("verbose", "trace", "gles", "native log", "frame"),
+                targetRoute = MainRoute.SETTINGS_ADVANCED,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.CLEAR_LOGS,
+                titleRes = R.string.logging_clear_logs,
+                categoryTitleRes = R.string.settings_title_advanced_settings,
+                keywords = listOf("clear logs", "delete logs"),
                 targetRoute = MainRoute.SETTINGS_ADVANCED,
             ),
             // Updates & About (Hub + About)

@@ -9,6 +9,7 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerInputMath
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.RetroKey
+import com.swordfish.lemuroid.app.shared.input.hasGamePadSignal
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.shared.settings.GameShortcut
 import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcut
@@ -96,7 +97,7 @@ class InputDevicesSettingsViewModel(
                         it.type in device.getLemuroidInputDevice().getSupportedShortcuts()
                     } ?: emptyList()
                 val uiShortcuts =
-                    if (ControllerInputMath.isGamepadOrJoystick(device.sources)) {
+                    if (ControllerInputMath.isGamepadOrJoystick(device.sources) || device.hasGamePadSignal()) {
                         allUiShortcuts.entries
                             .firstOrNull { it.key.descriptor == device.descriptor }
                             ?.value

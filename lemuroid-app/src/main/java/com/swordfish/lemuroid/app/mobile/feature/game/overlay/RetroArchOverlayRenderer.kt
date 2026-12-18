@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import timber.log.Timber
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.lib.overlay.OverlayConfig
 import com.swordfish.lemuroid.lib.overlay.OverlayDescriptor
@@ -909,5 +910,7 @@ private fun decodeSampledBitmap(
         }
         val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
         BitmapFactory.decodeFile(file.absolutePath, opts)
+    }.onFailure {
+        Timber.w(it, "Failed decoding overlay bitmap: %s", file.name)
     }.getOrNull()
 }

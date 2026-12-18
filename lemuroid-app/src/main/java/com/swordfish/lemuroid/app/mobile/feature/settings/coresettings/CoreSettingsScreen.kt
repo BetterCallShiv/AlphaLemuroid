@@ -27,6 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
@@ -109,6 +111,8 @@ fun CoreSettingsScreen(
     val context = LocalContext.current
     val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
     val hubState by viewModel.hubState.collectAsState()
+    val isTransferOperating by viewModel.isTransferOperating.collectAsState()
+    val transferController = rememberCoreSettingsTransferController(viewModel = viewModel)
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var modifiedOnly by rememberSaveable { mutableStateOf(false) }
     var showResetAllDialog by remember { mutableStateOf(false) }
@@ -341,8 +345,28 @@ fun CoreSettingsScreen(
             }
         }
 
+        LemuroidCardSettingsGroup(
+            title = { Text(text = stringResource(R.string.core_settings_transfer_group_title)) },
+        ) {
+            LemuroidSettingsMenuLink(
+                icon = { Icon(imageVector = Icons.Default.FileUpload, contentDescription = null) },
+                title = { Text(text = stringResource(R.string.core_settings_export_all_title)) },
+                subtitle = { Text(text = stringResource(R.string.core_settings_export_all_subtitle)) },
+                enabled = !isTransferOperating,
+                onClick = transferController.startExport,
+            )
+            LemuroidSettingsMenuLink(
+                icon = { Icon(imageVector = Icons.Default.FileDownload, contentDescription = null) },
+                title = { Text(text = stringResource(R.string.core_settings_import_all_title)) },
+                subtitle = { Text(text = stringResource(R.string.core_settings_import_all_subtitle)) },
+                enabled = !isTransferOperating,
+                onClick = transferController.startImport,
+            )
+        }
+
         OutlinedButton(
             onClick = { showResetAllDialog = true },
+            enabled = !isTransferOperating,
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -488,6 +512,17 @@ fun CoreSettingsDetailScreen(
     var showResetConfirm by remember { mutableStateOf(false) }
     var includeGameOverridesInReset by remember { mutableStateOf(true) }
     var vulkanBlockRevision by remember { mutableIntStateOf(0) }
+    val isTransferOperating by viewModel.isTransferOperating.collectAsState()
+    val transferController =
+        rememberCoreSettingsTransferController(
+            viewModel = viewModel,
+            systemId = systemDbName,
+            coreName = selectedCore.coreID.coreName,
+            onImportApplied = {
+                resetRevision++
+                vulkanBlockRevision++
+            },
+        )
 
     ComposableLifecycle { _, event ->
         if (event == Lifecycle.Event.ON_RESUME && system.id == SystemID.NINTENDO_3DS) {
@@ -1012,11 +1047,54 @@ fun CoreSettingsDetailScreen(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = transferController.startExport,
+                enabled = !isTransferOperating && !detailState.isUpdatingThreeDsFiles,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FileUpload,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.core_settings_export_short),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            OutlinedButton(
+                onClick = transferController.startImport,
+                enabled = !isTransferOperating && !detailState.isUpdatingThreeDsFiles,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FileDownload,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.core_settings_import_short),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         OutlinedButton(
             onClick = {
                 includeGameOverridesInReset = true
                 showResetConfirm = true
             },
+            enabled = !isTransferOperating,
             modifier =
                 Modifier
                     .fillMaxWidth()

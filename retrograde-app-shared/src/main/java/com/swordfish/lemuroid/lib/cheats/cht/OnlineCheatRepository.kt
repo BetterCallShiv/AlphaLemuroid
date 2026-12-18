@@ -11,6 +11,7 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -123,7 +124,10 @@ class OnlineCheatRepository internal constructor(
         }
 
         val fetched = runCatching { fetchSystemTree(folder) }
-            .onFailure { if (it is CancellationException) throw it }
+            .onFailure {
+                if (it is CancellationException) throw it
+                Timber.w(it, "Failed fetching online cheat tree for %s", folder)
+            }
             .getOrNull()
 
         if (!fetched.isNullOrEmpty()) {
@@ -241,6 +245,7 @@ class OnlineCheatRepository internal constructor(
             .build()
         okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
+                Timber.w("Cheat download failed HTTP %d for %s", response.code, entry.fileName)
                 throw IOException("HTTP ${response.code} while downloading cheat file")
             }
             val rawBody = response.body?.string() ?: throw IOException("Empty cheat response")

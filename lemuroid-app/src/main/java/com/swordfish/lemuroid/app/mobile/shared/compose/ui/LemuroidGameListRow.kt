@@ -35,6 +35,7 @@ fun LemuroidGameListRow(
     modifier: Modifier = Modifier,
     game: Game,
     rating: Float? = null,
+    publisher: String? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onFavoriteToggle: (Boolean) -> Unit,
@@ -91,6 +92,7 @@ fun LemuroidGameListRow(
                     .padding(start = 8.dp),
             game = game,
             rating = rating,
+            publisher = publisher,
         )
         if (onQuickPlayClick != null) {
             IconButton(

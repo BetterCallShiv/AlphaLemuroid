@@ -15,6 +15,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -194,6 +195,7 @@ class OverlayRepository(
             try {
                 copyTree(sourceDoc, targetDir, 0)
             } catch (e: Throwable) {
+                Timber.e(e, "Failed copying overlay folder")
                 targetDir.deleteRecursively()
                 return@withContext OverlayImportResult.Failure(e.message ?: "Failed to copy overlay folder.")
             }
@@ -303,6 +305,7 @@ class OverlayRepository(
                 }
             }
         } catch (e: Throwable) {
+            Timber.e(e, "Failed extracting overlay archive")
             targetDir.deleteRecursively()
             return OverlayImportResult.Failure(e.message ?: "Failed to extract overlay archive.")
         }
@@ -399,6 +402,7 @@ class OverlayRepository(
 
             return OverlayImportResult.Success(listOf(entry))
         } catch (e: Throwable) {
+            Timber.e(e, "Failed importing .cfg overlay")
             targetDir.deleteRecursively()
             return OverlayImportResult.Failure(e.message ?: "Failed to import .cfg overlay.")
         }
@@ -480,6 +484,7 @@ class OverlayRepository(
                     }
             return OverlayImportResult.Success(listOf(entry))
         } catch (e: Throwable) {
+            Timber.e(e, "Failed importing bezel image")
             targetDir.deleteRecursively()
             return OverlayImportResult.Failure(e.message ?: "Failed to import bezel image.")
         }

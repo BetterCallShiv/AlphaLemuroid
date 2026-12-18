@@ -190,8 +190,16 @@ class BackupManager(
         estimatedCompressedBytes += (jsonBytes * 0.3).toLong()
 
         val statPath = directoriesManager.getDataRootDirectory().path
-        val statFs = StatFs(statPath)
-        val availableBytes = statFs.availableBlocksLong * statFs.blockSizeLong
+        val availableBytes =
+            runCatching {
+                val statFs = StatFs(statPath)
+                statFs.availableBlocksLong * statFs.blockSizeLong
+            }.getOrElse {
+                runCatching {
+                    val fallback = StatFs(appContext.filesDir.path)
+                    fallback.availableBlocksLong * fallback.blockSizeLong
+                }.getOrDefault(0L)
+            }
         val requiredBytes = (estimatedCompressedBytes * 1.15).toLong().coerceAtLeast(1024L * 1024L)
         val hasEnoughSpace = availableBytes >= requiredBytes
 
@@ -504,6 +512,15 @@ class BackupManager(
                 addTextToZip(manifestJson, BackupManifest.MANIFEST_FILE_NAME, zipOut)
 
                 onProgress(stepFinalizing, 1.0f, totalBytesTarget, totalBytesTarget)
+                Timber.i(
+                    "Backup created: saves=%d states=%d cheats=%d users=%d media=%d overlays=%d",
+                    saveCount,
+                    stateCount,
+                    cheatCount,
+                    userDataCount,
+                    mediaCount,
+                    overlayCount,
+                )
                 manifest
             }
         }
@@ -532,6 +549,9 @@ class BackupManager(
                 }
                 null
             }
+        }.onFailure {
+            if (it is CancellationException) throw it
+            Timber.w(it, "Failed inspecting backup archive")
         }.getOrNull()
     }
 

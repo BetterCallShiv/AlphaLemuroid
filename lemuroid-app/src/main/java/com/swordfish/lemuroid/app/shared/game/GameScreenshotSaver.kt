@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import com.swordfish.lemuroid.lib.library.GameSystem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -35,6 +36,8 @@ internal object GameScreenshotSaver {
                 } else {
                     saveLegacyFile(context, fileName, bitmap)
                 }
+            }.onFailure {
+                Timber.e(it, "Failed saving screenshot for %s (%s)", gameTitle, systemId)
             }.also {
                 if (!bitmap.isRecycled) {
                     bitmap.recycle()

@@ -201,7 +201,7 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
         // Single-shot mode: activity-level updater, finish when capture completes.
         if (requestedShortcutType != null) {
             shortcutBindingUpdater?.let { updater ->
-                if (updater.handleKeyEvent(event)) {
+                if (updater.handleKeyEvent(event, this)) {
                     if (updater.isCompleted) {
                         shortcutBindingUpdater = null
                         finish()
@@ -212,7 +212,7 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
         }
         // List mode: dialog-level updater, close dialog (not activity) when capture completes.
         activeUpdater?.let { updater ->
-            if (updater.handleKeyEvent(event)) {
+            if (updater.handleKeyEvent(event, this)) {
                 if (updater.isCompleted) {
                     completeActiveCapture()
                 }
@@ -227,7 +227,7 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
 
         if (requestedShortcutType != null) {
             shortcutBindingUpdater?.let { updater ->
-                if (updater.handleMotionEvent(event)) {
+                if (updater.handleMotionEvent(event, this)) {
                     if (updater.isCompleted) {
                         shortcutBindingUpdater = null
                         finish()
@@ -237,7 +237,7 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
             }
         }
         activeUpdater?.let { updater ->
-            if (updater.handleMotionEvent(event)) {
+            if (updater.handleMotionEvent(event, this)) {
                 if (updater.isCompleted) {
                     completeActiveCapture()
                 }
@@ -373,7 +373,7 @@ private fun CaptureDialog(
 
     fun handleKeyEvent(event: KeyEvent): Boolean {
         Timber.i("Received key event: $event")
-        val result = updater.handleKeyEvent(event)
+        val result = updater.handleKeyEvent(event, context)
         if (updater.isCompleted) {
             onComplete()
         }
@@ -381,7 +381,7 @@ private fun CaptureDialog(
     }
 
     fun handleMotionEvent(event: MotionEvent): Boolean {
-        val result = updater.handleMotionEvent(event)
+        val result = updater.handleMotionEvent(event, context)
         if (updater.isCompleted) {
             onComplete()
         }
@@ -496,6 +496,12 @@ private fun CaptureDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else if (updater.rejectedKeyHint.isNotEmpty()) {
+                        Text(
+                            text = updater.rejectedKeyHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
                         )
                     }
                 }

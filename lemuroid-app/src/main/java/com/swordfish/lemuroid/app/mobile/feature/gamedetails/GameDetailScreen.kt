@@ -82,7 +82,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -138,6 +137,7 @@ import com.swordfish.lemuroid.common.kotlin.decodeHtmlEntities
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
+import timber.log.Timber
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
@@ -1798,7 +1798,7 @@ private fun InlineGameplayVideoCard(
                                 start()
                             }
                             setOnErrorListener { _, what, extra ->
-                                android.util.Log.e("InlineVideo", "VideoView error: what=$what extra=$extra")
+                                Timber.tag("InlineVideo").e("VideoView error: what=$what extra=$extra")
                                 isBuffering = false
                                 hasError = true
                                 true

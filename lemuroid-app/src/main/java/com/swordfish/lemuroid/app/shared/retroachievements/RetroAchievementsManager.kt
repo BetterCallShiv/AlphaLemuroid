@@ -5,6 +5,7 @@ import android.net.Uri
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.common.kotlin.hasSevenZipMagicHeader
 import com.swordfish.lemuroid.common.kotlin.openUriInputStream
+import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.RetroAchievementsListener
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -134,6 +136,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
     fun login(context: Context, username: String, passwordOrToken: String, isPassword: Boolean) {
         appContext = context.applicationContext
         scope.launch(Dispatchers.IO) {
+            AppLoggingManager.ensureNativeLoggingConfigured(context)
             val prefs = activePreferences ?: RetroAchievementsPreferences(context.applicationContext).also { activePreferences = it }
             LibretroDroid.initRetroAchievements(
                 username,
@@ -193,6 +196,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         _bannerState.value = null
 
         activeLoadJob = scope.launch(Dispatchers.IO) {
+            AppLoggingManager.ensureNativeLoggingConfigured(context)
             val consoleId = getConsoleId(systemId, gameFileName.ifEmpty { gamePath })
             if (consoleId == 0) {
                 Timber.w("No RetroAchievements console ID mapping for system: $systemId")
@@ -313,6 +317,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         fileName: String,
     ): Pair<Boolean, String?> {
         if (consoleId <= 0 || fileName.isEmpty()) return Pair(false, null)
+        AppLoggingManager.ensureNativeLoggingConfigured(context)
         return try {
             val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return Pair(false, null)
             pfd.use { descriptor ->
@@ -585,13 +590,31 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
                     val statusCode = response.code
                     val body = response.body?.string() ?: ""
-                    Timber.d("RetroAchievements HTTP response ($statusCode) for $url: ${body.take(120)}")
+                    Timber.d(
+                        "RetroAchievements HTTP response (%d) for %s (%d bytes)",
+                        statusCode,
+                        sanitizeUrlForLog(url),
+                        body.length,
+                    )
                     LibretroDroid.sendRetroAchievementsServerResponse(requestId, statusCode, body)
                 }
             } catch (e: Exception) {
-                Timber.e(e, "RetroAchievements HTTP call failed for url: $url")
+                Timber.e(
+                    "RetroAchievements HTTP call failed for %s: %s",
+                    sanitizeUrlForLog(url),
+                    e.javaClass.simpleName,
+                )
                 LibretroDroid.sendRetroAchievementsServerResponse(requestId, -1, "")
             }
+        }
+    }
+
+    private fun sanitizeUrlForLog(url: String): String {
+        val parsed = url.toHttpUrlOrNull()
+        return if (parsed != null) {
+            "${parsed.scheme}://${parsed.host}${parsed.encodedPath}"
+        } else {
+            url.substringBefore('?')
         }
     }
 }

@@ -30,6 +30,9 @@ class ShortcutBindingUpdater<T : Enum<T>>(
     var capturedKeysPreview by mutableStateOf("")
         private set
 
+    var rejectedKeyHint by mutableStateOf("")
+        private set
+
     var pendingConflict by mutableStateOf<PendingShortcutConflict<T>?>(null)
         private set
 
@@ -51,6 +54,7 @@ class ShortcutBindingUpdater<T : Enum<T>>(
         capturedChordKeys.clear()
         activeMotionKeys = emptySet()
         capturedKeysPreview = ""
+        rejectedKeyHint = ""
         runBlocking {
             handler.clearBinding(inputDeviceManager, extras.device, extras.shortcutType)
         }
@@ -78,19 +82,24 @@ class ShortcutBindingUpdater<T : Enum<T>>(
         capturedChordKeys.clear()
         activeMotionKeys = emptySet()
         capturedKeysPreview = ""
+        rejectedKeyHint = ""
     }
 
-    fun handleKeyEvent(event: KeyEvent): Boolean {
+    fun handleKeyEvent(event: KeyEvent): Boolean = handleKeyEvent(event, null)
+
+    fun handleKeyEvent(event: KeyEvent, context: Context?): Boolean {
         if (isCompleted || pendingConflict != null) return false
         if (!isValidCaptureKey(event)) return false
         return when (event.action) {
-            KeyEvent.ACTION_DOWN -> onKeyDown(event)
+            KeyEvent.ACTION_DOWN -> onKeyDown(event, context)
             KeyEvent.ACTION_UP -> onKeyUp(event)
             else -> false
         }
     }
 
-    fun handleMotionEvent(event: MotionEvent): Boolean {
+    fun handleMotionEvent(event: MotionEvent): Boolean = handleMotionEvent(event, null)
+
+    fun handleMotionEvent(event: MotionEvent, context: Context?): Boolean {
         if (isCompleted || pendingConflict != null) return false
         val device = event.device ?: return false
         if (device.isVirtual) return false
@@ -104,9 +113,15 @@ class ShortcutBindingUpdater<T : Enum<T>>(
         var hasSwallowedKey = false
         for (keyCode in currentKeys) {
             when (handler.keyCapturePolicy(keyCode)) {
-                KeyCapturePolicy.PASS_THROUGH -> Unit
-                KeyCapturePolicy.SWALLOW -> hasSwallowedKey = true
+                KeyCapturePolicy.PASS_THROUGH -> {
+                    context?.let { handler.reservedKeyMessage(it, keyCode) }?.let { rejectedKeyHint = it }
+                }
+                KeyCapturePolicy.SWALLOW -> {
+                    hasSwallowedKey = true
+                    rejectedKeyHint = context?.let { handler.reservedKeyMessage(it, keyCode) } ?: ""
+                }
                 KeyCapturePolicy.CAPTURE -> {
+                    rejectedKeyHint = ""
                     capturableKeys.add(keyCode)
                     if (keyCode !in capturedChordKeys && capturedChordKeys.size < maxChordKeys) {
                         capturedChordKeys.add(keyCode)
@@ -125,12 +140,24 @@ class ShortcutBindingUpdater<T : Enum<T>>(
         return activeMotionKeys.isNotEmpty() || hasSwallowedKey || prevCount > 0
     }
 
-    private fun onKeyDown(event: KeyEvent): Boolean {
+    private fun onKeyDown(event: KeyEvent, context: Context?): Boolean {
         val keyCode = event.keyCode
         when (handler.keyCapturePolicy(keyCode)) {
-            KeyCapturePolicy.PASS_THROUGH -> return false
-            KeyCapturePolicy.SWALLOW -> return true
-            KeyCapturePolicy.CAPTURE -> Unit
+            KeyCapturePolicy.PASS_THROUGH -> {
+                if (event.repeatCount == 0) {
+                    context?.let { handler.reservedKeyMessage(it, keyCode) }?.let { rejectedKeyHint = it }
+                }
+                return false
+            }
+            KeyCapturePolicy.SWALLOW -> {
+                if (event.repeatCount == 0) {
+                    rejectedKeyHint = context?.let { handler.reservedKeyMessage(it, keyCode) } ?: ""
+                }
+                return true
+            }
+            KeyCapturePolicy.CAPTURE -> {
+                rejectedKeyHint = ""
+            }
         }
         heldHardwareKeys.add(keyCode)
         if (event.repeatCount == 0 && keyCode !in capturedChordKeys && capturedChordKeys.size < maxChordKeys) {
@@ -265,6 +292,8 @@ interface ShortcutBindingHandler<T : Enum<T>> {
 
     fun keyCapturePolicy(keyCode: Int): KeyCapturePolicy = KeyCapturePolicy.CAPTURE
 
+    fun reservedKeyMessage(context: Context, keyCode: Int): String? = null
+
     suspend fun clearBinding(
         inputDeviceManager: InputDeviceManager,
         inputDevice: InputDevice,
@@ -332,19 +361,7 @@ class UiNavigationShortcutHandler : ShortcutBindingHandler<UiNavigationShortcutT
     override val typeParser: (String) -> UiNavigationShortcutType = { UiNavigationShortcutType.valueOf(it) }
     override val displayName: (UiNavigationShortcutType) -> String = { it.displayName() }
 
-    // Keys reserved for core app/controller behavior and never assignable as UI navigation shortcuts.
-    // Split into two categories:
-    //  - swallowKeys: reserved gamepad buttons that are ignored during capture (L1/R1/L2/R2)
-    //  - passThroughKeys: system/dialog navigation keys that must still work during capture
-    private val swallowKeys =
-        setOf(
-            KeyEvent.KEYCODE_BUTTON_L1,
-            KeyEvent.KEYCODE_BUTTON_R1,
-            KeyEvent.KEYCODE_BUTTON_L2,
-            KeyEvent.KEYCODE_BUTTON_R2,
-        )
-
-    private val passThroughKeys =
+    private val reservedHintKeys =
         setOf(
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
@@ -353,17 +370,29 @@ class UiNavigationShortcutHandler : ShortcutBindingHandler<UiNavigationShortcutT
             KeyEvent.KEYCODE_DPAD_CENTER,
             KeyEvent.KEYCODE_BUTTON_A,
             KeyEvent.KEYCODE_BUTTON_B,
-            KeyEvent.KEYCODE_BACK,
-            KeyEvent.KEYCODE_ESCAPE,
-            KeyEvent.KEYCODE_ENTER,
-            KeyEvent.KEYCODE_NUMPAD_ENTER,
         )
 
+    private val passThroughKeys =
+        (reservedHintKeys - KeyEvent.KEYCODE_BUTTON_B) +
+            setOf(
+                KeyEvent.KEYCODE_BACK,
+                KeyEvent.KEYCODE_ESCAPE,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER,
+            )
+
     override fun keyCapturePolicy(keyCode: Int): KeyCapturePolicy =
-        when {
-            keyCode in swallowKeys -> KeyCapturePolicy.SWALLOW
-            keyCode in passThroughKeys -> KeyCapturePolicy.PASS_THROUGH
+        when (keyCode) {
+            KeyEvent.KEYCODE_BUTTON_B -> KeyCapturePolicy.SWALLOW
+            in passThroughKeys -> KeyCapturePolicy.PASS_THROUGH
             else -> KeyCapturePolicy.CAPTURE
+        }
+
+    override fun reservedKeyMessage(context: Context, keyCode: Int): String? =
+        if (keyCode in reservedHintKeys) {
+            context.getString(R.string.shortcut_binding_reserved_key, InputKey(keyCode).displayName())
+        } else {
+            null
         }
 
     override suspend fun clearBinding(

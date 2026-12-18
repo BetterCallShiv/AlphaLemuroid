@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.R
-import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsProbeRepository
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
@@ -28,6 +27,7 @@ import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.threeds.ThreeDsConfigManager
 import com.swordfish.lemuroid.lib.threeds.ThreeDsNandManager
 import dagger.Lazy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,6 +99,15 @@ class CoreSettingsViewModel(
     private val probeRepository = CoreOptionsProbeRepository(appContext, directoriesManager)
     private val threeDsConfigManager = ThreeDsConfigManager(directoriesManager)
     private val threeDsNandManager = ThreeDsNandManager(directoriesManager)
+    private val transferManager =
+        CoreSettingsTransferManager(
+            appContext = appContext,
+            prefs = prefs,
+            coresSelection = coresSelection,
+            probeRepository = probeRepository,
+            retrogradeDb = retrogradeDb,
+            threeDsConfigManager = threeDsConfigManager,
+        )
 
     private val _hubState = MutableStateFlow(HubUiState())
     val hubState: StateFlow<HubUiState> = _hubState.asStateFlow()
@@ -106,8 +115,12 @@ class CoreSettingsViewModel(
     private val _detailState = MutableStateFlow(DetailUiState())
     val detailState: StateFlow<DetailUiState> = _detailState.asStateFlow()
 
+    private val _isTransferOperating = MutableStateFlow(false)
+    val isTransferOperating: StateFlow<Boolean> = _isTransferOperating.asStateFlow()
+
     private var refreshHubJob: Job? = null
     private var loadDetailJob: Job? = null
+    private var refreshCustomizedGamesJob: Job? = null
 
     fun refreshHub() {
         refreshHubJob?.cancel()
@@ -163,6 +176,12 @@ class CoreSettingsViewModel(
                                     system.id == SystemID.PSX &&
                                         prefs.getBoolean(ControllerConfigsManager.KEY_PSX_LEFT_JOYSTICK, false)
 
+                                val hasThreeDsNicknameOverride =
+                                    system.id == SystemID.NINTENDO_3DS &&
+                                        installed.any { cfg ->
+                                            threeDsConfigManager.readNickname(cfg.coreID).isCustomConfigured
+                                        }
+
                                 val hasSystemOverride =
                                     CoreVariablesManager.hasSystemOverrides(prefs, systemId) ||
                                         hasGraphicsOverride ||
@@ -173,7 +192,8 @@ class CoreSettingsViewModel(
                                                 cfg.coreID,
                                             )
                                         } ||
-                                        hasPsxLeftJoystick
+                                        hasPsxLeftJoystick ||
+                                        hasThreeDsNicknameOverride
 
                                 val customizedCount =
                                     (candidateGamesBySystem[systemId].orEmpty()).count { game ->
@@ -292,11 +312,16 @@ class CoreSettingsViewModel(
                     selectedCore?.let { probeRepository.buildCoreOptionsBundle(it, emptyList()) }
                         ?: CoreOptionsProbeRepository.CoreOptionsBundle(emptyList(), emptyList())
                 val initialSelectedKeys =
-                    selectedCore?.let { collectCoreKeys(it, initialBundle) }.orEmpty()
+                    selectedCore?.let { CoreSettingsKeyMatcher.collectCoreKeys(it, initialBundle) }.orEmpty()
                 val initialSiblingExclusive = siblingKeys - initialSelectedKeys
                 val initialOwnPrefixes =
-                    selectedCore?.let { deriveCorePrefixes(it.coreID, initialSelectedKeys) }.orEmpty()
-                val siblingPrefixes = computeSiblingPrefixes(selectedCore?.coreID, siblingCores, initialOwnPrefixes)
+                    selectedCore?.let { CoreSettingsKeyMatcher.deriveCorePrefixes(it.coreID, initialSelectedKeys) }.orEmpty()
+                val siblingPrefixes =
+                    CoreSettingsKeyMatcher.computeSiblingPrefixes(
+                        selectedCore?.coreID,
+                        siblingCores,
+                        initialOwnPrefixes,
+                    )
                 val (threeDsNickname, threeDsNand) =
                     if (system.id == SystemID.NINTENDO_3DS && selectedCore != null) {
                         withContext(Dispatchers.IO) {
@@ -330,10 +355,10 @@ class CoreSettingsViewModel(
                 if (selectedCore != null) {
                     val probeResult = probeRepository.loadCoreOptions(selectedCore.coreID)
                     val fullBundle = probeRepository.buildCoreOptionsBundle(selectedCore, probeResult.options)
-                    val fullSelectedKeys = collectCoreKeys(selectedCore, fullBundle)
-                    val ownPrefixes = deriveCorePrefixes(selectedCore.coreID, fullSelectedKeys)
+                    val fullSelectedKeys = CoreSettingsKeyMatcher.collectCoreKeys(selectedCore, fullBundle)
+                    val ownPrefixes = CoreSettingsKeyMatcher.deriveCorePrefixes(selectedCore.coreID, fullSelectedKeys)
                     val updatedSiblingPrefixes =
-                        computeSiblingPrefixes(selectedCore.coreID, siblingCores, ownPrefixes)
+                        CoreSettingsKeyMatcher.computeSiblingPrefixes(selectedCore.coreID, siblingCores, ownPrefixes)
                     _detailState.update { current ->
                         if (current.system?.id == system.id && current.selectedCore?.coreID == selectedCore.coreID) {
                             current.copy(
@@ -353,14 +378,16 @@ class CoreSettingsViewModel(
     }
 
     fun refreshCustomizedGames(systemId: String) {
-        viewModelScope.launch {
-            val selectedCore = _detailState.value.selectedCore
-            val includeGraphicsApi =
-                selectedCore != null && VulkanCoreRegistry.isSettingVisible(appContext, selectedCore.coreID)
-            val games = loadCustomizedGamesForSystem(systemId, includeGraphicsApi)
-            _detailState.update { current ->
-                if (current.system?.id?.dbname == systemId) {
-                    current.copy(customizedGames = games)
+        refreshCustomizedGamesJob?.cancel()
+        refreshCustomizedGamesJob =
+            viewModelScope.launch {
+                val selectedCore = _detailState.value.selectedCore
+                val includeGraphicsApi =
+                    selectedCore != null && VulkanCoreRegistry.isSettingVisible(appContext, selectedCore.coreID)
+                val games = loadCustomizedGamesForSystem(systemId, includeGraphicsApi)
+                _detailState.update { current ->
+                    if (current.system?.id?.dbname == systemId) {
+                        current.copy(customizedGames = games)
                 } else {
                     current
                 }
@@ -410,8 +437,8 @@ class CoreSettingsViewModel(
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 val systemId = system.id.dbname
-                val coreKeys = collectCoreKeys(coreConfig, bundle)
-                val corePrefixes = deriveCorePrefixes(coreConfig.coreID, coreKeys)
+                val coreKeys = CoreSettingsKeyMatcher.collectCoreKeys(coreConfig, bundle)
+                val corePrefixes = CoreSettingsKeyMatcher.deriveCorePrefixes(coreConfig.coreID, coreKeys)
                 val clearAllForSystem = CoresSelection.supportedCoreConfigs(system).size <= 1
                 val globalGraphicsApiKey = appContext.getString(R.string.pref_key_graphics_api)
                 val handlesGraphicsApi = VulkanCoreRegistry.isEnabled(coreConfig.coreID)
@@ -711,66 +738,99 @@ class CoreSettingsViewModel(
         }
     }
 
-    private fun collectCoreKeys(
-        coreConfig: SystemCoreConfig,
-        bundle: CoreOptionsProbeRepository.CoreOptionsBundle,
-    ): Set<String> =
-        buildSet {
-            bundle.curatedOptions.forEach { add(it.getKey()) }
-            bundle.allCoreOptions.forEach { add(it.variable.key) }
-            coreConfig.exposedSettings.forEach { add(it.key) }
-            coreConfig.exposedAdvancedSettings.forEach { add(it.key) }
-            coreConfig.defaultSettings.forEach { add(it.key) }
-        }
-
-    private fun computeSiblingPrefixes(
-        selectedCoreId: CoreID?,
-        siblingCores: List<SystemCoreConfig>,
-        ownPrefixes: List<String>,
-    ): List<String> {
-        val ownSet = ownPrefixes.toSet()
-        return buildList {
-            siblingCores.forEach { sibling ->
-                val p1 = "${sibling.coreID.coreName}_"
-                val p2 = "${sibling.coreID.coreName}-"
-                val sharesCitraNamespace =
-                    (selectedCoreId == CoreID.AZAHAR || selectedCoreId == CoreID.CITRA) &&
-                        p1 == "citra_"
-                if (!sharesCitraNamespace && p1 !in ownSet) add(p1)
-                if (!sharesCitraNamespace && p2 !in ownSet) add(p2)
+    fun prepareExportPreview(
+        systemId: String? = null,
+        coreName: String? = null,
+        onReady: (CoreSettingsExportPreview) -> Unit,
+    ) {
+        if (_isTransferOperating.value) return
+        viewModelScope.launch {
+            _isTransferOperating.value = true
+            try {
+                val preview = transferManager.buildExportPreview(systemId, coreName)
+                onReady(preview)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                onReady(CoreSettingsExportPreview(scope = CoreSettingsExportScope.ALL_CORES))
+            } finally {
+                _isTransferOperating.value = false
             }
         }
     }
 
-    private fun deriveCorePrefixes(
-        coreID: CoreID,
-        coreKeys: Set<String>,
-    ): List<String> {
-        val result = LinkedHashSet<String>()
-        result.add("${coreID.coreName}_")
-        result.add("${coreID.coreName}-")
-        if (coreID == CoreID.AZAHAR || coreID == CoreID.CITRA) {
-            result.add("citra_")
+    fun executeExport(
+        uri: Uri,
+        systemId: String?,
+        coreName: String?,
+        options: CoreSettingsExportOptions,
+        onComplete: (Result<Int>) -> Unit,
+    ) {
+        if (_isTransferOperating.value) return
+        viewModelScope.launch {
+            _isTransferOperating.value = true
+            try {
+                val result = transferManager.exportToUri(uri, systemId, coreName, options)
+                onComplete(result)
+            } finally {
+                _isTransferOperating.value = false
+            }
         }
-        val counts = HashMap<String, Int>()
-        coreKeys.forEach { key ->
-            val underscore = key.indexOf('_')
-            if (underscore > 0) {
-                val p = key.substring(0, underscore + 1)
-                counts[p] = (counts[p] ?: 0) + 1
-            } else {
-                val dash = key.indexOf('-')
-                if (dash > 0) {
-                    val p = key.substring(0, dash + 1)
-                    counts[p] = (counts[p] ?: 0) + 1
+    }
+
+    fun inspectImportUri(
+        uri: Uri,
+        targetSystemId: String? = null,
+        targetCoreName: String? = null,
+        onInspected: (CoreSettingsImportInspection) -> Unit,
+    ) {
+        if (_isTransferOperating.value) return
+        viewModelScope.launch {
+            _isTransferOperating.value = true
+            try {
+                val inspected = transferManager.inspectUri(uri, targetSystemId, targetCoreName)
+                onInspected(inspected)
+            } finally {
+                _isTransferOperating.value = false
+            }
+        }
+    }
+
+    fun applyImport(
+        inspection: CoreSettingsImportInspection.Ready,
+        mode: CoreSettingsImportMode,
+        includeGameOverrides: Boolean,
+        restoreActiveCore: Boolean,
+        onComplete: (CoreSettingsImportResult) -> Unit,
+    ) {
+        if (_isTransferOperating.value) return
+        viewModelScope.launch {
+            _isTransferOperating.value = true
+            try {
+                val result =
+                    transferManager.applyImport(
+                        inspection = inspection,
+                        mode = mode,
+                        includeGameOverrides = includeGameOverrides,
+                        restoreActiveCore = restoreActiveCore,
+                    )
+                inspection.targetSystemId?.let { targetSys ->
+                    val currentDetail = _detailState.value
+                    if (currentDetail.system?.id?.dbname == targetSys) {
+                        loadDetail(targetSys, currentDetail.selectedCore?.coreID?.coreName)
+                    } else {
+                        refreshCustomizedGames(targetSys)
+                    }
                 }
+                refreshHub()
+                onComplete(result)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                onComplete(CoreSettingsImportResult(errorMessage = t.message ?: "Import failed"))
+            } finally {
+                _isTransferOperating.value = false
             }
         }
-        counts.forEach { (prefix, count) ->
-            if (count >= 2) {
-                result.add(prefix)
-            }
-        }
-        return result.toList()
     }
 }

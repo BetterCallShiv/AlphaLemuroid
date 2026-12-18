@@ -54,6 +54,7 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
@@ -260,6 +261,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     private fun setUpExceptionsHandler() {
         Thread.setDefaultUncaughtExceptionHandler { thread, exception ->
+            AppLoggingManager.recordExternalUncaughtCrash(thread, exception)
             performUnexpectedErrorFinish(exception)
         }
     }
@@ -681,6 +683,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         destroyStarted = true
         debugFilterReceiver?.let { unregisterReceiver(it) }
         debugFilterReceiver = null
+        AppLoggingManager.flushAll()
         super.onDestroy()
         if (!isChangingConfigurations) {
             GameService.requestTermination(sessionId)

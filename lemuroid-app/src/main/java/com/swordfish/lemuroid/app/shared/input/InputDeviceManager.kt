@@ -29,6 +29,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.PairSerializer
 import kotlinx.serialization.json.Json
+import timber.log.Timber
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class InputDeviceManager(
@@ -98,7 +99,10 @@ class InputDeviceManager(
         if (preference.isNullOrEmpty()) {
             return UiNavigationShortcut.getDefault(device, type) ?: UiNavigationShortcut(type = type, keys = emptySet())
         }
-        val decodedList = runCatching { Json.decodeFromString(bindingsListSerializer, preference) }.getOrNull()
+        val decodedList =
+            runCatching { Json.decodeFromString(bindingsListSerializer, preference) }
+                .onFailure { Timber.w(it, "Failed parsing UI navigation shortcut preference for %s", type) }
+                .getOrNull()
         return if (decodedList != null) {
             UiNavigationShortcut(type = type, keys = decodedList.map { it.keyCode }.toSet())
         } else {
@@ -155,11 +159,15 @@ class InputDeviceManager(
         if (preference.isNullOrEmpty()) {
             return GameShortcut.getDefault(device, type) ?: GameShortcut(type = type, keys = emptySet())
         }
-        val decodedList = runCatching { Json.decodeFromString(bindingsListSerializer, preference) }.getOrNull()
+        val decodedList =
+            runCatching { Json.decodeFromString(bindingsListSerializer, preference) }.getOrNull()
         if (decodedList != null) {
             return GameShortcut(type = type, keys = decodedList.map { it.keyCode }.toSet())
         }
-        val legacyCombo = runCatching { Json.decodeFromString(bindingsComboSerializer, preference) }.getOrNull()
+        val legacyCombo =
+            runCatching { Json.decodeFromString(bindingsComboSerializer, preference) }
+                .onFailure { Timber.w(it, "Failed parsing game shortcut preference for %s", type) }
+                .getOrNull()
         return if (legacyCombo != null) {
             GameShortcut(type = type, keys = setOf(legacyCombo.first.keyCode, legacyCombo.second.keyCode))
         } else {
@@ -196,7 +204,9 @@ class InputDeviceManager(
             return defaultBindings
         }
 
-        val decoded = runCatching { Json.decodeFromString(bindingsMapSerializer, preference) }
+        val decoded =
+            runCatching { Json.decodeFromString(bindingsMapSerializer, preference) }
+                .onFailure { Timber.w(it, "Failed parsing gamepad bindings for %s", inputDevice.name) }
         return decoded.getOrDefault(defaultBindings)
     }
 
@@ -407,6 +417,8 @@ class InputDeviceManager(
                 .filter { it.getLemuroidInputDevice().isSupported() }
                 .filter { it.name !in BLACKLISTED_DEVICES }
                 .sortedBy { it.controllerNumber }
+        }.onFailure {
+            Timber.e(it, "Failed enumerating connected gamepads")
         }.getOrNull() ?: listOf()
     }
 

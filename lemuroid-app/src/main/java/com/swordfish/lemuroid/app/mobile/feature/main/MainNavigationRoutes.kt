@@ -3,6 +3,10 @@ package com.swordfish.lemuroid.app.mobile.feature.main
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -13,6 +17,10 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VideogameAsset
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
@@ -27,7 +35,23 @@ fun NavGraphBuilder.composable(
     route: MainRoute,
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
 ) {
-    this.composable(route = route.route, arguments = route.arguments, content = content)
+    this.composable(route = route.route, arguments = route.arguments) { entry ->
+        val isVisibleTarget = transition.targetState == EnterExitState.Visible
+        @OptIn(ExperimentalComposeUiApi::class)
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .focusProperties {
+                        canFocus = isVisibleTarget
+                        if (!isVisibleTarget) {
+                            enter = { FocusRequester.Cancel }
+                        }
+                    }.focusGroup(),
+        ) {
+            content(entry)
+        }
+    }
 }
 
 fun NavController.navigateToRoute(route: MainRoute) {
@@ -158,6 +182,12 @@ enum class MainRoute(
         titleId = R.string.settings_title_advanced_settings,
         parent = SETTINGS_SYSTEM,
         arguments = highlightRouteArguments,
+        showBottomNavigation = false,
+    ),
+    SETTINGS_LOGS(
+        route = "settings/logs",
+        titleId = R.string.settings_title_live_logs,
+        parent = SETTINGS_ADVANCED,
         showBottomNavigation = false,
     ),
     SETTINGS_BIOS(

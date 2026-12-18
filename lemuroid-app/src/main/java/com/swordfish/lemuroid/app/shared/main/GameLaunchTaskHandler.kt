@@ -12,6 +12,7 @@ import com.swordfish.lemuroid.ext.feature.review.ReviewManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.delay
+import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
 class GameLaunchTaskHandler(
@@ -47,19 +48,26 @@ class GameLaunchTaskHandler(
             Activity.RESULT_OK -> handleSuccessfulGameFinish(activity, enableRatingFlow, data)
             BaseGameActivity.RESULT_ERROR -> {
                 handleErrorSessionStats(data)
+                val errorMsg =
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR)
+                        ?: activity.getString(R.string.game_loader_error_generic)
+                val missingBios = data?.getBooleanExtra(BaseGameActivity.PLAY_GAME_RESULT_MISSING_BIOS, false) == true
+                Timber.e("Game session ended with error (missingBios=%b): %s", missingBios, errorMsg)
                 handleUnsuccessfulGameFinish(
                     activity,
-                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR)!!,
+                    errorMsg,
                     null,
-                    data?.getBooleanExtra(BaseGameActivity.PLAY_GAME_RESULT_MISSING_BIOS, false) == true,
+                    missingBios,
                 )
             }
             BaseGameActivity.RESULT_UNEXPECTED_ERROR -> {
+                val errorDetail = data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR)
+                Timber.e("Game session ended with unexpected error: %s", errorDetail)
                 handleErrorSessionStats(data)
                 handleUnsuccessfulGameFinish(
                     activity,
                     activity.getString(R.string.lemuroid_crash_disclamer),
-                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR),
+                    errorDetail,
                 )
             }
         }

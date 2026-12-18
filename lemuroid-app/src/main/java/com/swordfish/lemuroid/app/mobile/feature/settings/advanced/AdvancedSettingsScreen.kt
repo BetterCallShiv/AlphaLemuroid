@@ -1,19 +1,26 @@
 package com.swordfish.lemuroid.app.mobile.feature.settings.advanced
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
+import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
 import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
@@ -40,6 +47,20 @@ fun AdvancedSettingsScreen(
             .collectAsState()
             .value
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    viewModel.refreshLoggingStatus()
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     LemuroidSettingsPage(
         modifier = modifier.fillMaxSize(),
     ) {
@@ -54,6 +75,11 @@ fun AdvancedSettingsScreen(
             navController,
             highlightKey = highlightKey,
             onResetSettings = onResetSettings,
+        )
+        DiagnosticsSettings(
+            viewModel = viewModel,
+            navController = navController,
+            highlightKey = highlightKey,
         )
     }
 }
@@ -144,6 +170,66 @@ private fun GeneralSettings(
 
     if (factoryResetDialogState.value) {
         FactoryResetDialog(factoryResetDialogState, viewModel, navController, onResetSettings)
+    }
+}
+
+@Composable
+private fun DiagnosticsSettings(
+    viewModel: AdvancedSettingsViewModel,
+    navController: NavHostController,
+    highlightKey: String? = null,
+) {
+    val loggingStatus by viewModel.loggingStatus.collectAsState()
+
+    LemuroidCardSettingsGroup(
+        title = { Text(text = stringResource(id = R.string.settings_category_logging)) },
+    ) {
+        LemuroidSettingsMenuLink(
+            modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.LOGGING_SESSION, highlightKey),
+            title = { Text(text = stringResource(id = R.string.logging_session_title)) },
+            subtitle = {
+                Text(
+                    text =
+                        LoggingStatusLabel(
+                            isLoggingEnabled = loggingStatus.isLoggingEnabled,
+                            storedBytes = loggingStatus.storedBytes,
+                            formatSize = viewModel::formatSize,
+                        ),
+                )
+            },
+            action = {
+                LoggingStartStopButton(
+                    isLoggingEnabled = loggingStatus.isLoggingEnabled,
+                    onToggle = { viewModel.toggleLogging() },
+                    focusable = false,
+                )
+            },
+            onClick = { viewModel.toggleLogging() },
+        )
+        LemuroidSettingsMenuLink(
+            modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.LIVE_LOGS, highlightKey),
+            title = { Text(text = stringResource(id = R.string.settings_title_live_logs)) },
+            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_LOGS) },
+        )
+        LemuroidSettingsMenuLink(
+            modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.VERBOSE_NATIVE_LOGGING, highlightKey),
+            title = { Text(text = stringResource(id = R.string.logging_verbose_title)) },
+            subtitle = { Text(text = stringResource(id = R.string.logging_verbose_subtitle)) },
+            action = {
+                Switch(
+                    checked = loggingStatus.isVerboseNativeEnabled,
+                    onCheckedChange = null,
+                )
+            },
+            onClick = { viewModel.setVerboseNativeLogging(!loggingStatus.isVerboseNativeEnabled) },
+        )
+        LemuroidSettingsMenuLink(
+            modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.CLEAR_LOGS, highlightKey),
+            enabled = loggingStatus.storedBytes > 0L,
+            title = { Text(text = stringResource(id = R.string.logging_clear_logs)) },
+            subtitle = { Text(text = viewModel.formatSize(loggingStatus.storedBytes)) },
+            onClick = { viewModel.clearStoredLogs() },
+        )
     }
 }
 

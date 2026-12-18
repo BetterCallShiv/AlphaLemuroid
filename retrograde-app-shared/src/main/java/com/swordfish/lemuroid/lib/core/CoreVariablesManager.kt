@@ -188,6 +188,51 @@ class CoreVariablesManager(
                 "sanyotry.bin",
             )
 
+        fun normalize3dsCoreVariableEntry(
+            targetCoreID: CoreID,
+            rawKey: String,
+            rawValue: Any,
+        ): Pair<String, Any> {
+            val toAzahar = targetCoreID == CoreID.AZAHAR
+            val normalizedKey =
+                when (rawKey) {
+                    "citra_language", "citra_language_value" ->
+                        if (toAzahar) "citra_language_value" else "citra_language"
+                    else -> rawKey
+                }
+            if (rawValue !is String) {
+                return normalizedKey to rawValue
+            }
+            val normalizedValue =
+                when (normalizedKey) {
+                    "citra_layout_option" ->
+                        if (toAzahar) {
+                            CITRA_TO_AZAHAR_LAYOUTS[rawValue] ?: rawValue
+                        } else {
+                            CITRA_TO_AZAHAR_LAYOUTS.entries.firstOrNull { it.value == rawValue }?.key ?: rawValue
+                        }
+                    "citra_resolution_factor" -> {
+                        val digits = rawValue.takeWhile { it.isDigit() }.toIntOrNull()
+                        if (digits == null) {
+                            rawValue
+                        } else if (toAzahar) {
+                            digits.coerceIn(1, AZAHAR_MAX_RESOLUTION_FACTOR).toString()
+                        } else {
+                            val clamped = digits.coerceIn(1, CITRA_MAX_RESOLUTION_FACTOR)
+                            if (clamped == 1) "1x (Native)" else "${clamped}x"
+                        }
+                    }
+                    "citra_texture_filter" ->
+                        if (toAzahar) {
+                            CITRA_TO_AZAHAR_TEXTURE_FILTERS[rawValue] ?: rawValue
+                        } else {
+                            CITRA_TO_AZAHAR_TEXTURE_FILTERS.entries.firstOrNull { it.value == rawValue }?.key ?: rawValue
+                        }
+                    else -> rawValue
+                }
+            return normalizedKey to normalizedValue
+        }
+
         fun computeSharedPreferenceKey(
             retroVariableName: String,
             systemID: String,
@@ -269,24 +314,61 @@ class CoreVariablesManager(
             gameId: Int? = null,
             scope: SettingsScope = SettingsScope.SYSTEM,
         ): Map<String, String> {
+            return getTypedCoreVariablesSync(sharedPreferences, systemID, gameId, scope)
+                .mapValues { (_, value) ->
+                    when (value) {
+                        is Boolean -> if (value) "enabled" else "disabled"
+                        else -> value.toString()
+                    }
+                }
+        }
+
+        fun getTypedCoreVariablesSync(
+            sharedPreferences: SharedPreferences,
+            systemID: String,
+            gameId: Int? = null,
+            scope: SettingsScope = SettingsScope.SYSTEM,
+        ): Map<String, Any> {
             val prefix =
                 if (scope == SettingsScope.GAME && gameId != null) {
                     computeGameSharedPreferencesPrefix(gameId)
                 } else {
                     computeSharedPreferencesPrefix(systemID)
                 }
-            val result = LinkedHashMap<String, String>()
+            val result = LinkedHashMap<String, Any>()
             sharedPreferences.all.forEach { (key, value) ->
                 if (!key.startsWith(prefix)) return@forEach
-                val resolved =
-                    when (value) {
-                        is Boolean -> if (value) "enabled" else "disabled"
-                        is String -> value
-                        else -> return@forEach
-                    }
-                result[key.removePrefix(prefix)] = resolved
+                if (value is Boolean || value is String) {
+                    result[key.removePrefix(prefix)] = value
+                }
             }
             return result
+        }
+
+        fun putTypedCoreVariables(
+            sharedPreferences: SharedPreferences,
+            systemID: String,
+            gameId: Int? = null,
+            scope: SettingsScope = SettingsScope.SYSTEM,
+            entries: Map<String, Any>,
+            commit: Boolean = true,
+        ): Boolean {
+            val validEntries = entries.filterKeys { it.isNotBlank() }
+            if (validEntries.isEmpty()) return true
+            val editor = sharedPreferences.edit()
+            validEntries.forEach { (rawKey, value) ->
+                val prefKey = computeSharedPreferenceKey(rawKey, systemID, gameId, scope)
+                when (value) {
+                    is Boolean -> editor.putBoolean(prefKey, value)
+                    is String -> editor.putString(prefKey, value)
+                }
+            }
+            return if (commit) {
+                editor.commit()
+            } else {
+                editor.apply()
+                true
+            }
         }
 
         fun removeCustomCoreVariable(

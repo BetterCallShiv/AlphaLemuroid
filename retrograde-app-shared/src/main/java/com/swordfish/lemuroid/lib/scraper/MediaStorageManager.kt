@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import timber.log.Timber
 
 class MediaStorageManager(
     private val context: Context,
@@ -108,6 +109,7 @@ class MediaStorageManager(
                         ScreenScraperClient.invalidateCachedDevCreds(context)
                         retryDelayMs = 150L
                     } else if (response.code !in setOf(429, 503) || attempt == 2) {
+                        Timber.w("Media download HTTP %d from %s", response.code, request.url.host)
                         return null
                     } else {
                         val retryAfterSec = response.header("Retry-After")?.toLongOrNull()
@@ -117,8 +119,11 @@ class MediaStorageManager(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Throwable) {
-                if (attempt == 2) return null
+            } catch (t: Throwable) {
+                if (attempt == 2) {
+                    Timber.w("Media download failed from %s: %s", request.url.host, t.javaClass.simpleName)
+                    return null
+                }
                 retryDelayMs = 300L * (attempt + 1)
             }
             if (retryDelayMs != null) {
@@ -1026,6 +1031,7 @@ class MediaStorageManager(
                 destination
             }
         } catch (e: Throwable) {
+            Timber.e(e, "Failed saving media file %s", destination.name)
             tempFile.delete()
             null
         }

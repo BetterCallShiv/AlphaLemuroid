@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +66,15 @@ fun AppearanceSettingsScreen(
     val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
     val themePrefKey = stringResource(id = R.string.pref_key_app_theme)
     val amoledState = booleanPreferenceState(R.string.pref_key_amoled_black, false)
+    val amoledSystemTrayState = booleanPreferenceState(R.string.pref_key_amoled_system_tray, amoledState.value)
+
+    var previousAmoled by remember { mutableStateOf(amoledState.value) }
+    LaunchedEffect(amoledState.value) {
+        if (!previousAmoled && amoledState.value) {
+            amoledSystemTrayState.value = true
+        }
+        previousAmoled = amoledState.value
+    }
 
     var storedThemeKey by remember(prefs, themePrefKey) {
         mutableStateOf(prefs.safeGetString(themePrefKey, AppThemeOption.AUTO_KEY))
@@ -133,6 +143,18 @@ fun AppearanceSettingsScreen(
                 state = booleanPreferenceState(R.string.pref_key_original_cover_grid, false),
                 title = { Text(text = stringResource(id = R.string.settings_title_original_cover_grid)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_original_cover_grid)) },
+            )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.CAROUSEL_VIEW, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_carousel_view, false),
+                title = { Text(text = stringResource(id = R.string.settings_title_carousel_view)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_carousel_view)) },
+            )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.AMOLED_SYSTEM_TRAY, highlightKey),
+                state = amoledSystemTrayState,
+                title = { Text(text = stringResource(id = R.string.settings_title_amoled_system_tray)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_amoled_system_tray)) },
             )
             val settingsConfiguration = LocalConfiguration.current
             val autoColumnsLabel = stringResource(id = R.string.grid_columns_auto)

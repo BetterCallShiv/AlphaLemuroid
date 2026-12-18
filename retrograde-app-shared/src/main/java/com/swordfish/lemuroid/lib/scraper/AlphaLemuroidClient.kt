@@ -13,6 +13,7 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import timber.log.Timber
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
@@ -158,10 +159,12 @@ class AlphaLemuroidClient(
                             if (!bodyText.isNullOrBlank() && !bodyText.trimStart().startsWith("<")) {
                                 return bodyText
                             }
+                            Timber.w("AlphaLemuroid returned empty or HTML body from %s", request.url.host)
                             moveToNextHost = true
                             return@use
                         }
                         if (response.code !in RETRYABLE_HTTP_CODES || attempt == MAX_RETRY_ATTEMPTS) {
+                            Timber.w("AlphaLemuroid HTTP %d from %s (attempt=%d)", response.code, request.url.host, attempt + 1)
                             if (response.code in 400..499 && response.code !in setOf(403, 404, 429)) {
                                 return null
                             }
@@ -174,8 +177,9 @@ class AlphaLemuroidClient(
                     }
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
                     if (attempt == MAX_RETRY_ATTEMPTS) {
+                        Timber.w(t, "AlphaLemuroid request failed on %s after %d attempts", request.url.host, attempt + 1)
                         moveToNextHost = true
                     } else {
                         retryDelayMs = 400L * (attempt + 1)
@@ -259,7 +263,10 @@ class AlphaLemuroidClient(
     private fun parseResponse(jsonString: String): AlphaLemuroidMetadata? {
         return runCatching {
             val root = JSONObject(jsonString)
-            if (!root.isNull("error")) return null
+            if (!root.isNull("error")) {
+                Timber.w("AlphaLemuroid API error response: %s", root.optString("error"))
+                return null
+            }
 
             val name = root.optNonBlankString("name")?.decodeHtmlEntities()
             val summary = root.optNonBlankString("summary")?.cleanDescriptionText()
@@ -339,6 +346,8 @@ class AlphaLemuroidClient(
                 artworks = artworks,
                 videoYoutubeUrls = videoYoutubeUrls,
             )
+        }.onFailure {
+            Timber.e(it, "Failed parsing AlphaLemuroid response")
         }.getOrNull()
     }
 

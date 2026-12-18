@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.StrictMode
 import androidx.startup.Initializer
 import com.swordfish.lemuroid.BuildConfig
+import com.swordfish.lemuroid.app.utils.android.isMainProcess
+import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import timber.log.Timber
 
 class DebugInitializer : Initializer<Unit> {
@@ -12,6 +14,7 @@ class DebugInitializer : Initializer<Unit> {
             Timber.plant(Timber.DebugTree())
             enableStrictMode()
         }
+        AppLoggingManager.init(context, context.isMainProcess())
     }
 
     private fun enableStrictMode() {

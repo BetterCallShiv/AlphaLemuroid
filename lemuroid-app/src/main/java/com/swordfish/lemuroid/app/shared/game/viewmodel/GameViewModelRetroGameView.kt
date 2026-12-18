@@ -31,6 +31,7 @@ import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.lemuroid.lib.storage.RomFiles
 import com.swordfish.libretrodroid.AspectRatioMode
 import com.swordfish.libretrodroid.GLRetroView
@@ -325,6 +326,8 @@ class GameViewModelRetroGameView(
     ): Pair<GameLoader.GameData, RetroView> {
         val currentState = gameState.value
         if (currentState !is GameState.Loaded) throw IllegalStateException("Game is not loaded.")
+
+        AppLoggingManager.ensureNativeLoggingConfigured(context)
 
         val result: RetroView =
             if (currentState.useVulkan) {

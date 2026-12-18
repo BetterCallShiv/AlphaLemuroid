@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.VulkanSupportInfo
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,7 @@ object VulkanApiResolver {
 
         if (VulkanDeviceState.hasProbeCrashed(context)) return "Vulkan probe crashed earlier on this device"
         if (!VulkanDeviceState.beginProbe(context)) return "Vulkan probe crashed earlier on this device"
+        AppLoggingManager.ensureNativeLoggingConfigured(context)
         val probe = runCatching { LibretroDroid.queryVulkanSupport() }.getOrNull()
         VulkanDeviceState.endProbe(context)
         if (probe == null) {

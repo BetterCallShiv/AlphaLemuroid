@@ -9,6 +9,7 @@ import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.ExposedSetting
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.libretrodroid.LibretroDroid
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import timber.log.Timber
 
 class CoreOptionsProbeRepository(
     context: Context,
@@ -46,12 +48,17 @@ class CoreOptionsProbeRepository(
 
     suspend fun loadCoreOptions(coreID: CoreID): ProbeLoadResult =
         withContext(Dispatchers.IO) {
-            val libraryFile = findInstalledCoreLibrary(coreID) ?: return@withContext ProbeLoadResult(emptyList())
+            val libraryFile =
+                findInstalledCoreLibrary(coreID) ?: run {
+                    Timber.w("Core library not found for probing: %s", coreID.coreName)
+                    return@withContext ProbeLoadResult(emptyList())
+                }
             val cached = CoreOptionCatalog.getCachedOptions(appContext, coreID, libraryFile)
             if (!cached.isNullOrEmpty()) {
                 return@withContext ProbeLoadResult(cached.toCoreOptions())
             }
             if (GameProcessLock.isHeldByAnotherProcess(appContext)) {
+                Timber.i("Skipping live probe for %s while game process is active", coreID.coreName)
                 return@withContext ProbeLoadResult(emptyList(), blockedByActiveGame = true)
             }
             val probed =
@@ -59,11 +66,13 @@ class CoreOptionsProbeRepository(
                     CoreOptionCatalog.getCachedOptions(appContext, coreID, libraryFile)
                         ?: run {
                             if (GameProcessLock.isHeldByAnotherProcess(appContext)) {
+                                Timber.i("Skipping live probe for %s: game process acquired lock", coreID.coreName)
                                 return@withLock null
                             }
                             val systemDirFile = directoriesManager.getSystemDirectory().apply { mkdirs() }
                             val savesDirFile = directoriesManager.getSavesDirectory().apply { mkdirs() }
                             val language = Locale.getDefault().language.ifBlank { "en" }
+                            AppLoggingManager.ensureNativeLoggingConfigured(appContext)
                             val variables =
                                 runCatching {
                                     LibretroDroid.probeVariables(
@@ -72,8 +81,12 @@ class CoreOptionsProbeRepository(
                                         savesDirFile.absolutePath,
                                         language,
                                     )
+                                }.onFailure { err ->
+                                    Timber.e(err, "Failed probing core variables for %s", coreID.coreName)
                                 }.getOrNull()
-                            CoreOptionCatalog.saveVariables(appContext, coreID, variables, libraryFile)
+                            val saved = CoreOptionCatalog.saveVariables(appContext, coreID, variables, libraryFile)
+                            Timber.i("Probed %d options for core %s", saved.size, coreID.coreName)
+                            saved
                         }
                 }
             if (probed == null) {

@@ -28,6 +28,7 @@ data class MainLayoutConfig(
     val isLandscape: Boolean = false,
     val isCompactHeight: Boolean = false,
     val isFullscreen: Boolean = false,
+    val avoidDisplayCutout: Boolean = true,
     val useTopBarNavigation: Boolean = false,
     val useCompactTopBar: Boolean = false,
     val compactCoverOnlyGrid: Boolean = false,
@@ -137,6 +138,7 @@ object UiFullscreenMode {
 fun rememberMainLayoutConfig(
     handheldCompactMode: String,
     uiFullscreenMode: String = UiFullscreenMode.DEFAULT,
+    avoidDisplayCutout: Boolean = true,
     originalCoverGrid: Boolean = false,
     gridColumnsPortrait: Int = GridColumnsHelper.AUTO,
     gridColumnsLandscape: Int = GridColumnsHelper.AUTO,
@@ -161,6 +163,7 @@ fun rememberMainLayoutConfig(
         isCompactHeight,
         handheldCompactMode,
         uiFullscreenMode,
+        avoidDisplayCutout,
         originalCoverGrid,
         fixedGridColumns,
     ) {
@@ -169,6 +172,7 @@ fun rememberMainLayoutConfig(
             isCompactHeight = isCompactHeight,
             handheldCompactMode = handheldCompactMode,
             uiFullscreenMode = uiFullscreenMode,
+            avoidDisplayCutout = avoidDisplayCutout,
             originalCoverGrid = originalCoverGrid,
             fixedGridColumns = fixedGridColumns,
         )
@@ -180,6 +184,7 @@ internal fun computeMainLayoutConfig(
     isCompactHeight: Boolean,
     handheldCompactMode: String,
     uiFullscreenMode: String = UiFullscreenMode.DEFAULT,
+    avoidDisplayCutout: Boolean = true,
     originalCoverGrid: Boolean = false,
     fixedGridColumns: Int? = null,
 ): MainLayoutConfig {
@@ -194,6 +199,7 @@ internal fun computeMainLayoutConfig(
         isLandscape = isLandscape,
         isCompactHeight = isCompactHeight,
         isFullscreen = UiFullscreenMode.isActive(uiFullscreenMode, isLandscape),
+        avoidDisplayCutout = avoidDisplayCutout,
         useTopBarNavigation = isLandscape || isCompactHeight,
         useCompactTopBar = isLandscape || isCompactHeight,
         compactCoverOnlyGrid = compactCoverOnlyGrid,
@@ -228,10 +234,13 @@ fun MainAdaptiveScaffold(
             topBar = topBar,
             bottomBar = bottomBar,
             contentWindowInsets =
-                if (layoutConfig.isFullscreen) {
-                    WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
-                } else {
-                    ScaffoldDefaults.contentWindowInsets
+                when {
+                    layoutConfig.isFullscreen && layoutConfig.avoidDisplayCutout ->
+                        WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                    layoutConfig.isFullscreen ->
+                        WindowInsets(0, 0, 0, 0)
+                    else ->
+                        ScaffoldDefaults.contentWindowInsets
                 },
             content = content,
         )

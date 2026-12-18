@@ -7,6 +7,7 @@ import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.libretrodroid.Variable
 import org.json.JSONArray
 import org.json.JSONObject
+import timber.log.Timber
 import java.io.File
 
 data class CatalogOptionDescriptor(
@@ -107,6 +108,8 @@ object CoreOptionCatalog {
                 )
             }
             result
+        }.onFailure {
+            Timber.w(it, "Failed reading cached options catalog for %s", coreID.coreName)
         }.getOrNull()
     }
 

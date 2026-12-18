@@ -7,6 +7,7 @@ import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.dao.GameListItem
+import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import org.json.JSONArray
 import java.util.Locale
 
 class GamesViewModel(
@@ -34,6 +36,7 @@ class GamesViewModel(
     }
 
     private val metaSystemId = MutableStateFlow(initialMetaSystem)
+    private val activeBackdropGameId = MutableStateFlow<Int?>(null)
     private val searchQuery = MutableStateFlow("")
     private val selectedGenres = MutableStateFlow<Set<String>>(emptySet())
     private val selectedFamily = MutableStateFlow<String?>(null)
@@ -41,6 +44,14 @@ class GamesViewModel(
     private val selectedRating = MutableStateFlow<Float?>(null)
     private val selectedTopStaff = MutableStateFlow(false)
     private val sortOrder = MutableStateFlow(GameSortOrder.NAME_ASC)
+
+    fun changeMetaSystem(metaSystem: MetaSystemID?) {
+        metaSystemId.value = metaSystem
+    }
+
+    fun setActiveBackdropGameId(gameId: Int?) {
+        activeBackdropGameId.value = gameId
+    }
 
     fun changeSearchQuery(query: String) {
         searchQuery.value = query
@@ -222,6 +233,40 @@ class GamesViewModel(
         val rating: Float?,
         val topStaff: Boolean,
     )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val activeBackdropUrl: StateFlow<String?> =
+        activeBackdropGameId
+            .flatMapLatest { gameId ->
+                if (gameId == null) {
+                    flowOf(null)
+                } else {
+                    retrogradeDb.gameDetailsDao().getGameDetails(gameId).map { details ->
+                        resolveBackdropUrl(details)
+                    }
+                }
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = null,
+            )
+
+    private fun resolveBackdropUrl(details: GameDetails?): String? {
+        if (details == null) return null
+        val json = details.screenshotUrlsJson?.trim()
+        if (!json.isNullOrEmpty()) {
+            runCatching {
+                val arr = JSONArray(json)
+                for (i in 0 until arr.length()) {
+                    val url = arr.optString(i).trim()
+                    if (url.isNotEmpty()) return url
+                }
+            }
+        }
+        return details.bannerUrl?.trim()?.takeIf { it.isNotEmpty() }
+    }
 
     companion object {
         const val ALL_SYSTEMS_ID = "ALL"

@@ -38,6 +38,60 @@ object ControllerInputMath {
     const val TRIGGER_PRESS_THRESHOLD = 0.55f
     const val TRIGGER_RELEASE_THRESHOLD = 0.30f
     const val TRIGGER_DEDUPE_WINDOW_MS = 60L
+    const val NAV_AXIS_PRESS_THRESHOLD = 0.55f
+    const val NAV_AXIS_RELEASE_THRESHOLD = 0.35f
+    const val DPAD_HAT_DEDUPE_WINDOW_MS = 60L
+
+    fun resolveLeftStickNavDirection(
+        event: MotionEvent,
+        currentDirectionKey: Int,
+    ): Int {
+        val device = event.device
+        val xRange = device?.getMotionRange(MotionEvent.AXIS_X, event.source)
+        val yRange = device?.getMotionRange(MotionEvent.AXIS_Y, event.source)
+        val x = event.getAxisValue(MotionEvent.AXIS_X)
+        val y = event.getAxisValue(MotionEvent.AXIS_Y)
+        val deadzoneX = max(NAV_AXIS_PRESS_THRESHOLD, xRange?.flat ?: 0f)
+        val deadzoneY = max(NAV_AXIS_PRESS_THRESHOLD, yRange?.flat ?: 0f)
+        val releaseX = max(NAV_AXIS_RELEASE_THRESHOLD, xRange?.flat ?: 0f)
+        val releaseY = max(NAV_AXIS_RELEASE_THRESHOLD, yRange?.flat ?: 0f)
+        val absX = abs(x)
+        val absY = abs(y)
+
+        if (currentDirectionKey != 0) {
+            val stillHeld =
+                when (currentDirectionKey) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> x <= -releaseX && absX >= absY
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> x >= releaseX && absX >= absY
+                    KeyEvent.KEYCODE_DPAD_UP -> y <= -releaseY && absY > absX
+                    KeyEvent.KEYCODE_DPAD_DOWN -> y >= releaseY && absY > absX
+                    else -> false
+                }
+            if (stillHeld) return currentDirectionKey
+        }
+
+        return when {
+            absX >= deadzoneX && absX >= absY ->
+                if (x < 0f) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+            absY >= deadzoneY && absY > absX ->
+                if (y < 0f) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+            else -> 0
+        }
+    }
+
+    fun resolveHatNavDirection(event: MotionEvent): Int {
+        val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+        val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        val absX = abs(hatX)
+        val absY = abs(hatY)
+        return when {
+            absX >= NAV_AXIS_PRESS_THRESHOLD && absX >= absY ->
+                if (hatX < 0f) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+            absY >= NAV_AXIS_PRESS_THRESHOLD && absY > absX ->
+                if (hatY < 0f) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+            else -> 0
+        }
+    }
 
     fun computeRightStickNormalizedVelocity(
         rawAxisY: Float,
@@ -73,10 +127,27 @@ object ControllerInputMath {
         return event.getAxisValue(MotionEvent.AXIS_RY) to 0f
     }
 
+    fun resolveLeftStickScrollAxisY(event: MotionEvent): Pair<Float, Float> {
+        val yRange = event.device?.getMotionRange(MotionEvent.AXIS_Y, event.source)
+        return event.getAxisValue(MotionEvent.AXIS_Y) to (yRange?.flat ?: 0f)
+    }
+
     fun resolveTriggerAxisValues(event: MotionEvent): Pair<Float, Float> {
         val left = max(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
         val right = max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
         return left to right
+    }
+}
+
+enum class ControllerScrollStickMode(val prefValue: String) {
+    RIGHT("right"),
+    LEFT("left"),
+    OFF("off"),
+    ;
+
+    companion object {
+        fun fromPreference(value: String?): ControllerScrollStickMode =
+            entries.firstOrNull { it.prefValue == value } ?: RIGHT
     }
 }
 
@@ -187,9 +258,16 @@ class ControllerNavigationCoordinator {
     var externalBlockActive by mutableStateOf(false)
         internal set
 
+    var scrollStickMode by mutableStateOf(ControllerScrollStickMode.RIGHT)
+        internal set
+
     var onTabStep: ((Int) -> Boolean)? = null
     var onUiShortcut: ((Int, InputDevice?) -> Boolean)? = null
+    var onQuickJumpDirection: ((Int, InputDevice?) -> Int)? = null
     var onRequireNameSortHint: (() -> Unit)? = null
+    var onControllerInput: (() -> Unit)? = null
+    var onEnsureInitialContentFocus: (() -> Boolean)? = null
+    var onDirectionalKey: ((Int) -> Unit)? = null
 
     var rightStickNormalizedY by mutableFloatStateOf(0f)
         private set
@@ -197,7 +275,11 @@ class ControllerNavigationCoordinator {
     var heldTriggerDirection by mutableIntStateOf(0)
         private set
 
+    var heldDirectionalKey by mutableIntStateOf(0)
+        private set
+
     internal val pendingTriggerSteps = Channel<Int>(Channel.UNLIMITED)
+    internal val pendingDirectionalKeys = Channel<Int>(Channel.UNLIMITED)
 
     var activeLetterOverlay by mutableStateOf<LetterOverlayState?>(null)
         private set
@@ -214,9 +296,11 @@ class ControllerNavigationCoordinator {
 
     private val leftTriggerDetector = TriggerEdgeDetector()
     private val rightTriggerDetector = TriggerEdgeDetector()
-    private var consumedL1 = false
-    private var consumedR1 = false
     private val consumedShortcutKeys = mutableSetOf<Pair<Int, Int>>()
+    private val consumedInitialDpadKeys = mutableSetOf<Pair<Int, Int>>()
+    private var activeLeftStickNavKey = 0
+    private var activeHatNavKey = 0
+    private var lastHardwareDpadDownMs = 0L
     private var textInputFocusCount = 0
 
     val isBlocked: Boolean
@@ -282,14 +366,27 @@ class ControllerNavigationCoordinator {
     fun clearTransientInput() {
         rightStickNormalizedY = 0f
         heldTriggerDirection = 0
-        consumedL1 = false
-        consumedR1 = false
+        heldDirectionalKey = 0
+        activeLeftStickNavKey = 0
+        activeHatNavKey = 0
+        lastLeftTriggerDir = 0
+        lastRightTriggerDir = 0
         consumedShortcutKeys.clear()
+        consumedInitialDpadKeys.clear()
+        activeShortcutTriggerKeys.clear()
+        heldHardwareDpadKeys.clear()
         while (pendingTriggerSteps.tryReceive().isSuccess) {
+        }
+        while (pendingDirectionalKeys.tryReceive().isSuccess) {
         }
         leftTriggerDetector.reset()
         rightTriggerDetector.reset()
     }
+
+    private val activeShortcutTriggerKeys = HashSet<Pair<Int, Int>>()
+    private val heldHardwareDpadKeys = HashSet<Pair<Int, Int>>()
+    private var lastLeftTriggerDir: Int = 0
+    private var lastRightTriggerDir: Int = 0
 
     fun dismissLetterOverlay() {
         activeLetterOverlay = null
@@ -314,94 +411,88 @@ class ControllerNavigationCoordinator {
                     else -> consumedShortcutKeys.remove(shortcutKey)
                 }
             }
-            if (keyCode == KeyEvent.KEYCODE_BUTTON_L1 || keyCode == KeyEvent.KEYCODE_BUTTON_R1) {
-                val isLeft = keyCode == KeyEvent.KEYCODE_BUTTON_L1
-                val wasConsumed = if (isLeft) consumedL1 else consumedR1
-                if (wasConsumed) {
-                    when {
-                        action == KeyEvent.ACTION_UP -> {
-                            if (isLeft) {
-                                consumedL1 = false
-                            } else {
-                                consumedR1 = false
-                            }
-                            return true
-                        }
-
-                        event.repeatCount > 0 -> return true
-
-                        else -> {
-                            if (isLeft) {
-                                consumedL1 = false
-                            } else {
-                                consumedR1 = false
-                            }
-                        }
-                    }
-                }
-            }
         }
 
-        if (isBlocked || isTextInputFocused) return false
+        if (isBlocked) return false
 
         val nowMs = SystemClock.uptimeMillis()
 
-        if (isGamepad && (keyCode == KeyEvent.KEYCODE_BUTTON_L1 || keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
-            return handleShoulderTabKey(event, isLeft = keyCode == KeyEvent.KEYCODE_BUTTON_L1)
+        if (isGamepad &&
+            (
+                keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+                    keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
+                    keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                    keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+            )
+        ) {
+            val dpadKey = event.deviceId to keyCode
+            if (action == KeyEvent.ACTION_UP) {
+                heldHardwareDpadKeys.remove(dpadKey)
+                if (dpadKey in consumedInitialDpadKeys) {
+                    consumedInitialDpadKeys.remove(dpadKey)
+                    return true
+                }
+                return false
+            }
+            if (action == KeyEvent.ACTION_DOWN) {
+                heldHardwareDpadKeys.add(dpadKey)
+                lastHardwareDpadDownMs = nowMs
+                onControllerInput?.invoke()
+                if (!isTextInputFocused && event.repeatCount == 0 && onEnsureInitialContentFocus?.invoke() == true) {
+                    consumedInitialDpadKeys.add(dpadKey)
+                    return true
+                }
+            }
+            return false
+        }
+
+        val isTriggerKey =
+            keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2
+        if (isGamepad && action == KeyEvent.ACTION_UP && isTriggerKey) {
+            activeShortcutTriggerKeys.remove(event.deviceId to keyCode)
         }
 
         if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && isGamepad) {
+            val triggerKey = event.deviceId to keyCode
+            if (isTriggerKey && triggerKey in activeShortcutTriggerKeys) {
+                return true
+            }
+            onControllerInput?.invoke()
             if (onUiShortcut?.invoke(keyCode, event.device) == true) {
-                consumedShortcutKeys.add(event.deviceId to keyCode)
+                consumedShortcutKeys.add(triggerKey)
+                if (isTriggerKey) {
+                    activeShortcutTriggerKeys.add(triggerKey)
+                    val detector =
+                        if (keyCode == KeyEvent.KEYCODE_BUTTON_L2) leftTriggerDetector else rightTriggerDetector
+                    detector.onDigitalEvent(isDown = true, repeatCount = event.repeatCount, nowMs = nowMs)
+                }
                 return true
             }
         }
 
-        if (!isGamepad) return false
+        if (isTextInputFocused || !isGamepad) return false
 
-        return when (keyCode) {
-            KeyEvent.KEYCODE_BUTTON_L2 -> {
-                if (!hasLetterJumpHandler) return false
-                val triggerAction =
-                    leftTriggerDetector.onDigitalEvent(
-                        isDown = action == KeyEvent.ACTION_DOWN,
-                        repeatCount = event.repeatCount,
-                        nowMs = nowMs,
-                    )
-                handleTriggerTransition(-1, triggerAction)
-                true
+        val quickJumpDir = onQuickJumpDirection?.invoke(keyCode, event.device) ?: 0
+        if (quickJumpDir != 0) {
+            if (!hasLetterJumpHandler) return false
+            val isLeft = keyCode == KeyEvent.KEYCODE_BUTTON_L2
+            val detector = if (isLeft) leftTriggerDetector else rightTriggerDetector
+            val triggerAction =
+                detector.onDigitalEvent(
+                    isDown = action == KeyEvent.ACTION_DOWN,
+                    repeatCount = event.repeatCount,
+                    nowMs = nowMs,
+                )
+            if (triggerAction == TriggerAction.PRESSED) {
+                if (isLeft) lastLeftTriggerDir = quickJumpDir else lastRightTriggerDir = quickJumpDir
+            } else if (triggerAction == TriggerAction.RELEASED) {
+                if (isLeft) lastLeftTriggerDir = 0 else lastRightTriggerDir = 0
             }
-
-            KeyEvent.KEYCODE_BUTTON_R2 -> {
-                if (!hasLetterJumpHandler) return false
-                val triggerAction =
-                    rightTriggerDetector.onDigitalEvent(
-                        isDown = action == KeyEvent.ACTION_DOWN,
-                        repeatCount = event.repeatCount,
-                        nowMs = nowMs,
-                    )
-                handleTriggerTransition(+1, triggerAction)
-                true
-            }
-
-            else -> false
+            handleTriggerTransition(quickJumpDir, triggerAction)
+            return true
         }
-    }
 
-    private fun handleShoulderTabKey(
-        event: KeyEvent,
-        isLeft: Boolean,
-    ): Boolean {
-        if (event.action != KeyEvent.ACTION_DOWN) return false
-        if (event.repeatCount == 0) {
-            val handled = onTabStep?.invoke(if (isLeft) -1 else +1) == true
-            if (isLeft) {
-                consumedL1 = handled
-            } else {
-                consumedR1 = handled
-            }
-        }
-        return if (isLeft) consumedL1 else consumedR1
+        return false
     }
 
     fun handleGenericMotionEvent(event: MotionEvent): Boolean {
@@ -421,18 +512,57 @@ class ControllerNavigationCoordinator {
             return false
         }
 
+        var handled = false
+        val nowMs = SystemClock.uptimeMillis()
+
+        val nextStickNavKey =
+            if (scrollStickMode != ControllerScrollStickMode.LEFT) {
+                ControllerInputMath.resolveLeftStickNavDirection(event, activeLeftStickNavKey)
+            } else {
+                0
+            }
+        val stickChanged = nextStickNavKey != activeLeftStickNavKey
+        activeLeftStickNavKey = nextStickNavKey
+
+        val rawHatKey = ControllerInputMath.resolveHatNavDirection(event)
+        val nextHatNavKey =
+            if (heldHardwareDpadKeys.isNotEmpty() ||
+                nowMs - lastHardwareDpadDownMs < ControllerInputMath.DPAD_HAT_DEDUPE_WINDOW_MS
+            ) {
+                0
+            } else {
+                rawHatKey
+            }
+        val hatChanged = nextHatNavKey != activeHatNavKey
+        activeHatNavKey = nextHatNavKey
+
+        val nextDirectionalKey = if (nextStickNavKey != 0) nextStickNavKey else nextHatNavKey
+        if (nextDirectionalKey != heldDirectionalKey) {
+            heldDirectionalKey = nextDirectionalKey
+            if (nextDirectionalKey != 0) {
+                onControllerInput?.invoke()
+                pendingDirectionalKeys.trySend(nextDirectionalKey)
+            }
+        }
+        if (nextDirectionalKey != 0 || stickChanged || hatChanged) {
+            handled = true
+        }
+
         if (isTextInputFocused) {
             rightStickNormalizedY = 0f
             heldTriggerDirection = 0
             leftTriggerDetector.reset()
             rightTriggerDetector.reset()
-            return false
+            return handled
         }
 
-        var handled = false
-
-        if (activeScrollTarget != null) {
-            val (rawY, flat) = ControllerInputMath.resolveRightStickAxisY(event)
+        if (activeScrollTarget != null && scrollStickMode != ControllerScrollStickMode.OFF) {
+            val (rawY, flat) =
+                when (scrollStickMode) {
+                    ControllerScrollStickMode.RIGHT -> ControllerInputMath.resolveRightStickAxisY(event)
+                    ControllerScrollStickMode.LEFT -> ControllerInputMath.resolveLeftStickScrollAxisY(event)
+                    ControllerScrollStickMode.OFF -> 0f to 0f
+                }
             val velocity = ControllerInputMath.computeRightStickNormalizedVelocity(rawY, flat)
             rightStickNormalizedY = velocity
             if (abs(velocity) > 0f) {
@@ -442,22 +572,73 @@ class ControllerNavigationCoordinator {
             rightStickNormalizedY = 0f
         }
 
-        if (hasLetterJumpHandler) {
-            val nowMs = SystemClock.uptimeMillis()
-            val (leftVal, rightVal) = ControllerInputMath.resolveTriggerAxisValues(event)
-            val leftAction = leftTriggerDetector.onAnalogValue(leftVal, nowMs)
-            val rightAction = rightTriggerDetector.onAnalogValue(rightVal, nowMs)
-            if (leftAction != TriggerAction.NONE) {
-                handleTriggerTransition(-1, leftAction)
+        val (leftVal, rightVal) = ControllerInputMath.resolveTriggerAxisValues(event)
+        val leftAction = leftTriggerDetector.onAnalogValue(leftVal, nowMs)
+        val rightAction = rightTriggerDetector.onAnalogValue(rightVal, nowMs)
+
+        if (leftAction == TriggerAction.RELEASED) {
+            activeShortcutTriggerKeys.remove(event.deviceId to KeyEvent.KEYCODE_BUTTON_L2)
+            consumedShortcutKeys.remove(event.deviceId to KeyEvent.KEYCODE_BUTTON_L2)
+        }
+        if (leftAction != TriggerAction.NONE) {
+            val l2Pair = event.deviceId to KeyEvent.KEYCODE_BUTTON_L2
+            if (leftAction == TriggerAction.PRESSED &&
+                l2Pair !in activeShortcutTriggerKeys &&
+                onUiShortcut?.invoke(KeyEvent.KEYCODE_BUTTON_L2, event.device) == true
+            ) {
+                activeShortcutTriggerKeys.add(l2Pair)
+                consumedShortcutKeys.add(l2Pair)
                 handled = true
+            } else if (hasLetterJumpHandler) {
+                val dir = onQuickJumpDirection?.invoke(KeyEvent.KEYCODE_BUTTON_L2, event.device) ?: 0
+                if (dir != 0) {
+                    if (leftAction == TriggerAction.PRESSED) {
+                        lastLeftTriggerDir = dir
+                    } else if (leftAction == TriggerAction.RELEASED) {
+                        lastLeftTriggerDir = 0
+                    }
+                    handleTriggerTransition(dir, leftAction)
+                    handled = true
+                }
             }
-            if (rightAction != TriggerAction.NONE) {
-                handleTriggerTransition(+1, rightAction)
+        }
+
+        if (rightAction == TriggerAction.RELEASED) {
+            activeShortcutTriggerKeys.remove(event.deviceId to KeyEvent.KEYCODE_BUTTON_R2)
+            consumedShortcutKeys.remove(event.deviceId to KeyEvent.KEYCODE_BUTTON_R2)
+        }
+        if (rightAction != TriggerAction.NONE) {
+            val r2Pair = event.deviceId to KeyEvent.KEYCODE_BUTTON_R2
+            if (rightAction == TriggerAction.PRESSED &&
+                r2Pair !in activeShortcutTriggerKeys &&
+                onUiShortcut?.invoke(KeyEvent.KEYCODE_BUTTON_R2, event.device) == true
+            ) {
+                activeShortcutTriggerKeys.add(r2Pair)
+                consumedShortcutKeys.add(r2Pair)
                 handled = true
+            } else if (hasLetterJumpHandler) {
+                val dir = onQuickJumpDirection?.invoke(KeyEvent.KEYCODE_BUTTON_R2, event.device) ?: 0
+                if (dir != 0) {
+                    if (rightAction == TriggerAction.PRESSED) {
+                        lastRightTriggerDir = dir
+                    } else if (rightAction == TriggerAction.RELEASED) {
+                        lastRightTriggerDir = 0
+                    }
+                    handleTriggerTransition(dir, rightAction)
+                    handled = true
+                }
             }
-        } else {
-            leftTriggerDetector.reset()
-            rightTriggerDetector.reset()
+        }
+
+        if (!hasLetterJumpHandler) {
+            if (leftAction == TriggerAction.RELEASED) {
+                leftTriggerDetector.reset()
+                lastLeftTriggerDir = 0
+            }
+            if (rightAction == TriggerAction.RELEASED) {
+                rightTriggerDetector.reset()
+                lastRightTriggerDir = 0
+            }
             heldTriggerDirection = 0
         }
 
@@ -478,8 +659,8 @@ class ControllerNavigationCoordinator {
                 if (heldTriggerDirection == direction) {
                     heldTriggerDirection =
                         when {
-                            direction < 0 && rightTriggerDetector.isHeld -> +1
-                            direction > 0 && leftTriggerDetector.isHeld -> -1
+                            leftTriggerDetector.isHeld && lastLeftTriggerDir != 0 -> lastLeftTriggerDir
+                            rightTriggerDetector.isHeld && lastRightTriggerDir != 0 -> lastRightTriggerDir
                             else -> 0
                         }
                 }
@@ -566,6 +747,24 @@ fun ControllerNavigationEffects(coordinator: ControllerNavigationCoordinator) {
         ) {
             coordinator.dispatchCurrentLetterStep(heldDirection)
             delay(160L)
+        }
+    }
+
+    LaunchedEffect(coordinator) {
+        for (directionKey in coordinator.pendingDirectionalKeys) {
+            if (!coordinator.isBlocked) {
+                coordinator.onDirectionalKey?.invoke(directionKey)
+            }
+        }
+    }
+
+    val heldDirectionalKey = coordinator.heldDirectionalKey
+    LaunchedEffect(heldDirectionalKey, coordinator.isBlocked) {
+        if (coordinator.isBlocked || heldDirectionalKey == 0) return@LaunchedEffect
+        delay(380L)
+        while (!coordinator.isBlocked && coordinator.heldDirectionalKey == heldDirectionalKey) {
+            coordinator.onDirectionalKey?.invoke(heldDirectionalKey)
+            delay(145L)
         }
     }
 

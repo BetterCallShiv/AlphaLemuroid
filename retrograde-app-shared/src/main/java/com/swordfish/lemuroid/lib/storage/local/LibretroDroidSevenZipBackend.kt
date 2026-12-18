@@ -4,6 +4,7 @@ import android.os.ParcelFileDescriptor
 import com.swordfish.lemuroid.common.kotlin.ArchiveDirectoryEntry
 import com.swordfish.lemuroid.common.kotlin.SevenZipBackend
 import com.swordfish.lemuroid.common.kotlin.SevenZipEngine
+import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.libretrodroid.LibretroDroid
 import java.io.File
 
@@ -15,6 +16,7 @@ object LibretroDroidSevenZipBackend : SevenZipBackend {
     }
 
     override fun listEntries(pfd: ParcelFileDescriptor): List<ArchiveDirectoryEntry>? {
+        AppLoggingManager.ensureNativeLoggingConfigured()
         val entries = LibretroDroid.listSevenZipEntries(pfd.fd) ?: return null
         return entries.map { entry ->
             ArchiveDirectoryEntry(
@@ -32,6 +34,7 @@ object LibretroDroidSevenZipBackend : SevenZipBackend {
         entryName: String,
         maxBytes: Int,
     ): ByteArray? {
+        AppLoggingManager.ensureNativeLoggingConfigured()
         return LibretroDroid.readSevenZipEntryHead(pfd.fd, entryName, maxBytes)
     }
 
@@ -41,6 +44,7 @@ object LibretroDroidSevenZipBackend : SevenZipBackend {
         destFile: File,
     ): Boolean {
         destFile.parentFile?.mkdirs()
+        AppLoggingManager.ensureNativeLoggingConfigured()
         return LibretroDroid.extractSevenZipEntry(pfd.fd, entryName, destFile.absolutePath)
     }
 
@@ -50,6 +54,7 @@ object LibretroDroidSevenZipBackend : SevenZipBackend {
         ignoredEntries: Set<String>,
     ): List<String>? {
         destDir.mkdirs()
+        AppLoggingManager.ensureNativeLoggingConfigured()
         return LibretroDroid.extractSevenZipAll(
             pfd.fd,
             destDir.absolutePath,

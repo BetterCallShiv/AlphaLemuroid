@@ -7,4 +7,6 @@
     <string name="pref_key_legacy_external_folder" translatable="false">legacy_external_folder</string>
     <string name="pref_key_external_folders" translatable="false">external_folders</string>
     <string name="pref_key_custom_data_folder" translatable="false">custom_data_folder</string>
+    <string name="pref_key_enable_in_app_logging" translatable="false">enable_in_app_logging</string>
+    <string name="pref_key_enable_verbose_native_logging" translatable="false">enable_verbose_native_logging</string>
 </resources>

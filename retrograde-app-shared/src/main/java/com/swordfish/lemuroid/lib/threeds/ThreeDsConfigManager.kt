@@ -9,6 +9,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
+import timber.log.Timber
 
 class ThreeDsConfigManager internal constructor(
     private val savesDirProvider: () -> File,
@@ -87,17 +88,23 @@ class ThreeDsConfigManager internal constructor(
         targets.forEach { targetFile ->
             val bytes =
                 if (targetFile.exists()) {
-                    val existing = runCatching { targetFile.readBytes() }.getOrElse {
-                        return SaveResult.IoError(it.message ?: "Failed reading config file.")
-                    }
+                    val existing =
+                        runCatching { targetFile.readBytes() }.getOrElse {
+                            Timber.e(it, "Failed reading 3DS config %s", targetFile.absolutePath)
+                            return SaveResult.IoError(it.message ?: "Failed reading config file.")
+                        }
                     patchUsernameInConfigBytes(existing, nickname)
-                        ?: return SaveResult.CorruptConfigFile
+                        ?: run {
+                            Timber.w("Corrupt 3DS config file at %s", targetFile.absolutePath)
+                            return SaveResult.CorruptConfigFile
+                        }
                 } else {
                     synthesizeDefaultConfigBytes(nickname)
                 }
 
             val writeResult = writeAtomic(targetFile, bytes)
             if (writeResult != null) {
+                Timber.e("Failed writing 3DS config %s: %s", targetFile.absolutePath, writeResult)
                 return SaveResult.IoError(writeResult)
             }
         }

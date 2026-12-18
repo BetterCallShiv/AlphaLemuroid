@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.shared.settings
 import android.content.Context
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.storage.cache.CacheCleanerWork
+import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 
@@ -26,6 +27,9 @@ class SettingsInteractor(
                 putString(dataFolderKey, preservedDataFolder)
             }
         }.commit()
+
+        AppLoggingManager.setLoggingEnabled(context, false)
+        AppLoggingManager.setVerboseNativeEnabled(context, false)
 
         LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
         CacheCleanerWork.enqueueCleanCacheAll(context.applicationContext)

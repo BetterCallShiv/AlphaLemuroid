@@ -11,6 +11,7 @@ import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import timber.log.Timber
 import java.io.File
 
 class StatesManager(private val directoriesManager: DirectoriesManager) {
@@ -186,11 +187,17 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
                             SaveState.Metadata.serializer(),
                             metadataFile.readTextAtomic(),
                         )
+                    }.onFailure {
+                        if (metadataFile.exists()) {
+                            Timber.w(it, "Failed decoding state metadata %s", metadataFile.name)
+                        }
                     }
                 SaveState(byteArray, stateMetadata.getOrNull() ?: SaveState.Metadata())
             } else {
                 null
             }
+        }.onFailure {
+            Timber.e(it, "Failed reading save state %s for core=%s", fileName, coreName)
         }.getOrNull()
     }
 
@@ -202,6 +209,8 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         runCatchingWithRetry(FILE_ACCESS_RETRIES) {
             writeStateToDisk(fileName, coreName, saveState.state)
             writeMetadataToDisk(fileName, coreName, saveState.metadata)
+        }.onFailure {
+            Timber.e(it, "Failed writing save state %s for core=%s", fileName, coreName)
         }
     }
 

@@ -100,6 +100,14 @@
 * **UI & Launch Animations:**
   * Optional **UI & launch animations** toggle under **Settings → Appearance** for tactile card press bounce feedback and a smooth blackout cover-zoom game launch transition.
 
+* **Carousel View & AMOLED System Tray:**
+  * Optional **Carousel view** toggle under **Settings → Appearance** to browse systems and games in a horizontal coverflow layout with game artwork backdrops, release year, user ratings, developer/publisher info and genre tags.
+  * Optional **AMOLED system tray** toggle (automatically enabled with **AMOLED Mode**) to remove colored card backgrounds on Systems for a clean AMOLED look.
+
+* **Home Screen Toggles & Play History Cleanup:**
+  * Independently show or hide **Top rated**, **Collections**, **Discover** and **Library Stats** sections under **Settings → Appearance → Home Screen**.
+  * Reset total accumulated playtime or clear recent play history (**Continue playing**, **Recent** and Played count) under **Settings → Appearance → Play History & Stats** without affecting saves or favorites.
+
 ---
 
 ### 🌐 3. High-Performance Metadata & Offline Media Scraper
@@ -145,7 +153,7 @@
   * Sort by Name (A–Z / Z–A), Recently Played, Most Played, Highest Rated, Most Rated (highest user rating count) or Release Date.
 
 * **Controller UI Navigation:**
-  * Navigate the entire interface with a physical controller using **L1 / R1** tab switching, **L2 / R2** alphabetical quick-jump, right-stick scrolling and clear focus pop-out highlights across Home, Grids, Search, Game Details and Settings.
+  * Navigate the entire interface with a physical controller using customizable **UI Navigation Shortcuts** (defaulting to **L1 / R1** tab switching, **L2 / R2** alphabetical quick-jump, **Start** for Search and **Select** for Home), right-stick scrolling and clear focus pop-out highlights across Home, Grids, Search, Game Details and Settings.
 
 ---
 
@@ -315,10 +323,19 @@
 
 ---
 
-### ⚙️ 14. Core Settings & Per-Core Factory Reset
+### ⚙️ 14. Core Settings, Export/Import & Per-Core Factory Reset
 
 * **Core Settings:** Inspect and edit options for any installed core directly from **Settings → System & Cores → Core Settings** without launching a game.
+* **Core Settings Export & Import:** Export per-core or all-core configurations (core variables, controller layouts, renderer presets, per-game overrides and 3DS nickname) to `.json` files and restore them with **Replace** or **Merge** modes.
 * **Per-Core Factory Reset:** Reset any core (or all cores) back to factory defaults—clearing core options, controller configs and renderer overrides—without losing saves or app data.
+
+---
+
+### 📝 15. In-App Live Logging & Diagnostics Export
+
+* **On-Demand Session Logging:** Start or stop **In-app logging** under **Settings → System & Cores → Advanced → Diagnostics & Logs** to record both app logs and native C++/JNI (`LibretroDroid`) logs, with an optional **Verbose** mode for frame, VFS and GLES debug traces.
+* **Live Log Console & Crash Capture:** Inspect real-time logs with **Errors**, **Warn+**, **Native** and **App** filters, text search, copy, clear and automatic uncaught game-crash logging.
+* **One-Tap Log & Diagnostics Export:** Share or save `.zip` diagnostic archives containing app logs, native logs, logcat output and device/emulator details straight from the Live logs screen.
 
 ---
 

@@ -39,6 +39,7 @@ import com.swordfish.lemuroid.lib.storage.StorageFile
 import com.swordfish.lemuroid.lib.storage.StorageProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import timber.log.Timber
 import java.io.File
 import java.io.InputStream
 
@@ -84,7 +85,13 @@ class LocalStorageProvider(
     private fun getRootDirectories(): List<File> {
         val resolvedExternalDirs =
             ExternalStorageHelper.getConfiguredExternalFolders(context)
-                .mapNotNull { ExternalStorageHelper.resolveTreeUriToDirectory(context, it) }
+                .mapNotNull {
+                    ExternalStorageHelper.resolveTreeUriToDirectory(context, it).also { resolved ->
+                        if (resolved == null) {
+                            Timber.w("Failed resolving configured external ROM folder: %s", it)
+                        }
+                    }
+                }
 
         val rawRoots =
             if (resolvedExternalDirs.isNotEmpty()) {
@@ -93,7 +100,9 @@ class LocalStorageProvider(
                 listOf(getExternalFolder() ?: directoriesManager.getInternalRomsDirectory())
             }
 
-        return deduplicateDirectories(rawRoots)
+        return deduplicateDirectories(rawRoots).also {
+            Timber.i("LocalStorageProvider resolved %d readable ROM root(s)", it.size)
+        }
     }
 
     private fun deduplicateDirectories(directories: List<File>): List<File> {

@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+import timber.log.Timber
 
 class GameDetailViewModel(
     val gameId: Int,
@@ -618,7 +619,7 @@ class GameDetailViewModel(
     private suspend fun scrapeGame(game: Game, force: Boolean) = withContext(Dispatchers.IO) {
         if (isScrapingFlow.value) return@withContext
         isScrapingFlow.value = true
-        android.util.Log.i("GameDetailViewModel", "scrapeGame triggered for gameId=${game.id}, title=${game.title}, file=${game.fileName}")
+        Timber.tag("GameDetailViewModel").i("scrapeGame triggered for gameId=${game.id}, title=${game.title}, file=${game.fileName}")
 
         try {
             val existingDetails = retrogradeDb.gameDetailsDao().getGameDetailsDirect(game.id)
@@ -923,10 +924,10 @@ class GameDetailViewModel(
                 retrogradeDb.gameDetailsDao().insertOrUpdate(fallback)
             }
         } catch (e: CancellationException) {
-            android.util.Log.i("GameDetailViewModel", "scrapeGame cancelled for gameId=${game.id}")
+            Timber.tag("GameDetailViewModel").i("scrapeGame cancelled for gameId=${game.id}")
             throw e
         } catch (e: Exception) {
-            android.util.Log.e("GameDetailViewModel", "scrapeGame error: ${e.message}", e)
+            Timber.tag("GameDetailViewModel").e(e, "scrapeGame error for gameId=${game.id}")
         } finally {
             isScrapingFlow.value = false
         }

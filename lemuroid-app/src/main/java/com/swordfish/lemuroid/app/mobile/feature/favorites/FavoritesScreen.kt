@@ -397,6 +397,7 @@ fun FavoritesScreen(
                     modifier = controllerState.itemFocusModifier(game.id),
                     game = game,
                     rating = item.rating,
+                    publisher = item.publisher,
                     onClick = { onGameClick(game) },
                     onLongClick = { onGameLongClick(game) },
                     onFavoriteToggle = { isFavorite -> onGameFavoriteToggle(game, isFavorite) },

@@ -22,6 +22,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,14 +60,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -81,7 +87,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.favorites.FavoritesScreen
 import com.swordfish.lemuroid.app.mobile.feature.favorites.FavoritesViewModel
@@ -90,6 +95,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamedetails.GameDetailScreen
 import com.swordfish.lemuroid.app.mobile.feature.gamedetails.GameDetailViewModel
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.cheats.GameCheatsActivity
 import com.swordfish.lemuroid.app.mobile.feature.games.GameSortOrder
+import com.swordfish.lemuroid.app.mobile.feature.games.GamesCoverflowScreen
 import com.swordfish.lemuroid.app.mobile.feature.games.GamesScreen
 import com.swordfish.lemuroid.app.mobile.feature.games.GamesViewModel
 import com.swordfish.lemuroid.app.mobile.feature.home.HomeScreen
@@ -102,6 +108,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.about.AboutScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.about.AppUpdateDialog
 import com.swordfish.lemuroid.app.mobile.feature.settings.advanced.AdvancedSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.advanced.AdvancedSettingsViewModel
+import com.swordfish.lemuroid.app.mobile.feature.settings.advanced.LogsConsoleScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.appearance.AppearanceSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.backup.BackupRestoreSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.backup.BackupRestoreViewModel
@@ -127,6 +134,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.scraper.ScraperSetting
 import com.swordfish.lemuroid.app.mobile.feature.settings.storage.StorageSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.system.SystemSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
+import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemGridItem
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsScreen
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
@@ -135,10 +143,12 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GameLaunchTransitionO
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalGameLaunchTransition
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledSystemTray
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalUiLaunchAnimationsEnabled
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.isSystemAnimatorScaleEnabled
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerLetterOverlay
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationCoordinator
+import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStickMode
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationEffects
 import com.swordfish.lemuroid.app.mobile.shared.controller.LocalControllerNavigationState
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
@@ -173,7 +183,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import com.swordfish.lemuroid.lib.storage.DataFolderMigrationManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -468,6 +477,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val initialFullscreenMode = remember { UiFullscreenMode.readMode(applicationContext) }
             val uiFullscreenMode by settingsManager.uiFullscreenModeFlow()
                 .collectAsState(initial = initialFullscreenMode)
+            val initialAvoidDisplayCutout = remember { settingsManager.isAvoidDisplayCutoutNow() }
+            val avoidDisplayCutout by settingsManager.avoidDisplayCutoutFlow()
+                .collectAsState(initial = initialAvoidDisplayCutout)
             val initialOriginalCoverGrid = remember { settingsManager.isOriginalCoverGridEnabled() }
             val originalCoverGrid by settingsManager.originalCoverGridFlow()
                 .collectAsState(initial = initialOriginalCoverGrid)
@@ -477,10 +489,24 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val initialGridColumnsLandscape = remember { settingsManager.currentGridColumnsLandscape() }
             val gridColumnsLandscape by settingsManager.gridColumnsLandscapeFlow()
                 .collectAsState(initial = initialGridColumnsLandscape)
+            val initialUseCarouselView = remember { settingsManager.isCarouselViewNow() }
+            val useCarouselView by settingsManager.carouselViewFlow()
+                .collectAsState(initial = initialUseCarouselView)
+            val initialAmoledSystemTray = remember { settingsManager.isAmoledSystemTrayNow() }
+            val amoledSystemTray by settingsManager.amoledSystemTrayFlow()
+                .collectAsState(initial = initialAmoledSystemTray)
+            var selectedCarouselSystemKey by rememberSaveable { mutableStateOf<String?>(null) }
+
+            LaunchedEffect(useCarouselView) {
+                if (!useCarouselView) {
+                    selectedCarouselSystemKey = null
+                }
+            }
             val layoutConfig =
                 rememberMainLayoutConfig(
                     handheldCompactMode = handheldCompactMode,
                     uiFullscreenMode = uiFullscreenMode,
+                    avoidDisplayCutout = avoidDisplayCutout,
                     originalCoverGrid = originalCoverGrid,
                     gridColumnsPortrait = gridColumnsPortrait,
                     gridColumnsLandscape = gridColumnsLandscape,
@@ -515,7 +541,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 if (currentRoute != MainRoute.SEARCH && currentRoute != MainRoute.GAME_DETAILS) {
                     mainViewModel.changeQueryString("")
                 }
-                if (currentRoute != MainRoute.SYSTEM_GAMES && currentRoute != MainRoute.GAME_DETAILS) {
+                val keepCarouselGamesState =
+                    currentRoute == MainRoute.SYSTEMS && useCarouselView && selectedCarouselSystemKey != null
+                if (currentRoute != MainRoute.SYSTEM_GAMES && !keepCarouselGamesState && currentRoute != MainRoute.GAME_DETAILS) {
                     isSystemSearchActive = false
                     systemSearchQuery = ""
                     selectedSystemGenres = emptySet()
@@ -534,7 +562,13 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
-            BackHandler(enabled = currentRoute == MainRoute.SYSTEM_GAMES && isSystemSearchActive) {
+            BackHandler(
+                enabled =
+                    (
+                        currentRoute == MainRoute.SYSTEM_GAMES ||
+                            (currentRoute == MainRoute.SYSTEMS && useCarouselView && selectedCarouselSystemKey != null)
+                        ) && isSystemSearchActive,
+            ) {
                 isSystemSearchActive = false
                 systemSearchQuery = ""
             }
@@ -550,7 +584,12 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             }
 
             val onScrapePlatformPressed = {
-                val metaSystemIdArg = navBackStackEntry.value?.arguments?.getString("metaSystemId")
+                val metaSystemIdArg =
+                    if (currentRoute == MainRoute.SYSTEMS && useCarouselView && selectedCarouselSystemKey != null) {
+                        if (selectedCarouselSystemKey == "ALL_SYSTEMS") GamesViewModel.ALL_SYSTEMS_ID else selectedCarouselSystemKey
+                    } else {
+                        navBackStackEntry.value?.arguments?.getString("metaSystemId")
+                    }
                 if (metaSystemIdArg == GamesViewModel.ALL_SYSTEMS_ID) {
                     showBatchScrapeAllDialog = true
                 } else {
@@ -578,18 +617,28 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     .collectAsState(MainViewModel.UiState())
                     .value
 
-            val currentSystemTitle = remember(currentRoute, navBackStackEntry.value) {
-                if (currentRoute == MainRoute.SYSTEM_GAMES) {
-                    val metaSystemIdArg = navBackStackEntry.value?.arguments?.getString("metaSystemId")
-                    if (metaSystemIdArg == GamesViewModel.ALL_SYSTEMS_ID) {
-                        getString(R.string.system_all_games_title)
-                    } else {
-                        runCatching { MetaSystemID.valueOf(metaSystemIdArg ?: "") }
-                            .getOrNull()
-                            ?.titleResId
-                            ?.let { getString(it) }
-                    }
-                } else if (currentRoute == MainRoute.SETTINGS_CORE_SETTINGS_DETAIL) {
+            val currentSystemTitle =
+                remember(currentRoute, navBackStackEntry.value, useCarouselView, selectedCarouselSystemKey) {
+                    if (currentRoute == MainRoute.SYSTEM_GAMES) {
+                        val metaSystemIdArg = navBackStackEntry.value?.arguments?.getString("metaSystemId")
+                        if (metaSystemIdArg == GamesViewModel.ALL_SYSTEMS_ID) {
+                            getString(R.string.system_all_games_title)
+                        } else {
+                            runCatching { MetaSystemID.valueOf(metaSystemIdArg ?: "") }
+                                .getOrNull()
+                                ?.titleResId
+                                ?.let { getString(it) }
+                        }
+                    } else if (currentRoute == MainRoute.SYSTEMS && useCarouselView && selectedCarouselSystemKey != null) {
+                        if (selectedCarouselSystemKey == "ALL_SYSTEMS") {
+                            getString(R.string.system_all_games_title)
+                        } else {
+                            runCatching { MetaSystemID.valueOf(selectedCarouselSystemKey ?: "") }
+                                .getOrNull()
+                                ?.titleResId
+                                ?.let { getString(it) }
+                        }
+                    } else if (currentRoute == MainRoute.SETTINGS_CORE_SETTINGS_DETAIL) {
                     val systemIdArg = navBackStackEntry.value?.arguments?.getString("systemId")
                     runCatching { GameSystem.findById(systemIdArg ?: "") }
                         .getOrNull()
@@ -601,18 +650,27 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             }
 
             val focusManager = LocalFocusManager.current
+            val inputModeManager = LocalInputModeManager.current
             val softwareKeyboardController = LocalSoftwareKeyboardController.current
 
             var searchFocusRequestToken by remember { mutableStateOf(0) }
             val focusSearch = { searchFocusRequestToken++ }
 
-            // Observe UI navigation shortcut bindings reactively so rebinding takes effect immediately.
-            // Scoped per device (keyed by descriptor) so a shortcut only fires for its own controller.
-            val allUiShortcuts by inputDeviceManager.getUiNavigationShortcutsObservable()
-                .collectAsState(initial = emptyMap<InputDevice, List<UiNavigationShortcut>>())
+            val uiShortcutsMap by inputDeviceManager.getUiNavigationShortcutsObservable()
+                .collectAsState(initial = null)
+            val allUiShortcuts = uiShortcutsMap
 
             var focusDestinationToken by remember { mutableIntStateOf(0) }
+            var pendingFocusTargetRoute by remember { mutableStateOf<MainRoute?>(null) }
+            var navHostHasFocus by remember { mutableStateOf(false) }
+            var topBarHasFocus by remember { mutableStateOf(false) }
             val navHostFocusRequester = remember { FocusRequester() }
+
+            LaunchedEffect(currentRoute.showTopBar) {
+                if (!currentRoute.showTopBar) {
+                    topBarHasFocus = false
+                }
+            }
 
             fun activeMainRoute(): MainRoute =
                 navController.currentBackStackEntry?.destination?.route
@@ -643,74 +701,52 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     restoreTabState && activeRoute.root != targetRoute,
                 )
                 if (focusDestination) {
+                    pendingFocusTargetRoute = targetRoute
                     focusDestinationToken++
+                } else {
+                    pendingFocusTargetRoute = null
                 }
             }
 
-            LaunchedEffect(focusDestinationToken, currentRoute) {
-                if (focusDestinationToken > 0) {
+            @OptIn(ExperimentalComposeUiApi::class)
+            LaunchedEffect(focusDestinationToken) {
+                val targetRoute = pendingFocusTargetRoute ?: return@LaunchedEffect
+                if (focusDestinationToken == 0) return@LaunchedEffect
+                repeat(15) {
                     withFrameNanos { }
-                    runCatching { navHostFocusRequester.requestFocus() }
-                    focusDestinationToken = 0
-                }
-            }
-
-            val onUiShortcut by rememberUpdatedState(
-                newValue = { keyCode: Int, device: InputDevice? ->
-                    var result = false
-                    if (device != null) {
-                        val descriptor = device.descriptor
-                        val entry = allUiShortcuts.entries.firstOrNull { it.key.descriptor == descriptor }
-                        val shortcuts = entry?.value
-                        if (shortcuts != null) {
-                            val matching = shortcuts.firstOrNull { it.keys.contains(keyCode) }
-                            matching?.let { shortcut ->
-                                result =
-                                    when (shortcut.type) {
-                                        UiNavigationShortcutType.SEARCH -> {
-                                            if (activeMainRoute() == MainRoute.SEARCH) {
-                                                focusSearch()
-                                            } else {
-                                                val hasQuery = mainUIState.searchQuery.isNotEmpty()
-                                                navigateToTopLevel(
-                                                    targetRoute = MainRoute.SEARCH,
-                                                    focusDestination = hasQuery,
-                                                )
-                                                if (!hasQuery) {
-                                                    focusSearch()
-                                                }
-                                            }
-                                            true
-                                        }
-                                        UiNavigationShortcutType.SETTINGS -> {
-                                            navigateToTopLevel(
-                                                targetRoute = MainRoute.SETTINGS,
-                                                focusDestination = true,
-                                            )
-                                            true
-                                        }
-                                        else -> {
-                                            navigateToTopLevel(
-                                                targetRoute = mainRouteFor(shortcut.type),
-                                                focusDestination = true,
-                                            )
-                                            true
-                                        }
-                                    }
-                            }
+                    if (pendingFocusTargetRoute != targetRoute) return@LaunchedEffect
+                    if (activeMainRoute() == targetRoute) {
+                        runCatching {
+                            inputModeManager.requestInputMode(InputMode.Keyboard)
+                            navHostFocusRequester.requestFocus()
+                        }
+                        if (navHostHasFocus) {
+                            pendingFocusTargetRoute = null
+                            return@LaunchedEffect
                         }
                     }
-                    result
-                },
-            )
+                }
+                pendingFocusTargetRoute = null
+            }
 
-            DisposableEffect(controllerNavigation) {
-                controllerNavigation.onUiShortcut = { keyCode, device ->
-                    onUiShortcut(keyCode, device)
+            val scrollStickMode = settingsManager.controllerScrollStickFlow()
+                .collectAsState(initial = ControllerScrollStickMode.RIGHT)
+                .value
+
+            LaunchedEffect(scrollStickMode) {
+                controllerNavigation.scrollStickMode = scrollStickMode
+            }
+
+            fun resolveUiShortcuts(device: InputDevice): List<UiNavigationShortcut> {
+                val loadedShortcuts = allUiShortcuts
+                if (loadedShortcuts == null) {
+                    return UiNavigationShortcutType.entries.mapNotNull { UiNavigationShortcut.getDefault(device, it) }
                 }
-                onDispose {
-                    controllerNavigation.onUiShortcut = null
-                }
+                val descriptor = device.descriptor
+                return loadedShortcuts.entries
+                    .firstOrNull { it.key.descriptor == descriptor }
+                    ?.value
+                    .orEmpty()
             }
 
             val currentOnTabStep by rememberUpdatedState(
@@ -734,12 +770,84 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 },
             )
 
+            val onUiShortcut by rememberUpdatedState(
+                newValue = { keyCode: Int, device: InputDevice? ->
+                    if (device == null) {
+                        false
+                    } else {
+                        val matching = resolveUiShortcuts(device).firstOrNull { keyCode in it.keys }
+                        when (matching?.type) {
+                            UiNavigationShortcutType.PREVIOUS_TAB -> currentOnTabStep(-1)
+                            UiNavigationShortcutType.NEXT_TAB -> currentOnTabStep(+1)
+                            UiNavigationShortcutType.SEARCH -> {
+                                if (activeMainRoute() == MainRoute.SEARCH) {
+                                    focusSearch()
+                                } else {
+                                    val hasQuery = mainUIState.searchQuery.isNotEmpty()
+                                    navigateToTopLevel(
+                                        targetRoute = MainRoute.SEARCH,
+                                        focusDestination = hasQuery,
+                                    )
+                                    if (!hasQuery) {
+                                        focusSearch()
+                                    }
+                                }
+                                true
+                            }
+                            UiNavigationShortcutType.HOME,
+                            UiNavigationShortcutType.FAVORITES,
+                            UiNavigationShortcutType.SYSTEMS,
+                            UiNavigationShortcutType.SETTINGS,
+                            -> {
+                                navigateToTopLevel(
+                                    targetRoute = mainRouteFor(matching.type),
+                                    focusDestination = true,
+                                )
+                                true
+                            }
+                            UiNavigationShortcutType.QUICK_JUMP_PREV,
+                            UiNavigationShortcutType.QUICK_JUMP_NEXT,
+                            null,
+                            -> false
+                        }
+                    }
+                },
+            )
+
+            val currentQuickJumpDirection by rememberUpdatedState(
+                newValue = { keyCode: Int, device: InputDevice? ->
+                    if (device == null) {
+                        0
+                    } else {
+                        val matching = resolveUiShortcuts(device).firstOrNull { keyCode in it.keys }
+                        when (matching?.type) {
+                            UiNavigationShortcutType.QUICK_JUMP_PREV -> -1
+                            UiNavigationShortcutType.QUICK_JUMP_NEXT -> +1
+                            else -> 0
+                        }
+                    }
+                },
+            )
+
+            DisposableEffect(controllerNavigation) {
+                controllerNavigation.onUiShortcut = { keyCode, device ->
+                    onUiShortcut(keyCode, device)
+                }
+                controllerNavigation.onQuickJumpDirection = { keyCode, device ->
+                    currentQuickJumpDirection(keyCode, device)
+                }
+                onDispose {
+                    controllerNavigation.onUiShortcut = null
+                    controllerNavigation.onQuickJumpDirection = null
+                }
+            }
+
             val skipTopLevelFocus = currentRoute.isTopLevelRoute
             val onNavigateTopLevelFromUi: (MainRoute) -> Unit = { targetRoute ->
                 navigateToTopLevel(
                     targetRoute = targetRoute,
                     restoreTabState = currentRoute.root != targetRoute,
-                    focusDestination = true,
+                    focusDestination = inputModeManager.inputMode != InputMode.Touch,
                 )
             }
 
@@ -759,8 +867,74 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
+            @OptIn(ExperimentalComposeUiApi::class)
+            val currentOnControllerInput by rememberUpdatedState(
+                newValue = {
+                    runCatching { inputModeManager.requestInputMode(InputMode.Keyboard) }
+                    Unit
+                },
+            )
+
+            @OptIn(ExperimentalComposeUiApi::class)
+            val currentEnsureInitialContentFocus by rememberUpdatedState(
+                newValue = {
+                    if (!navHostHasFocus &&
+                        !topBarHasFocus &&
+                        !controllerNavigation.isBlocked &&
+                        !controllerNavigation.isTextInputFocused
+                    ) {
+                        runCatching { inputModeManager.requestInputMode(InputMode.Keyboard) }
+                        runCatching { navHostFocusRequester.requestFocus() }
+                        navHostHasFocus
+                    } else {
+                        false
+                    }
+                },
+            )
+
+            @OptIn(ExperimentalComposeUiApi::class)
+            val currentOnDirectionalKey by rememberUpdatedState(
+                newValue = { dpadKeyCode: Int ->
+                    runCatching { inputModeManager.requestInputMode(InputMode.Keyboard) }
+                    if (!currentEnsureInitialContentFocus()) {
+                        val now = SystemClock.uptimeMillis()
+                        val downEvent =
+                            KeyEvent(
+                                now,
+                                now,
+                                KeyEvent.ACTION_DOWN,
+                                dpadKeyCode,
+                                0,
+                                0,
+                                -1,
+                                0,
+                                0,
+                                InputDevice.SOURCE_DPAD,
+                            )
+                        val upEvent =
+                            KeyEvent(
+                                now,
+                                now,
+                                KeyEvent.ACTION_UP,
+                                dpadKeyCode,
+                                0,
+                                0,
+                                -1,
+                                0,
+                                0,
+                                InputDevice.SOURCE_DPAD,
+                            )
+                        super@MainActivity.dispatchKeyEvent(downEvent)
+                        super@MainActivity.dispatchKeyEvent(upEvent)
+                    }
+                },
+            )
+
             DisposableEffect(controllerNavigation) {
                 controllerNavigation.onTabStep = { delta -> currentOnTabStep(delta) }
+                controllerNavigation.onControllerInput = { currentOnControllerInput() }
+                controllerNavigation.onEnsureInitialContentFocus = { currentEnsureInitialContentFocus() }
+                controllerNavigation.onDirectionalKey = { dpadKey -> currentOnDirectionalKey(dpadKey) }
                 controllerNavigation.onRequireNameSortHint = {
                     Toast.makeText(
                         this@MainActivity,
@@ -770,6 +944,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
                 onDispose {
                     controllerNavigation.onTabStep = null
+                    controllerNavigation.onControllerInput = null
+                    controllerNavigation.onEnsureInitialContentFocus = null
+                    controllerNavigation.onDirectionalKey = null
                     controllerNavigation.onRequireNameSortHint = null
                 }
             }
@@ -782,6 +959,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 LocalControllerNavigationState provides controllerNavigation,
                 LocalUiLaunchAnimationsEnabled provides uiLaunchAnimationsEnabled,
                 LocalGameLaunchTransition provides launchTransitionController,
+                LocalAmoledSystemTray provides amoledSystemTray,
             ) {
             Box(modifier = Modifier.fillMaxSize()) {
             MainAdaptiveScaffold(
@@ -790,66 +968,75 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 topBarScrollBehavior = topBarScrollBehavior,
                 topBar = {
                     if (currentRoute.showTopBar) {
-                        MainTopBar(
-                            currentRoute = currentRoute,
-                            navController = navController,
-                            mainUIState = mainUIState,
-                            titleOverride = currentSystemTitle,
-                            onUpdateQueryString = { mainViewModel.changeQueryString(it) },
-                            onSearchSubmit = { settingsManager.addRecentSearch(mainUIState.searchQuery) },
-                            onScrapePlatformPressed = onScrapePlatformPressed,
-                            onScrapeAllPlatformsPressed = { showBatchScrapeAllDialog = true },
-                            onCancelScrapePlatform = onCancelScrapePlatform,
-                            isSystemSearchActive = isSystemSearchActive,
-                            systemSearchQuery = systemSearchQuery,
-                            onSystemSearchToggle = { active ->
-                                isSystemSearchActive = active
-                                if (!active) systemSearchQuery = ""
-                            },
-                            onSystemSearchQueryChange = { systemSearchQuery = it },
-                            isFavoritesSearchActive = isFavoritesSearchActive,
-                            favoritesSearchQuery = favoritesSearchQuery,
-                            onFavoritesSearchToggle = { active ->
-                                isFavoritesSearchActive = active
-                                if (!active) favoritesSearchQuery = ""
-                            },
-                            onFavoritesSearchQueryChange = { favoritesSearchQuery = it },
-                            isSettingsSearchActive = isSettingsSearchActive,
-                            settingsSearchQuery = settingsSearchQuery,
-                            onSettingsSearchToggle = { active ->
-                                isSettingsSearchActive = active
-                                if (!active) settingsSearchQuery = ""
-                            },
-                            onSettingsSearchQueryChange = { settingsSearchQuery = it },
-                            onSortPressed = { showSortDialog = true },
-                            isGridView = isGridView,
-                            onToggleViewMode = {
-                                settingsManager.setGameViewMode(if (isGridView) "LIST" else "GRID")
-                            },
-                            scrollBehavior = topBarScrollBehavior,
-                            showTopNavigationTabs = showTopNavigationTabs,
-                            compactMode = layoutConfig.useCompactTopBar,
-                            isCompactCoverGrid = layoutConfig.compactCoverOnlyGrid,
-                            onToggleCompactCoverGrid = {
-                                val nextMode =
-                                    if (layoutConfig.compactCoverOnlyGrid) {
-                                        HandheldCompactMode.OFF
-                                    } else {
-                                        HandheldCompactMode.ALWAYS
-                                    }
-                                settingsManager.setHandheldCompactMode(nextMode)
-                            },
-                            isOriginalCoverGrid = layoutConfig.originalCoverGrid,
-                            onToggleOriginalCoverGrid = {
-                                settingsManager.setOriginalCoverGrid(!layoutConfig.originalCoverGrid)
-                            },
-                            onGridColumnsPressed = { showGridColumnsDialog = true },
-                            isScrapingEnabled = isScrapingEnabled,
-                            onNavigateTopLevel = onNavigateTopLevelFromUi,
-                            skipFocus = skipTopLevelFocus,
-                            searchFocusRequestToken = searchFocusRequestToken,
-                            onSearchFocusRequestHandled = { searchFocusRequestToken = 0 },
-                        )
+                        Box(modifier = Modifier.onFocusChanged { topBarHasFocus = it.hasFocus }) {
+                            MainTopBar(
+                                currentRoute = currentRoute,
+                                navController = navController,
+                                mainUIState = mainUIState,
+                                titleOverride = currentSystemTitle,
+                                onUpdateQueryString = { mainViewModel.changeQueryString(it) },
+                                onSearchSubmit = { settingsManager.addRecentSearch(mainUIState.searchQuery) },
+                                onScrapePlatformPressed = onScrapePlatformPressed,
+                                onScrapeAllPlatformsPressed = { showBatchScrapeAllDialog = true },
+                                onCancelScrapePlatform = onCancelScrapePlatform,
+                                isSystemSearchActive = isSystemSearchActive,
+                                systemSearchQuery = systemSearchQuery,
+                                onSystemSearchToggle = { active ->
+                                    isSystemSearchActive = active
+                                    if (!active) systemSearchQuery = ""
+                                },
+                                onSystemSearchQueryChange = { systemSearchQuery = it },
+                                isFavoritesSearchActive = isFavoritesSearchActive,
+                                favoritesSearchQuery = favoritesSearchQuery,
+                                onFavoritesSearchToggle = { active ->
+                                    isFavoritesSearchActive = active
+                                    if (!active) favoritesSearchQuery = ""
+                                },
+                                onFavoritesSearchQueryChange = { favoritesSearchQuery = it },
+                                isSettingsSearchActive = isSettingsSearchActive,
+                                settingsSearchQuery = settingsSearchQuery,
+                                onSettingsSearchToggle = { active ->
+                                    isSettingsSearchActive = active
+                                    if (!active) settingsSearchQuery = ""
+                                },
+                                onSettingsSearchQueryChange = { settingsSearchQuery = it },
+                                onSortPressed = { showSortDialog = true },
+                                isGridView = isGridView,
+                                onToggleViewMode = {
+                                    settingsManager.setGameViewMode(if (isGridView) "LIST" else "GRID")
+                                },
+                                scrollBehavior = topBarScrollBehavior,
+                                showTopNavigationTabs = showTopNavigationTabs,
+                                compactMode = layoutConfig.useCompactTopBar,
+                                isCompactCoverGrid = layoutConfig.compactCoverOnlyGrid,
+                                onToggleCompactCoverGrid = {
+                                    val nextMode =
+                                        if (layoutConfig.compactCoverOnlyGrid) {
+                                            HandheldCompactMode.OFF
+                                        } else {
+                                            HandheldCompactMode.ALWAYS
+                                        }
+                                    settingsManager.setHandheldCompactMode(nextMode)
+                                },
+                                isOriginalCoverGrid = layoutConfig.originalCoverGrid,
+                                onToggleOriginalCoverGrid = {
+                                    settingsManager.setOriginalCoverGrid(!layoutConfig.originalCoverGrid)
+                                },
+                                onGridColumnsPressed = { showGridColumnsDialog = true },
+                                isScrapingEnabled = isScrapingEnabled,
+                                isCarouselSystemExpanded =
+                                    currentRoute == MainRoute.SYSTEMS && useCarouselView && selectedCarouselSystemKey != null,
+                                onCloseCarouselSystem = {
+                                    selectedCarouselSystemKey = null
+                                    isSystemSearchActive = false
+                                    systemSearchQuery = ""
+                                },
+                                onNavigateTopLevel = onNavigateTopLevelFromUi,
+                                skipFocus = skipTopLevelFocus,
+                                searchFocusRequestToken = searchFocusRequestToken,
+                                onSearchFocusRequestHandled = { searchFocusRequestToken = 0 },
+                            )
+                        }
                     }
                 },
                 bottomBar = {
@@ -868,6 +1055,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         Modifier
                             .fillMaxSize()
                             .focusRequester(navHostFocusRequester)
+                            .onFocusChanged { navHostHasFocus = it.hasFocus }
                             .focusGroup(),
                 ) {
                     NavHost(
@@ -940,7 +1128,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     }
                     composable(MainRoute.SYSTEMS) {
                         MetaSystemsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = if (useCarouselView) Modifier.fillMaxSize() else Modifier.padding(padding),
                             navController = navController,
                             viewModel =
                                 viewModel(
@@ -950,6 +1138,57 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             applicationContext,
                                         ),
                                 ),
+                            useCarouselView = useCarouselView,
+                            selectedCarouselSystemKey = selectedCarouselSystemKey,
+                            isSearchActive = isSystemSearchActive,
+                            onSelectCarouselSystem = { selected ->
+                                val nextKey = selected?.key
+                                if (selectedCarouselSystemKey != nextKey || nextKey == null) {
+                                    isSystemSearchActive = false
+                                    systemSearchQuery = ""
+                                    selectedSystemGenres = emptySet()
+                                    selectedSystemFamily = null
+                                    selectedSystemYear = null
+                                    selectedSystemRating = null
+                                    selectedSystemTopStaff = false
+                                }
+                                selectedCarouselSystemKey = nextKey
+                            },
+                            contentPadding = if (useCarouselView) padding else PaddingValues(),
+                            expandedGamesContent = { item ->
+                                val metaSystem =
+                                    when (item) {
+                                        is MetaSystemGridItem.AllSystems -> null
+                                        is MetaSystemGridItem.SingleSystem -> item.info.metaSystem
+                                    }
+                                val systemTitle =
+                                    when (item) {
+                                        is MetaSystemGridItem.AllSystems ->
+                                            getString(R.string.system_all_games_title)
+                                        is MetaSystemGridItem.SingleSystem ->
+                                            getString(item.info.metaSystem.titleResId)
+                                    }
+                                val carouselGamesViewModel: GamesViewModel =
+                                    viewModel(
+                                        key = "carousel_games_view_model_${item.key}",
+                                        factory =
+                                            GamesViewModel.Factory(
+                                                retrogradeDb,
+                                                metaSystem,
+                                            ),
+                                    )
+                                GamesCoverflowScreen(
+                                    modifier = Modifier.fillMaxSize(),
+                                    viewModel = carouselGamesViewModel,
+                                    systemTitle = systemTitle,
+                                    isSearchActive = isSystemSearchActive,
+                                    searchQuery = if (isSystemSearchActive) systemSearchQuery else "",
+                                    sortOrder = currentSortOrder,
+                                    contentPadding = padding,
+                                    onGameClick = onGameClick,
+                                    onGameLongClick = onGameLongClick,
+                                )
+                            },
                         )
                     }
                     composable(MainRoute.SYSTEM_GAMES) { entry ->
@@ -1143,6 +1382,19 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 isSettingsSearchActive = false
                                 settingsSearchQuery = ""
                             },
+                        )
+                    }
+                    composable(MainRoute.SETTINGS_LOGS) {
+                        LogsConsoleScreen(
+                            modifier = Modifier.padding(padding),
+                            viewModel =
+                                viewModel(
+                                    factory =
+                                        AdvancedSettingsViewModel.Factory(
+                                            applicationContext,
+                                            settingsInteractor,
+                                        ),
+                                ),
                         )
                     }
                     composable(MainRoute.SETTINGS_BIOS) { entry ->
@@ -1836,6 +2088,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             UiNavigationShortcutType.FAVORITES -> MainRoute.FAVORITES
             UiNavigationShortcutType.SYSTEMS -> MainRoute.SYSTEMS
             UiNavigationShortcutType.SETTINGS -> MainRoute.SETTINGS
+            UiNavigationShortcutType.PREVIOUS_TAB,
+            UiNavigationShortcutType.NEXT_TAB,
+            UiNavigationShortcutType.QUICK_JUMP_PREV,
+            UiNavigationShortcutType.QUICK_JUMP_NEXT,
+            -> MainRoute.HOME
         }
 
     override fun onActivityResult(

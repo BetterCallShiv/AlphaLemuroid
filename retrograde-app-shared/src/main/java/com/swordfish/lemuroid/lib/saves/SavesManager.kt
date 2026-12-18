@@ -8,6 +8,7 @@ import com.swordfish.lemuroid.lib.saves.migrators.getSavesMigrator
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.File
 
 class SavesManager(private val directoriesManager: DirectoriesManager) {
@@ -26,6 +27,7 @@ class SavesManager(private val directoriesManager: DirectoriesManager) {
                         savesMigrator?.loadPreviousSaveForGame(game, directoriesManager)
                     }
                 }
+            result.onFailure { Timber.e(it, "Failed reading SaveRAM for gameId=%d (%s)", game.id, game.fileName) }
             result.getOrNull()
         }
     }
@@ -44,6 +46,7 @@ class SavesManager(private val directoriesManager: DirectoriesManager) {
                     val saveFile = getSaveFile(getSaveRAMFileName(game))
                     saveFile.writeBytesAtomic(data)
                 }
+            result.onFailure { Timber.e(it, "Failed writing SaveRAM for gameId=%d (%s)", game.id, game.fileName) }
             result.isSuccess
         }
     }
@@ -67,6 +70,7 @@ class SavesManager(private val directoriesManager: DirectoriesManager) {
                         null
                     }
                 }
+            result.onFailure { Timber.e(it, "Failed reading RTC for gameId=%d (%s)", game.id, game.fileName) }
             result.getOrNull()
         }
     }
@@ -84,6 +88,7 @@ class SavesManager(private val directoriesManager: DirectoriesManager) {
                     val rtcFile = getSaveFile(getRTCFileName(game))
                     rtcFile.writeBytesAtomic(data)
                 }
+            result.onFailure { Timber.e(it, "Failed writing RTC for gameId=%d (%s)", game.id, game.fileName) }
             result.isSuccess
         }
     }

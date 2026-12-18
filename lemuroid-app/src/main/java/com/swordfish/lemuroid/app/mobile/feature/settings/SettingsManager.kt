@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
+import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStickMode
 import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
 import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -20,7 +21,9 @@ import com.swordfish.lemuroid.lib.storage.cache.CacheCleaner
 import com.swordfish.touchinput.radial.HudVisualStyle
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -94,6 +97,10 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     fun avoidDisplayCutoutFlow(): Flow<Boolean> =
         sharedPreferences.getBoolean(getString(R.string.pref_key_avoid_display_cutout), true).asFlow()
 
+    fun isAvoidDisplayCutoutNow(): Boolean =
+        SharedPreferencesHelper.getSharedPreferences(context)
+            .safeGetBoolean(getString(R.string.pref_key_avoid_display_cutout), true)
+
     suspend fun hideScreenshotButton() = booleanPreference(R.string.pref_key_hide_screenshot_button, false)
 
     fun hideScreenshotButtonFlow(): Flow<Boolean> =
@@ -114,6 +121,10 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     fun amoledBlackFlow(): Flow<Boolean> =
         sharedPreferences.getBoolean(getString(R.string.pref_key_amoled_black), false).asFlow()
+
+    fun isAmoledBlackNow(): Boolean =
+        SharedPreferencesHelper.getSharedPreferences(context)
+            .safeGetBoolean(getString(R.string.pref_key_amoled_black), false)
 
     suspend fun fastForwardSpeed(): Int =
         withContext(Dispatchers.IO) {
@@ -199,6 +210,43 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     fun uiLaunchAnimationsFlow() =
         sharedPreferences.getBoolean(getString(R.string.pref_key_ui_launch_animations), false).asFlow()
+
+    fun controllerScrollStickFlow(): Flow<ControllerScrollStickMode> =
+        sharedPreferences.getString(
+            getString(R.string.pref_key_controller_scroll_stick),
+            ControllerScrollStickMode.RIGHT.prefValue,
+        ).asFlow()
+            .map { ControllerScrollStickMode.fromPreference(it) }
+
+    fun carouselViewFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_carousel_view), false)
+            .asFlow()
+
+    fun isCarouselViewNow(): Boolean =
+        SharedPreferencesHelper.getSharedPreferences(context)
+            .safeGetBoolean(getString(R.string.pref_key_carousel_view), false)
+
+    fun amoledSystemTrayFlow(): Flow<Boolean> =
+        callbackFlow {
+            val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+            val trayKey = getString(R.string.pref_key_amoled_system_tray)
+            val amoledKey = getString(R.string.pref_key_amoled_black)
+            val listener =
+                SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                    if (changedKey == null || changedKey == trayKey || changedKey == amoledKey) {
+                        trySend(isAmoledSystemTrayNow())
+                    }
+                }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            trySend(isAmoledSystemTrayNow())
+            awaitClose {
+                prefs.unregisterOnSharedPreferenceChangeListener(listener)
+            }
+        }
+
+    fun isAmoledSystemTrayNow(): Boolean =
+        SharedPreferencesHelper.getSharedPreferences(context)
+            .safeGetBoolean(getString(R.string.pref_key_amoled_system_tray), isAmoledBlackNow())
 
     suspend fun screenScraperUser() = stringPreference(R.string.pref_key_screenscraper_user, "")
 

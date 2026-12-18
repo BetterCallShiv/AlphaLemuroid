@@ -129,7 +129,7 @@ interface GameDao {
 
     @Query(
         """
-        SELECT g.*, d.rating AS rating, d.genres AS genres, d.releaseDate AS releaseDate, d.families AS families, COALESCE(d.isTopStaff, 0) AS isTopStaff FROM games g
+        SELECT g.*, d.rating AS rating, d.genres AS genres, d.releaseDate AS releaseDate, d.families AS families, d.publisher AS publisher, COALESCE(d.isTopStaff, 0) AS isTopStaff FROM games g
         LEFT JOIN game_details d ON g.id = d.gameId
         WHERE g.systemId IN (:systemIds)
           AND (
@@ -162,8 +162,8 @@ interface GameDao {
           CASE WHEN :sortOrder = 'RELEASE_DATE_ASC' THEN (CASE WHEN d.releaseDate IS NULL OR d.releaseDate = '' THEN 1 ELSE 0 END) END ASC,
           CASE WHEN :sortOrder = 'RELEASE_DATE_ASC' THEN d.releaseDate END ASC,
           CASE WHEN :sortOrder = 'RECENTLY_ADDED' THEN g.lastIndexedAt END DESC,
-          CASE WHEN :sortOrder = 'DEVELOPER_ASC' THEN (CASE WHEN g.developer IS NULL OR g.developer = '' THEN 1 ELSE 0 END) END ASC,
-          CASE WHEN :sortOrder = 'DEVELOPER_ASC' THEN LOWER(g.developer) END ASC,
+          CASE WHEN :sortOrder = 'DEVELOPER_ASC' THEN (CASE WHEN COALESCE(NULLIF(TRIM(d.publisher), ''), g.developer) IS NULL OR COALESCE(NULLIF(TRIM(d.publisher), ''), g.developer) = '' THEN 1 ELSE 0 END) END ASC,
+          CASE WHEN :sortOrder = 'DEVELOPER_ASC' THEN LOWER(COALESCE(NULLIF(TRIM(d.publisher), ''), g.developer)) END ASC,
           CASE WHEN :sortOrder = 'NAME_DESC' THEN LOWER(COALESCE(g.customName, g.title)) END DESC,
           LOWER(COALESCE(g.customName, g.title)) ASC,
           g.id DESC
@@ -212,7 +212,7 @@ interface GameDao {
 
     @Query(
         """
-        SELECT g.*, d.rating AS rating, d.genres AS genres, d.releaseDate AS releaseDate, d.families AS families, COALESCE(d.isTopStaff, 0) AS isTopStaff FROM games g
+        SELECT g.*, d.rating AS rating, d.genres AS genres, d.releaseDate AS releaseDate, d.families AS families, d.publisher AS publisher, COALESCE(d.isTopStaff, 0) AS isTopStaff FROM games g
         LEFT JOIN game_details d ON g.id = d.gameId
         WHERE g.isFavorite = 1
           AND (
@@ -244,8 +244,8 @@ interface GameDao {
           CASE WHEN :sortOrder = 'RELEASE_DATE_ASC' THEN (CASE WHEN d.releaseDate IS NULL OR d.releaseDate = '' THEN 1 ELSE 0 END) END ASC,
           CASE WHEN :sortOrder = 'RELEASE_DATE_ASC' THEN d.releaseDate END ASC,
           CASE WHEN :sortOrder = 'RECENTLY_ADDED' THEN g.lastIndexedAt END DESC,
-          CASE WHEN :sortOrder = 'DEVELOPER_ASC' THEN (CASE WHEN g.developer IS NULL OR g.developer = '' THEN 1 ELSE 0 END) END ASC,
-          CASE WHEN :sortOrder = 'DEVELOPER_ASC' THEN LOWER(g.developer) END ASC,
+          CASE WHEN :sortOrder = 'DEVELOPER_ASC' THEN (CASE WHEN COALESCE(NULLIF(TRIM(d.publisher), ''), g.developer) IS NULL OR COALESCE(NULLIF(TRIM(d.publisher), ''), g.developer) = '' THEN 1 ELSE 0 END) END ASC,
+          CASE WHEN :sortOrder = 'DEVELOPER_ASC' THEN LOWER(COALESCE(NULLIF(TRIM(d.publisher), ''), g.developer)) END ASC,
           CASE WHEN :sortOrder = 'NAME_DESC' THEN LOWER(COALESCE(g.customName, g.title)) END DESC,
           LOWER(COALESCE(g.customName, g.title)) ASC,
           g.id DESC
@@ -317,5 +317,6 @@ data class GameListItem(
     val genres: String?,
     val releaseDate: String? = null,
     val families: String? = null,
+    val publisher: String? = null,
     val isTopStaff: Boolean = false,
 )

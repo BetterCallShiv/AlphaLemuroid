@@ -22,16 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.FolderZip
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -50,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -122,8 +116,8 @@ fun BackupRestoreSettingsScreen(
             viewModel = viewModel,
             onDismiss = { viewModel.dismissCreateDialog() },
             onConfirm = {
-                val timeStamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-                val defaultFileName = "alphalemuroid-backup-$timeStamp.zip"
+                val timeStamp = SimpleDateFormat("yyyyMMddHHmm", Locale.US).format(Date())
+                val defaultFileName = "AlphaLemuroid-backup-$timeStamp.zip"
                 createBackupLauncher.launch(defaultFileName)
             },
         )

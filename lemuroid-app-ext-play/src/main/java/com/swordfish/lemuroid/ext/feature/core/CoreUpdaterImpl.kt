@@ -1,7 +1,7 @@
 package com.swordfish.lemuroid.ext.feature.core
 
 import android.content.Context
-import android.util.Log
+import timber.log.Timber
 import com.google.android.play.core.ktx.hasTerminalStatus
 import com.google.android.play.core.ktx.requestCancelInstall
 import com.google.android.play.core.ktx.requestInstall
@@ -170,7 +170,7 @@ class CoreUpdaterImpl(
 
     private fun log(message: String) {
         if (VERBOSE) {
-            Log.i(TAG_LOG, message)
+            Timber.tag(TAG_LOG).i(message)
         }
     }
 
