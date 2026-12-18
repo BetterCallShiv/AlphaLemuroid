@@ -43,7 +43,6 @@ fun NavGraphBuilder.composable(
                 Modifier
                     .fillMaxSize()
                     .focusProperties {
-                        canFocus = isVisibleTarget
                         if (!isVisibleTarget) {
                             enter = { FocusRequester.Cancel }
                         }
