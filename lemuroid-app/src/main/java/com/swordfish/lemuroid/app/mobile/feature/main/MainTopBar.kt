@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ViewCarousel
 import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -114,6 +115,8 @@ fun MainTopBar(
     onSortPressed: (() -> Unit)? = null,
     isGridView: Boolean = false,
     onToggleViewMode: (() -> Unit)? = null,
+    onSelectCarouselView: (() -> Unit)? = null,
+    onExitCarouselToViewMode: ((Boolean) -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     showTopNavigationTabs: Boolean = false,
     compactMode: Boolean = false,
@@ -156,6 +159,8 @@ fun MainTopBar(
             onSortPressed = onSortPressed,
             isGridView = isGridView,
             onToggleViewMode = onToggleViewMode,
+            onSelectCarouselView = onSelectCarouselView,
+            onExitCarouselToViewMode = onExitCarouselToViewMode,
             scrollBehavior = scrollBehavior,
             showTopNavigationTabs = showTopNavigationTabs,
             compactMode = compactMode,
@@ -206,6 +211,8 @@ fun LemuroidTopAppBar(
     onSortPressed: (() -> Unit)? = null,
     isGridView: Boolean = false,
     onToggleViewMode: (() -> Unit)? = null,
+    onSelectCarouselView: (() -> Unit)? = null,
+    onExitCarouselToViewMode: ((Boolean) -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     showTopNavigationTabs: Boolean = false,
     compactMode: Boolean = false,
@@ -518,6 +525,8 @@ fun LemuroidTopAppBar(
             onSortPressed = onSortPressed,
             isGridView = isGridView,
             onToggleViewMode = onToggleViewMode,
+            onSelectCarouselView = onSelectCarouselView,
+            onExitCarouselToViewMode = onExitCarouselToViewMode,
             showTopNavigationTabs = useInlineNavTabs,
             isCompactCoverGrid = isCompactCoverGrid,
             onToggleCompactCoverGrid = onToggleCompactCoverGrid,
@@ -671,6 +680,8 @@ fun LemuroidTopBarActions(
     onSortPressed: (() -> Unit)? = null,
     isGridView: Boolean = false,
     onToggleViewMode: (() -> Unit)? = null,
+    onSelectCarouselView: (() -> Unit)? = null,
+    onExitCarouselToViewMode: ((Boolean) -> Unit)? = null,
     showTopNavigationTabs: Boolean = false,
     isCompactCoverGrid: Boolean = false,
     onToggleCompactCoverGrid: (() -> Unit)? = null,
@@ -905,6 +916,21 @@ fun LemuroidTopBarActions(
                                 onToggleViewMode?.invoke()
                             },
                         )
+                        if (route == MainRoute.SYSTEM_GAMES && onSelectCarouselView != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.settings_title_carousel_view)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ViewCarousel,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onSelectCarouselView()
+                                },
+                            )
+                        }
                         if (isGridView && onToggleCompactCoverGrid != null) {
                             DropdownMenuItem(
                                 text = {
@@ -966,6 +992,33 @@ fun LemuroidTopBarActions(
                                 },
                             )
                         }
+                    } else if (route == MainRoute.SYSTEMS && isCarouselSystemExpanded && onExitCarouselToViewMode != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.menu_grid_view)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.GridView,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showOverflowMenu = false
+                                onExitCarouselToViewMode(true)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.menu_list_view)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.ViewList,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showOverflowMenu = false
+                                onExitCarouselToViewMode(false)
+                            },
+                        )
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.menu_sort_by)) },

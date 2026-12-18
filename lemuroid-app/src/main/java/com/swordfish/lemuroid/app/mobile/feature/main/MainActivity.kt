@@ -19,7 +19,6 @@ import androidx.activity.viewModels
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -708,6 +707,17 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
+            LaunchedEffect(currentRoute) {
+                if (!currentRoute.isTopLevelRoute &&
+                    currentRoute != MainRoute.GAME_DETAILS &&
+                    inputModeManager.inputMode != InputMode.Touch &&
+                    pendingFocusTargetRoute == null
+                ) {
+                    pendingFocusTargetRoute = currentRoute
+                    focusDestinationToken++
+                }
+            }
+
             @OptIn(ExperimentalComposeUiApi::class)
             LaunchedEffect(focusDestinationToken) {
                 val targetRoute = pendingFocusTargetRoute ?: return@LaunchedEffect
@@ -752,20 +762,16 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val currentOnTabStep by rememberUpdatedState(
                 newValue = { delta: Int ->
                     val activeRoute = activeMainRoute()
-                    if (!activeRoute.isTopLevelRoute) {
+                    val currentIdx = MainRoute.topLevelRoutes.indexOf(activeRoute.root)
+                    if (currentIdx < 0) {
                         false
                     } else {
-                        val currentIdx = MainRoute.topLevelRoutes.indexOf(activeRoute)
-                        if (currentIdx < 0) {
-                            false
-                        } else {
-                            val nextIdx = (currentIdx + delta).mod(MainRoute.topLevelRoutes.size)
-                            navigateToTopLevel(
-                                targetRoute = MainRoute.topLevelRoutes[nextIdx],
-                                focusDestination = true,
-                            )
-                            true
-                        }
+                        val nextIdx = (currentIdx + delta).mod(MainRoute.topLevelRoutes.size)
+                        navigateToTopLevel(
+                            targetRoute = MainRoute.topLevelRoutes[nextIdx],
+                            focusDestination = true,
+                        )
+                        true
                     }
                 },
             )
@@ -1005,6 +1011,35 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 onToggleViewMode = {
                                     settingsManager.setGameViewMode(if (isGridView) "LIST" else "GRID")
                                 },
+                                onSelectCarouselView = {
+                                    val metaSystemIdArg = navBackStackEntry.value?.arguments?.getString("metaSystemId")
+                                    val targetCarouselKey =
+                                        if (metaSystemIdArg == GamesViewModel.ALL_SYSTEMS_ID) {
+                                            "ALL_SYSTEMS"
+                                        } else {
+                                            metaSystemIdArg
+                                        }
+                                    settingsManager.setCarouselView(true)
+                                    selectedCarouselSystemKey = targetCarouselKey
+                                    navController.popBackStack(MainRoute.SYSTEMS.route, inclusive = false)
+                                },
+                                onExitCarouselToViewMode = { useGrid ->
+                                    val activeKey = selectedCarouselSystemKey
+                                    settingsManager.setGameViewMode(if (useGrid) "GRID" else "LIST")
+                                    settingsManager.setCarouselView(false)
+                                    selectedCarouselSystemKey = null
+                                    val routeId =
+                                        if (activeKey == "ALL_SYSTEMS") {
+                                            GamesViewModel.ALL_SYSTEMS_ID
+                                        } else {
+                                            activeKey
+                                        }
+                                    if (!routeId.isNullOrBlank()) {
+                                        navController.navigate("systems/$routeId") {
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                },
                                 scrollBehavior = topBarScrollBehavior,
                                 showTopNavigationTabs = showTopNavigationTabs,
                                 compactMode = layoutConfig.useCompactTopBar,
@@ -1055,8 +1090,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         Modifier
                             .fillMaxSize()
                             .focusRequester(navHostFocusRequester)
-                            .onFocusChanged { navHostHasFocus = it.hasFocus }
-                            .focusGroup(),
+                            .onFocusChanged { navHostHasFocus = it.hasFocus },
                 ) {
                     NavHost(
                     modifier = Modifier.fillMaxSize(),

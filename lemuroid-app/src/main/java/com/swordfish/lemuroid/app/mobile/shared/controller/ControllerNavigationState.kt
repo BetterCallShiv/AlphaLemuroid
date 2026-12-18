@@ -127,9 +127,31 @@ object ControllerInputMath {
         return event.getAxisValue(MotionEvent.AXIS_RY) to 0f
     }
 
+    fun resolveRightStickAxisX(event: MotionEvent): Pair<Float, Float> {
+        val device = event.device
+        val zRange = device?.getMotionRange(MotionEvent.AXIS_Z, event.source)
+        if (zRange != null) {
+            return event.getAxisValue(MotionEvent.AXIS_Z) to zRange.flat
+        }
+        val rxRange = device?.getMotionRange(MotionEvent.AXIS_RX, event.source)
+        if (rxRange != null) {
+            return event.getAxisValue(MotionEvent.AXIS_RX) to rxRange.flat
+        }
+        val zValue = event.getAxisValue(MotionEvent.AXIS_Z)
+        if (abs(zValue) > 0f) {
+            return zValue to 0f
+        }
+        return event.getAxisValue(MotionEvent.AXIS_RX) to 0f
+    }
+
     fun resolveLeftStickScrollAxisY(event: MotionEvent): Pair<Float, Float> {
         val yRange = event.device?.getMotionRange(MotionEvent.AXIS_Y, event.source)
         return event.getAxisValue(MotionEvent.AXIS_Y) to (yRange?.flat ?: 0f)
+    }
+
+    fun resolveLeftStickScrollAxisX(event: MotionEvent): Pair<Float, Float> {
+        val xRange = event.device?.getMotionRange(MotionEvent.AXIS_X, event.source)
+        return event.getAxisValue(MotionEvent.AXIS_X) to (xRange?.flat ?: 0f)
     }
 
     fun resolveTriggerAxisValues(event: MotionEvent): Pair<Float, Float> {
@@ -241,6 +263,7 @@ class ControllerNavigationCoordinator {
     private class ScrollTargetEntry(
         val token: Long,
         val state: ScrollableState,
+        val isHorizontal: Boolean = false,
     )
 
     private class LetterHandlerEntry(
@@ -329,12 +352,18 @@ class ControllerNavigationCoordinator {
     val activeScrollTarget: ScrollableState?
         get() = scrollTargets.lastOrNull()?.state
 
+    val isHorizontalScrollTarget: Boolean
+        get() = scrollTargets.lastOrNull()?.isHorizontal == true
+
     val hasLetterJumpHandler: Boolean
         get() = letterHandlers.isNotEmpty()
 
-    internal fun registerScrollTarget(state: ScrollableState): Long {
+    internal fun registerScrollTarget(
+        state: ScrollableState,
+        isHorizontal: Boolean = false,
+    ): Long {
         val token = nextToken++
-        scrollTargets.add(ScrollTargetEntry(token, state))
+        scrollTargets.add(ScrollTargetEntry(token, state, isHorizontal))
         return token
     }
 
@@ -557,13 +586,32 @@ class ControllerNavigationCoordinator {
         }
 
         if (activeScrollTarget != null && scrollStickMode != ControllerScrollStickMode.OFF) {
-            val (rawY, flat) =
+            val horizontal = isHorizontalScrollTarget
+            val (rawAxis, flat) =
                 when (scrollStickMode) {
-                    ControllerScrollStickMode.RIGHT -> ControllerInputMath.resolveRightStickAxisY(event)
-                    ControllerScrollStickMode.LEFT -> ControllerInputMath.resolveLeftStickScrollAxisY(event)
+                    ControllerScrollStickMode.RIGHT -> {
+                        val yAxis = ControllerInputMath.resolveRightStickAxisY(event)
+                        if (horizontal) {
+                            val xAxis = ControllerInputMath.resolveRightStickAxisX(event)
+                            if (abs(xAxis.first) >= abs(yAxis.first)) xAxis else yAxis
+                        } else {
+                            yAxis
+                        }
+                    }
+
+                    ControllerScrollStickMode.LEFT -> {
+                        val yAxis = ControllerInputMath.resolveLeftStickScrollAxisY(event)
+                        if (horizontal) {
+                            val xAxis = ControllerInputMath.resolveLeftStickScrollAxisX(event)
+                            if (abs(xAxis.first) >= abs(yAxis.first)) xAxis else yAxis
+                        } else {
+                            yAxis
+                        }
+                    }
+
                     ControllerScrollStickMode.OFF -> 0f to 0f
                 }
-            val velocity = ControllerInputMath.computeRightStickNormalizedVelocity(rawY, flat)
+            val velocity = ControllerInputMath.computeRightStickNormalizedVelocity(rawAxis, flat)
             rightStickNormalizedY = velocity
             if (abs(velocity) > 0f) {
                 handled = true
@@ -777,11 +825,14 @@ fun ControllerNavigationEffects(coordinator: ControllerNavigationCoordinator) {
 }
 
 @Composable
-fun RegisterControllerScrollTarget(scrollableState: ScrollableState?) {
+fun RegisterControllerScrollTarget(
+    scrollableState: ScrollableState?,
+    isHorizontal: Boolean = false,
+) {
     val coordinator = LocalControllerNavigationState.current ?: return
     if (scrollableState == null) return
-    DisposableEffect(coordinator, scrollableState) {
-        val token = coordinator.registerScrollTarget(scrollableState)
+    DisposableEffect(coordinator, scrollableState, isHorizontal) {
+        val token = coordinator.registerScrollTarget(scrollableState, isHorizontal)
         onDispose {
             coordinator.unregisterScrollTarget(token)
         }

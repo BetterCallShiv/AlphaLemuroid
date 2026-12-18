@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -110,6 +111,8 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalGameLaunchTransi
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.centerFocusedItemInGrid
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
+import com.swordfish.lemuroid.app.mobile.shared.controller.carouselDirectionalNavigation
+import com.swordfish.lemuroid.app.mobile.shared.controller.rememberCarouselControllerNavigation
 import com.swordfish.lemuroid.app.mobile.shared.controller.rememberGameLibraryControllerNavigation
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.lib.library.GameSystem
@@ -1050,7 +1053,17 @@ fun GamesCoverflowScreen(
         return
     }
 
-    val centerFocusRequester = remember { FocusRequester() }
+    val latestSortOrder by rememberUpdatedState(sortOrder)
+    val carouselController =
+        rememberCarouselControllerNavigation(
+            pagerState = pagerState,
+            items = games,
+            titleSelector = { it.game.displayName() },
+            canLetterJump = {
+                latestSortOrder == GameSortOrder.NAME_ASC || latestSortOrder == GameSortOrder.NAME_DESC
+            },
+            requiresNameSort = { true },
+        )
     var centerItemReady by remember { mutableStateOf(false) }
 
     val activeItem = games.getOrNull(pagerState.currentPage)
@@ -1156,12 +1169,19 @@ fun GamesCoverflowScreen(
                         Modifier
                             .fillMaxWidth()
                             .height(pagerHeight)
+                            .carouselDirectionalNavigation(
+                                pagerState = pagerState,
+                                controllerState = carouselController,
+                                itemCount = games.size,
+                            )
                             .focusProperties {
-                                enter = { if (centerItemReady) centerFocusRequester else FocusRequester.Default }
+                                enter = {
+                                    if (centerItemReady) carouselController.targetFocusRequester else FocusRequester.Default
+                                }
                             }.focusGroup(),
                 ) { page ->
                     val item = games[page]
-                    if (page == pagerState.currentPage) {
+                    if (page == carouselController.targetPage) {
                         DisposableEffect(page) {
                             centerItemReady = true
                             onDispose { centerItemReady = false }
@@ -1223,9 +1243,12 @@ fun GamesCoverflowScreen(
                                 .fillMaxWidth()
                                 .fillMaxHeight()
                                 .onFocusChanged { focusState ->
-                                    if (focusState.hasFocus && pagerState.currentPage != page) {
-                                        scope.launch {
-                                            pagerState.animateScrollToPage(page)
+                                    if (focusState.hasFocus) {
+                                        carouselController.onPageFocused(page)
+                                        if (!carouselController.isProgrammaticScroll && pagerState.currentPage != page) {
+                                            scope.launch {
+                                                pagerState.animateScrollToPage(page)
+                                            }
                                         }
                                     }
                                 }
@@ -1242,13 +1265,7 @@ fun GamesCoverflowScreen(
                         ElevatedCard(
                             modifier =
                                 cardSizeModifier
-                                    .let { base ->
-                                        if (page == pagerState.currentPage) {
-                                            base.focusRequester(centerFocusRequester)
-                                        } else {
-                                            base
-                                        }
-                                    }
+                                    .then(carouselController.itemFocusModifier(page))
                                     .lemuroidFocusPopOut(
                                         focusedScale = 1.04f,
                                         focusedElevation = if (centerFactor > 0.5f) 10.dp else 2.dp,

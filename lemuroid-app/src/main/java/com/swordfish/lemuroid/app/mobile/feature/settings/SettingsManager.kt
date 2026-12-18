@@ -222,6 +222,10 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
         sharedPreferences.getBoolean(getString(R.string.pref_key_carousel_view), false)
             .asFlow()
 
+    fun setCarouselView(enabled: Boolean) {
+        sharedPreferences.getBoolean(getString(R.string.pref_key_carousel_view), false).set(enabled)
+    }
+
     fun isCarouselViewNow(): Boolean =
         SharedPreferencesHelper.getSharedPreferences(context)
             .safeGetBoolean(getString(R.string.pref_key_carousel_view), false)

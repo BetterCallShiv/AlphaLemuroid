@@ -90,6 +90,8 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.centerFocusedItemInGr
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
+import com.swordfish.lemuroid.app.mobile.shared.controller.carouselDirectionalNavigation
+import com.swordfish.lemuroid.app.mobile.shared.controller.rememberCarouselControllerNavigation
 import com.swordfish.lemuroid.lib.R as LibR
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
@@ -317,7 +319,17 @@ private fun SystemsCarouselShowcase(
             initialPage = initialPage,
             pageCount = { metaSystems.size },
         )
-    val centerFocusRequester = remember { FocusRequester() }
+    val carouselController =
+        rememberCarouselControllerNavigation(
+            pagerState = pagerState,
+            items = metaSystems,
+            titleSelector = { item ->
+                when (item) {
+                    is MetaSystemGridItem.AllSystems -> context.getString(R.string.system_all_title)
+                    is MetaSystemGridItem.SingleSystem -> item.info.getName(context)
+                }
+            },
+        )
     var centerItemReady by remember { mutableStateOf(false) }
 
     LaunchedEffect(metaSystems.size) {
@@ -369,12 +381,19 @@ private fun SystemsCarouselShowcase(
                 modifier =
                     Modifier
                         .fillMaxWidth()
+                        .carouselDirectionalNavigation(
+                            pagerState = pagerState,
+                            controllerState = carouselController,
+                            itemCount = metaSystems.size,
+                        )
                         .focusProperties {
-                            enter = { if (centerItemReady) centerFocusRequester else FocusRequester.Default }
+                            enter = {
+                                if (centerItemReady) carouselController.targetFocusRequester else FocusRequester.Default
+                            }
                         }.focusGroup(),
             ) { page ->
                 val item = metaSystems[page]
-                if (page == pagerState.currentPage) {
+                if (page == carouselController.targetPage) {
                     DisposableEffect(page) {
                         centerItemReady = true
                         onDispose { centerItemReady = false }
@@ -423,17 +442,14 @@ private fun SystemsCarouselShowcase(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .let { base ->
-                                if (page == pagerState.currentPage) {
-                                    base.focusRequester(centerFocusRequester)
-                                } else {
-                                    base
-                                }
-                            }
+                            .then(carouselController.itemFocusModifier(page))
                             .onFocusChanged { focusState ->
-                                if (focusState.isFocused && pagerState.currentPage != page) {
-                                    scope.launch {
-                                        pagerState.animateScrollToPage(page)
+                                if (focusState.isFocused) {
+                                    carouselController.onPageFocused(page)
+                                    if (!carouselController.isProgrammaticScroll && pagerState.currentPage != page) {
+                                        scope.launch {
+                                            pagerState.animateScrollToPage(page)
+                                        }
                                     }
                                 }
                             }

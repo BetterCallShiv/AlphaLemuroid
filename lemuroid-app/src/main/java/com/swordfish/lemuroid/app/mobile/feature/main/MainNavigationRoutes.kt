@@ -38,16 +38,17 @@ fun NavGraphBuilder.composable(
     this.composable(route = route.route, arguments = route.arguments) { entry ->
         val isVisibleTarget = transition.targetState == EnterExitState.Visible
         @OptIn(ExperimentalComposeUiApi::class)
-        Box(
-            modifier =
+        val routeModifier =
+            if (isVisibleTarget) {
+                Modifier.fillMaxSize()
+            } else {
                 Modifier
                     .fillMaxSize()
                     .focusProperties {
-                        if (!isVisibleTarget) {
-                            enter = { FocusRequester.Cancel }
-                        }
-                    }.focusGroup(),
-        ) {
+                        enter = { FocusRequester.Cancel }
+                    }.focusGroup()
+            }
+        Box(modifier = routeModifier) {
             content(entry)
         }
     }
