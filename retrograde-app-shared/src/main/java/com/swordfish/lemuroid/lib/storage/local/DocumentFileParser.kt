@@ -35,6 +35,8 @@ object DocumentFileParser {
 
     private val ARCADE_FOLDER_NORMALIZE_REGEX = Regex("[\\-_]+|\\s+")
 
+    private val ARCADE_EXACT_ONLY_FOLDERS = setOf("neogeo", "neo geo")
+
     private val ARCADE_SYSTEM_FOLDERS = setOf(
         SystemID.FBNEO.dbname.lowercase(),
         "fba",
@@ -200,10 +202,23 @@ object DocumentFileParser {
             .split('/', '\\', ':')
             .filter { it.isNotBlank() }
         if (segments.size <= 1) return false
-        return segments.dropLast(1).any { raw ->
-            val normalized = raw.replace(ARCADE_FOLDER_NORMALIZE_REGEX, " ").trim()
-            normalized in ARCADE_SYSTEM_FOLDERS
-        }
+        val parentSegments =
+            segments.dropLast(1).map { raw ->
+                raw.replace(ARCADE_FOLDER_NORMALIZE_REGEX, " ").trim()
+            }
+        return parentSegments.any { it in ARCADE_SYSTEM_FOLDERS } ||
+            ARCADE_SYSTEM_FOLDERS.any { alias -> containsArcadeWord(parentSegments.last(), alias) }
+    }
+
+    private fun containsArcadeWord(
+        segment: String,
+        alias: String,
+    ): Boolean {
+        if (alias.length <= 3 || alias in ARCADE_EXACT_ONLY_FOLDERS) return segment == alias
+        return segment == alias ||
+            segment.startsWith("$alias ") ||
+            segment.endsWith(" $alias") ||
+            segment.contains(" $alias ")
     }
 
     private fun parseSevenZipFile(

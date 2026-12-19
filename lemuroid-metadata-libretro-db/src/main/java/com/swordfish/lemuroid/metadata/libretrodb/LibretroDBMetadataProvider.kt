@@ -186,7 +186,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 .filter { (_, score) -> score > 0 }
                 .maxByOrNull { (_, score) -> score }
                 ?.first
-                ?: if (isGenericArcadeFolder(file.path)) {
+                ?: if (isArcadeFolder(file.path)) {
                     candidates.firstOrNull { it.system == SystemID.FBNEO.dbname }
                         ?: candidates.firstOrNull { it.system == SystemID.MAME2003PLUS.dbname }
                 } else {
@@ -203,7 +203,19 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 ?.map { normalizeFolderSegment(it) }
                 ?: return false
         val parentSegments = if (segments.size > 1) segments.dropLast(1) else emptyList()
-        return parentSegments.any { it in GENERIC_ARCADE_FOLDERS }
+        val directParent = parentSegments.lastOrNull() ?: return false
+        return parentSegments.any { it in GENERIC_ARCADE_FOLDERS } ||
+            GENERIC_ARCADE_FOLDERS.any { alias ->
+                directParent.startsWith("$alias ") ||
+                    directParent.endsWith(" $alias") ||
+                    directParent.contains(" $alias ")
+            }
+    }
+
+    private fun isArcadeFolder(path: String?): Boolean {
+        return isGenericArcadeFolder(path) ||
+            matchAliasLength(path, SystemID.FBNEO.dbname) > 0 ||
+            matchAliasLength(path, SystemID.MAME2003PLUS.dbname) > 0
     }
 
     private fun findByPathAndSupportedExtension(file: StorageFile): GameMetadata? {
