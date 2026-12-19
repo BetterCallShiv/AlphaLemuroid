@@ -418,10 +418,10 @@ You can check which BIOS files are active anytime under **Settings → BIOS**. Y
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph101.bin` | `171BDCEC` | `6E3735FF4C7DC899EE98981385F6F3D0` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph7001.bin` | `502224B6` | `1E68C231D0896B7EADCAD1D7D8E76129` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5501.bin` | `8D8CB7E4` | `490F666E1AFB15B7362B406ED1CEA246` |
-| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5500.bin` | `—` | `8DD7D5296A650FAC7319BCE665A6A53C` |
-| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5502.bin` | `—` | `32736F17079D0B2B7024407C39BD3050` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5500.bin` | `FF3EEB8C` | `8DD7D5296A650FAC7319BCE665A6A53C` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5502.bin` | `D786F0B9` | `32736F17079D0B2B7024407C39BD3050` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph1001.bin` | `37157331` | `924E392ED05558FFDB115408C263DCCF` |
-| **Sony PlayStation (PSX)** | Optional (Recommended) | `psxonpsp660.bin` | `—` | `C53CA5908936D412331790F4426C6C33` |
+| **Sony PlayStation (PSX)** | Optional (Recommended) | `psxonpsp660.bin` | `5660F34F` | `C53CA5908936D412331790F4426C6C33` |
 
 ---
 

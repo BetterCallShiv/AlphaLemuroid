@@ -435,9 +435,11 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     is GameViewModelSideEffects.UiEffect.LoadQuickSave -> performLoadQuickSave()
                     is GameViewModelSideEffects.UiEffect.ToggleFastForward -> performToggleFastForward()
                     is GameViewModelSideEffects.UiEffect.ShowFastForwardSpeedDialog -> {
+                        baseGameScreenViewModel.clearAllPhysicalPressedKeys()
                         baseGameScreenViewModel.showFastForwardSpeedDialog.value = true
                     }
                     is GameViewModelSideEffects.UiEffect.ShowRewindSpeedDialog -> {
+                        baseGameScreenViewModel.clearAllPhysicalPressedKeys()
                         baseGameScreenViewModel.showRewindSpeedDialog.value = true
                     }
                     is GameViewModelSideEffects.UiEffect.RewindInput -> {

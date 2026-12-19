@@ -44,6 +44,7 @@ class InputBindingUpdater(
                 conflict.device,
                 RetroKey(extras.retroKey),
                 conflict.inputKey,
+                clearConflictingCombos = true,
             )
         }
         pendingConflict = null
@@ -103,23 +104,34 @@ class InputBindingUpdater(
         return true
     }
 
-    private fun commitKeyBinding(device: InputDevice, inputKey: InputKey) {
+    private fun commitKeyBinding(
+        device: InputDevice,
+        inputKey: InputKey,
+    ) {
         if (confirmConflicts) {
-            val conflictingRetroKey =
+            val (conflictingRetroKey, conflictingCombos) =
                 runBlocking {
-                    inputDeviceManager.findConflictingRetroKey(
-                        inputDevice = device,
-                        targetRetroKey = RetroKey(extras.retroKey),
-                        inputKey = inputKey,
-                    )
+                    val retroConflict =
+                        inputDeviceManager.findConflictingRetroKey(
+                            inputDevice = device,
+                            targetRetroKey = RetroKey(extras.retroKey),
+                            inputKey = inputKey,
+                        )
+                    val comboConflicts =
+                        inputDeviceManager.findConflictingCombosForKey(
+                            inputDevice = device,
+                            inputKey = inputKey,
+                        )
+                    retroConflict to comboConflicts
                 }
-            if (conflictingRetroKey != null) {
+            if (conflictingRetroKey != null || conflictingCombos.isNotEmpty()) {
                 pendingConflict =
                     PendingKeyConflict(
                         device = device,
                         inputKey = inputKey,
                         keysLabel = inputKey.displayName(),
                         conflictingRetroKey = conflictingRetroKey,
+                        conflictingCombos = conflictingCombos,
                     )
                 return
             }
@@ -153,8 +165,16 @@ class InputBindingUpdater(
         val device: InputDevice,
         val inputKey: InputKey,
         val keysLabel: String,
-        val conflictingRetroKey: RetroKey,
-    )
+        val conflictingRetroKey: RetroKey? = null,
+        val conflictingCombos: List<GamepadComboMapping> = emptyList(),
+    ) {
+        fun formatTargetLabel(context: Context): String {
+            return buildList {
+                conflictingRetroKey?.let { add(it.displayName(context)) }
+                conflictingCombos.forEach { add(it.displayTitle()) }
+            }.joinToString(", ")
+        }
+    }
 
     companion object {
         const val REQUEST_DEVICE = "REQUEST_DEVICE"

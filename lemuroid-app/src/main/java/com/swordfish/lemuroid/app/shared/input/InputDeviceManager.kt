@@ -65,6 +65,17 @@ class InputDeviceManager(
             }
     }
 
+    fun getComboMappingsObservable(): Flow<Map<InputDevice, List<GamepadComboMapping>>> {
+        return getEnabledInputsObservable()
+            .flatMapLatest { devices ->
+                if (devices.isEmpty()) {
+                    return@flatMapLatest flowOf(emptyMap())
+                }
+                val allComboFlows = devices.map { device -> getComboMappingsFlow(device).map { device to it } }
+                combine(allComboFlows) { it.toMap() }
+            }
+    }
+
     fun getUiNavigationShortcutsObservable(): Flow<Map<InputDevice, List<UiNavigationShortcut>>> {
         return getEnabledInputsObservable()
             .flatMapLatest { devices ->
@@ -135,6 +146,239 @@ class InputDeviceManager(
             .asFlow()
             .map { parseBindingsPreference(it, inputDevice) }
             .flowOn(Dispatchers.IO)
+    }
+
+    private fun getComboMappingsFlow(inputDevice: InputDevice): Flow<List<GamepadComboMapping>> {
+        return flowSharedPreferences.getString(computeComboMappingsPreference(inputDevice))
+            .asFlow()
+            .map { parseComboMappingsPreference(it) }
+            .flowOn(Dispatchers.IO)
+    }
+
+    private fun parseComboMappingsPreference(preference: String?): List<GamepadComboMapping> {
+        if (preference.isNullOrEmpty()) {
+            return emptyList()
+        }
+        val decoded =
+            runCatching { comboJson.decodeFromString(comboListSerializer, preference) }
+                .onFailure { Timber.w(it, "Failed parsing gamepad combo mappings") }
+                .getOrNull()
+                ?: return emptyList()
+        val seenIds = HashSet<String>()
+        return decoded.mapNotNull { combo ->
+            val sanitized = combo.sanitized()
+            if (sanitized.normalizedOutputs.isEmpty() || !seenIds.add(sanitized.id)) {
+                null
+            } else {
+                sanitized
+            }
+        }
+    }
+
+    suspend fun getCurrentComboMappings(inputDevice: InputDevice): List<GamepadComboMapping> {
+        return withContext(Dispatchers.IO) {
+            val preference = sharedPreferences.getString(computeComboMappingsPreference(inputDevice), "")
+            parseComboMappingsPreference(preference)
+        }
+    }
+
+    suspend fun upsertComboMapping(
+        inputDevice: InputDevice,
+        mapping: GamepadComboMapping,
+    ) = withContext(Dispatchers.IO) {
+        val sanitized = mapping.sanitized()
+        if (sanitized.normalizedOutputs.isEmpty()) {
+            return@withContext
+        }
+        val current = getCurrentComboMappings(inputDevice)
+        val updated =
+            buildList {
+                var replaced = false
+                for (existing in current) {
+                    if (existing.id == sanitized.id) {
+                        add(sanitized)
+                        replaced = true
+                    } else {
+                        add(existing)
+                    }
+                }
+                if (!replaced) {
+                    add(sanitized)
+                }
+            }
+        sharedPreferences.edit(commit = true) {
+            putString(
+                computeComboMappingsPreference(inputDevice),
+                comboJson.encodeToString(comboListSerializer, updated),
+            )
+        }
+    }
+
+    suspend fun deleteComboMapping(
+        inputDevice: InputDevice,
+        comboId: String,
+    ) = withContext(Dispatchers.IO) {
+        val current = getCurrentComboMappings(inputDevice)
+        val updated = current.filterNot { it.id == comboId }
+        if (updated.size == current.size) {
+            return@withContext
+        }
+        sharedPreferences.edit(commit = true) {
+            putString(
+                computeComboMappingsPreference(inputDevice),
+                comboJson.encodeToString(comboListSerializer, updated),
+            )
+        }
+    }
+
+    data class ComboKeyConflict(
+        val retroKey: RetroKey? = null,
+        val shortcuts: List<GameShortcut> = emptyList(),
+        val combos: List<GamepadComboMapping> = emptyList(),
+    ) {
+        fun formatTargetLabel(context: Context): String {
+            return buildList {
+                retroKey?.let { add(it.displayName(context)) }
+                shortcuts.forEach { add(it.type.displayName()) }
+                combos.forEach { add(it.displayTitle()) }
+            }.joinToString(", ")
+        }
+    }
+
+    suspend fun findConflictingCombosForKey(
+        inputDevice: InputDevice,
+        inputKey: InputKey,
+        ignoreComboId: String? = null,
+    ): List<GamepadComboMapping> =
+        withContext(Dispatchers.IO) {
+            if (inputKey.keyCode == KeyEvent.KEYCODE_UNKNOWN) {
+                return@withContext emptyList()
+            }
+            getCurrentComboMappings(inputDevice).filter { existing ->
+                existing.id != ignoreComboId && existing.inputKeyCode == inputKey.keyCode
+            }
+        }
+
+    suspend fun findConflictingComboKeyTargets(
+        inputDevice: InputDevice,
+        inputKey: InputKey,
+        ignoreComboId: String? = null,
+    ): ComboKeyConflict? =
+        withContext(Dispatchers.IO) {
+            if (inputKey.keyCode == KeyEvent.KEYCODE_UNKNOWN) {
+                return@withContext null
+            }
+            val retroKeyConflict =
+                getCurrentBindings(inputDevice)[inputKey]
+                    ?.takeUnless { it.keyCode == KeyEvent.KEYCODE_UNKNOWN }
+            val shortcutConflicts =
+                getCurrentShortcuts(inputDevice).filter { shortcut ->
+                    shortcut.keys == setOf(inputKey.keyCode)
+                }
+            val comboConflicts =
+                getCurrentComboMappings(inputDevice).filter { existing ->
+                    existing.id != ignoreComboId && existing.inputKeyCode == inputKey.keyCode
+                }
+            if (retroKeyConflict == null && shortcutConflicts.isEmpty() && comboConflicts.isEmpty()) {
+                null
+            } else {
+                ComboKeyConflict(
+                    retroKey = retroKeyConflict,
+                    shortcuts = shortcutConflicts,
+                    combos = comboConflicts,
+                )
+            }
+        }
+
+    suspend fun assignComboInputKeyWithOverride(
+        inputDevice: InputDevice,
+        mapping: GamepadComboMapping,
+        inputKey: InputKey,
+        clearConflicts: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        val updatedMapping = mapping.copy(inputKeyCode = inputKey.keyCode).sanitized()
+        if (updatedMapping.normalizedOutputs.isEmpty()) {
+            return@withContext
+        }
+        val currentBindings = getCurrentBindings(inputDevice)
+        val currentShortcuts = getCurrentShortcuts(inputDevice)
+        val currentCombos = getCurrentComboMappings(inputDevice)
+
+        sharedPreferences.edit(commit = true) {
+            if (clearConflicts && inputKey.keyCode != KeyEvent.KEYCODE_UNKNOWN) {
+                if (currentBindings.containsKey(inputKey)) {
+                    val trimmedBindings = currentBindings.filterKeys { it != inputKey }
+                    putString(
+                        computeKeyBindingGamePadPreference(inputDevice),
+                        Json.encodeToString(bindingsMapSerializer, trimmedBindings),
+                    )
+                }
+                currentShortcuts
+                    .filter { it.keys == setOf(inputKey.keyCode) }
+                    .forEach { conflictingShortcut ->
+                        putString(
+                            computeGameShortcutPreference(inputDevice, conflictingShortcut.type),
+                            Json.encodeToString(bindingsListSerializer, emptyList()),
+                        )
+                    }
+            }
+            val updatedCombos =
+                buildList {
+                    var replaced = false
+                    for (existing in currentCombos) {
+                        val candidate =
+                            if (clearConflicts &&
+                                existing.id != updatedMapping.id &&
+                                existing.inputKeyCode == inputKey.keyCode &&
+                                inputKey.keyCode != KeyEvent.KEYCODE_UNKNOWN
+                            ) {
+                                existing.copy(inputKeyCode = KeyEvent.KEYCODE_UNKNOWN)
+                            } else {
+                                existing
+                            }
+                        if (candidate.id == updatedMapping.id) {
+                            add(updatedMapping)
+                            replaced = true
+                        } else {
+                            add(candidate)
+                        }
+                    }
+                    if (!replaced) {
+                        add(updatedMapping)
+                    }
+                }
+            putString(
+                computeComboMappingsPreference(inputDevice),
+                comboJson.encodeToString(comboListSerializer, updatedCombos),
+            )
+        }
+    }
+
+    private fun clearConflictingCombosLocked(
+        editor: SharedPreferences.Editor,
+        inputDevice: InputDevice,
+        currentCombos: List<GamepadComboMapping>,
+        claimedKeyCodes: Set<Int>,
+    ) {
+        if (claimedKeyCodes.isEmpty() || currentCombos.isEmpty()) {
+            return
+        }
+        var changed = false
+        val updatedCombos =
+            currentCombos.map { combo ->
+                if (combo.inputKeyCode in claimedKeyCodes) {
+                    changed = true
+                    combo.copy(inputKeyCode = KeyEvent.KEYCODE_UNKNOWN)
+                } else {
+                    combo
+                }
+            }
+        if (changed) {
+            editor.putString(
+                computeComboMappingsPreference(inputDevice),
+                comboJson.encodeToString(comboListSerializer, updatedCombos),
+            )
+        }
     }
 
     private fun getShortcutBindingsFlow(device: InputDevice): Flow<List<GameShortcut>> {
@@ -227,6 +471,7 @@ class InputDeviceManager(
         inputDevice: InputDevice,
         retroKey: RetroKey,
         inputKey: InputKey,
+        clearConflictingCombos: Boolean = false,
     ) = withContext(Dispatchers.IO) {
         val prevBindings =
             getCurrentBindings(inputDevice).entries
@@ -236,9 +481,13 @@ class InputDeviceManager(
         val bindings = prevBindings + listOf(inputKey to retroKey)
 
         val sharedPreferencesContent = Json.encodeToString(bindingsMapSerializer, bindings.toMap())
+        val currentCombos = if (clearConflictingCombos) getCurrentComboMappings(inputDevice) else emptyList()
 
         sharedPreferences.edit(commit = true) {
             putString(computeKeyBindingGamePadPreference(inputDevice), sharedPreferencesContent)
+            if (clearConflictingCombos && inputKey.keyCode != KeyEvent.KEYCODE_UNKNOWN) {
+                clearConflictingCombosLocked(this, inputDevice, currentCombos, setOf(inputKey.keyCode))
+            }
         }
     }
 
@@ -260,7 +509,15 @@ class InputDeviceManager(
         shortcutType: GameShortcutType,
         inputKeys: List<InputKey>,
         conflictsToClear: List<GameShortcutType>,
+        clearConflictingCombos: Boolean = false,
     ) = withContext(Dispatchers.IO) {
+        val distinctKeys = inputKeys.distinct()
+        val currentCombos =
+            if (clearConflictingCombos && distinctKeys.size == 1) {
+                getCurrentComboMappings(inputDevice)
+            } else {
+                emptyList()
+            }
         sharedPreferences.edit(commit = true) {
             conflictsToClear
                 .filter { it != shortcutType }
@@ -272,8 +529,16 @@ class InputDeviceManager(
                 }
             putString(
                 computeGameShortcutPreference(inputDevice, shortcutType),
-                Json.encodeToString(bindingsListSerializer, inputKeys.distinct()),
+                Json.encodeToString(bindingsListSerializer, distinctKeys),
             )
+            if (clearConflictingCombos && distinctKeys.size == 1) {
+                clearConflictingCombosLocked(
+                    this,
+                    inputDevice,
+                    currentCombos,
+                    distinctKeys.map { it.keyCode }.toSet(),
+                )
+            }
         }
     }
 
@@ -281,11 +546,27 @@ class InputDeviceManager(
         inputDevice: InputDevice,
         shortcutType: GameShortcutType,
         inputKeys: List<InputKey>,
+        clearConflictingCombos: Boolean = false,
     ) = withContext(Dispatchers.IO) {
+        val distinctKeys = inputKeys.distinct()
+        val currentCombos =
+            if (clearConflictingCombos && distinctKeys.size == 1) {
+                getCurrentComboMappings(inputDevice)
+            } else {
+                emptyList()
+            }
         sharedPreferences.edit(commit = true) {
             val key = computeGameShortcutPreference(inputDevice, shortcutType)
-            val value = Json.encodeToString(bindingsListSerializer, inputKeys.distinct())
+            val value = Json.encodeToString(bindingsListSerializer, distinctKeys)
             putString(key, value)
+            if (clearConflictingCombos && distinctKeys.size == 1) {
+                clearConflictingCombosLocked(
+                    this,
+                    inputDevice,
+                    currentCombos,
+                    distinctKeys.map { it.keyCode }.toSet(),
+                )
+            }
         }
     }
 
@@ -431,6 +712,12 @@ class InputDeviceManager(
         private val bindingsMapSerializer = MapSerializer(InputKey.serializer(), RetroKey.serializer())
         private val bindingsListSerializer = ListSerializer(InputKey.serializer())
         private val bindingsComboSerializer = PairSerializer(InputKey.serializer(), InputKey.serializer())
+        private val comboListSerializer = ListSerializer(GamepadComboMapping.serializer())
+        private val comboJson =
+            Json {
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+            }
 
         private fun getSharedPreferencesId(inputDevice: InputDevice) = inputDevice.descriptor
 
@@ -456,6 +743,9 @@ class InputDeviceManager(
 
         fun computeKeyBindingGamePadPreference(inputDevice: InputDevice) =
             "${GAME_PAD_BINDING_PREFERENCE_BASE_KEY}_${getSharedPreferencesId(inputDevice)}"
+
+        fun computeComboMappingsPreference(inputDevice: InputDevice) =
+            "${GAME_PAD_BINDING_PREFERENCE_BASE_KEY}_${getSharedPreferencesId(inputDevice)}_combos"
 
         fun computeKeyBindingRetroKeyPreference(
             inputDevice: InputDevice,

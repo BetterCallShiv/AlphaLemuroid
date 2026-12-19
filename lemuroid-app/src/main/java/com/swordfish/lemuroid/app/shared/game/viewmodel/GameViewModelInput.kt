@@ -10,6 +10,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.input.AXIS_PRESS_THRESHOLD
+import com.swordfish.lemuroid.app.shared.input.GamepadComboMapping
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.RetroKey
@@ -90,16 +91,22 @@ class GameViewModelInput(
         fun getAxisValue(axis: Int): Float = axisValues[axis] ?: 0f
     }
 
+    private data class PortRawKey(
+        val port: Int,
+        val rawKeyCode: Int,
+    )
+
     private val controllerConfigsState = MutableStateFlow<Map<Int, ControllerConfig>>(mapOf())
     private val keyEventsFlow: MutableSharedFlow<KeyEvent> = MutableSharedFlow(extraBufferCapacity = 64)
     private val motionEventsFlow: MutableSharedFlow<MotionEventSnapshot> = MutableSharedFlow(extraBufferCapacity = 64)
     private val inputStateLock = Any()
-    private val hardwarePressedKeys = mutableSetOf<Int>()
-    private val motionPressedKeys = mutableSetOf<Int>()
-    private val activePort0BoundKeys = mutableMapOf<Int, Int>()
-    private val suppressedShortcutKeys = mutableSetOf<Int>()
+    private val hardwarePressedKeys = mutableSetOf<PortRawKey>()
+    private val motionPressedKeys = mutableSetOf<PortRawKey>()
+    private val activeCombosByRawKey = mutableMapOf<PortRawKey, GamepadComboMapping>()
+    private val suppressedShortcutKeys = mutableSetOf<PortRawKey>()
     private val motionResetGeneration = MutableStateFlow(0)
     private var activeHoldShortcut: GameShortcut? = null
+    private val comboExecutor = GamepadComboExecutor(retroGameView, scope)
 
     @Volatile
     private var psxLeftJoystickEnabled: Boolean = false
@@ -109,6 +116,12 @@ class GameViewModelInput(
 
     @Volatile
     private var activeShortcutKeyCodes: Set<Int> = emptySet()
+
+    @Volatile
+    private var activeComboKeysByDescriptor: Map<String, Set<Int>> = emptyMap()
+
+    @Volatile
+    private var activeCombosByDescriptor: Map<String, Map<Int, GamepadComboMapping>> = emptyMap()
 
     @Volatile
     private var currentBindingsProvider: (InputDevice?) -> Map<InputKey, RetroKey> = { emptyMap() }
@@ -174,7 +187,13 @@ class GameViewModelInput(
         port: Int,
     ) {
         val coords = retrieveCoordinates(event, xAxis, yAxis)
-        retroGameView.retroGameView?.sendMotionEvent(source, coords.x, coords.y, port)
+        val (x, y) =
+            if (source == MOTION_SOURCE_ANALOG_RIGHT) {
+                comboExecutor.resolveRightStick(port, coords.x, coords.y)
+            } else {
+                coords.x to coords.y
+            }
+        retroGameView.retroGameView?.sendMotionEvent(source, x, y, port)
     }
 
     private fun sendSeparateMotionEvents(
@@ -247,11 +266,17 @@ class GameViewModelInput(
     ): Boolean {
         val device = event.device
         if (device?.isVirtual == true) return false
-        val isBoundShortcutKey = keyCode != KeyEvent.KEYCODE_UNKNOWN && keyCode in activeShortcutKeyCodes
         val enabledIds = enabledDeviceIds
         val isDeviceEnabled = device == null || enabledIds == null || device.id in enabledIds
+        val isBoundShortcutKey =
+            isDeviceEnabled && keyCode != KeyEvent.KEYCODE_UNKNOWN && keyCode in activeShortcutKeyCodes
+        val isBoundComboKey =
+            isDeviceEnabled &&
+                device != null &&
+                keyCode != KeyEvent.KEYCODE_UNKNOWN &&
+                keyCode in activeComboKeysByDescriptor[device.descriptor].orEmpty()
         val isStandardPadKey = isDeviceEnabled && InputKey(keyCode) in device.getInputClass().getInputKeys()
-        if (isStandardPadKey || isBoundShortcutKey) {
+        if (isStandardPadKey || isBoundShortcutKey || isBoundComboKey) {
             keyEventsFlow.tryEmit(KeyEvent(event))
             return true
         }
@@ -378,6 +403,31 @@ class GameViewModelInput(
         }
 
         owner.launchOnState(Lifecycle.State.CREATED) {
+            combine(
+                inputDeviceManager.getGamePadsPortMapperObservable(),
+                inputDeviceManager.getComboMappingsObservable(),
+                ::Pair,
+            ).safeCollect { (portMapper, combosByDevice) ->
+                val keysByDesc = mutableMapOf<String, Set<Int>>()
+                val combosByDesc = mutableMapOf<String, Map<Int, GamepadComboMapping>>()
+                val combosByPort = mutableMapOf<Int, Map<String, GamepadComboMapping>>()
+                combosByDevice.forEach { (device, combos) ->
+                    val boundCombos = combos.filter { it.isBound }
+                    if (boundCombos.isNotEmpty()) {
+                        keysByDesc[device.descriptor] = boundCombos.mapTo(mutableSetOf()) { it.inputKeyCode }
+                        combosByDesc[device.descriptor] = boundCombos.associateBy { it.inputKeyCode }
+                        portMapper(device)?.let { port ->
+                            combosByPort[port] = boundCombos.associateBy { it.id }
+                        }
+                    }
+                }
+                activeComboKeysByDescriptor = keysByDesc
+                activeCombosByDescriptor = combosByDesc
+                comboExecutor.syncMappings(combosByPort)
+            }
+        }
+
+        owner.launchOnState(Lifecycle.State.CREATED) {
             initializeControllerConfigsFlow()
         }
 
@@ -404,24 +454,20 @@ class GameViewModelInput(
 
     override fun onPause(owner: LifecycleOwner) {
         super.onPause(owner)
-        clearPort0PressedKeys()
+        clearAllPressedKeys()
     }
 
-    private fun clearPort0PressedKeys() {
+    fun clearAllPressedKeys() {
         val shouldReleaseRewind: Boolean
-        val keysToRelease: List<Int>
         synchronized(inputStateLock) {
             hardwarePressedKeys.clear()
             motionPressedKeys.clear()
             suppressedShortcutKeys.clear()
-            keysToRelease = activePort0BoundKeys.values.distinct()
-            activePort0BoundKeys.clear()
+            activeCombosByRawKey.clear()
             shouldReleaseRewind = activeHoldShortcut?.type == GameShortcutType.REWIND
             activeHoldShortcut = null
         }
-        keysToRelease.forEach { boundKeyCode ->
-            retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_UP, boundKeyCode, 0)
-        }
+        comboExecutor.releaseAll()
         motionResetGeneration.value += 1
         if (shouldReleaseRewind) {
             sideEffects.sendRewindInput(false)
@@ -443,7 +489,8 @@ class GameViewModelInput(
         }
     }
 
-    private fun dispatchPort0PhysicalInput(
+    private fun dispatchPhysicalInput(
+        port: Int,
         rawKeyCode: Int,
         boundKeyCode: Int,
         action: Int,
@@ -455,64 +502,98 @@ class GameViewModelInput(
         var shortcutToTrigger: GameShortcut? = null
         var releaseRewindShortcut = false
         var showMenu = false
-        var shouldForwardKey = false
+        var comboToDispatch: GamepadComboMapping? = null
+        var comboDown = false
+        var normalKeyToDispatch: Pair<Int, Boolean>? = null
+        val combosToUndo = mutableListOf<GamepadComboMapping>()
+
+        val portRawKey = PortRawKey(port, rawKeyCode)
 
         synchronized(inputStateLock) {
             val sourceSet = if (isMotionSource) motionPressedKeys else hardwarePressedKeys
             val otherSet = if (isMotionSource) hardwarePressedKeys else motionPressedKeys
-            val wasActive = rawKeyCode in hardwarePressedKeys || rawKeyCode in motionPressedKeys
+            val wasActive = portRawKey in hardwarePressedKeys || portRawKey in motionPressedKeys
 
             if (action == KeyEvent.ACTION_DOWN) {
-                sourceSet.add(rawKeyCode)
+                sourceSet.add(portRawKey)
                 if (!wasActive) {
-                    if (boundKeyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
+                    if (port == 0 && boundKeyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
                         showMenu = true
                     } else {
-                        val combinedPressed = hardwarePressedKeys + motionPressedKeys
-                        val candidateShortcuts =
-                            shortcuts.entries
-                                .firstOrNull { it.key.id == device?.id }
-                                ?.value
-                                ?: shortcuts.values.flatten()
-                        shortcutToTrigger =
-                            candidateShortcuts
-                                .filter { shortcut ->
-                                    shortcut.keys.isNotEmpty() &&
-                                        rawKeyCode in shortcut.keys &&
-                                        combinedPressed.containsAll(shortcut.keys)
+                        if (port == 0) {
+                            val combinedPressed =
+                                (hardwarePressedKeys + motionPressedKeys)
+                                    .filter { it.port == 0 }
+                                    .mapTo(mutableSetOf()) { it.rawKeyCode }
+                            val candidateShortcuts =
+                                shortcuts.entries
+                                    .firstOrNull { it.key.id == device?.id }
+                                    ?.value
+                                    ?: shortcuts.values.flatten()
+                            shortcutToTrigger =
+                                candidateShortcuts
+                                    .filter { shortcut ->
+                                        shortcut.keys.isNotEmpty() &&
+                                            rawKeyCode in shortcut.keys &&
+                                            combinedPressed.containsAll(shortcut.keys)
+                                    }
+                                    .maxByOrNull { it.keys.size }
+                            if (shortcutToTrigger?.type == GameShortcutType.REWIND) {
+                                activeHoldShortcut = shortcutToTrigger
+                            }
+                            if (shortcutToTrigger != null) {
+                                suppressedShortcutKeys.add(portRawKey)
+                                shortcutToTrigger?.keys?.forEach { key ->
+                                    activeCombosByRawKey.remove(PortRawKey(port, key))?.let(combosToUndo::add)
                                 }
-                                .maxByOrNull { it.keys.size }
-                        if (shortcutToTrigger?.type == GameShortcutType.REWIND) {
-                            activeHoldShortcut = shortcutToTrigger
+                            }
                         }
-                        if (shortcutToTrigger != null) {
-                            suppressedShortcutKeys.add(rawKeyCode)
-                        }
-                        shouldForwardKey = forwardToRetroView && shortcutToTrigger == null
-                        if (shouldForwardKey) {
-                            activePort0BoundKeys[rawKeyCode] = boundKeyCode
+
+                        if (shortcutToTrigger == null) {
+                            val descriptor = device?.descriptor
+                            val matchedCombo =
+                                if (descriptor != null) {
+                                    activeCombosByDescriptor[descriptor]?.get(rawKeyCode)
+                                } else {
+                                    null
+                                }
+                            if (forwardToRetroView && matchedCombo != null && matchedCombo.isBound) {
+                                activeCombosByRawKey[portRawKey] = matchedCombo
+                                comboToDispatch = matchedCombo
+                                comboDown = true
+                            } else if (forwardToRetroView) {
+                                normalKeyToDispatch = boundKeyCode to true
+                            }
                         }
                     }
                 }
             } else if (action == KeyEvent.ACTION_UP) {
-                sourceSet.remove(rawKeyCode)
-                val stillActive = rawKeyCode in otherSet
-                val heldRewind = activeHoldShortcut
-                if (!stillActive && heldRewind != null && rawKeyCode in heldRewind.keys) {
-                    activeHoldShortcut = null
-                    releaseRewindShortcut = true
-                }
-                val wasSuppressedShortcut = !stillActive && suppressedShortcutKeys.remove(rawKeyCode)
-                shouldForwardKey =
-                    forwardToRetroView && !stillActive && !wasSuppressedShortcut &&
-                    boundKeyCode != KeyEvent.KEYCODE_BUTTON_MODE
+                sourceSet.remove(portRawKey)
+                val stillActive = portRawKey in otherSet
                 if (!stillActive) {
-                    activePort0BoundKeys.remove(rawKeyCode)
+                    val heldRewind = activeHoldShortcut
+                    if (port == 0 && heldRewind != null && rawKeyCode in heldRewind.keys) {
+                        activeHoldShortcut = null
+                        releaseRewindShortcut = true
+                    }
+                    val wasSuppressedShortcut = suppressedShortcutKeys.remove(portRawKey)
+                    val activeCombo = activeCombosByRawKey.remove(portRawKey)
+                    if (activeCombo != null) {
+                        comboToDispatch = activeCombo
+                        comboDown = false
+                    } else if (
+                        forwardToRetroView &&
+                        !wasSuppressedShortcut &&
+                        (port != 0 || boundKeyCode != KeyEvent.KEYCODE_BUTTON_MODE)
+                    ) {
+                        normalKeyToDispatch = boundKeyCode to false
+                    }
                 }
             }
         }
 
         if (showMenu) {
+            clearAllPressedKeys()
             sideEffects.showMenu(tilt, this)
             return
         }
@@ -521,11 +602,19 @@ class GameViewModelInput(
             return
         }
         if (shortcutToTrigger != null) {
+            combosToUndo.forEach { combo -> comboExecutor.undoComboPress(port, combo) }
+            if (shortcutToTrigger?.type == GameShortcutType.MENU) {
+                clearAllPressedKeys()
+            }
             triggerShortcut(shortcutToTrigger!!.type)
             return
         }
-        if (shouldForwardKey) {
-            retroGameView.retroGameView?.sendKeyEvent(action, boundKeyCode, 0)
+        comboToDispatch?.let { combo ->
+            comboExecutor.onComboPhysicalEdge(port, combo, comboDown)
+            return
+        }
+        normalKeyToDispatch?.let { (resolvedKey, isDown) ->
+            comboExecutor.onNormalKey(port, rawKeyCode, resolvedKey, isDown)
         }
     }
 
@@ -579,8 +668,8 @@ class GameViewModelInput(
             )
 
         combinedObservable
-            .onStart { clearPort0PressedKeys() }
-            .onCompletion { clearPort0PressedKeys() }
+            .onStart { clearAllPressedKeys() }
+            .onCompletion { clearAllPressedKeys() }
             .safeCollect { (shortcuts, ports, bindings, event) ->
                 val (device, action, keyCode) = event
                 val port = ports(device)
@@ -589,22 +678,23 @@ class GameViewModelInput(
                         ?.takeUnless { it == KeyEvent.KEYCODE_UNKNOWN }
                         ?: keyCode
 
-                if (port == 0 || (port == null && keyCode in activeShortcutKeyCodes)) {
-                    dispatchPort0PhysicalInput(
-                        rawKeyCode = keyCode,
-                        boundKeyCode = bindKeyCode,
-                        action = action,
-                        isMotionSource = false,
-                        forwardToRetroView = port == 0,
-                        device = device,
-                        shortcuts = shortcuts,
-                    )
-                    return@safeCollect
-                }
+                val resolvedPort =
+                    when {
+                        port != null -> port
+                        keyCode in activeShortcutKeyCodes -> 0
+                        else -> return@safeCollect
+                    }
 
-                port?.let {
-                    retroGameView.retroGameView?.sendKeyEvent(action, bindKeyCode, it)
-                }
+                dispatchPhysicalInput(
+                    port = resolvedPort,
+                    rawKeyCode = keyCode,
+                    boundKeyCode = bindKeyCode,
+                    action = action,
+                    isMotionSource = false,
+                    forwardToRetroView = port != null,
+                    device = device,
+                    shortcuts = shortcuts,
+                )
             }
     }
 
@@ -650,7 +740,8 @@ class GameViewModelInput(
                             ).mapNotNull { (dpadKey, isPressed) ->
                                 val action = if (isPressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
                                 val bound = deviceBindings[InputKey(dpadKey)]?.keyCode
-                                val isOverridden = bound != null && bound != KeyEvent.KEYCODE_UNKNOWN && bound != dpadKey
+                                val isOverridden =
+                                    bound != null && bound != KeyEvent.KEYCODE_UNKNOWN && bound != dpadKey
                                 when {
                                     isOverridden ->
                                         SingleAxisEvent(dpadKey, action, bound!!, port, forwardToRetroView = true)
@@ -670,19 +761,16 @@ class GameViewModelInput(
                     .scan(emptyMap<Int, Set<SingleAxisEvent>>()) { prevByPort, batch ->
                         val prevForPort = prevByPort[batch.port].orEmpty()
                         batch.events.minus(prevForPort).forEach {
-                            if (it.port == 0) {
-                                dispatchPort0PhysicalInput(
-                                    rawKeyCode = it.axis,
-                                    boundKeyCode = it.keyCode,
-                                    action = it.action,
-                                    isMotionSource = true,
-                                    forwardToRetroView = it.forwardToRetroView,
-                                    device = batch.device,
-                                    shortcuts = batch.shortcuts,
-                                )
-                            } else if (it.forwardToRetroView) {
-                                retroGameView.retroGameView?.sendKeyEvent(it.action, it.keyCode, it.port)
-                            }
+                            dispatchPhysicalInput(
+                                port = it.port,
+                                rawKeyCode = it.axis,
+                                boundKeyCode = it.keyCode,
+                                action = it.action,
+                                isMotionSource = true,
+                                forwardToRetroView = it.forwardToRetroView,
+                                device = batch.device,
+                                shortcuts = batch.shortcuts,
+                            )
                         }
                         prevByPort + (batch.port to batch.events)
                     }

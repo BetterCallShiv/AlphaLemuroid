@@ -188,24 +188,37 @@ class ShortcutBindingUpdater<T : Enum<T>>(
     private fun commitCapturedChord() {
         val keys = capturedChordKeys.take(maxChordKeys).map(::InputKey).distinct()
         if (confirmConflicts) {
-            val conflicts =
+            val (conflicts, comboConflicts) =
                 runBlocking {
-                    handler.findConflicting(
-                        inputDeviceManager,
-                        extras.device,
-                        extras.shortcutType,
-                        keys,
-                    )
+                    val shortcutConflicts =
+                        handler.findConflicting(
+                            inputDeviceManager,
+                            extras.device,
+                            extras.shortcutType,
+                            keys,
+                        )
+                    val combos =
+                        handler.findConflictingCombos(
+                            inputDeviceManager,
+                            extras.device,
+                            keys,
+                        )
+                    shortcutConflicts to combos
                 }
-            if (conflicts.isNotEmpty()) {
+            if (conflicts.isNotEmpty() || comboConflicts.isNotEmpty()) {
                 heldHardwareKeys.clear()
                 activeMotionKeys = emptySet()
+                val conflictTargetLabel =
+                    buildList {
+                        conflicts.forEach { add(handler.displayName(it)) }
+                        comboConflicts.forEach { add(it.displayTitle()) }
+                    }.joinToString(", ")
                 pendingConflict =
                     PendingShortcutConflict(
                         keys = keys,
                         keysLabel = keys.joinToString(" + ") { it.displayName() },
                         conflictingTypes = conflicts,
-                        conflictTargetLabel = conflicts.joinToString(", ") { handler.displayName(it) },
+                        conflictTargetLabel = conflictTargetLabel,
                     )
                 return
             }
@@ -307,6 +320,12 @@ interface ShortcutBindingHandler<T : Enum<T>> {
         inputKeys: List<InputKey>,
     ): List<T>
 
+    suspend fun findConflictingCombos(
+        inputDeviceManager: InputDeviceManager,
+        inputDevice: InputDevice,
+        inputKeys: List<InputKey>,
+    ): List<GamepadComboMapping> = emptyList()
+
     suspend fun updateBinding(
         inputDeviceManager: InputDeviceManager,
         inputDevice: InputDevice,
@@ -341,6 +360,17 @@ class GameShortcutHandler : ShortcutBindingHandler<GameShortcutType> {
     ): List<GameShortcutType> =
         inputDeviceManager.findConflictingShortcuts(inputDevice, targetShortcutType, inputKeys).map { it.type }
 
+    override suspend fun findConflictingCombos(
+        inputDeviceManager: InputDeviceManager,
+        inputDevice: InputDevice,
+        inputKeys: List<InputKey>,
+    ): List<GamepadComboMapping> =
+        if (inputKeys.size == 1) {
+            inputDeviceManager.findConflictingCombosForKey(inputDevice, inputKeys.first())
+        } else {
+            emptyList()
+        }
+
     override suspend fun updateBinding(
         inputDeviceManager: InputDeviceManager,
         inputDevice: InputDevice,
@@ -354,7 +384,13 @@ class GameShortcutHandler : ShortcutBindingHandler<GameShortcutType> {
         shortcutType: GameShortcutType,
         inputKeys: List<InputKey>,
         conflictsToClear: List<GameShortcutType>,
-    ) = inputDeviceManager.overrideShortcutBinding(inputDevice, shortcutType, inputKeys, conflictsToClear)
+    ) = inputDeviceManager.overrideShortcutBinding(
+        inputDevice,
+        shortcutType,
+        inputKeys,
+        conflictsToClear,
+        clearConflictingCombos = true,
+    )
 }
 
 class UiNavigationShortcutHandler : ShortcutBindingHandler<UiNavigationShortcutType> {

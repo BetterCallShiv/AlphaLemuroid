@@ -475,6 +475,17 @@
     <string name="binding_conflict_new">Set New</string>
 
     <string name="section_in_game_shortcuts">In-Game Shortcuts</string>
+    <string name="section_gamepad_combos">Button Combos &amp; Macros</string>
+    <string name="gamepad_combo_add">Add Button Combo</string>
+    <string name="gamepad_combo_import_hud">Import from HUD</string>
+    <string name="gamepad_combo_import_title">Import HUD Combo</string>
+    <string name="gamepad_combo_bind_button">Physical button</string>
+    <string name="gamepad_combo_binding_title">Bind Button Combo</string>
+    <string name="gamepad_combo_binding_title_named">Bind \"%1$s\"</string>
+    <string name="gamepad_combo_binding_description">Press a button or trigger on \"%1$s\"</string>
+    <string name="gamepad_combo_reserved_key">%1$s cannot be used as a combo trigger.</string>
+    <string name="gamepad_combo_unassigned">Unassigned</string>
+    <string name="gamepad_combo_tap_to_bind">Tap to assign button</string>
     <string name="section_ui_navigation_shortcuts">UI Navigation Shortcuts</string>
     <string name="ui_navigation_shortcuts_description">Assign gamepad buttons to navigate the app. Defaults: Previous/Next Tab (L1/R1), Quick Jump (L2/R2), Search (Start), Home (Select).</string>
     <string name="settings_title_controller_scroll_stick">Stick scrolling</string>

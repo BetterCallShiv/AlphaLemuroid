@@ -581,6 +581,9 @@ class BaseGameScreenViewModel(
     }
 
     fun showEditControls(show: Boolean) {
+        if (show) {
+            inputs.clearAllPressedKeys()
+        }
         touchControls.showEditControls(show)
     }
 
@@ -589,6 +592,9 @@ class BaseGameScreenViewModel(
     }
 
     fun showAdvancedHudEditor(show: Boolean) {
+        if (show) {
+            inputs.clearAllPressedKeys()
+        }
         touchControls.showAdvancedHudEditor(show)
     }
 
@@ -634,7 +640,12 @@ class BaseGameScreenViewModel(
 
     fun openGameMenu() {
         setRewindActive(false)
+        inputs.clearAllPressedKeys()
         sideEffects.showMenu(tilt, inputs)
+    }
+
+    fun clearAllPhysicalPressedKeys() {
+        inputs.clearAllPressedKeys()
     }
 
     fun getRetroGameViewFlow(): StateFlow<RetroView?> = retroGameView.getRetroGameViewStateFlow()

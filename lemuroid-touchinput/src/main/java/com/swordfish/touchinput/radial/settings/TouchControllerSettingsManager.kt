@@ -43,6 +43,12 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val heightFraction: Float,
     )
 
+    data class SavedHudComboTemplate(
+        val controllerId: TouchControllerID,
+        val orientation: Orientation,
+        val config: HudComboButtonConfig,
+    )
+
     @Serializable
     enum class HudComboHoldMode {
         HOLD,
@@ -199,6 +205,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
     }
 
     companion object {
+        private const val PREF_PREFIX = "touch_controller_settings_"
         const val DEFAULT_SCALE = 0.5f
         const val DEFAULT_ROTATION = 0.0f
         const val DEFAULT_MARGIN_X = 0.0f
@@ -417,6 +424,42 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         controllerID: TouchControllerID,
         orientation: Orientation,
     ): String {
-        return "touch_controller_settings_${controllerID}_${orientation.ordinal}"
+        return "${PREF_PREFIX}${controllerID}_${orientation.ordinal}"
+    }
+
+    fun readAllSavedComboTemplates(): List<SavedHudComboTemplate> {
+        val seen = HashSet<String>()
+        val templates = mutableListOf<SavedHudComboTemplate>()
+        for ((prefKey, rawValue) in sharedPreferences.all.entries.sortedBy { it.key }) {
+            if (!prefKey.startsWith(PREF_PREFIX)) continue
+            val rawString = rawValue as? String ?: continue
+            val suffix = prefKey.removePrefix(PREF_PREFIX)
+            val lastUnderscore = suffix.lastIndexOf('_')
+            if (lastUnderscore <= 0) continue
+            val controllerName = suffix.substring(0, lastUnderscore)
+            val orientationOrd = suffix.substring(lastUnderscore + 1).toIntOrNull() ?: continue
+            val controllerId = TouchControllerID.entries.firstOrNull { it.name == controllerName } ?: continue
+            val orientation = Orientation.entries.getOrNull(orientationOrd) ?: continue
+            val settings =
+                runCatching { json.decodeFromString(Settings.serializer(), rawString) }
+                    .getOrNull()
+                    ?: continue
+            val sanitizedCombos = sanitizeComboButtons(controllerId, settings.comboButtons)
+            for (combo in sanitizedCombos) {
+                val dedupeKey =
+                    listOf(
+                        controllerId.name,
+                        combo.memberKeys.joinToString(","),
+                        combo.effectiveTriggerMode.name,
+                        combo.isTurboEnabled.toString(),
+                        combo.turboSpeed.toString(),
+                        combo.customLabel.orEmpty(),
+                    ).joinToString("|")
+                if (seen.add(dedupeKey)) {
+                    templates.add(SavedHudComboTemplate(controllerId, orientation, combo))
+                }
+            }
+        }
+        return templates
     }
 }

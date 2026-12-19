@@ -110,7 +110,7 @@ class GamePadBindingActivity : RetrogradeActivity() {
                                 }
                             }
                             if (pendingConflict != null) {
-                                val targetName = pendingConflict.conflictingRetroKey.displayName(context)
+                                val targetName = pendingConflict.formatTargetLabel(context)
                                 Text(
                                     text =
                                         stringResource(

@@ -5,10 +5,17 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -17,9 +24,13 @@ import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.input.GamePadBindingActivity
 import com.swordfish.lemuroid.app.mobile.feature.input.GamePadShortcutBindingActivity
+import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerInputMath
+import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStickMode
+import com.swordfish.lemuroid.app.shared.input.GamepadComboMapping
 import com.swordfish.lemuroid.app.shared.input.InputBindingUpdater
 import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
+import com.swordfish.lemuroid.app.shared.input.hasGamePadSignal
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
@@ -29,7 +40,17 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.app.utils.android.stringListResource
-import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStickMode
+
+private sealed interface ComboEditorTarget {
+    val device: InputDevice
+
+    data class Create(override val device: InputDevice) : ComboEditorTarget
+
+    data class Edit(
+        override val device: InputDevice,
+        val combo: GamepadComboMapping,
+    ) : ComboEditorTarget
+}
 
 @Composable
 fun InputDevicesSettingsScreen(
@@ -40,11 +61,32 @@ fun InputDevicesSettingsScreen(
         viewModel.uiState
             .collectAsState(InputDevicesSettingsViewModel.State())
             .value
+    val hudTemplates by viewModel.hudComboTemplates.collectAsState()
+    var comboEditorTarget by remember { mutableStateOf<ComboEditorTarget?>(null) }
 
     LemuroidSettingsPage(modifier = modifier.fillMaxSize()) {
         EnabledDeviceCategory(state)
         state.bindings.forEach { (device, bindings) ->
-            DeviceBindingCategory(device, bindings)
+            DeviceBindingCategory(
+                device = device,
+                bindings = bindings,
+            )
+        }
+        state.bindings.forEach { (device, bindings) ->
+            if (ControllerInputMath.isGamepadOrJoystick(device.sources) || device.hasGamePadSignal()) {
+                GamepadCombosCategory(
+                    device = device,
+                    combos = bindings.combos,
+                    onAddCombo = {
+                        viewModel.refreshHudComboTemplates()
+                        comboEditorTarget = ComboEditorTarget.Create(device)
+                    },
+                    onEditCombo = { combo ->
+                        viewModel.refreshHudComboTemplates()
+                        comboEditorTarget = ComboEditorTarget.Edit(device, combo)
+                    },
+                )
+            }
         }
         state.bindings.forEach { (device, bindings) ->
             if (bindings.uiShortcuts.isNotEmpty()) {
@@ -52,6 +94,23 @@ fun InputDevicesSettingsScreen(
             }
         }
         GeneralOptionsCategory(viewModel)
+    }
+
+    comboEditorTarget?.let { target ->
+        GamepadComboEditorDialog(
+            device = target.device,
+            initialCombo = (target as? ComboEditorTarget.Edit)?.combo,
+            hudTemplates = hudTemplates,
+            onDismiss = { comboEditorTarget = null },
+            onDelete = { comboId ->
+                viewModel.deleteComboMapping(target.device, comboId)
+                comboEditorTarget = null
+            },
+            onConfirm = { mapping, clearConflicts ->
+                viewModel.saveComboMapping(target.device, mapping, clearConflicts)
+                comboEditorTarget = null
+            },
+        )
     }
 }
 
@@ -103,6 +162,47 @@ private fun DeviceBindingCategory(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun GamepadCombosCategory(
+    device: InputDevice,
+    combos: List<GamepadComboMapping>,
+    onAddCombo: () -> Unit,
+    onEditCombo: (GamepadComboMapping) -> Unit,
+) {
+    LemuroidCardSettingsGroup(
+        title = {
+            Text(text = "${stringResource(R.string.section_gamepad_combos)} — ${device.name}")
+        },
+    ) {
+        combos.forEach { combo ->
+            LemuroidSettingsMenuLink(
+                title = { Text(text = combo.displayTitle()) },
+                subtitle = {
+                    Text(
+                        text =
+                            if (combo.isBound) {
+                                combo.inputKeyDisplayName()
+                            } else {
+                                stringResource(R.string.gamepad_combo_unassigned)
+                            },
+                    )
+                },
+                onClick = { onEditCombo(combo) },
+            )
+        }
+        LemuroidSettingsMenuLink(
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = null,
+                )
+            },
+            title = { Text(text = stringResource(R.string.gamepad_combo_add)) },
+            onClick = onAddCombo,
+        )
     }
 }
 
