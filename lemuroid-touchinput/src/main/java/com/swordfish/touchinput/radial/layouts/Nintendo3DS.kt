@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import com.swordfish.touchinput.radial.LocalSwapThreeDsDpadJoystick
+import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
@@ -16,7 +18,9 @@ import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonR
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonScreenshot
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonSelect
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonStart
+import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
+import com.swordfish.touchinput.radial.settings.trackHudBounds
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import gg.padkit.PadKitScope
 import gg.padkit.ids.Id
@@ -31,12 +35,31 @@ fun PadKitScope.Nintendo3DSLeft(
     BaseLayoutLeft(
         settings = settings,
         modifier = modifier,
-        primaryDial = { LemuroidControlCross(id = Id.DiscreteDirection(ComposeTouchLayouts.MOTION_SOURCE_DPAD)) },
+        primaryDial = {
+            if (LocalSwapThreeDsDpadJoystick.current) {
+                LemuroidControlAnalog(
+                    id = Id.ContinuousDirection(ComposeTouchLayouts.MOTION_SOURCE_LEFT_STICK),
+                )
+            } else {
+                LemuroidControlCross(id = Id.DiscreteDirection(ComposeTouchLayouts.MOTION_SOURCE_DPAD))
+            }
+        },
         secondaryDials = {
             SecondaryButtonL()
             SecondaryButtonSelect(position = 2)
             SecondaryButtonMenuPlaceholder(settings)
-            SecondaryAnalogLeft()
+            if (LocalSwapThreeDsDpadJoystick.current) {
+                LemuroidControlCross(
+                    modifier =
+                        Modifier
+                            .radialPosition(-80f)
+                            .radialScale(2.0f)
+                            .trackHudBounds(HudControlIds.LEFT_ANALOG),
+                    id = Id.DiscreteDirection(ComposeTouchLayouts.MOTION_SOURCE_DPAD),
+                )
+            } else {
+                SecondaryAnalogLeft()
+            }
         },
     )
 }

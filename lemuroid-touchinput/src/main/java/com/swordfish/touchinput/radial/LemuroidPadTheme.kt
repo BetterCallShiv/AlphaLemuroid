@@ -282,4 +282,6 @@ val LocalHideScreenshotButton = compositionLocalOf { false }
 
 val LocalPsxLeftJoystick = compositionLocalOf { false }
 
+val LocalSwapThreeDsDpadJoystick = compositionLocalOf { false }
+
 val LocalBeanShoulderButtons = compositionLocalOf { false }

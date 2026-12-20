@@ -63,6 +63,7 @@ data class ExportedCoreEntry(
     val isActiveCoreForSystem: Boolean? = null,
     val graphicsApi: String? = null,
     val psxLeftJoystick: Boolean? = null,
+    val swapThreeDsDpadJoystick: Boolean? = null,
     val threeDsNickname: String? = null,
     val systemCoreVariables: Map<String, ExportedPrefValue> = emptyMap(),
     val controllerTypes: Map<Int, String> = emptyMap(),

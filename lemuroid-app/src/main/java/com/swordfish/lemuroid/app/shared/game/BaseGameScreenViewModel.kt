@@ -678,6 +678,8 @@ class BaseGameScreenViewModel(
 
     fun getPsxLeftJoystickFlow(): Flow<Boolean> = settingsManager.psxLeftJoystickFlow()
 
+    fun getSwapThreeDsDpadJoystickFlow(): Flow<Boolean> = settingsManager.swapThreeDsDpadJoystickFlow()
+
     fun updateAvoidDisplayCutout(
         enabled: Boolean,
         scope: SettingsScope = SettingsScope.GAME,

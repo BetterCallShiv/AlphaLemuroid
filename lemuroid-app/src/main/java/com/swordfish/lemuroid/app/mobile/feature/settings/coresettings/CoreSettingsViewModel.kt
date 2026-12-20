@@ -176,6 +176,10 @@ class CoreSettingsViewModel(
                                     system.id == SystemID.PSX &&
                                         prefs.getBoolean(ControllerConfigsManager.KEY_PSX_LEFT_JOYSTICK, false)
 
+                                val hasSwapThreeDsDpadJoystick =
+                                    system.id == SystemID.NINTENDO_3DS &&
+                                        prefs.getBoolean(ControllerConfigsManager.KEY_SWAP_3DS_DPAD_JOYSTICK, false)
+
                                 val hasThreeDsNicknameOverride =
                                     system.id == SystemID.NINTENDO_3DS &&
                                         installed.any { cfg ->
@@ -193,6 +197,7 @@ class CoreSettingsViewModel(
                                             )
                                         } ||
                                         hasPsxLeftJoystick ||
+                                        hasSwapThreeDsDpadJoystick ||
                                         hasThreeDsNicknameOverride
 
                                 val customizedCount =
@@ -487,6 +492,15 @@ class CoreSettingsViewModel(
                                 )
                     if (shouldClearPsxLeftJoystick) {
                         prefs.edit().remove(ControllerConfigsManager.KEY_PSX_LEFT_JOYSTICK).commit()
+                    }
+                    val shouldClearSwapThreeDsDpadJoystick =
+                        system.id == SystemID.NINTENDO_3DS &&
+                            (
+                                coreConfig.coreID == CoreID.AZAHAR ||
+                                    installedCores.none { it.coreID == CoreID.AZAHAR }
+                            )
+                    if (shouldClearSwapThreeDsDpadJoystick) {
+                        prefs.edit().remove(ControllerConfigsManager.KEY_SWAP_3DS_DPAD_JOYSTICK).commit()
                     }
                     if (handlesGraphicsApi) {
                         VulkanDeviceState.clearBlock(appContext, coreConfig.coreID)

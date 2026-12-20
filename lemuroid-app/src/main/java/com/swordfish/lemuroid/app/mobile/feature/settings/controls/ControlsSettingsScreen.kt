@@ -82,6 +82,13 @@ fun ControlsSettingsScreen(
                     Text(text = stringResource(id = R.string.settings_title_psx_left_joystick))
                 },
             )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.SWAP_3DS_DPAD_JOYSTICK, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_swap_3ds_dpad_joystick, false),
+                title = {
+                    Text(text = stringResource(id = R.string.settings_title_swap_3ds_dpad_joystick))
+                },
+            )
             LemuroidSettingsMenuLink(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.OVERLAYS, highlightKey),
                 title = { Text(text = stringResource(id = R.string.settings_title_overlays)) },

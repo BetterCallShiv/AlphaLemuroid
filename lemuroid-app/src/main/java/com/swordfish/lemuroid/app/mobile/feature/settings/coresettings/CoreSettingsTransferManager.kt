@@ -604,6 +604,15 @@ class CoreSettingsTransferManager internal constructor(
                         ) {
                             prefs.edit().remove(ControllerConfigsManager.KEY_PSX_LEFT_JOYSTICK).commit()
                         }
+                        if (system.id == SystemID.NINTENDO_3DS &&
+                            !matchedCore.isCompatibleSiblingFallback &&
+                            (
+                                targetCore.coreID == CoreID.AZAHAR ||
+                                    installedCores.none { it.coreID == CoreID.AZAHAR }
+                            )
+                        ) {
+                            prefs.edit().remove(ControllerConfigsManager.KEY_SWAP_3DS_DPAD_JOYSTICK).commit()
+                        }
                         if (handlesGraphicsApi) {
                             if (includeGameOverrides) {
                                 existingCustomizedGameIds.forEach { gameId ->
@@ -676,6 +685,16 @@ class CoreSettingsTransferManager internal constructor(
                     ) {
                         prefs.edit()
                             .putBoolean(ControllerConfigsManager.KEY_PSX_LEFT_JOYSTICK, entry.psxLeftJoystick)
+                            .commit()
+                        appliedAnythingToCore = true
+                    }
+
+                    if (entry.swapThreeDsDpadJoystick != null && system.id == SystemID.NINTENDO_3DS) {
+                        prefs.edit()
+                            .putBoolean(
+                                ControllerConfigsManager.KEY_SWAP_3DS_DPAD_JOYSTICK,
+                                entry.swapThreeDsDpadJoystick,
+                            )
                             .commit()
                         appliedAnythingToCore = true
                     }
@@ -841,6 +860,7 @@ class CoreSettingsTransferManager internal constructor(
             entry.controllerTypes.size +
             (if (entry.graphicsApi != null) 1 else 0) +
             (if (entry.psxLeftJoystick != null) 1 else 0) +
+            (if (entry.swapThreeDsDpadJoystick != null) 1 else 0) +
             (if (!entry.threeDsNickname.isNullOrBlank()) 1 else 0)
 
     private fun exportCoreEntry(
@@ -910,6 +930,19 @@ class CoreSettingsTransferManager internal constructor(
                         installedSystemCores.none { it.coreID == CoreID.SWANSTATION }
                 ) &&
                 prefs.getBoolean(ControllerConfigsManager.KEY_PSX_LEFT_JOYSTICK, false)
+            ) {
+                true
+            } else {
+                null
+            }
+
+        val swapThreeDsDpadJoystick =
+            if (system.id == SystemID.NINTENDO_3DS &&
+                (
+                    coreConfig.coreID == CoreID.AZAHAR ||
+                        installedSystemCores.none { it.coreID == CoreID.AZAHAR }
+                ) &&
+                prefs.getBoolean(ControllerConfigsManager.KEY_SWAP_3DS_DPAD_JOYSTICK, false)
             ) {
                 true
             } else {
@@ -1002,6 +1035,7 @@ class CoreSettingsTransferManager internal constructor(
             isActiveCoreForSystem = activeFlag,
             graphicsApi = systemGraphicsApi,
             psxLeftJoystick = psxLeftJoystick,
+            swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
             threeDsNickname = threeDsNickname,
             systemCoreVariables = filteredSystemVars,
             controllerTypes = controllerTypes,
@@ -1014,6 +1048,7 @@ class CoreSettingsTransferManager internal constructor(
             entry.controllerTypes.isNotEmpty() ||
             entry.graphicsApi != null ||
             entry.psxLeftJoystick != null ||
+            entry.swapThreeDsDpadJoystick != null ||
             !entry.threeDsNickname.isNullOrBlank() ||
             entry.gameOverrides.isNotEmpty()
 

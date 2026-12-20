@@ -24,6 +24,7 @@ import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalRewindActive
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalPsxLeftJoystick
+import com.swordfish.touchinput.radial.LocalSwapThreeDsDpadJoystick
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
@@ -707,14 +708,21 @@ private fun getBaseHudControlSpecs(
                     menuButtonSpec(),
                 )
 
-        TouchControllerID.NINTENDO_3DS ->
-            primaryDpad +
+        TouchControllerID.NINTENDO_3DS -> {
+            val leftAnalog = leftAnalogSpec()
+            val groupedDpad = primaryDpad.singleOrNull()
+            val mainAnalog = leftAnalogSpec(analogPressId = null)
+            val dpadSlot =
+                groupedDpad?.let { listOf(threeDsSwappableSpec(it, mainAnalog, "D-Pad / Joystick")) } ?: primaryDpad
+            val analogSlot =
+                groupedDpad?.let { threeDsSwappableSpec(leftAnalog, it, "Joystick / D-Pad") } ?: leftAnalog
+            dpadSlot +
                 faceSpecs(
                     ungrouped = settings.ungroupFaceButtons,
                     items = abxyItems(),
                 ) +
                 listOf(
-                    leftAnalogSpec(),
+                    analogSlot,
                     lButtonSpec(),
                     rButtonSpec(),
                     selectButtonSpec(),
@@ -722,6 +730,7 @@ private fun getBaseHudControlSpecs(
                     fastForwardButtonSpec(),
                     menuButtonSpec(),
                 )
+        }
 
         TouchControllerID.ARCADE_4 ->
             primaryDpad +
@@ -1368,6 +1377,22 @@ private fun directionalItemsFor(
         ),
     )
 }
+
+private fun threeDsSwappableSpec(
+    spec: HudControlSpec,
+    other: HudControlSpec,
+    label: String,
+): HudControlSpec =
+    spec.copy(
+        label = label,
+        content = {
+            if (LocalSwapThreeDsDpadJoystick.current) {
+                other.content(this)
+            } else {
+                spec.content(this)
+            }
+        },
+    )
 
 private fun psxLeftSpecs(ungrouped: Boolean): List<HudControlSpec> {
     if (ungrouped) {

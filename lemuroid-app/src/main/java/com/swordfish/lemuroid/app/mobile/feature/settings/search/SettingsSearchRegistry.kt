@@ -63,6 +63,7 @@ object SettingsSearchIds {
     const val HIDE_SCREENSHOT_BUTTON = "hide_screenshot_button"
     const val BEAN_LR_BUTTONS = "bean_lr_buttons"
     const val PSX_LEFT_JOYSTICK = "psx_left_joystick"
+    const val SWAP_3DS_DPAD_JOYSTICK = "swap_3ds_dpad_joystick"
     const val OVERLAYS = "overlays"
     const val GAMEPAD_INPUT = "gamepad_input"
 
@@ -493,6 +494,13 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_psx_left_joystick,
                 categoryTitleRes = R.string.settings_category_controls,
                 keywords = listOf("playstation", "psx", "ps1", "joystick", "analog", "dpad", "d-pad", "arrows"),
+                targetRoute = MainRoute.SETTINGS_CONTROLS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.SWAP_3DS_DPAD_JOYSTICK,
+                titleRes = R.string.settings_title_swap_3ds_dpad_joystick,
+                categoryTitleRes = R.string.settings_category_controls,
+                keywords = listOf("3ds", "nintendo", "circle pad", "joystick", "analog", "dpad", "d-pad", "arrows"),
                 targetRoute = MainRoute.SETTINGS_CONTROLS,
             ),
             SettingsSearchEntry(

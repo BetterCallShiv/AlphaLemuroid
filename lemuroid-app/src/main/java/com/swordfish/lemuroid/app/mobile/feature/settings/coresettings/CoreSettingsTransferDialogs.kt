@@ -434,6 +434,7 @@ private fun CoreSettingsImportDialog(
                                     e.controllerTypes.size +
                                     (if (e.graphicsApi != null) 1 else 0) +
                                     (if (e.psxLeftJoystick != null) 1 else 0) +
+                                    (if (e.swapThreeDsDpadJoystick != null) 1 else 0) +
                                     (if (!e.threeDsNickname.isNullOrBlank()) 1 else 0)
                             val rightSummary =
                                 buildList {

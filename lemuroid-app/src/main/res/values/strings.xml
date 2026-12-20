@@ -44,6 +44,7 @@
     <string name="settings_title_bean_lr_buttons">Bean-shaped L/R buttons</string>
     <string name="settings_description_bean_lr_buttons">Replace circular L and R touch buttons with bean buttons</string>
     <string name="settings_title_psx_left_joystick">PlayStation left joystick</string>
+    <string name="settings_title_swap_3ds_dpad_joystick">Swap 3DS D-pad and joystick</string>
     <string name="settings_title_touch_hud_style">HUD style</string>
     <string name="touch_hud_style_default">Classic</string>
     <string name="touch_hud_style_outline">Outline</string>

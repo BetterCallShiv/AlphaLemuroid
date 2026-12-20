@@ -112,6 +112,9 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     fun psxLeftJoystickFlow(): Flow<Boolean> =
         sharedPreferences.getBoolean(getString(R.string.pref_key_psx_left_joystick), false).asFlow()
 
+    fun swapThreeDsDpadJoystickFlow(): Flow<Boolean> =
+        sharedPreferences.getBoolean(getString(R.string.pref_key_swap_3ds_dpad_joystick), false).asFlow()
+
     suspend fun appTheme() = stringPreference(R.string.pref_key_app_theme, "auto")
 
     fun appThemeFlow(): Flow<String> =

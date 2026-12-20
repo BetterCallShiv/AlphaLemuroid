@@ -336,12 +336,13 @@ fun CoreControllersOptions(
 ) {
     val controllers = coreConfig.controllerConfigs
     val showPsxLeftJoystick = systemID == SystemID.PSX.dbname
+    val showSwapThreeDsDpadJoystick = systemID == SystemID.NINTENDO_3DS.dbname
     val visibleControllers =
         (0 until maxOf(1, connectedGamePads))
             .map { it to controllers[it] }
             .filter { (_, list) -> list != null && list.size >= 2 }
 
-    if (visibleControllers.isEmpty() && !showPsxLeftJoystick) {
+    if (visibleControllers.isEmpty() && !showPsxLeftJoystick && !showSwapThreeDsDpadJoystick) {
         return
     }
 
@@ -370,6 +371,14 @@ fun CoreControllersOptions(
                 LemuroidSettingsSwitch(
                     state = booleanPreferenceState(R.string.pref_key_psx_left_joystick, false),
                     title = { Text(text = stringResource(id = R.string.settings_title_psx_left_joystick)) },
+                )
+            }
+        }
+        if (showSwapThreeDsDpadJoystick) {
+            key(systemID, resetRevision, "swap_3ds_dpad_joystick") {
+                LemuroidSettingsSwitch(
+                    state = booleanPreferenceState(R.string.pref_key_swap_3ds_dpad_joystick, false),
+                    title = { Text(text = stringResource(id = R.string.settings_title_swap_3ds_dpad_joystick)) },
                 )
             }
         }

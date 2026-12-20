@@ -1200,4 +1200,5 @@ private fun isCoreRelatedPrefKey(key: String): Boolean =
         key.startsWith("profile_display_") ||
         key.startsWith("pref_key_controller_type_") ||
         key.startsWith("pref_key_core_selection_") ||
-        key == "psx_left_joystick"
+        key == "psx_left_joystick" ||
+        key == "swap_3ds_dpad_joystick"

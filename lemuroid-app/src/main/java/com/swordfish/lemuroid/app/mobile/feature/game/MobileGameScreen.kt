@@ -110,6 +110,7 @@ import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalPsxLeftJoystick
+import com.swordfish.touchinput.radial.LocalSwapThreeDsDpadJoystick
 import com.swordfish.touchinput.radial.LocalRewindActive
 import com.swordfish.touchinput.radial.LocalRewindEnabled
 import com.swordfish.touchinput.radial.layouts.CustomHudOverlay
@@ -205,6 +206,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val hideScreenshotButton by viewModel.getHideScreenshotButtonFlow().collectAsState(false)
         val beanLrButtons by viewModel.getBeanLrButtonsFlow().collectAsState(false)
         val psxLeftJoystick by viewModel.getPsxLeftJoystickFlow().collectAsState(false)
+        val swapThreeDsDpadJoystick by viewModel.getSwapThreeDsDpadJoystickFlow().collectAsState(false)
         val density = LocalDensity.current
         val screenWidthDp = with(density) { constraints.maxWidth.toDp().value }
         val screenHeightDp = with(density) { constraints.maxHeight.toDp().value }
@@ -612,6 +614,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         LocalHideScreenshotButton provides hideScreenshotButton,
                         LocalBeanShoulderButtons provides beanLrButtons,
                         LocalPsxLeftJoystick provides psxLeftJoystick,
+                        LocalSwapThreeDsDpadJoystick provides swapThreeDsDpadJoystick,
                     ) {
                         if (isCustomHudActive) {
                             val currentFps by viewModel.getCurrentFpsFlow().collectAsState()

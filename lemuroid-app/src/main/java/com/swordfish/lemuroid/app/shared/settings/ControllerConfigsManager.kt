@@ -34,6 +34,7 @@ class ControllerConfigsManager(private val sharedPreferences: Lazy<SharedPrefere
     companion object {
         private const val CONTROLLER_PREFIX = "pref_key_controller_type_"
         const val KEY_PSX_LEFT_JOYSTICK = "psx_left_joystick"
+        const val KEY_SWAP_3DS_DPAD_JOYSTICK = "swap_3ds_dpad_joystick"
 
         fun getSharedPreferencesId(
             systemId: String,
@@ -66,7 +67,9 @@ class ControllerConfigsManager(private val sharedPreferences: Lazy<SharedPrefere
         fun clearAllControllerConfigs(prefs: SharedPreferences) {
             val keysToRemove =
                 prefs.all.keys.filter {
-                    it.startsWith(CONTROLLER_PREFIX) || it == KEY_PSX_LEFT_JOYSTICK
+                    it.startsWith(CONTROLLER_PREFIX) ||
+                        it == KEY_PSX_LEFT_JOYSTICK ||
+                        it == KEY_SWAP_3DS_DPAD_JOYSTICK
                 }
             if (keysToRemove.isEmpty()) return
             val editor = prefs.edit()
