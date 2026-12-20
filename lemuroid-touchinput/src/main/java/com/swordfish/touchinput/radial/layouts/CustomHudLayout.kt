@@ -155,6 +155,7 @@ fun PadKitScope.CustomHudOverlay(
     isEditorMode: Boolean = false,
     showHiddenInEditor: Boolean = true,
     showFpsCounter: Boolean = LocalFpsCounterEnabled.current,
+    includeRewind: Boolean = true,
 ) {
     val baseTheme = LocalLemuroidPadTheme.current
     val specs =
@@ -166,8 +167,14 @@ fun PadKitScope.CustomHudOverlay(
             settings.ungroupSecondaryDpad,
             settings.comboButtons,
             showFpsCounter,
+            includeRewind,
         ) {
-            getHudControlSpecs(controllerId, settings, includeFpsCounter = showFpsCounter)
+            getHudControlSpecs(
+                controllerId,
+                settings,
+                includeFpsCounter = showFpsCounter,
+                includeRewind = includeRewind,
+            )
         }
     val density = LocalDensity.current
     val isKeypadVisible = LocalKeypadVisible.current

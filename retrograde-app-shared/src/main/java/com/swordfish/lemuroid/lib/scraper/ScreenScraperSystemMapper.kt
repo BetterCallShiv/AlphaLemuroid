@@ -48,6 +48,8 @@ object ScreenScraperSystemMapper {
             SystemID.PC_ENGINE_CD -> 114
             SystemID.MSX -> 113
             SystemID.MSX2 -> 116
+            SystemID.GAMECUBE -> 13
+            SystemID.WII -> 16
         }
     }
 

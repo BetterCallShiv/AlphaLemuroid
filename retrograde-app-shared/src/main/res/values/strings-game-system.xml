@@ -60,6 +60,8 @@
     <string name="game_system_abbr_atari800">A800</string>
     <string name="game_system_abbr_msx">MSX</string>
     <string name="game_system_abbr_msx2">MSX2</string>
+    <string name="game_system_abbr_gc">GC</string>
+    <string name="game_system_abbr_wii">Wii</string>
     <string name="game_system_title_nes">Nintendo</string>
     <string name="game_system_title_atari2600">Atari 2600</string>
     <string name="game_system_title_snes">Super Nintendo</string>
@@ -101,5 +103,7 @@
     <string name="game_system_title_atari800">Atari 8-bit</string>
     <string name="game_system_title_msx">MSX / MSX2</string>
     <string name="game_system_title_msx2">MSX2</string>
+    <string name="game_system_title_gc">GameCube</string>
+    <string name="game_system_title_wii">Wii</string>
     <string name="game_system_title_arcade">Arcade</string>
 </resources>

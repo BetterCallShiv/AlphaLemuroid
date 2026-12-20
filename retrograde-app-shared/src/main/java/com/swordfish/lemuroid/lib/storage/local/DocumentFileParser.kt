@@ -100,11 +100,15 @@ object DocumentFileParser {
         "bin", "raw", "iso", "img", "wav", "sub", "ccd", "cue", "gdi", "chd", "cdi"
     )
 
-    private val SERIAL_SCAN_EXTENSIONS = setOf("pbp", "iso", "bin", "cso", "3ds", "cci", "cxi", "app")
+    private val SERIAL_SCAN_EXTENSIONS = setOf(
+        "pbp", "iso", "bin", "cso", "3ds", "cci", "cxi", "app",
+        "gcm", "tgc", "wbfs", "rvz", "wia", "ciso", "gcz", "wad",
+    )
 
     private val NO_CRC32_EXTENSIONS = setOf(
         "chd", "cdi", "gdi", "cue", "ccd", "cso", "pbp", "m3u", "sbi",
         "zip", "7z", "rar", "cci", "cxi", "zcci", "zcxi", "z3dsx", "bcci", "bcxi", "app", "dosz",
+        "gcm", "tgc", "wbfs", "rvz", "wia", "ciso", "gcz", "wad",
     )
 
     private val CRC32_CARTRIDGE_EXTENSIONS = setOf(
@@ -137,7 +141,8 @@ object DocumentFileParser {
         "chd", "pbp", "32x", "sg", "sgx", "vb", "vboy", "min", "vec", "col", "cv", "cdi", "gdi", "cue",
         "j64", "jag", "abs", "cof", "prg", "rom",
         "atr", "atx", "xfd", "dcm", "xex", "car", "cas",
-        "mx1", "mx2", "ri", "dsk"
+        "mx1", "mx2", "ri", "dsk",
+        "gcm", "tgc", "wbfs", "rvz", "wia", "ciso", "gcz",
     )
 
     fun parseDocumentFile(

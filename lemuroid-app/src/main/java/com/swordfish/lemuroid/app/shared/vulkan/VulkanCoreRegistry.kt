@@ -57,6 +57,7 @@ object VulkanCoreRegistry {
                     option = ControlledOption("swanstation_GPU_Renderer", "Vulkan", "OpenGL", lockedOnOpenGl = false),
                 ),
             CoreID.FLYCAST to Entry(enabled = true, option = null),
+            CoreID.DOLPHIN to Entry(enabled = true, option = null),
             CoreID.AZAHAR to
                 Entry(
                     enabled = true,

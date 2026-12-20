@@ -42,4 +42,6 @@ enum class SystemID(val dbname: String) {
     PC_ENGINE_CD("pcecd"),
     MSX("msx"),
     MSX2("msx2"),
+    GAMECUBE("gc"),
+    WII("wii"),
 }

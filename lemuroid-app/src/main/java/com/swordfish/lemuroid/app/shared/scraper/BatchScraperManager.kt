@@ -347,6 +347,7 @@ class BatchScraperManager(
                     MetaSystemID.ATARI_JAGUAR -> "[JAG]"
                     MetaSystemID.ATARI800 -> "[A800]"
                     MetaSystemID.MSX -> "[MSX]"
+                    MetaSystemID.GAMECUBE -> "[GC]"
                     else -> "[${meta.name}]"
                 }
 

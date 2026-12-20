@@ -1,5 +1,6 @@
 package com.swordfish.touchinput.radial.utils
 
+import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import com.swordfish.lemuroid.common.graphics.GraphicsUtils.rotatePoint
 import com.swordfish.lemuroid.common.math.computeSizeOfItemsAroundCircumference
@@ -68,4 +69,23 @@ fun buildSaturn6ButtonsAnchors(
     return positions.zip(keyCodes) { pos, keyCode ->
         Anchor(rotatePoint(pos, rotationAngle), persistentSetOf(Id.Key(keyCode)), buttonSize)
     }.toPersistentList()
+}
+
+internal const val FACE_ANCHOR_UNIT_FRACTION = 0.64f
+
+fun buildGameCubeFaceAnchors(rotation: Float): PersistentList<Anchor<Id.Key>> {
+    val rotationAngle = rotation * TouchControllerSettingsManager.MAX_ROTATION.toDouble()
+
+    fun anchor(
+        position: Offset,
+        keyCode: Int,
+        size: Float,
+    ) = Anchor(rotatePoint(position, rotationAngle), persistentSetOf(Id.Key(keyCode)), size)
+
+    return persistentListOf(
+        anchor(Offset(-0.03f, 0.11f), KeyEvent.KEYCODE_BUTTON_A, 0.48f),
+        anchor(Offset(-0.82f, 0.72f), KeyEvent.KEYCODE_BUTTON_B, 0.36f),
+        anchor(Offset(0.93f, -0.05f), KeyEvent.KEYCODE_BUTTON_X, 0.36f),
+        anchor(Offset(-0.08f, -0.88f), KeyEvent.KEYCODE_BUTTON_Y, 0.36f),
+    )
 }

@@ -25,6 +25,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import timber.log.Timber
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 
 data class AchievementUnlockNotification(
@@ -54,8 +55,12 @@ data class AchievementProgressNotification(
 object RetroAchievementsManager : RetroAchievementsListener {
     internal const val WARNING_ACHIEVEMENT_ID = 101_000_001
     internal const val UNSUPPORTED_GAME_ID_OFFSET = 1_100_000_000
+    internal const val GAMECUBE_CONSOLE_ID = 16
+    internal const val WII_CONSOLE_ID = 19
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private const val SERVER_CLIENT_ERROR = -1
+    private const val SERVER_RETRYABLE_CLIENT_ERROR = -2
     private const val USER_AGENT = "RetroArch/1.19.0 (Android) rcheevos/11.7.0"
 
     private val okHttpClient = OkHttpClient.Builder()
@@ -102,6 +107,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
     val loginEvents = _loginEvents.asSharedFlow()
 
     private val JAGUAR_CD_EXTENSIONS = setOf("cue", "cdi", "chd")
+    private val DOLPHIN_UNHASHABLE_EXTENSIONS = setOf("wia", "tgc", "dol", "elf")
 
     private var appContext: Context? = null
     private var activePreferences: RetroAchievementsPreferences? = null
@@ -375,6 +381,14 @@ object RetroAchievementsManager : RetroAchievementsListener {
             val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
             if (ext in JAGUAR_CD_EXTENSIONS) 77 else 17
         }
+        "gc", "wii" -> {
+            val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
+            when {
+                ext in DOLPHIN_UNHASHABLE_EXTENSIONS -> 0
+                systemId.equals("wii", ignoreCase = true) -> WII_CONSOLE_ID
+                else -> GAMECUBE_CONSOLE_ID
+            }
+        }
         else -> 0
     }
 
@@ -604,7 +618,8 @@ object RetroAchievementsManager : RetroAchievementsListener {
                     sanitizeUrlForLog(url),
                     e.javaClass.simpleName,
                 )
-                LibretroDroid.sendRetroAchievementsServerResponse(requestId, -1, "")
+                val statusCode = if (e is IOException) SERVER_RETRYABLE_CLIENT_ERROR else SERVER_CLIENT_ERROR
+                LibretroDroid.sendRetroAchievementsServerResponse(requestId, statusCode, "")
             }
         }
     }

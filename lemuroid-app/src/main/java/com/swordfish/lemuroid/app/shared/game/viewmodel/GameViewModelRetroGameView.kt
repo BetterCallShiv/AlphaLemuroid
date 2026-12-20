@@ -2,6 +2,8 @@ package com.swordfish.lemuroid.app.shared.game.viewmodel
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
 import android.view.MotionEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -20,6 +22,7 @@ import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.common.coroutines.MutableStateProperty
 import com.swordfish.lemuroid.common.coroutines.launchOnState
+import com.swordfish.lemuroid.common.graphics.takeScreenshot
 import com.swordfish.lemuroid.common.view.disableTouchEvents
 import com.swordfish.lemuroid.lib.core.CoreOptionCatalog
 import com.swordfish.lemuroid.lib.core.CoreVariable
@@ -60,6 +63,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 
@@ -505,6 +509,33 @@ class GameViewModelRetroGameView(
         waitGLEvents<T>(1)
     }
 
+    suspend fun waitForPicture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        withTimeoutOrNull(PICTURE_TIMEOUT_MS) {
+            waitGLEvents<GLRetroView.GLRetroEvents.FrameRendered>(PICTURE_SETTLE_FRAMES)
+            while (!isShowingPicture()) {
+                delay(PICTURE_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
+    private suspend fun isShowingPicture(): Boolean {
+        val sample = retroGameViewFlow().takeScreenshot(PICTURE_SAMPLE_SIZE) ?: return false
+        val pixels = IntArray(sample.width * sample.height)
+        sample.getPixels(pixels, 0, sample.width, 0, 0, sample.width, sample.height)
+        sample.recycle()
+        return pixels.any { !isEmptyPicturePixel(it) }
+    }
+
+    private fun isEmptyPicturePixel(pixel: Int): Boolean {
+        val red = Color.red(pixel)
+        val green = Color.green(pixel)
+        val blue = Color.blue(pixel)
+        val isBlack = maxOf(red, green, blue) <= EMPTY_PICTURE_BLACK_LEVEL
+        val isFuchsia = blue >= red && green <= EMPTY_PICTURE_BLACK_LEVEL && red >= blue / 2
+        return isBlack || isFuchsia
+    }
+
     private fun buildRetroViewData(
         appContext: Context,
         systemCoreConfig: SystemCoreConfig,
@@ -923,5 +954,10 @@ class GameViewModelRetroGameView(
         private const val TOUCH_EVENT_OUTSIDE_X = -10f
         private const val TOUCH_EVENT_OUTSIDE_Y = 10f
         private const val VULKAN_LAUNCH_FRAMES = 300
+        private const val PICTURE_TIMEOUT_MS = 20_000L
+        private const val PICTURE_SETTLE_FRAMES = 3
+        private const val PICTURE_POLL_INTERVAL_MS = 50L
+        private const val PICTURE_SAMPLE_SIZE = 48
+        private const val EMPTY_PICTURE_BLACK_LEVEL = 24
     }
 }

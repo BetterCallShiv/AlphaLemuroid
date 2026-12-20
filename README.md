@@ -71,6 +71,8 @@
   * **Expandable Bottom Sheet:** Draggable bottom sheet with unlock timestamps, progress indicators and point counters.
   * **Animated In-Game Notification Banner:** Banner displaying badge, achievement title, points and trophy icon upon unlocking an achievement.
 
+* **GameCube & Wii:** Achievements work with `.iso`, `.gcm`, `.rvz`, `.gcz`, `.ciso`, `.wbfs` and `.m3u` files, also inside `.zip` or `.7z`. Wii games need a full disc image: trimmed copies (most `.wbfs` files) usually aren't recognized. `.wia`, `.tgc`, `.dol` and `.elf` can't be identified.
+
 ---
 
 ### 🎨 2. Modern UI Revamp & Home Screen
@@ -101,7 +103,7 @@
   * Optional **UI & launch animations** toggle under **Settings → Appearance** for tactile card press bounce feedback and a smooth blackout cover-zoom game launch transition.
 
 * **Carousel View & AMOLED System Tray:**
-  * Optional **Carousel view** toggle under **Settings → Appearance** to browse systems and games in a horizontal coverflow layout with game artwork backdrops, release year, user ratings, developer/publisher info and genre tags.
+  * Optional **Carousel view** accessible via the 3-dot menu (`⋮`) or **Settings → Appearance** to browse systems and games in a horizontal coverflow layout with game artwork backdrops, release year, user ratings, developer/publisher info and genre tags.
   * Optional **AMOLED system tray** toggle (automatically enabled with **AMOLED Mode**) to remove colored card backgrounds on Systems for a clean AMOLED look.
 
 * **Home Screen Toggles & Play History Cleanup:**
@@ -139,8 +141,8 @@
 
 ### 🎮 4. System Games, Favorites & Search
 
-* **Grid View, Original Cover Layout & List View:**
-  * Switch between Fixed Grid, Original Cover (full uncropped box art at its natural aspect ratio) and classic List view via the 3-dot menu (`⋮`) or Settings.
+* **Grid, Carousel, Original Cover & List Views:**
+  * Switch between Fixed Grid, Carousel view, Original Cover (full uncropped box art at its natural aspect ratio) and classic List view via the 3-dot menu (`⋮`) or Settings.
   * Choose custom Grid Columns independently for Portrait and Landscape modes.
 
 * **Multi-Select Genre Filtering:**
@@ -153,7 +155,7 @@
   * Sort by Name (A–Z / Z–A), Recently Played, Most Played, Highest Rated, Most Rated (highest user rating count) or Release Date.
 
 * **Controller UI Navigation:**
-  * Navigate the entire interface with a physical controller using customizable **UI Navigation Shortcuts** (defaulting to **L1 / R1** tab switching, **L2 / R2** alphabetical quick-jump, **Start** for Search and **Select** for Home), right-stick scrolling and clear focus pop-out highlights across Home, Grids, Search, Game Details and Settings.
+  * Navigate the entire interface with a physical controller using customizable **UI Navigation Shortcuts** (defaulting to **L1 / R1** tab switching, **L2 / R2** alphabetical quick-jump, **Start** for Search and **Select** for Home), right-stick scrolling and clear focus pop-out highlights across Home, Grids, Carousels, Search, Game Details and Settings.
 
 ---
 
@@ -164,8 +166,8 @@
 
 * **Native .7z & .zip Archive Support:**
   * Built-in native C++ extraction via LibretroDroid for fast and low-memory .zip/.7z playback from any storage folder.
-  * Works with cartridge ROMs and multi-track disc archives. (.gdi, .cue + .bin, .chd, .cdi, .iso, .pbp)
-  * Note: Arcade romsets (fbneo, mame2003plus) supports .zip only.
+  * Works with cartridge ROMs and multi-track / compressed disc archives. (.gdi, .cue + .bin, .chd, .cdi, .iso, .pbp, .rvz, .wbfs, .gcz)
+  * Note: Arcade romsets (`fbneo`, `mame2003plus`, or versioned/named arcade folders) support .zip only.
 
 ---
 
@@ -173,7 +175,7 @@
 
 * **One-Click Full & Selective Backup:**
   * Create portable .zip backup archives containing any combination of your data:
-    * **Game Saves (`.srm`):** In-game battery/memory card saves.
+    * **Game Saves (`.srm` & System Save Data):** In-game battery/memory card saves plus PSP, 3DS, GameCube and Wii system save directories.
     * **Save States (`.slot*` & metadata):** Full state dumps, custom titles and screenshot preview thumbnails.
     * **Scraped Offline Media:** Box arts, hero banners, fanarts, logo wheels, screenshots, title screens and gameplay videos.
     * **Overlays & Bezels:** Imported RetroArch `.cfg` overlay packs, animated handheld skins and custom bezel images.
@@ -240,6 +242,10 @@
   * Bind Space, Backspace, Tab, number keys and Shift / Ctrl / Alt on external keyboards.
   * Assign single gamepad buttons or multi-key combos across 10 hotkey actions like Pause Menu, Quick Save, Quick Load, Fast-Forward, Rewind, Reset, Capture Screenshot, Mute Audio, Exit to Library and Exit App with extra gamepad key compatibility and duplicate-binding override prompts.
   * Configure whether swipe-back or system Back opens the pause menu under **Settings → Gameplay**.
+
+* **Gamepad Button Combos & Macros:**
+  * Bind physical controller buttons to multi-button combos (2–4 inputs) or single-button rapid-fire macros per controller under **Settings → Controls & Overlays → External devices → Button Combos & Macros**.
+  * Configure **Hold** or **Toggle** trigger modes, optional **Turbo (Rapid-fire)** speeds (`5`, `10`, `15`, `20`, `30 taps/sec`), custom labels and one-tap **Import from HUD** combo templates.
 
 * **DS & 3DS Dual-Screen Layouts & Stylus Multitouch:**
   * Switch between **Top-Bottom**, **Left-Right / Side-by-Side**, **Hybrid Top**, **Hybrid Bottom**, **Large/Small** and **Single Screen (Top / Bottom Only)** layouts for Nintendo DS and Nintendo 3DS.
@@ -313,10 +319,11 @@
 
 ---
 
-### 🔥 13. Vulkan Renderer & Optional Azahar 3DS Core
+### 🔥 13. Vulkan Renderer, Dolphin (GameCube & Wii) & Azahar 3DS Core
 
 * **Vulkan Graphics Backend:** Switch between OpenGL and Vulkan globally, per system or per game with full support for all shaders, HD Mode, CAS sharpening and automatic OpenGL fallback.
-* **Supported Vulkan Cores:** PPSSPP, SwanStation, Flycast, Mupen64Plus-Next / ParaLLEl-RDP and Azahar.
+* **Supported Vulkan Cores:** PPSSPP, SwanStation, Flycast, Mupen64Plus-Next / ParaLLEl-RDP, Azahar and Dolphin.
+* **Dolphin GameCube & Wii Core (64-bit):** Downloadable on demand (`arm64-v8a` & `x86_64`) with Vulkan & OpenGL rendering, `1x`–`6x` internal resolution scaling (up to 4K), Ubershaders & async shader compilation modes, CPU clock override, `.m3u` multi-disc support, save states, rumble and 6 Wii controller profiles (**Wiimote + Nunchuk**, **Sideways / Upright Wiimote**, **Classic Controller / Pro**, **GameCube Pad**) with touch & stick **Wiimote IR Pointer** support.
 * **Azahar 3DS Core (ARM64):** Downloadable on demand alongside Citra with Vulkan by default, save states (slots, quick save, autosave), microphone support, 1x–18x resolution scaling and automatic in-game save sharing with Citra.
 * **3DS NAND & Sysdata Importer:** Import 3DS `nand` / `sysdata` dumps (`.zip`, `.7z`, standalone `shared_font.bin` or unzipped folders) from **Settings → System & Cores → BIOS**, **Nintendo 3DS Core Settings**, or in-game **Pause Menu → Settings** with readiness inspection for Software Keyboard applets and Shared Font.
 * **3DS System Nickname Editor:** Set a custom 3DS nickname (up to 10 characters) directly from in-game **Pause Menu → Settings** or **Settings → System & Cores → Core Settings → Nintendo 3DS** for HLE keyboard prompts when no NAND dump is installed instead of defaulting to `CITRA`.
@@ -339,11 +346,11 @@
 
 ---
 
-## 🕹️ Supported Systems (41)
+## 🕹️ Supported Systems (43)
 
 If you organize ROMs by folder, name each folder using the Folder column below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
 
-> **Tip:** For faster loading of big size ROMS like Dreamcast, Saturn, PSX, PSP and Sega CD games, keep ROMs in uncompressed formats (.chd, .iso, .pbp, .cue/.bin, .gdi) rather than .zip or .7z archives to skip extraction and also save cache space.
+> **Tip:** For faster loading of big size ROMS like GameCube, Wii, Dreamcast, Saturn, PSX, PSP and Sega CD games, keep ROMs in uncompressed or native disc formats (.rvz, .wbfs, .gcz, .chd, .iso, .pbp, .cue/.bin, .gdi) rather than .zip or .7z archives to skip extraction and also save cache space.
 
 
 | System | Folder | Extensions | Core | Rewind |
@@ -356,6 +363,8 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Nintendo 64 (N64)** | `n64` | `.n64`, `.z64`, `.zip`, `.7z` | [mupen64plus](https://docs.libretro.com/library/mupen64plus/) | ❌ |
 | **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip`, `.7z` | [desmume](https://docs.libretro.com/library/desmume/) / [melonDS](https://docs.libretro.com/library/melonds/) | ❌ |
 | **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.cci`, `.cxi`, `.zip`, `.7z` | [Citra](https://docs.libretro.com/library/citra/) / [Azahar](https://github.com/azahar-emu/azahar) | ❌ |
+| **Nintendo GameCube (GC)** | `gc` | `.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, `.ciso`, `.tgc`, `.dol`, `.elf`, `.m3u`, `.zip`, `.7z` | [Dolphin](https://docs.libretro.com/library/dolphin/) (64-bit only) | ❌ |
+| **Nintendo Wii** | `wii` | `.iso`, `.wbfs`, `.rvz`, `.wia`, `.gcz`, `.ciso`, `.wad`, `.dol`, `.elf`, `.m3u`, `.zip`, `.7z` | [Dolphin](https://docs.libretro.com/library/dolphin/) (64-bit only) | ❌ |
 | **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ |
 | **Sega 32X** | `32x` | `.32x`, `.bin`, `.md`, `.zip`, `.7z` | [picodrive](https://docs.libretro.com/library/picodrive/) | ✅ |
 | **Sega Master System (SMS)** | `sms` | `.sms`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ |
@@ -415,6 +424,8 @@ You can check which BIOS files are active anytime under **Settings → BIOS**. Y
 | **Nintendo DS** | Optional | `bios7.bin` | `1280F0D5` | `DF692A80A5B1BC90728BC3DFC76CD948` |
 | **Nintendo DS** | Optional | `bios9.bin` | `2AB23573` | `A392174EB3E572FED6447E956BDE4B25` |
 | **Nintendo DS** | Optional | `nds_firmware.bin` (or `firmware.bin`, `firmware.rom`) | `945F9DC9` | `E45033D9B0FA6B0DE071292BBA7C9D13` |
+| **Nintendo GameCube** | Optional (Used when **Skip BIOS boot intro** is disabled; matched by CRC32) | `IPL.bin` (USA/Japan) | `86573808` | `B17148254A5799684C7D783206504926` |
+| **Nintendo GameCube** | Optional (Used when **Skip BIOS boot intro** is disabled; matched by CRC32) | `IPL.bin` (Europe) | `AD1B7F16` | `DB92574CAAB77A7EC99D4605FD6F2450` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph101.bin` | `171BDCEC` | `6E3735FF4C7DC899EE98981385F6F3D0` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph7001.bin` | `502224B6` | `1E68C231D0896B7EADCAD1D7D8E76129` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5501.bin` | `8D8CB7E4` | `490F666E1AFB15B7362B406ED1CEA246` |

@@ -36,7 +36,9 @@ import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidCentralButton
 import com.swordfish.touchinput.radial.ui.LemuroidCrossForegroundAlternate
+import com.swordfish.touchinput.radial.utils.FACE_ANCHOR_UNIT_FRACTION
 import com.swordfish.touchinput.radial.utils.buildCentral6ButtonsAnchors
+import com.swordfish.touchinput.radial.utils.buildGameCubeFaceAnchors
 import com.swordfish.touchinput.radial.utils.buildSaturn6ButtonsAnchors
 import com.swordfish.touchinput.radial.utils.n64FaceRotationDegrees
 import gg.padkit.PadKitScope
@@ -74,6 +76,13 @@ object HudControlIds {
     const val BTN_R1 = "btn_r1"
     const val BTN_R2 = "btn_r2"
     const val BTN_EXTRA_C = "btn_extra_c"
+    const val BTN_Z = "btn_z"
+    const val BTN_ZL = "btn_zl"
+    const val BTN_ZR = "btn_zr"
+    const val BTN_1 = "btn_1"
+    const val BTN_2 = "btn_2"
+    const val BTN_HOME = "btn_home"
+    const val BTN_SHAKE = "btn_shake"
     const val BTN_START = "btn_start"
     const val BTN_SELECT = "btn_select"
     const val BTN_MENU = "btn_menu"
@@ -164,6 +173,7 @@ fun getHudControlSpecs(
     controllerId: TouchControllerID,
     settings: TouchControllerSettingsManager.Settings,
     includeFpsCounter: Boolean = false,
+    includeRewind: Boolean = true,
 ): List<HudControlSpec> {
     val screenshotSpec =
         when (controllerId) {
@@ -207,12 +217,25 @@ fun getHudControlSpecs(
 
             TouchControllerID.THREE_DO -> screenshotButtonSpec(defaultX = 0.70f, defaultY = 0.575f)
 
+            TouchControllerID.GAMECUBE -> screenshotButtonSpec(defaultX = 0.2963f, defaultY = 0.5628f)
+
+            TouchControllerID.WII_NUNCHUK -> screenshotButtonSpec(defaultX = 0.7108f, defaultY = 0.9247f)
+
+            TouchControllerID.WII_SIDEWAYS,
+            TouchControllerID.WII_UPRIGHT,
+            -> screenshotButtonSpec(defaultX = 0.7037f, defaultY = 0.603f)
+
+            TouchControllerID.WII_CLASSIC,
+            TouchControllerID.WII_CLASSIC_PRO,
+            -> screenshotButtonSpec(defaultX = 0.0926f, defaultY = 0.477f)
+
             else -> screenshotButtonSpec(defaultX = 0.74f, defaultY = 0.86f)
         }
+    val rewindSpecs = if (includeRewind) listOf(rewindButtonSpec()) else emptyList()
     val fpsSpecs = if (includeFpsCounter) listOf(fpsCounterSpec()) else emptyList()
     return getBaseHudControlSpecs(controllerId, settings) +
         screenshotSpec +
-        rewindButtonSpec() +
+        rewindSpecs +
         fpsSpecs +
         comboButtonSpecs(controllerId, settings)
 }
@@ -861,6 +884,127 @@ private fun getBaseHudControlSpecs(
                     menuButtonSpec(),
                 )
 
+        TouchControllerID.GAMECUBE ->
+            stickDpadSpecs(settings.ungroupDpad) +
+                gameCubeFaceSpecs(
+                    rotation = settings.rotation,
+                    ungrouped = settings.ungroupFaceButtons,
+                    defaultX = 0.8011f,
+                    defaultY = 0.6985f,
+                    baseSizeDp = 150f,
+                ) +
+                listOf(
+                    rightAnalogSpec(
+                        label = "C-Stick",
+                        baseSizeDp = 150f,
+                        defaultXFraction = 0.8011f,
+                        defaultYFraction = 0.884f,
+                        analogPressId = null,
+                    ),
+                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L2, "L", 0.0926f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_Z, "Z", KeyEvent.KEYCODE_BUTTON_R1, "Z", 0.7037f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R2, "R", 0.9074f, 0.5628f),
+                    startButtonSpec(defaultX = 0.50f, defaultY = 0.5628f),
+                    menuButtonSpec(defaultX = 0.50f, defaultY = 0.6985f),
+                    fastForwardButtonSpec(defaultX = 0.50f, defaultY = 0.8703f),
+                )
+
+        TouchControllerID.WII_NUNCHUK ->
+            stickDpadSpecs(settings.ungroupDpad) +
+                faceSpecs(
+                    ungrouped = settings.ungroupFaceButtons,
+                    rotation = -30f,
+                    defaultX = 0.8011f,
+                    defaultY = 0.6985f,
+                    baseSizeDp = 150f,
+                    items =
+                        listOf(
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "A", buttonText = "A"),
+                            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "B", buttonText = "B"),
+                        ),
+                ) +
+                listOf(
+                    textButtonSpec(HudControlIds.BTN_Z, "Z", KeyEvent.KEYCODE_BUTTON_Y, "Z", 0.0926f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_EXTRA_C, "C", KeyEvent.KEYCODE_BUTTON_X, "C", 0.2963f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_SELECT, "Minus", KeyEvent.KEYCODE_BUTTON_L1, "−", 0.50f, 0.5628f),
+                    wiiHomeSpec(defaultX = 0.7037f, defaultY = 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_START, "Plus", KeyEvent.KEYCODE_BUTTON_R1, "+", 0.9074f, 0.5628f),
+                    wiiShakeSpec(defaultX = 0.7108f, defaultY = 0.8433f),
+                    textButtonSpec(HudControlIds.BTN_1, "1", KeyEvent.KEYCODE_BUTTON_START, "1", 0.8914f, 0.8433f),
+                    textButtonSpec(HudControlIds.BTN_2, "2", KeyEvent.KEYCODE_BUTTON_SELECT, "2", 0.8914f, 0.9247f),
+                    menuButtonSpec(defaultX = 0.50f, defaultY = 0.6985f),
+                    fastForwardButtonSpec(defaultX = 0.50f, defaultY = 0.8703f),
+                )
+
+        TouchControllerID.WII_SIDEWAYS ->
+            wiiRemoteSpecs(
+                settings = settings,
+                primaryLabels = "2" to "1",
+                secondarySpecs =
+                    listOf(
+                        textButtonSpec(HudControlIds.BTN_A, "A", KeyEvent.KEYCODE_BUTTON_X, "A", 0.7037f, 0.689f),
+                        textButtonSpec(HudControlIds.BTN_B, "B", KeyEvent.KEYCODE_BUTTON_Y, "B", 0.9074f, 0.689f),
+                    ),
+            )
+
+        TouchControllerID.WII_UPRIGHT ->
+            wiiRemoteSpecs(
+                settings = settings,
+                primaryLabels = "A" to "B",
+                secondarySpecs =
+                    listOf(
+                        textButtonSpec(HudControlIds.BTN_1, "1", KeyEvent.KEYCODE_BUTTON_X, "1", 0.7037f, 0.689f),
+                        textButtonSpec(HudControlIds.BTN_2, "2", KeyEvent.KEYCODE_BUTTON_Y, "2", 0.9074f, 0.689f),
+                    ),
+            )
+
+        TouchControllerID.WII_CLASSIC,
+        TouchControllerID.WII_CLASSIC_PRO,
+        -> {
+            val isPro = controllerId == TouchControllerID.WII_CLASSIC_PRO
+            val lKey = if (isPro) KeyEvent.KEYCODE_BUTTON_L1 else KeyEvent.KEYCODE_BUTTON_L2
+            val rKey = if (isPro) KeyEvent.KEYCODE_BUTTON_R1 else KeyEvent.KEYCODE_BUTTON_R2
+            val zlKey = if (isPro) KeyEvent.KEYCODE_BUTTON_L2 else KeyEvent.KEYCODE_BUTTON_L1
+            val zrKey = if (isPro) KeyEvent.KEYCODE_BUTTON_R2 else KeyEvent.KEYCODE_BUTTON_R1
+            dpadSpecs(
+                motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+                defaultX = 0.1989f,
+                defaultY = 0.6985f,
+                baseSizeDp = 150f,
+                ungrouped = settings.ungroupDpad,
+            ) +
+                faceSpecs(
+                    ungrouped = settings.ungroupFaceButtons,
+                    defaultX = 0.8011f,
+                    defaultY = 0.6985f,
+                    baseSizeDp = 150f,
+                    items = abxyItems(),
+                ) +
+                listOf(
+                    leftAnalogSpec(
+                        baseSizeDp = 150f,
+                        defaultXFraction = 0.1989f,
+                        defaultYFraction = 0.884f,
+                        analogPressId = null,
+                    ),
+                    rightAnalogSpec(
+                        baseSizeDp = 150f,
+                        defaultXFraction = 0.8011f,
+                        defaultYFraction = 0.884f,
+                        analogPressId = null,
+                    ),
+                    textButtonSpec(HudControlIds.BTN_L, "L", lKey, "L", 0.0926f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_ZL, "ZL", zlKey, "ZL", 0.2963f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_ZR, "ZR", zrKey, "ZR", 0.7037f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_R, "R", rKey, "R", 0.9074f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_SELECT, "Minus", KeyEvent.KEYCODE_BUTTON_SELECT, "−", 0.2963f, 0.477f),
+                    wiiHomeSpec(defaultX = 0.50f, defaultY = 0.477f),
+                    textButtonSpec(HudControlIds.BTN_START, "Plus", KeyEvent.KEYCODE_BUTTON_START, "+", 0.7037f, 0.477f),
+                    menuButtonSpec(defaultX = 0.9074f, defaultY = 0.477f),
+                    fastForwardButtonSpec(defaultX = 0.50f, defaultY = 0.5628f),
+                )
+        }
+
         TouchControllerID.SATURN,
         TouchControllerID.SATURN_3D,
         -> {
@@ -1476,6 +1620,129 @@ private fun central6FaceSpecs(
     }
 }
 
+private fun stickDpadSpecs(ungrouped: Boolean): List<HudControlSpec> =
+    listOf(
+        leftAnalogSpec(
+            label = "Stick",
+            baseSizeDp = 150f,
+            defaultXFraction = 0.1989f,
+            defaultYFraction = 0.6985f,
+            analogPressId = null,
+        ),
+    ) +
+        dpadSpecs(
+            motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+            defaultX = 0.1989f,
+            defaultY = 0.884f,
+            baseSizeDp = 150f,
+            ungrouped = ungrouped,
+        )
+
+private fun gameCubeFaceSpecs(
+    rotation: Float,
+    ungrouped: Boolean,
+    defaultX: Float,
+    defaultY: Float,
+    baseSizeDp: Float,
+): List<HudControlSpec> {
+    val items =
+        listOf(
+            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, "A", buttonText = "A"),
+            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, "B", buttonText = "B"),
+            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_X, "X", buttonText = "X"),
+            FaceButtonItem(KeyEvent.KEYCODE_BUTTON_Y, "Y", buttonText = "Y"),
+        )
+    val anchors = buildGameCubeFaceAnchors(rotation)
+    if (!ungrouped) {
+        val foregrounds =
+            items.associate { item ->
+                val fg: @Composable (State<Boolean>) -> Unit = {
+                    LemuroidCentralButton(pressedState = it, label = item.buttonText)
+                }
+                Id.Key(item.keyCode) to fg
+            }.toPersistentMap()
+
+        return listOf(
+            HudControlSpec(
+                id = HudControlIds.RIGHT_FACE,
+                label = "A / B / X / Y",
+                baseSizeDp = baseSizeDp,
+                defaultXFraction = defaultX,
+                defaultYFraction = defaultY,
+            ) {
+                LemuroidControlFaceButtons(
+                    modifier = Modifier.fillMaxSize(),
+                    primaryAnchors = anchors,
+                    background = { },
+                    applyPadding = false,
+                    idsForegrounds = foregrounds,
+                )
+            },
+        )
+    }
+
+    return items.mapIndexed { index, item ->
+        val anchor = anchors[index]
+        HudControlSpec(
+            id = HudControlIds.faceButtonId(index),
+            label = item.editorLabel,
+            baseSizeDp = baseSizeDp * anchor.size * 0.85f,
+            defaultXFraction = (defaultX + anchor.position.x * 0.122f).coerceIn(0.04f, 0.96f),
+            defaultYFraction = (defaultY + anchor.position.y * 0.055f).coerceIn(0.04f, 0.96f),
+        ) {
+            LemuroidControlButton(
+                modifier = Modifier.fillMaxSize(),
+                id = Id.Key(item.keyCode),
+                label = item.buttonText,
+            )
+        }
+    }
+}
+
+private fun wiiRemoteSpecs(
+    settings: TouchControllerSettingsManager.Settings,
+    primaryLabels: Pair<String, String>,
+    secondarySpecs: List<HudControlSpec>,
+): List<HudControlSpec> =
+    dpadSpecs(
+        motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
+        defaultX = 0.2036f,
+        defaultY = 0.8305f,
+        baseSizeDp = 160f,
+        ungrouped = settings.ungroupDpad,
+    ) +
+        faceSpecs(
+            ungrouped = settings.ungroupFaceButtons,
+            rotation = -30f,
+            defaultX = 0.7964f,
+            defaultY = 0.8305f,
+            baseSizeDp = 160f,
+            items =
+                listOf(
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_A, primaryLabels.first, buttonText = primaryLabels.first),
+                    FaceButtonItem(KeyEvent.KEYCODE_BUTTON_B, primaryLabels.second, buttonText = primaryLabels.second),
+                ),
+        ) +
+        secondarySpecs +
+        listOf(
+            textButtonSpec(HudControlIds.BTN_SELECT, "Minus", KeyEvent.KEYCODE_BUTTON_SELECT, "−", 0.0926f, 0.603f),
+            wiiHomeSpec(defaultX = 0.2963f, defaultY = 0.603f),
+            textButtonSpec(HudControlIds.BTN_START, "Plus", KeyEvent.KEYCODE_BUTTON_START, "+", 0.50f, 0.603f),
+            menuButtonSpec(defaultX = 0.9074f, defaultY = 0.603f),
+            fastForwardButtonSpec(defaultX = 0.0926f, defaultY = 0.689f),
+            wiiShakeSpec(defaultX = 0.50f, defaultY = 0.8305f),
+        )
+
+private fun wiiHomeSpec(
+    defaultX: Float,
+    defaultY: Float,
+) = textButtonSpec(HudControlIds.BTN_HOME, "Home", KeyEvent.KEYCODE_BUTTON_THUMBR, "HOME", defaultX, defaultY)
+
+private fun wiiShakeSpec(
+    defaultX: Float,
+    defaultY: Float,
+) = textButtonSpec(HudControlIds.BTN_SHAKE, "Shake", KeyEvent.KEYCODE_BUTTON_R2, "SHAKE", defaultX, defaultY)
+
 private fun n64CPadSpecs(
     ungrouped: Boolean,
     defaultX: Float = 0.72f,
@@ -1527,6 +1794,11 @@ internal fun getGroupChildUnitOffsets(
                 anchors.mapIndexed { index, anchor ->
                     HudControlIds.faceButtonId(index) to (anchor.position.x to anchor.position.y)
                 }
+            } else if (controllerId == TouchControllerID.GAMECUBE) {
+                buildGameCubeFaceAnchors(rotation).mapIndexed { index, anchor ->
+                    val offset = anchor.position * FACE_ANCHOR_UNIT_FRACTION
+                    HudControlIds.faceButtonId(index) to (offset.x to offset.y)
+                }
             } else if (
                 controllerId == TouchControllerID.GENESIS_6 ||
                 controllerId == TouchControllerID.ARCADE_6
@@ -1551,6 +1823,9 @@ internal fun getGroupChildUnitOffsets(
                         TouchControllerID.COLECOVISION,
                         TouchControllerID.ATARI5200,
                         TouchControllerID.ATARI5200_ANALOG,
+                        TouchControllerID.WII_NUNCHUK,
+                        TouchControllerID.WII_SIDEWAYS,
+                        TouchControllerID.WII_UPRIGHT,
                         -> 2 to -30f
                         TouchControllerID.LYNX -> 2 to -15f
                         TouchControllerID.GENESIS_3 -> 3 to -30f
@@ -1593,20 +1868,25 @@ private fun leftAnalogSpec(
     )
 }
 
-private fun rightAnalogSpec() =
-    HudControlSpec(
-        id = HudControlIds.RIGHT_ANALOG,
-        label = "Right Analog",
-        baseSizeDp = 112f,
-        defaultXFraction = 0.72f,
-        defaultYFraction = 0.82f,
-    ) {
-        LemuroidControlAnalog(
-            modifier = Modifier.fillMaxSize(),
-            id = Id.ContinuousDirection(ComposeTouchLayouts.MOTION_SOURCE_RIGHT_STICK),
-            analogPressId = Id.Key(KeyEvent.KEYCODE_BUTTON_THUMBR),
-        )
-    }
+private fun rightAnalogSpec(
+    label: String = "Right Analog",
+    baseSizeDp: Float = 112f,
+    defaultXFraction: Float = 0.72f,
+    defaultYFraction: Float = 0.82f,
+    analogPressId: Id.Key? = Id.Key(KeyEvent.KEYCODE_BUTTON_THUMBR),
+) = HudControlSpec(
+    id = HudControlIds.RIGHT_ANALOG,
+    label = label,
+    baseSizeDp = baseSizeDp,
+    defaultXFraction = defaultXFraction,
+    defaultYFraction = defaultYFraction,
+) {
+    LemuroidControlAnalog(
+        modifier = Modifier.fillMaxSize(),
+        id = Id.ContinuousDirection(ComposeTouchLayouts.MOTION_SOURCE_RIGHT_STICK),
+        analogPressId = analogPressId,
+    )
+}
 
 private fun textButtonSpec(
     id: String,

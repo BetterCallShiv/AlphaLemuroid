@@ -2964,6 +2964,288 @@ data class GameSystem(
                         ),
                     hasMultiDiskSupport = true,
                 ),
+                GameSystem(
+                    SystemID.GAMECUBE,
+                    "Nintendo - GameCube",
+                    R.string.game_system_title_gc,
+                    R.string.game_system_abbr_gc,
+                    listOf(dolphinCoreConfig(isWii = false)),
+                    uniqueExtensions = listOf("gcm", "tgc"),
+                    supportedExtensions = listOf("iso", "gcm", "gcz", "ciso", "rvz", "wia", "tgc", "dol", "elf", "m3u"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                ),
+                GameSystem(
+                    SystemID.WII,
+                    "Nintendo - Wii",
+                    R.string.game_system_title_wii,
+                    R.string.game_system_abbr_wii,
+                    listOf(dolphinCoreConfig(isWii = true)),
+                    uniqueExtensions = listOf("wbfs"),
+                    supportedExtensions = listOf("iso", "wbfs", "rvz", "wia", "gcz", "ciso", "wad", "dol", "elf", "m3u"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                    hasTouchScreen = true,
+                ),
+            )
+
+        private fun dolphinCoreConfig(isWii: Boolean): SystemCoreConfig =
+            SystemCoreConfig(
+                coreID = CoreID.DOLPHIN,
+                defaultSettings =
+                    listOfNotNull(
+                        CoreVariable("dolphin_wiimote_default_device", "frontend"),
+                        CoreVariable("dolphin_enable_rumble", "enabled"),
+                        CoreVariable("dolphin_osd_enabled", "disabled"),
+                        CoreVariable("dolphin_log_level", "4"),
+                        CoreVariable("dolphin_cpu_clock_rate", "1.00"),
+                        CoreVariable("dolphin_ir_mode", "2").takeIf { isWii },
+                        CoreVariable("dolphin_ir_offset", "15").takeIf { isWii },
+                        CoreVariable("dolphin_ir_yaw", "20").takeIf { isWii },
+                        CoreVariable("dolphin_ir_pitch", "20").takeIf { isWii },
+                    ),
+                exposedSettings = dolphinExposedSettings(isWii),
+                exposedAdvancedSettings = dolphinExposedAdvancedSettings(isWii),
+                controllerConfigs =
+                    if (isWii) {
+                        multiPortConfigs(
+                            ControllerConfigs.WII_NUNCHUK,
+                            ControllerConfigs.WII_SIDEWAYS,
+                            ControllerConfigs.WII_UPRIGHT,
+                            ControllerConfigs.WII_CLASSIC,
+                            ControllerConfigs.WII_CLASSIC_PRO,
+                            ControllerConfigs.WII_GAMECUBE,
+                        )
+                    } else {
+                        multiPortConfigs(ControllerConfigs.GAMECUBE)
+                    },
+                statesSupported = true,
+                rewindSupported = false,
+                backgroundAutoSaveSupported = false,
+                rumbleSupported = true,
+                supportsLibretroVFS = true,
+                supportedOnlyArchitectures = setOf("arm64-v8a", "x86_64"),
+            )
+
+        private fun dolphinExposedSettings(isWii: Boolean): List<ExposedSetting> =
+            listOfNotNull(
+                ExposedSetting(
+                    "dolphin_efb_scale",
+                    R.string.setting_vecx_res_multi,
+                    arrayListOf(
+                        ExposedSetting.Value("1", R.string.value_swanstation_res_1x),
+                        ExposedSetting.Value("2", R.string.value_dolphin_res_2x),
+                        ExposedSetting.Value("3", R.string.value_dolphin_res_3x),
+                        ExposedSetting.Value("4", R.string.value_dolphin_res_4x),
+                        ExposedSetting.Value("5", R.string.value_dolphin_res_5x),
+                        ExposedSetting.Value("6", R.string.value_dolphin_res_6x),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_shader_compilation_mode",
+                    R.string.setting_dolphin_shader_compilation_mode,
+                    arrayListOf(
+                        ExposedSetting.Value("0", R.string.value_dolphin_shaders_sync),
+                        ExposedSetting.Value("3", R.string.value_dolphin_shaders_async_skip),
+                        ExposedSetting.Value("1", R.string.value_dolphin_shaders_sync_uber),
+                        ExposedSetting.Value("2", R.string.value_dolphin_shaders_async_uber),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_aspect_ratio",
+                    R.string.setting_gearcoleco_aspect_ratio,
+                    arrayListOf(
+                        ExposedSetting.Value("3", R.string.value_dolphin_aspect_standard),
+                        ExposedSetting.Value("0", R.string.value_dolphin_aspect_exact),
+                        ExposedSetting.Value("2", R.string.value_swanstation_aspect_4_3),
+                        ExposedSetting.Value("1", R.string.value_swanstation_aspect_16_9),
+                        ExposedSetting.Value("6", R.string.value_dolphin_aspect_raw),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_widescreen",
+                    R.string.setting_dolphin_widescreen,
+                    arrayListOf(
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                    ),
+                ).takeIf { isWii },
+                ExposedSetting(
+                    "dolphin_ir_mode",
+                    R.string.setting_dolphin_ir_mode,
+                    arrayListOf(
+                        ExposedSetting.Value("2", R.string.value_dolphin_ir_mode_touch),
+                        ExposedSetting.Value("1", R.string.value_dolphin_ir_mode_stick),
+                        ExposedSetting.Value("0", R.string.value_dolphin_ir_mode_stick_relative),
+                    ),
+                ).takeIf { isWii },
+                ExposedSetting(
+                    "dolphin_widescreen_hack",
+                    R.string.setting_flycast_widescreen_hack,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ).takeIf { !isWii },
+                ExposedSetting(
+                    "dolphin_language",
+                    R.string.setting_dolphin_language,
+                    dolphinLanguageValues(isWii),
+                ),
+                ExposedSetting(
+                    "dolphin_cpu_clock_rate",
+                    R.string.setting_dolphin_cpu_clock_rate,
+                    arrayListOf(
+                        ExposedSetting.Value("0.50", R.string.value_dolphin_clock_50),
+                        ExposedSetting.Value("0.60", R.string.value_dolphin_clock_60),
+                        ExposedSetting.Value("0.70", R.string.value_dolphin_clock_70),
+                        ExposedSetting.Value("0.80", R.string.value_dolphin_clock_80),
+                        ExposedSetting.Value("0.90", R.string.value_dolphin_clock_90),
+                        ExposedSetting.Value("1.00", R.string.value_dolphin_clock_100),
+                        ExposedSetting.Value("1.50", R.string.value_dolphin_clock_150),
+                        ExposedSetting.Value("2.00", R.string.value_dolphin_clock_200),
+                    ),
+                ),
+            )
+
+        private fun dolphinLanguageValues(isWii: Boolean): ArrayList<ExposedSetting.Value> {
+            val values =
+                arrayListOf(
+                    ExposedSetting.Value("1", R.string.value_dolphin_language_english),
+                    ExposedSetting.Value("2", R.string.value_dolphin_language_german),
+                    ExposedSetting.Value("3", R.string.value_dolphin_language_french),
+                    ExposedSetting.Value("4", R.string.value_dolphin_language_spanish),
+                    ExposedSetting.Value("5", R.string.value_dolphin_language_italian),
+                    ExposedSetting.Value("6", R.string.value_dolphin_language_dutch),
+                )
+            if (isWii) {
+                values.add(ExposedSetting.Value("0", R.string.value_dolphin_language_japanese))
+                values.add(ExposedSetting.Value("7", R.string.value_dolphin_language_chinese_simplified))
+                values.add(ExposedSetting.Value("8", R.string.value_dolphin_language_chinese_traditional))
+                values.add(ExposedSetting.Value("9", R.string.value_dolphin_language_korean))
+            }
+            return values
+        }
+
+        private fun dolphinExposedAdvancedSettings(isWii: Boolean): List<ExposedSetting> =
+            listOfNotNull(
+                ExposedSetting(
+                    "dolphin_cpu_core",
+                    R.string.setting_dolphin_cpu_core,
+                    arrayListOf(
+                        ExposedSetting.Value("4", R.string.value_dolphin_cpu_jit_arm64),
+                        ExposedSetting.Value("1", R.string.value_dolphin_cpu_jit_x86_64),
+                        ExposedSetting.Value("5", R.string.value_swanstation_cpu_cached),
+                        ExposedSetting.Value("0", R.string.value_swanstation_cpu_interpreter),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_main_cpu_thread",
+                    R.string.setting_dolphin_main_cpu_thread,
+                    arrayListOf(
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_fastmem",
+                    R.string.setting_dolphin_fastmem,
+                    arrayListOf(
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_dsp_hle",
+                    R.string.setting_dolphin_dsp_hle,
+                    arrayListOf(
+                        ExposedSetting.Value("enabled", R.string.value_azahar_audio_hle),
+                        ExposedSetting.Value("disabled", R.string.value_azahar_audio_lle),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_wait_for_shaders",
+                    R.string.setting_dolphin_wait_for_shaders,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_crop_overscan",
+                    R.string.setting_bluemsx_overscan,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_sensor_bar_position",
+                    R.string.setting_dolphin_sensor_bar_position,
+                    arrayListOf(
+                        ExposedSetting.Value("0", R.string.value_dolphin_sensor_bar_bottom),
+                        ExposedSetting.Value("1", R.string.value_dolphin_sensor_bar_top),
+                    ),
+                ).takeIf { isWii },
+                ExposedSetting(
+                    "dolphin_ir_offset",
+                    R.string.setting_dolphin_ir_offset,
+                    arrayListOf(
+                        ExposedSetting.Value("-20", R.string.value_dolphin_ir_minus_20),
+                        ExposedSetting.Value("-15", R.string.value_dolphin_ir_minus_15),
+                        ExposedSetting.Value("-10", R.string.value_dolphin_ir_minus_10),
+                        ExposedSetting.Value("-5", R.string.value_dolphin_ir_minus_5),
+                        ExposedSetting.Value("0", R.string.value_dolphin_ir_0),
+                        ExposedSetting.Value("5", R.string.value_dolphin_ir_5),
+                        ExposedSetting.Value("10", R.string.value_dolphin_ir_10),
+                        ExposedSetting.Value("15", R.string.value_dolphin_ir_15),
+                        ExposedSetting.Value("20", R.string.value_dolphin_ir_20),
+                    ),
+                ).takeIf { isWii },
+                ExposedSetting(
+                    "dolphin_ir_yaw",
+                    R.string.setting_dolphin_ir_yaw,
+                    arrayListOf(
+                        ExposedSetting.Value("15", R.string.value_dolphin_ir_15),
+                        ExposedSetting.Value("20", R.string.value_dolphin_ir_20),
+                        ExposedSetting.Value("25", R.string.value_dolphin_ir_25),
+                        ExposedSetting.Value("30", R.string.value_dolphin_ir_30),
+                        ExposedSetting.Value("35", R.string.value_dolphin_ir_35),
+                        ExposedSetting.Value("40", R.string.value_dolphin_ir_40),
+                    ),
+                ).takeIf { isWii },
+                ExposedSetting(
+                    "dolphin_ir_pitch",
+                    R.string.setting_dolphin_ir_pitch,
+                    arrayListOf(
+                        ExposedSetting.Value("15", R.string.value_dolphin_ir_15),
+                        ExposedSetting.Value("20", R.string.value_dolphin_ir_20),
+                        ExposedSetting.Value("25", R.string.value_dolphin_ir_25),
+                        ExposedSetting.Value("30", R.string.value_dolphin_ir_30),
+                        ExposedSetting.Value("35", R.string.value_dolphin_ir_35),
+                        ExposedSetting.Value("40", R.string.value_dolphin_ir_40),
+                    ),
+                ).takeIf { isWii },
+                ExposedSetting(
+                    "dolphin_skip_gc_bios",
+                    R.string.setting_dolphin_skip_gc_bios,
+                    arrayListOf(
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                    ),
+                ).takeIf { !isWii },
             )
 
         private fun bluemsxCoreConfig(): SystemCoreConfig =

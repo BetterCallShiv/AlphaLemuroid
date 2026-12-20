@@ -142,7 +142,11 @@ object GameScreenLayout {
             controllerId == TouchControllerID.DOS ||
             controllerId == TouchControllerID.NINTENDO_3DS ||
             controllerId == TouchControllerID.DREAMCAST ||
-            controllerId == TouchControllerID.SATURN_3D
+            controllerId == TouchControllerID.SATURN_3D ||
+            controllerId == TouchControllerID.GAMECUBE ||
+            controllerId == TouchControllerID.WII_NUNCHUK ||
+            controllerId == TouchControllerID.WII_CLASSIC ||
+            controllerId == TouchControllerID.WII_CLASSIC_PRO
     }
 
     fun estimatePadHeightDp(

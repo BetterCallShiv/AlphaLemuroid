@@ -128,6 +128,12 @@ class RetroAchievementsRepository(
                 "mx1", "mx2", "ri", "dsk", "cas",
                 "iso", "chd", "cdi",
             )
+        private val DOLPHIN_ROM_EXTENSIONS = setOf("gcm", "ciso", "gcz", "rvz", "wbfs", "wad")
+        private val DOLPHIN_CONSOLE_IDS =
+            setOf(RetroAchievementsManager.GAMECUBE_CONSOLE_ID, RetroAchievementsManager.WII_CONSOLE_ID)
+
+        private fun archiveRomExtensions(consoleId: Int): Set<String> =
+            if (consoleId in DOLPHIN_CONSOLE_IDS) ZIP_ROM_EXTENSIONS + DOLPHIN_ROM_EXTENSIONS else ZIP_ROM_EXTENSIONS
     }
 
     private val prefs = RetroAchievementsPreferences(context)
@@ -827,7 +833,7 @@ class RetroAchievementsRepository(
                     var exactTempFile: File? = null
                     var fallbackTempFile: File? = null
                     try {
-                        val romExtensions = ZIP_ROM_EXTENSIONS
+                        val romExtensions = archiveRomExtensions(consoleId)
                         ZipInputStream(pushback).use { zip ->
                             var entry = zip.nextEntry
                             while (entry != null) {
@@ -933,7 +939,7 @@ class RetroAchievementsRepository(
         result: MutableList<String>,
     ): Boolean {
         val romExtensions =
-            ZIP_ROM_EXTENSIONS + setOf("cso", "pbp")
+            archiveRomExtensions(consoleId) + setOf("cso", "pbp")
         var tempFile: File? = null
         return runCatching {
             val entries = LibretroDroidSevenZipBackend.listEntriesForUri(context, archiveUri).orEmpty()
@@ -1009,7 +1015,7 @@ class RetroAchievementsRepository(
         consoleId: Int,
         result: MutableList<String>,
     ): Boolean {
-        val romExtensions = ZIP_ROM_EXTENSIONS
+        val romExtensions = archiveRomExtensions(consoleId)
         var tempFile: File? = null
         return runCatching {
             ZipFile(localZipFile).use { zip ->

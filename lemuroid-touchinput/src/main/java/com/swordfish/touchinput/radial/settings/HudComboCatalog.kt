@@ -161,6 +161,18 @@ private fun startSystemButton(
 ): HudBindableButton =
     bindable(KeyEvent.KEYCODE_BUTTON_START, label, compact, category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM)
 
+private fun wiiShakeButton(): HudBindableButton = bindable(KeyEvent.KEYCODE_BUTTON_R2, "Shake", "SHK")
+
+private fun wiiSystemButtons(
+    minusKey: Int = KeyEvent.KEYCODE_BUTTON_SELECT,
+    plusKey: Int = KeyEvent.KEYCODE_BUTTON_START,
+): List<HudBindableButton> =
+    listOf(
+        bindable(minusKey, "−", category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM),
+        bindable(plusKey, "+", category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM),
+        bindable(KeyEvent.KEYCODE_BUTTON_THUMBR, "Home", "HOME", category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM),
+    )
+
 fun getBindableButtonsForController(controllerId: TouchControllerID): List<HudBindableButton> =
     when (controllerId) {
         TouchControllerID.GB,
@@ -523,6 +535,71 @@ fun getBindableButtonsForController(controllerId: TouchControllerID): List<HudBi
                 bindable(KeyEvent.KEYCODE_BUTTON_X, "Ctrl", "CTL"),
                 bindable(KeyEvent.KEYCODE_BUTTON_SELECT, "Keyboard", "KBD", category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM),
             ) + standardDpadButtons()
+
+        TouchControllerID.GAMECUBE ->
+            abxyPrimary() +
+                listOf(
+                    bindable(KeyEvent.KEYCODE_BUTTON_L2, "L"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_R2, "R"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_R1, "Z"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_THUMBL, "L Half", "L½"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_THUMBR, "R Half", "R½"),
+                    startSystemButton(),
+                ) +
+                standardDpadButtons() +
+                rightDpadButtons(prefix = "C", category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM)
+
+        TouchControllerID.WII_NUNCHUK ->
+            listOf(
+                bindable(KeyEvent.KEYCODE_BUTTON_A, "A"),
+                bindable(KeyEvent.KEYCODE_BUTTON_B, "B"),
+                bindable(KeyEvent.KEYCODE_BUTTON_X, "C"),
+                bindable(KeyEvent.KEYCODE_BUTTON_Y, "Z"),
+                bindable(KeyEvent.KEYCODE_BUTTON_START, "1"),
+                bindable(KeyEvent.KEYCODE_BUTTON_SELECT, "2"),
+                wiiShakeButton(),
+                bindable(KeyEvent.KEYCODE_BUTTON_L2, "Shake Nunchuk", "NSHK"),
+            ) +
+                wiiSystemButtons(
+                    minusKey = KeyEvent.KEYCODE_BUTTON_L1,
+                    plusKey = KeyEvent.KEYCODE_BUTTON_R1,
+                ) + standardDpadButtons()
+
+        TouchControllerID.WII_SIDEWAYS ->
+            listOf(
+                bindable(KeyEvent.KEYCODE_BUTTON_B, "1"),
+                bindable(KeyEvent.KEYCODE_BUTTON_A, "2"),
+                bindable(KeyEvent.KEYCODE_BUTTON_X, "A"),
+                bindable(KeyEvent.KEYCODE_BUTTON_Y, "B"),
+                wiiShakeButton(),
+            ) + wiiSystemButtons() + standardDpadButtons()
+
+        TouchControllerID.WII_UPRIGHT ->
+            listOf(
+                bindable(KeyEvent.KEYCODE_BUTTON_A, "A"),
+                bindable(KeyEvent.KEYCODE_BUTTON_B, "B"),
+                bindable(KeyEvent.KEYCODE_BUTTON_X, "1"),
+                bindable(KeyEvent.KEYCODE_BUTTON_Y, "2"),
+                wiiShakeButton(),
+            ) + wiiSystemButtons() + standardDpadButtons()
+
+        TouchControllerID.WII_CLASSIC ->
+            abxyPrimary() +
+                listOf(
+                    bindable(KeyEvent.KEYCODE_BUTTON_L2, "L"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_R2, "R"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_L1, "ZL"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_R1, "ZR"),
+                ) + wiiSystemButtons() + standardDpadButtons()
+
+        TouchControllerID.WII_CLASSIC_PRO ->
+            abxyPrimary() +
+                listOf(
+                    bindable(KeyEvent.KEYCODE_BUTTON_L1, "L"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_R1, "R"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_L2, "ZL"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_R2, "ZR"),
+                ) + wiiSystemButtons() + standardDpadButtons()
     }
 
 fun formatComboAutoLabel(

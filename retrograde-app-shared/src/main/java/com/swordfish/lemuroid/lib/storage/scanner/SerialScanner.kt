@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.charset.Charset
 import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -101,6 +102,28 @@ object SerialScanner {
     private val UDF_DESCRIPTOR_IDS =
         listOf("BEA01", "NSR02", "NSR03", "TEA01").map { it.toByteArray(Charsets.US_ASCII) }
 
+    private const val NINTENDO_DISC_HEADER_SIZE = 0x20
+    private const val NINTENDO_IMAGE_HEADER_SIZE = 0x80
+    private const val NINTENDO_CISO_DISC_OFFSET = 0x8000L
+    private const val WIA_DISC_TYPE_OFFSET = 0x48
+    private const val WIA_DISC_HEADER_OFFSET = 0x58
+    private const val GCZ_HEADER_SIZE = 0x20
+    private const val GCZ_BLOCK_ENTRY_SIZE = 12L
+    private val WBFS_SECTOR_SHIFT_RANGE = 9..16
+    private val NINTENDO_GAME_CODE_REGEX = Regex("[A-Z0-9]{4}")
+    private val WII_DISC_MAGIC = byteArrayOf(0x5D, 0x1C, 0x9E.toByte(), 0xA3.toByte())
+    private val GAMECUBE_DISC_MAGIC = byteArrayOf(0xC2.toByte(), 0x33, 0x9F.toByte(), 0x3D)
+    private val WBFS_MAGIC = "WBFS".toByteArray(Charsets.US_ASCII)
+    private val WIA_MAGIC = byteArrayOf(0x57, 0x49, 0x41, 0x01)
+    private val RVZ_MAGIC = byteArrayOf(0x52, 0x56, 0x5A, 0x01)
+    private val GCZ_MAGIC = byteArrayOf(0x01, 0xC0.toByte(), 0x0B, 0xB1.toByte())
+    private val TGC_MAGIC = byteArrayOf(0xAE.toByte(), 0x0F, 0x38, 0xA2.toByte())
+    private val WII_WAD_MAGICS =
+        listOf(
+            byteArrayOf(0x00, 0x20, 0x49, 0x73),
+            byteArrayOf(0x00, 0x20, 0x69, 0x62),
+        )
+
     private val PSX_BASE_SERIALS =
         listOf(
             "CPCS",
@@ -162,9 +185,12 @@ object SerialScanner {
         inputStream.buffered(READ_BUFFER_SIZE).use {
             return when (FileUtils.extractExtension(fileName)) {
                 "pbp" -> extractInfoForPBP(it)
-                "iso", "bin" -> standardExtractInfo(it)
+                "iso" -> extractInfoForNintendoDisc(it) ?: standardExtractInfo(it)
+                "bin" -> standardExtractInfo(it)
                 "cso" -> extractInfoForCSO(it)
                 "3ds", "cci", "cxi", "app" -> extractInfoFor3DS(it)
+                "gcm", "tgc", "wbfs", "rvz", "wia", "ciso", "gcz" -> extractInfoForNintendoImage(it)
+                "wad" -> extractInfoForWAD(it)
                 else -> DiskInfo(null, null)
             }
         }
@@ -252,6 +278,129 @@ object SerialScanner {
 
         Timber.d("Found 3DS serial: $rawSerial")
         return DiskInfo(rawSerial, SystemID.NINTENDO_3DS)
+    }
+
+    private fun extractInfoForNintendoDisc(openedStream: InputStream): DiskInfo? {
+        openedStream.mark(NINTENDO_DISC_HEADER_SIZE)
+        val header = readByteArray(openedStream, ByteArray(NINTENDO_DISC_HEADER_SIZE))
+        openedStream.reset()
+        return parseNintendoDiscHeader(header, 0)
+    }
+
+    private fun extractInfoForNintendoImage(openedStream: InputStream): DiskInfo {
+        Timber.d("Parsing GameCube/Wii image")
+        openedStream.mark(NINTENDO_IMAGE_HEADER_SIZE)
+        val header = readByteArray(openedStream, ByteArray(NINTENDO_IMAGE_HEADER_SIZE))
+        openedStream.reset()
+        if (header.size < NINTENDO_IMAGE_HEADER_SIZE) return DiskInfo(null, null)
+
+        return when {
+            header.matchesMagicAt(0, WBFS_MAGIC) -> extractInfoForWBFS(header, openedStream)
+            header.matchesMagicAt(0, WIA_MAGIC) || header.matchesMagicAt(0, RVZ_MAGIC) -> extractInfoForWIA(header)
+            header.matchesMagicAt(0, GCZ_MAGIC) -> extractInfoForGCZ(header, openedStream)
+            header.matchesMagicAt(0, TGC_MAGIC) ->
+                readNintendoDiscHeader(openedStream, readUInt32BE(header, 0x08))
+                    ?: DiskInfo(null, SystemID.GAMECUBE)
+            header.matchesMagicAt(0, CISO_MAGIC) ->
+                readNintendoDiscHeader(openedStream, NINTENDO_CISO_DISC_OFFSET) ?: DiskInfo(null, null)
+            else -> parseNintendoDiscHeader(header, 0) ?: DiskInfo(null, null)
+        }
+    }
+
+    private fun extractInfoForWBFS(
+        header: ByteArray,
+        openedStream: InputStream,
+    ): DiskInfo {
+        val sectorShift = header[0x08].toInt() and 0xFF
+        val info =
+            if (sectorShift in WBFS_SECTOR_SHIFT_RANGE) {
+                readNintendoDiscHeader(openedStream, 1L shl sectorShift)
+            } else {
+                null
+            }
+        return info ?: DiskInfo(null, SystemID.WII)
+    }
+
+    private fun extractInfoForWIA(header: ByteArray): DiskInfo {
+        return parseNintendoDiscHeader(header, WIA_DISC_HEADER_OFFSET)
+            ?: when (readUInt32BE(header, WIA_DISC_TYPE_OFFSET)) {
+                1L -> DiskInfo(null, SystemID.GAMECUBE)
+                2L -> DiskInfo(null, SystemID.WII)
+                else -> DiskInfo(null, null)
+            }
+    }
+
+    private fun extractInfoForGCZ(
+        header: ByteArray,
+        openedStream: InputStream,
+    ): DiskInfo {
+        val blockCount = readUInt32LE(header, 0x1C)
+        val blockPointer = readUInt64LE(header, GCZ_HEADER_SIZE)
+        val isUncompressed = blockPointer < 0L
+        val blockOffset =
+            GCZ_HEADER_SIZE + blockCount * GCZ_BLOCK_ENTRY_SIZE + (blockPointer and Long.MAX_VALUE)
+
+        val inflater = Inflater()
+        val info =
+            try {
+                runCatching {
+                    when {
+                        isUncompressed -> readNintendoDiscHeader(openedStream, blockOffset)
+                        skipFully(openedStream, blockOffset) ->
+                            readNintendoDiscHeader(InflaterInputStream(openedStream, inflater), 0L)
+                        else -> null
+                    }
+                }.getOrNull()
+            } finally {
+                inflater.end()
+            }
+
+        return info
+            ?: when (readUInt32LE(header, 0x04)) {
+                0L -> DiskInfo(null, SystemID.GAMECUBE)
+                1L -> DiskInfo(null, SystemID.WII)
+                else -> DiskInfo(null, null)
+            }
+    }
+
+    private fun extractInfoForWAD(openedStream: InputStream): DiskInfo {
+        val header = readByteArray(openedStream, ByteArray(0x20))
+        val isWiiPackage = WII_WAD_MAGICS.any { header.matchesMagicAt(0x02, it) }
+        return DiskInfo(null, SystemID.WII.takeIf { isWiiPackage })
+    }
+
+    private fun readNintendoDiscHeader(
+        openedStream: InputStream,
+        discOffset: Long,
+    ): DiskInfo? {
+        return runCatching {
+            if (skipFully(openedStream, discOffset)) {
+                parseNintendoDiscHeader(readByteArray(openedStream, ByteArray(NINTENDO_DISC_HEADER_SIZE)), 0)
+            } else {
+                null
+            }
+        }.getOrNull()
+    }
+
+    private fun parseNintendoDiscHeader(
+        bytes: ByteArray,
+        offset: Int,
+    ): DiskInfo? {
+        val systemID =
+            when {
+                bytes.matchesMagicAt(offset + 0x18, WII_DISC_MAGIC) -> SystemID.WII
+                bytes.matchesMagicAt(offset + 0x1C, GAMECUBE_DISC_MAGIC) -> SystemID.GAMECUBE
+                else -> return null
+            }
+
+        val gameCode = String(bytes, offset, 4, Charsets.US_ASCII)
+        if (!NINTENDO_GAME_CODE_REGEX.matches(gameCode)) return DiskInfo(null, systemID)
+
+        val discIndex = bytes[offset + 0x06].toInt() and 0xFF
+        val serial = if (discIndex > 0) "$gameCode-$discIndex" else gameCode
+
+        Timber.d("Found $systemID serial: $serial")
+        return DiskInfo(serial, systemID)
     }
 
     private fun extractInfoForCSO(openedStream: InputStream): DiskInfo {
@@ -378,6 +527,16 @@ object SerialScanner {
         offset: Int,
     ): Long {
         return readUInt32LE(bytes, offset) or (readUInt32LE(bytes, offset + 4) shl 32)
+    }
+
+    private fun readUInt32BE(
+        bytes: ByteArray,
+        offset: Int,
+    ): Long {
+        return ((bytes[offset].toLong() and 0xFFL) shl 24) or
+            ((bytes[offset + 1].toLong() and 0xFFL) shl 16) or
+            ((bytes[offset + 2].toLong() and 0xFFL) shl 8) or
+            (bytes[offset + 3].toLong() and 0xFFL)
     }
 
     private fun extractInfoForSegaCD(openedStream: InputStream): DiskInfo {

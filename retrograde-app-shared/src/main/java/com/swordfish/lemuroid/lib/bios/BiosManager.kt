@@ -30,10 +30,12 @@ import java.io.InputStream
 import java.util.zip.CRC32
 
 class BiosManager(private val directoriesManager: DirectoriesManager) {
-    private val crcLookup = SUPPORTED_BIOS.associateByNotNull { it.externalCRC32?.uppercase() }
+    private val crcLookup =
+        SUPPORTED_BIOS.associateByNotNull { it.externalCRC32?.uppercase() } +
+            SUPPORTED_BIOS.flatMap { bios -> bios.alternativeCRC32s.map { it.uppercase() to bios } }
     private val nameLookup: Map<String, Bios> =
         buildMap {
-            SUPPORTED_BIOS.forEach { bios ->
+            SUPPORTED_BIOS.filterNot { it.matchByCRC32Only }.forEach { bios ->
                 val canonicalName = bios.libretroFileName.substringAfterLast('/').lowercase()
                 putIfAbsent(canonicalName, bios)
                 bios.externalName?.lowercase()?.let { putIfAbsent(it, bios) }
@@ -117,8 +119,11 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
     fun deleteBiosBefore(timestampMs: Long) {
         Timber.i("Pruning old bios files")
+        val importedFileNames = readImportedBiosFileNames()
         SUPPORTED_BIOS
-            .map { File(directoriesManager.getSystemDirectory(), it.libretroFileName) }
+            .filterNot { it.libretroFileName in importedFileNames }
+            .flatMap { it.installedFileNames() }
+            .map { File(directoriesManager.getSystemDirectory(), it) }
             .filter { it.lastModified() < normalizeTimestamp(timestampMs) }
             .forEach {
                 Timber.d("Pruning old bios file: ${it.path}")
@@ -160,13 +165,17 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
         Timber.i("Importing bios file: $bios from ${baseStorageFile.name}")
 
-        val biosFile = File(directoriesManager.getSystemDirectory(), bios.libretroFileName)
-        val sizeMatches = storageFile.size <= 0L || biosFile.length() == storageFile.size
-        if (biosFile.exists() && biosFile.length() > 0L && sizeMatches && biosFile.setLastModified(normalizeTimestamp(timestampMs))) {
+        val systemDirectory = directoriesManager.getSystemDirectory()
+        val alreadyPresent =
+            bios.installedFileNames().all {
+                refreshExistingBiosFile(File(systemDirectory, it), storageFile.size, timestampMs)
+            }
+        if (alreadyPresent) {
             Timber.d("Bios file already present. Updated last modification date.")
             return true
         }
 
+        val biosFile = File(systemDirectory, bios.libretroFileName)
         biosFile.parentFile?.mkdirs()
         val isNestedArchiveEntry = !baseStorageFile.name.equals(storageFile.name, ignoreCase = true)
         val archiveFormat =
@@ -234,8 +243,25 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     imported.putIfAbsent(bios.libretroFileName, bios)
                 }
             }
+            rememberImportedBiosFileNames(imported.keys)
             imported.values.toList()
         }
+
+    private fun importedBiosListFile() = File(directoriesManager.getSystemDirectory(), IMPORTED_BIOS_LIST_FILE_NAME)
+
+    private fun readImportedBiosFileNames(): Set<String> {
+        val listFile = importedBiosListFile()
+        return if (listFile.exists()) listFile.readLines().toSet() else emptySet()
+    }
+
+    private fun rememberImportedBiosFileNames(fileNames: Set<String>) {
+        if (fileNames.isEmpty()) return
+        runCatching {
+            importedBiosListFile().writeText((readImportedBiosFileNames() + fileNames).joinToString("\n"))
+        }.onFailure {
+            Timber.e(it, "Failed to remember imported bios files")
+        }
+    }
 
     private fun importBiosFromUri(
         context: Context,
@@ -338,6 +364,18 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         return imported
     }
 
+    private fun refreshExistingBiosFile(
+        biosFile: File,
+        expectedSize: Long,
+        timestampMs: Long,
+    ): Boolean {
+        val sizeMatches = expectedSize <= 0L || biosFile.length() == expectedSize
+        return biosFile.exists() &&
+            biosFile.length() > 0L &&
+            sizeMatches &&
+            biosFile.setLastModified(normalizeTimestamp(timestampMs))
+    }
+
     private fun createTempBiosFile(targetFile: File? = null): File {
         val parent = targetFile?.parentFile ?: directoriesManager.getSystemDirectory()
         parent.mkdirs()
@@ -362,6 +400,11 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             tempFile.inputStream().writeToFile(biosFile)
         }
         biosFile.setLastModified(normalizeTimestamp(timestampMs))
+        bios.mirrorFileNames.forEach {
+            val mirrorFile = File(directoriesManager.getSystemDirectory(), it)
+            biosFile.copyTo(mirrorFile, overwrite = true)
+            mirrorFile.setLastModified(normalizeTimestamp(timestampMs))
+        }
         Timber.i("Installed bios file: ${bios.libretroFileName}")
         return true
     }
@@ -432,6 +475,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
     companion object {
         private const val MAX_IMPORT_ENTRY_BYTES = 16L * 1024L * 1024L
+        private const val IMPORTED_BIOS_LIST_FILE_NAME = ".imported_bios"
         private val REGION_BRACKET_REGEX = Regex("[\\(\\[]([^\\)\\]]+)[\\)\\]]")
 
         private val SUPPORTED_BIOS =
@@ -811,6 +855,27 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     SystemID.MSX2,
                     "2A9D8D43",
                     "MOONSOUND.rom",
+                ),
+                Bios(
+                    "dolphin-emu/Sys/GC/USA/IPL.bin",
+                    "B17148254A5799684C7D783206504926",
+                    "GameCube BIOS (USA/Japan)",
+                    SystemID.GAMECUBE,
+                    "86573808",
+                    "IPL.bin",
+                    alternativeCRC32s = setOf("6DAC1F2A", "D5E6FEEA", "D235E3F9", "667D0B64"),
+                    mirrorFileNames = setOf("dolphin-emu/Sys/GC/JAP/IPL.bin"),
+                    matchByCRC32Only = true,
+                ),
+                Bios(
+                    "dolphin-emu/Sys/GC/EUR/IPL.bin",
+                    "DB92574CAAB77A7EC99D4605FD6F2450",
+                    "GameCube BIOS (Europe)",
+                    SystemID.GAMECUBE,
+                    "AD1B7F16",
+                    "IPL.bin",
+                    alternativeCRC32s = setOf("4F319F43"),
+                    matchByCRC32Only = true,
                 ),
             )
     }

@@ -10,6 +10,11 @@ data class Bios(
     val externalCRC32: String? = null,
     val externalName: String? = null,
     val externalAliases: Set<String> = emptySet(),
+    val alternativeCRC32s: Set<String> = emptySet(),
+    val mirrorFileNames: Set<String> = emptySet(),
+    val matchByCRC32Only: Boolean = false,
 ) {
     fun displayName() = externalName ?: libretroFileName
+
+    fun installedFileNames() = setOf(libretroFileName) + mirrorFileNames
 }

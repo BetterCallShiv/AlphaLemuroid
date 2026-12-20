@@ -41,6 +41,7 @@ import com.swordfish.lemuroid.common.longAnimationDuration
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.game.GameLoader
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
@@ -446,6 +447,7 @@ class BaseGameScreenViewModel(
         )
 
     val loadingState = MutableStateFlow(false)
+    val isWaitingForPicture = MutableStateFlow(systemCoreConfig.coreID == CoreID.DOLPHIN)
 
     private inline fun withLoading(block: () -> Unit) {
         loadingState.value = true
@@ -508,12 +510,22 @@ class BaseGameScreenViewModel(
         viewModelScope.launch {
             try {
                 if (!isHardcore && gameData.quickSaveData != null) {
+                    if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
+                        inputs.waitForControllers()
+                    }
                     saves.restoreAutoSaveAsync(gameData.quickSaveData!!)
                 } else {
                     retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
                 }
             } finally {
                 saves.markGameReadyForSaving()
+            }
+            if (isWaitingForPicture.value) {
+                try {
+                    retroGameView.waitForPicture()
+                } finally {
+                    isWaitingForPicture.value = false
+                }
             }
         }
         viewModelScope.launch {

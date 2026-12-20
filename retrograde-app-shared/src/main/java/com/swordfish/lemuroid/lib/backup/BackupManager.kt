@@ -89,13 +89,10 @@ class BackupManager(
         var customCoverCount = 0
 
         if (options.includeSaves) {
-            val savesDir = directoriesManager.getSavesDirectory()
-            if (savesDir.exists()) {
-                savesDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
-                    saveCount++
-                    uncompressedBytes += file.length()
-                    estimatedCompressedBytes += (file.length() * 0.4).toLong()
-                }
+            collectSaveFiles(directoriesManager.getSavesDirectory()).forEach { file ->
+                saveCount++
+                uncompressedBytes += file.length()
+                estimatedCompressedBytes += (file.length() * 0.4).toLong()
             }
             collectSystemSaveFiles(directoriesManager.getSystemDirectory()).forEach { file ->
                 saveCount++
@@ -263,13 +260,11 @@ class BackupManager(
                 if (options.includeSaves) {
                     reportProgress(stepSavesAndData)
                     val savesDir = directoriesManager.getSavesDirectory()
-                    if (savesDir.exists()) {
-                        savesDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { file ->
-                            val rel = file.relativeTo(savesDir).path.replace('\\', '/')
-                            val bytesWritten = addFileToZip(file, "saves/$rel", zipOut)
-                            saveCount++
-                            reportProgress(stepSavesAndData, bytesWritten)
-                        }
+                    collectSaveFiles(savesDir).forEach { file ->
+                        val rel = file.relativeTo(savesDir).path.replace('\\', '/')
+                        val bytesWritten = addFileToZip(file, "saves/$rel", zipOut)
+                        saveCount++
+                        reportProgress(stepSavesAndData, bytesWritten)
                     }
                     val systemDir = directoriesManager.getSystemDirectory()
                     collectSystemSaveFiles(systemDir).forEach { file ->
@@ -1078,6 +1073,16 @@ class BackupManager(
         }
     }
 
+    internal fun collectSaveFiles(savesDir: File): List<File> {
+        if (!savesDir.exists()) return emptyList()
+        val skippedDirs = DOLPHIN_CACHE_DIRS.map { File(savesDir, it) }
+
+        return savesDir.walkTopDown()
+            .onEnter { it !in skippedDirs }
+            .filter { it.isFile && !NomediaManager.isNomediaFile(it) }
+            .toList()
+    }
+
     internal fun collectSystemSaveFiles(systemDir: File): List<File> {
         if (!systemDir.exists()) return emptyList()
         val result = mutableListOf<File>()
@@ -1366,6 +1371,12 @@ class BackupManager(
         private const val TYPE_FLOAT = "float"
         private const val TYPE_STRING = "string"
         private const val TYPE_STRING_SET = "string_set"
+        private val DOLPHIN_CACHE_DIRS = listOf(
+            "User/Cache",
+            "User/Dump",
+            "User/Logs",
+            "User/ScreenShots",
+        )
         private val GAME_ID_MIDFIX_PREFIXES = listOf(
             "profile_display_game_",
             "profile_gameplay_game_",

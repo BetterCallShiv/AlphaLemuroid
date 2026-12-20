@@ -39,6 +39,8 @@ object PatchManager {
         SystemID.SATURN.dbname,
         SystemID.THREE_DO.dbname,
         SystemID.PC_ENGINE_CD.dbname,
+        SystemID.GAMECUBE.dbname,
+        SystemID.WII.dbname,
     )
 
     fun getEnabledPatchIds(

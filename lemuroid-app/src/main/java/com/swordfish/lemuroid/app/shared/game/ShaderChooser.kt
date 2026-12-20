@@ -85,6 +85,8 @@ object ShaderChooser {
             SystemID.ATARI800 -> ShaderConfig.CRT
             SystemID.MSX -> ShaderConfig.CRT
             SystemID.MSX2 -> ShaderConfig.CRT
+            SystemID.GAMECUBE -> ShaderConfig.CRT
+            SystemID.WII -> ShaderConfig.CRT
         }
     }
 
@@ -328,6 +330,8 @@ object ShaderChooser {
             SystemID.ATARI800 -> upscale8Bits
             SystemID.MSX -> upscale8Bits
             SystemID.MSX2 -> upscale8Bits
+            SystemID.GAMECUBE -> modern
+            SystemID.WII -> modern
         }
     }
 }

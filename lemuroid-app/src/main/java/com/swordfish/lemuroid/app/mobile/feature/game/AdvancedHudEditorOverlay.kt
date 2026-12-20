@@ -401,6 +401,7 @@ fun AdvancedHudEditorOverlay(
     baseline: TouchControllerSettingsManager.Settings,
     showHiddenInEditor: Boolean,
     includeFpsCounter: Boolean = false,
+    includeRewind: Boolean = true,
     hideScreenshotGlobally: Boolean = false,
     beanShoulderButtons: Boolean = false,
     onToggleShowHidden: () -> Unit,
@@ -427,8 +428,14 @@ fun AdvancedHudEditorOverlay(
             draft.ungroupSecondaryDpad,
             draft.comboButtons,
             includeFpsCounter,
+            includeRewind,
         ) {
-            getHudControlSpecs(controllerId, draft, includeFpsCounter = includeFpsCounter)
+            getHudControlSpecs(
+                controllerId,
+                draft,
+                includeFpsCounter = includeFpsCounter,
+                includeRewind = includeRewind,
+            )
         }
     val context = LocalContext.current
     val sharedPrefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
@@ -1049,6 +1056,7 @@ fun AdvancedHudEditorOverlay(
             controllerId = controllerId,
             orientation = activeOrientation,
             screenHeightDp = screenHeightDp,
+            includeRewind = includeRewind,
             onDismiss = {
                 showImportDialog = false
                 pendingMismatchImport = null
@@ -2027,6 +2035,7 @@ private fun HudImportDialog(
     controllerId: TouchControllerID,
     orientation: TouchControllerSettingsManager.Orientation,
     screenHeightDp: Int,
+    includeRewind: Boolean,
     onDismiss: () -> Unit,
     onParsed: (HudLayoutParseResult.Success) -> Unit,
 ) {
@@ -2115,7 +2124,7 @@ private fun HudImportDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    when (val result = parseHudLayoutImport(rawJson, controllerId, orientation)) {
+                    when (val result = parseHudLayoutImport(rawJson, controllerId, orientation, includeRewind)) {
                         is HudLayoutParseResult.Success -> onParsed(result)
                         is HudLayoutParseResult.Error -> {
                             errorMessage =

@@ -55,6 +55,7 @@ class ScreenScraperClient(
         private val QUOTA_STOP_HTTP_CODES = setOf(401, 430, 431)
         private val ISO_ROM_EXTENSIONS = setOf(
             "iso", "chd", "bin", "cue", "pbp", "cso", "ccd", "mdf", "img", "nrg", "gdi", "cdi",
+            "gcm", "tgc", "wbfs", "rvz", "wia", "ciso", "gcz",
         )
         val CONFIG_URLS = listOf(
             "https://api.alphalemuroid.workers.dev/ss/config",
@@ -63,7 +64,7 @@ class ScreenScraperClient(
         private val CREDENTIAL_QUERY_KEYS = setOf("devid", "devpassword", "ssid", "sspassword", "softname")
 
         private val ROM_EXT_REGEX = Regex(
-            "\\.(zip|7z|rar|nes|fds|sfc|smc|fig|swc|gb|gbc|gba|md|smd|gen|bin|cue|iso|chd|pbp|cso|n64|z64|v64|nds|3ds|cia|sms|gg|pce|ccd|ngp|ngc|ws|wsc|a26|a52|a78|lnx|dos|dosz|j64|jag|abs|cof|prg|cdi|rom|m3u)$",
+            "\\.(zip|7z|rar|nes|fds|sfc|smc|fig|swc|gb|gbc|gba|md|smd|gen|bin|cue|iso|chd|pbp|cso|n64|z64|v64|nds|3ds|cia|sms|gg|pce|ccd|ngp|ngc|ws|wsc|a26|a52|a78|lnx|dos|dosz|j64|jag|abs|cof|prg|cdi|rom|m3u|gcm|tgc|wbfs|rvz|wia|ciso|gcz|wad)$",
             RegexOption.IGNORE_CASE,
         )
         private val CATALOG_PREFIX_REGEX = Regex("^\\d{3,5}\\s*[-._]\\s*")

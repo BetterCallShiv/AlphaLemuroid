@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.mobile.feature.game
 
 import android.graphics.RectF
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -176,6 +177,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 HapticFeedbackMode.PRESS_RELEASE -> HapticFeedbackType.PRESS_RELEASE
             }
 
+        val isWaitingForPicture by viewModel.isWaitingForPicture.collectAsState()
         val showAdvancedHudEditor = viewModel.isAdvancedHudEditorShown().collectAsState(false).value
         val showFpsCounter by viewModel.getShowFpsCounterFlow().collectAsState()
         val activeOverlayState by viewModel.getActiveOverlayStateFlow().collectAsState()
@@ -396,6 +398,10 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     viewModel.createRetroView(localContext, lifecycle)
                 },
             )
+
+            if (isWaitingForPicture) {
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+            }
 
             val fullPos = fullScreenPosition.value
             val viewPos = viewportPosition.value
@@ -619,6 +625,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                     isEditorMode = showAdvancedHudEditor,
                                     showHiddenInEditor = showHiddenInEditor,
                                     showFpsCounter = showFpsCounter,
+                                    includeRewind = viewModel.isRewindSupported(),
                                 )
                             }
                         } else {
@@ -897,6 +904,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 baseline = activeBaseline,
                 showHiddenInEditor = showHiddenInEditor,
                 includeFpsCounter = showFpsCounter,
+                includeRewind = viewModel.isRewindSupported(),
                 hideScreenshotGlobally = hideScreenshotButton,
                 beanShoulderButtons = beanLrButtons,
                 onToggleShowHidden = { showHiddenInEditor = !showHiddenInEditor },
@@ -937,7 +945,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 .collectAsState(true)
                 .value
 
-        if (isLoading) {
+        if (isLoading || isWaitingForPicture) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
@@ -1366,6 +1374,7 @@ private val CUSTOM_HUD_ROTATABLE_IDS =
         TouchControllerID.SATURN,
         TouchControllerID.SATURN_3D,
         TouchControllerID.N64,
+        TouchControllerID.GAMECUBE,
     )
 
 @Composable

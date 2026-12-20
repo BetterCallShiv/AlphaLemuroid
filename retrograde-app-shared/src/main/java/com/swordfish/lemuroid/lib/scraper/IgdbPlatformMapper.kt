@@ -46,6 +46,8 @@ object IgdbPlatformMapper {
             SystemID.PC_ENGINE_CD -> 150
             SystemID.MSX -> 27
             SystemID.MSX2 -> 53
+            SystemID.GAMECUBE -> 21
+            SystemID.WII -> 5
         }
     }
 

@@ -93,6 +93,18 @@ import com.swordfish.touchinput.radial.layouts.WSLandscapeLeft
 import com.swordfish.touchinput.radial.layouts.WSLandscapeRight
 import com.swordfish.touchinput.radial.layouts.WSPortraitLeft
 import com.swordfish.touchinput.radial.layouts.WSPortraitRight
+import com.swordfish.touchinput.radial.layouts.GameCubeCenter
+import com.swordfish.touchinput.radial.layouts.GameCubeLeft
+import com.swordfish.touchinput.radial.layouts.GameCubeRight
+import com.swordfish.touchinput.radial.layouts.WiiClassicCenter
+import com.swordfish.touchinput.radial.layouts.WiiClassicLeft
+import com.swordfish.touchinput.radial.layouts.WiiClassicRight
+import com.swordfish.touchinput.radial.layouts.WiiNunchukCenter
+import com.swordfish.touchinput.radial.layouts.WiiNunchukLeft
+import com.swordfish.touchinput.radial.layouts.WiiNunchukRight
+import com.swordfish.touchinput.radial.layouts.WiiRemoteCenter
+import com.swordfish.touchinput.radial.layouts.WiiRemoteLeft
+import com.swordfish.touchinput.radial.layouts.WiiRemoteRight
 import gg.padkit.PadKitScope
 
 enum class TouchControllerID {
@@ -135,6 +147,12 @@ enum class TouchControllerID {
     ATARI800,
     MSX,
     MSX_KEYBOARD,
+    GAMECUBE,
+    WII_NUNCHUK,
+    WII_SIDEWAYS,
+    WII_UPRIGHT,
+    WII_CLASSIC,
+    WII_CLASSIC_PRO,
     ;
 
     class Config(
@@ -407,6 +425,48 @@ enum class TouchControllerID {
                         { modifier, settings -> MSXLeft(modifier, settings) },
                         { modifier, settings -> MSXRight(modifier, settings, isKeyboardMap = true) },
                         { modifier, settings -> MSXCenter(modifier, settings) },
+                    )
+
+                GAMECUBE ->
+                    Config(
+                        { modifier, settings -> GameCubeLeft(modifier, settings) },
+                        { modifier, settings -> GameCubeRight(modifier, settings) },
+                        { modifier, settings -> GameCubeCenter(modifier, settings) },
+                    )
+
+                WII_NUNCHUK ->
+                    Config(
+                        { modifier, settings -> WiiNunchukLeft(modifier, settings) },
+                        { modifier, settings -> WiiNunchukRight(modifier, settings) },
+                        { modifier, settings -> WiiNunchukCenter(modifier, settings) },
+                    )
+
+                WII_SIDEWAYS ->
+                    Config(
+                        { modifier, settings -> WiiRemoteLeft(modifier, settings) },
+                        { modifier, settings -> WiiRemoteRight(modifier, settings, isSideways = true) },
+                        { modifier, settings -> WiiRemoteCenter(modifier, settings) },
+                    )
+
+                WII_UPRIGHT ->
+                    Config(
+                        { modifier, settings -> WiiRemoteLeft(modifier, settings) },
+                        { modifier, settings -> WiiRemoteRight(modifier, settings, isSideways = false) },
+                        { modifier, settings -> WiiRemoteCenter(modifier, settings) },
+                    )
+
+                WII_CLASSIC ->
+                    Config(
+                        { modifier, settings -> WiiClassicLeft(modifier, settings, isPro = false) },
+                        { modifier, settings -> WiiClassicRight(modifier, settings, isPro = false) },
+                        { modifier, settings -> WiiClassicCenter(modifier, settings) },
+                    )
+
+                WII_CLASSIC_PRO ->
+                    Config(
+                        { modifier, settings -> WiiClassicLeft(modifier, settings, isPro = true) },
+                        { modifier, settings -> WiiClassicRight(modifier, settings, isPro = true) },
+                        { modifier, settings -> WiiClassicCenter(modifier, settings) },
                     )
             }
         }

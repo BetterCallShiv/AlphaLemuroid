@@ -47,6 +47,7 @@ private const val CRC32_BYTE_ARRAY_SIZE = 128 * 1024
 private const val GZIP_INPUT_STREAM_BUFFER_SIZE = 8 * 1024
 private const val FILE_IO_BUFFER_SIZE = 256 * 1024
 private const val ZIP_INPUT_BUFFER_SIZE = 128 * 1024
+private const val MAX_BYTE_ARRAY_SIZE = Int.MAX_VALUE - 8L
 
 fun InputStream.calculateCrc32(): String =
     this.use { fileStream ->
@@ -722,16 +723,37 @@ private fun InputStream.uncompressedInputStream(): InputStream {
     }
 }
 
-private fun readBytesUncompressedStream(inputStream: InputStream): ByteArray =
-    inputStream.use { input ->
-        val b = ByteArray(GZIP_INPUT_STREAM_BUFFER_SIZE)
-        val os = ByteArrayOutputStream()
-        os.use { usedOutputStream ->
-            var c: Int
-            while (input.read(b).also { c = it } != -1) {
-                usedOutputStream.write(b, 0, c)
-            }
+private fun FileInputStream.expectedUncompressedSize(): Int {
+    val fileSize = channel.size()
+    val isGzip = readFullyAt(channel, 0L, 2)?.getShort(0) == GZIPInputStream.GZIP_MAGIC.toShort()
+    val uncompressedSize =
+        if (isGzip) {
+            readFullyAt(channel, fileSize - 4L, 4)?.getInt(0)?.toLong()?.and(0xFFFFFFFFL) ?: 0L
+        } else {
+            fileSize
         }
+    return uncompressedSize.takeIf { it <= MAX_BYTE_ARRAY_SIZE }?.toInt() ?: 0
+}
+
+private fun readBytesUncompressedStream(
+    inputStream: InputStream,
+    expectedSize: Int,
+): ByteArray =
+    inputStream.use { input ->
+        val bytes = ByteArray(expectedSize)
+        var count = 0
+        while (count < expectedSize) {
+            val read = input.read(bytes, count, expectedSize - count)
+            if (read == -1) return bytes.copyOf(count)
+            count += read
+        }
+        val extraByte = input.read()
+        if (extraByte == -1) return bytes
+
+        val os = ByteArrayOutputStream()
+        os.write(bytes)
+        os.write(extraByte)
+        input.copyTo(os, GZIP_INPUT_STREAM_BUFFER_SIZE)
         return os.toByteArray()
     }
 
@@ -783,6 +805,7 @@ fun File.writeBytesCompressedAtomic(array: ByteArray) {
 fun File.readBytesUncompressedAtomic(): ByteArray {
     val atomicFile = AtomicFile(this)
     return atomicFile.openRead().use { input ->
-        readBytesUncompressedStream(input.uncompressedInputStream())
+        val expectedSize = input.expectedUncompressedSize()
+        readBytesUncompressedStream(input.uncompressedInputStream(), expectedSize)
     }
 }

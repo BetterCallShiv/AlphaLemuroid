@@ -37,6 +37,7 @@ import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LE
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RIGHT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -53,6 +54,7 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.scan
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.math.abs
 
@@ -97,6 +99,7 @@ class GameViewModelInput(
     )
 
     private val controllerConfigsState = MutableStateFlow<Map<Int, ControllerConfig>>(mapOf())
+    private val controllersApplied = CompletableDeferred<Unit>()
     private val keyEventsFlow: MutableSharedFlow<KeyEvent> = MutableSharedFlow(extraBufferCapacity = 64)
     private val motionEventsFlow: MutableSharedFlow<MotionEventSnapshot> = MutableSharedFlow(extraBufferCapacity = 64)
     private val inputStateLock = Any()
@@ -351,7 +354,7 @@ class GameViewModelInput(
             ?.filterNotNullValues()
             ?.forEach { (port, controllerId) ->
                 val resolvedControllerId =
-                    if ((system.id == SystemID.SATURN || system.id == SystemID.DREAMCAST) &&
+                    if (system.id in setOf(SystemID.SATURN, SystemID.DREAMCAST, SystemID.GAMECUBE, SystemID.WII) &&
                         port > 0 &&
                         connectedDeviceCount <= port
                     ) {
@@ -629,7 +632,14 @@ class GameViewModelInput(
             ::Triple,
         ).safeCollect { (controllers, deviceKeys, psxLeftJoystick) ->
             updateControllers(controllers, deviceKeys.size, psxLeftJoystick)
+            if (controllers.isNotEmpty()) {
+                controllersApplied.complete(Unit)
+            }
         }
+    }
+
+    suspend fun waitForControllers() {
+        withTimeoutOrNull(CONTROLLERS_TIMEOUT_MS) { controllersApplied.await() }
     }
 
     private suspend fun initializeGamePadShortcutsFlow() {
@@ -802,5 +812,9 @@ class GameViewModelInput(
         } catch (e: Exception) {
             Timber.e(e)
         }
+    }
+
+    companion object {
+        private const val CONTROLLERS_TIMEOUT_MS = 3000L
     }
 }

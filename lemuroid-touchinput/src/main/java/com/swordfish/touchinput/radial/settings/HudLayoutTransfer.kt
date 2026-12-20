@@ -226,6 +226,7 @@ fun parseHudLayoutImport(
     rawText: String,
     targetControllerId: TouchControllerID,
     targetOrientation: TouchControllerSettingsManager.Orientation,
+    includeRewind: Boolean = true,
 ): HudLayoutParseResult {
     val trimmed = rawText.trim()
     if (trimmed.isEmpty()) {
@@ -259,11 +260,18 @@ fun parseHudLayoutImport(
 
     val targetGroupSettings = normalizeImportedGroupSettings(payload, targetControllerId)
     val includeFps = payload.controls.containsKey(HudControlIds.FPS_COUNTER)
-    val targetSpecs = getHudControlSpecs(targetControllerId, targetGroupSettings, includeFpsCounter = includeFps)
+    val targetSpecs =
+        getHudControlSpecs(
+            targetControllerId,
+            targetGroupSettings,
+            includeFpsCounter = includeFps,
+            includeRewind = includeRewind,
+        )
     val targetIds = targetSpecs.mapTo(mutableSetOf()) { it.id }
     val matchedControlCount = targetSpecs.count { it.id in payload.controls }
     val missingControlLabels = targetSpecs.filter { it.id !in payload.controls }.map { it.label }
-    val extraControlIds = payload.controls.keys.filter { it !in targetIds }
+    val extraControlIds =
+        payload.controls.keys.filter { it !in targetIds && (includeRewind || it != HudControlIds.BTN_REWIND) }
 
     return HudLayoutParseResult.Success(
         payload = payload,

@@ -632,7 +632,7 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_display_bios_info,
                 subtitleRes = R.string.settings_description_display_bios_info,
                 categoryTitleRes = R.string.settings_category_system,
-                keywords = listOf("bios", "firmware", "psx", "ps1", "dc", "gba", "3ds", "nand"),
+                keywords = listOf("bios", "firmware", "psx", "ps1", "dc", "gba", "3ds", "nand", "gamecube", "gc", "ipl"),
                 targetRoute = MainRoute.SETTINGS_BIOS,
             ),
             SettingsSearchEntry(

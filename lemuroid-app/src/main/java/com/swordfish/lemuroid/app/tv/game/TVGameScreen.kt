@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.tv.game
 
 import android.graphics.RectF
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -31,6 +33,7 @@ import com.swordfish.touchinput.radial.layouts.FpsCounterHudBadge
 fun TVGameScreen(viewModel: BaseGameScreenViewModel) {
     val localContext = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
+    val isWaitingForPicture by viewModel.isWaitingForPicture.collectAsState()
     val showFpsCounter by viewModel.getShowFpsCounterFlow().collectAsState()
     val currentFps by viewModel.getCurrentFpsFlow().collectAsState()
     val activeOverlayState by viewModel.getActiveOverlayStateFlow().collectAsState()
@@ -54,6 +57,10 @@ fun TVGameScreen(viewModel: BaseGameScreenViewModel) {
                 viewModel.createRetroView(localContext, lifecycle)
             },
         )
+
+        if (isWaitingForPicture) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+        }
 
         var renderedViewportPx by remember { mutableStateOf<Rect?>(null) }
         var bezelAutoFitted by remember { mutableStateOf(false) }
@@ -136,7 +143,7 @@ fun TVGameScreen(viewModel: BaseGameScreenViewModel) {
                 .collectAsState(true)
                 .value
 
-        if (isLoading) {
+        if (isLoading || isWaitingForPicture) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,

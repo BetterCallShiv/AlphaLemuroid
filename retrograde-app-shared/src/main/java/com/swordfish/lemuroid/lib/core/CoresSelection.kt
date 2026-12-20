@@ -36,7 +36,10 @@ class CoresSelection(
     fun getSelectedCores(): Flow<List<SelectedCore>> {
         val configurableSystems =
             GameSystem.all()
-                .filter { supportedCoreConfigs(it).size > 1 }
+                .filter { system ->
+                    val coreConfigs = supportedCoreConfigs(system)
+                    coreConfigs.size > 1 || coreConfigs.any { it.coreID.remoteRepoZipPath != null }
+                }
 
         val configurationFlows =
             configurableSystems.map { system ->

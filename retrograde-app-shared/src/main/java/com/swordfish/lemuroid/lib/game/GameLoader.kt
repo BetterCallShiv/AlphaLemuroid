@@ -27,6 +27,7 @@ import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.core.assetsmanager.BlueMSXAssetsManager
+import com.swordfish.lemuroid.lib.core.assetsmanager.DolphinAssetsManager
 import com.swordfish.lemuroid.lib.core.assetsmanager.PPSSPPAssetsManager
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
@@ -164,6 +165,10 @@ class GameLoader(
 
                     if (systemCoreConfig.coreID == CoreID.BLUEMSX) {
                         BlueMSXAssetsManager.ensureInstalled(appContext, systemDirectory)
+                    }
+
+                    if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
+                        DolphinAssetsManager.ensureInstalled(appContext, systemDirectory)
                     }
 
                     if (systemCoreConfig.coreID == CoreID.PPSSPP) {

@@ -188,6 +188,16 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
         R.drawable.game_system_msx,
         listOf(SystemID.MSX, SystemID.MSX2),
     ),
+    GAMECUBE(
+        R.string.game_system_title_gc,
+        R.drawable.game_system_gc,
+        listOf(SystemID.GAMECUBE),
+    ),
+    WII(
+        R.string.game_system_title_wii,
+        R.drawable.game_system_wii,
+        listOf(SystemID.WII),
+    ),
     ;
 
     fun color(): Int {
@@ -238,6 +248,8 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
                 SystemID.PC_ENGINE_CD -> PC_ENGINE_CD
                 SystemID.MSX -> MSX
                 SystemID.MSX2 -> MSX
+                SystemID.GAMECUBE -> GAMECUBE
+                SystemID.WII -> WII
             }
         }
     }

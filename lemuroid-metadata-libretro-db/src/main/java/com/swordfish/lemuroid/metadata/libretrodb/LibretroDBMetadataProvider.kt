@@ -59,12 +59,14 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 "atarijaguar" to listOf("atarijaguar", "atari jaguar", "jaguar", "jaguar cd", "atari jaguar cd"),
                 "msx" to listOf("msx", "msx1", "msx 1", "microsoft msx"),
                 "msx2" to listOf("msx2", "msx 2", "msx2plus", "msx2+", "msx 2+", "msxturbor", "microsoft msx2"),
+                "gc" to listOf("gc", "gamecube", "game cube", "nintendo gamecube"),
+                "wii" to listOf("wii", "nintendo wii", "wiiware"),
                 "fbneo" to listOf("fbneo", "finalburn neo", "final burn neo", "fba", "neogeo", "neo geo", "cps1", "cps2", "cps3"),
                 "mame2003plus" to listOf("mame2003plus", "mame2003 plus", "mame 2003 plus", "mame2003", "mame"),
             )
 
         private val GENERIC_ARCADE_FOLDERS = setOf("arcade")
-        private val EXACT_ONLY_ALIASES = setOf("neogeo", "neo geo")
+        private val EXACT_ONLY_ALIASES = setOf("neogeo", "neo geo", "nintendo wii")
 
         private val UNSUPPORTED_PLAYSTATION_FOLDERS =
             setOf(

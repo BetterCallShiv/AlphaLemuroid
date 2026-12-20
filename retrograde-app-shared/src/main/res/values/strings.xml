@@ -15,6 +15,12 @@
     <string name="controller_portrait">Portrait</string>
     <string name="controller_saturn_3d">3D Control Pad</string>
     <string name="controller_atari5200_analog">Analog Joystick</string>
+    <string name="controller_wii_nunchuk">Wii Remote + Nunchuk</string>
+    <string name="controller_wii_sideways">Wii Remote (sideways)</string>
+    <string name="controller_wii_upright">Wii Remote (upright)</string>
+    <string name="controller_wii_classic">Classic Controller</string>
+    <string name="controller_wii_classic_pro">Classic Controller Pro</string>
+    <string name="controller_wii_gamecube">GameCube Controller</string>
 
     <string name="controller_dos_auto">Auto</string>
     <string name="controller_dos_mouse_left">Mouse with Left Stick</string>
@@ -563,5 +569,72 @@
     <string name="value_bluemsx_mapper_konami5">Konami 5 (SCC)</string>
     <string name="value_bluemsx_rtc_host">Host Clock</string>
     <string name="value_bluemsx_rtc_fixed">Fixed Epoch</string>
+
+    <string name="setting_dolphin_shader_compilation_mode">Shader compilation (restart)</string>
+    <string name="setting_dolphin_widescreen">Widescreen (restart)</string>
+    <string name="setting_dolphin_ir_mode">Pointer control</string>
+    <string name="setting_dolphin_language">System language (restart)</string>
+    <string name="setting_dolphin_cpu_clock_rate">CPU clock</string>
+    <string name="setting_dolphin_cpu_core">CPU core (restart)</string>
+    <string name="setting_dolphin_main_cpu_thread">Dual core (restart)</string>
+    <string name="setting_dolphin_fastmem">Fastmem (restart)</string>
+    <string name="setting_dolphin_dsp_hle">Audio emulation (restart)</string>
+    <string name="setting_dolphin_wait_for_shaders">Compile shaders before starting (restart)</string>
+    <string name="setting_dolphin_skip_gc_bios">Skip BIOS boot intro (restart)</string>
+    <string name="setting_dolphin_sensor_bar_position">Sensor bar position (restart)</string>
+    <string name="setting_dolphin_ir_offset">Pointer vertical offset</string>
+    <string name="setting_dolphin_ir_yaw">Pointer horizontal range</string>
+    <string name="setting_dolphin_ir_pitch">Pointer vertical range</string>
+
+    <string name="value_dolphin_res_2x">2x (720p)</string>
+    <string name="value_dolphin_res_3x">3x (1080p)</string>
+    <string name="value_dolphin_res_4x">4x (1440p)</string>
+    <string name="value_dolphin_res_5x">5x (1800p)</string>
+    <string name="value_dolphin_res_6x">6x (4K)</string>
+    <string name="value_dolphin_shaders_sync">Synchronous</string>
+    <string name="value_dolphin_shaders_async_skip">Asynchronous (skip drawing)</string>
+    <string name="value_dolphin_shaders_sync_uber">Synchronous (ubershaders)</string>
+    <string name="value_dolphin_shaders_async_uber">Asynchronous (ubershaders)</string>
+    <string name="value_dolphin_aspect_standard">Auto (4:3 or 16:9)</string>
+    <string name="value_dolphin_aspect_exact">Auto (exact)</string>
+    <string name="value_dolphin_aspect_raw">Square pixels</string>
+    <string name="value_dolphin_ir_mode_touch">Touch screen</string>
+    <string name="value_dolphin_ir_mode_stick">Right stick</string>
+    <string name="value_dolphin_ir_mode_stick_relative">Right stick (relative)</string>
+    <string name="value_dolphin_language_english">English</string>
+    <string name="value_dolphin_language_german">German</string>
+    <string name="value_dolphin_language_french">French</string>
+    <string name="value_dolphin_language_spanish">Spanish</string>
+    <string name="value_dolphin_language_italian">Italian</string>
+    <string name="value_dolphin_language_dutch">Dutch</string>
+    <string name="value_dolphin_language_japanese">Japanese</string>
+    <string name="value_dolphin_language_chinese_simplified">Chinese (Simplified)</string>
+    <string name="value_dolphin_language_chinese_traditional">Chinese (Traditional)</string>
+    <string name="value_dolphin_language_korean">Korean</string>
+    <string name="value_dolphin_clock_50" formatted="false">50%</string>
+    <string name="value_dolphin_clock_60" formatted="false">60%</string>
+    <string name="value_dolphin_clock_70" formatted="false">70%</string>
+    <string name="value_dolphin_clock_80" formatted="false">80%</string>
+    <string name="value_dolphin_clock_90" formatted="false">90%</string>
+    <string name="value_dolphin_clock_100" formatted="false">100%</string>
+    <string name="value_dolphin_clock_150" formatted="false">150%</string>
+    <string name="value_dolphin_clock_200" formatted="false">200%</string>
+    <string name="value_dolphin_cpu_jit_arm64">Recompiler (ARM64)</string>
+    <string name="value_dolphin_cpu_jit_x86_64">Recompiler (x86_64)</string>
+    <string name="value_dolphin_sensor_bar_bottom">Bottom</string>
+    <string name="value_dolphin_sensor_bar_top">Top</string>
+    <string name="value_dolphin_ir_minus_20">-20</string>
+    <string name="value_dolphin_ir_minus_15">-15</string>
+    <string name="value_dolphin_ir_minus_10">-10</string>
+    <string name="value_dolphin_ir_minus_5">-5</string>
+    <string name="value_dolphin_ir_0">0</string>
+    <string name="value_dolphin_ir_5">5</string>
+    <string name="value_dolphin_ir_10">10</string>
+    <string name="value_dolphin_ir_15">15</string>
+    <string name="value_dolphin_ir_20">20</string>
+    <string name="value_dolphin_ir_25">25</string>
+    <string name="value_dolphin_ir_30">30</string>
+    <string name="value_dolphin_ir_35">35</string>
+    <string name="value_dolphin_ir_40">40</string>
 
 </resources>

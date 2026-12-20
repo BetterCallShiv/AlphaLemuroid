@@ -628,4 +628,81 @@ object ControllerConfigs {
                     TILT_CONFIGURATION_CROSS,
                 ),
         )
+
+    val GAMECUBE =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.GAMECUBE,
+            allowTouchRotation = true,
+            libretroDescriptor = "GameCube Controller",
+            libretroId = 1,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                    TILT_CONFIGURATION_ANALOG_LEFT,
+                    TILT_CONFIGURATION_ANALOG_RIGHT,
+                    TILT_CONFIGURATION_L2_R2,
+                ),
+        )
+
+    val WII_NUNCHUK =
+        ControllerConfig(
+            "nunchuk",
+            R.string.controller_wii_nunchuk,
+            TouchControllerID.WII_NUNCHUK,
+            libretroDescriptor = "WiiMote + Nunchuk",
+            libretroId = 769,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                    TILT_CONFIGURATION_ANALOG_LEFT,
+                    TILT_CONFIGURATION_ANALOG_RIGHT,
+                ),
+        )
+
+    val WII_SIDEWAYS =
+        WII_NUNCHUK.copy(
+            name = "sideways",
+            displayName = R.string.controller_wii_sideways,
+            touchControllerID = TouchControllerID.WII_SIDEWAYS,
+            libretroDescriptor = "WiiMote (sideways)",
+            libretroId = 513,
+        )
+
+    val WII_UPRIGHT =
+        WII_NUNCHUK.copy(
+            name = "upright",
+            displayName = R.string.controller_wii_upright,
+            touchControllerID = TouchControllerID.WII_UPRIGHT,
+            libretroDescriptor = "WiiMote (upright)",
+            libretroId = 1,
+        )
+
+    val WII_CLASSIC =
+        WII_NUNCHUK.copy(
+            name = "classic",
+            displayName = R.string.controller_wii_classic,
+            touchControllerID = TouchControllerID.WII_CLASSIC,
+            libretroDescriptor = "WiiMote + Classic Controller",
+            libretroId = 1025,
+        )
+
+    val WII_CLASSIC_PRO =
+        WII_NUNCHUK.copy(
+            name = "classic_pro",
+            displayName = R.string.controller_wii_classic_pro,
+            touchControllerID = TouchControllerID.WII_CLASSIC_PRO,
+            libretroDescriptor = "WiiMote + Classic Controller Pro",
+            libretroId = 1281,
+        )
+
+    val WII_GAMECUBE =
+        GAMECUBE.copy(
+            name = "gamecube",
+            displayName = R.string.controller_wii_gamecube,
+            libretroId = 1537,
+        )
 }

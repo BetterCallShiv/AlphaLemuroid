@@ -207,6 +207,12 @@ enum class CoreID(
         "blueMSX",
         "libbluemsx_libretro_android.so",
     ),
+    DOLPHIN(
+        "dolphin",
+        "Dolphin",
+        "libdolphin_libretro_android.so",
+        remoteRepoZipPath = "downloadable_cores/dolphin",
+    ),
     ;
 
     companion object {
