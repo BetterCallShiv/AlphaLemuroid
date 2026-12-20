@@ -42,6 +42,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.threeds.ThreeDsSystemS
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
@@ -90,6 +91,8 @@ fun GameMenuCoreOptionsScreen(
                 if (changedKey != null && changedKey.startsWith("cv_")) {
                     coreRevision++
                     onProfileChanged()
+                } else if (changedKey != null && changedKey.startsWith(ControllerConfigsManager.CONTROLLER_PREFIX)) {
+                    coreRevision++
                 }
             }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -100,7 +103,8 @@ fun GameMenuCoreOptionsScreen(
 
     val hasGameOverride =
         remember(coreRevision, gameId) {
-            CoreVariablesManager.hasGameOverrides(prefs, gameId)
+            CoreVariablesManager.hasGameOverrides(prefs, gameId) ||
+                ControllerConfigsManager.hasGameControllerOverrides(prefs, gameId)
         }
     val hasSystemOverride =
         remember(coreRevision, systemId) {
@@ -127,6 +131,10 @@ fun GameMenuCoreOptionsScreen(
             gameMenuRequest.coreOptions + gameMenuRequest.advancedCoreOptions
         }
     val extraOptions = gameMenuRequest.allCoreOptions
+    val hasControllerChoice =
+        remember(gameMenuRequest) {
+            gameMenuRequest.coreConfig.controllerConfigs.values.any { it.size >= 2 }
+        }
     var showAllCoreOptions by remember(curatedOptions.isEmpty()) {
         mutableStateOf(curatedOptions.isEmpty() && extraOptions.isNotEmpty())
     }
@@ -158,7 +166,7 @@ fun GameMenuCoreOptionsScreen(
                 },
         )
 
-        if (curatedOptions.isNotEmpty() || extraOptions.isNotEmpty()) {
+        if (curatedOptions.isNotEmpty() || extraOptions.isNotEmpty() || hasControllerChoice) {
             SettingsScopeSelector(
                 selectedScope = selectedScope,
                 availableScopes = listOf(SettingsScope.GAME, SettingsScope.SYSTEM),
@@ -171,6 +179,7 @@ fun GameMenuCoreOptionsScreen(
                     if (selectedScope == SettingsScope.GAME && hasGameOverride) {
                         {
                             CoreVariablesManager.promoteGameOverridesToSystem(prefs, systemId, gameId)
+                            ControllerConfigsManager.promoteGameControllersToSystem(prefs, systemId, gameId)
                             resetRevision++
                             coreRevision++
                             Toast.makeText(
@@ -192,6 +201,7 @@ fun GameMenuCoreOptionsScreen(
                                     gameId,
                                     SettingsScope.GAME,
                                 )
+                                ControllerConfigsManager.clearGameControllerConfigs(prefs, listOf(gameId))
                                 Toast.makeText(
                                     context,
                                     context.getString(R.string.profile_cleared_toast),
@@ -242,6 +252,8 @@ fun GameMenuCoreOptionsScreen(
             connectedGamePads = connectedGamePads,
             context = context,
             resetRevision = resetRevision,
+            gameId = gameId,
+            scope = selectedScope,
         )
 
         if (systemId == SystemID.NINTENDO_3DS.dbname) {
@@ -363,6 +375,9 @@ fun GameMenuCoreOptionsScreen(
                             gameId,
                             selectedScope,
                         )
+                        if (selectedScope == SettingsScope.GAME) {
+                            ControllerConfigsManager.clearGameControllerConfigs(prefs, listOf(gameId))
+                        }
                         Toast.makeText(
                             context,
                             context.getString(R.string.core_settings_reset_toast),

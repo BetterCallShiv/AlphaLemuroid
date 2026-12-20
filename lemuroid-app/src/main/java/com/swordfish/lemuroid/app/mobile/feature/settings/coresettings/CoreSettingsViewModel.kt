@@ -131,7 +131,9 @@ class CoreSettingsViewModel(
                         val globalGraphicsApiKey = appContext.getString(R.string.pref_key_graphics_api)
                         val coreIdsWithCoreVars = CoreVariablesManager.findGamesWithCoreOverrides(prefs)
                         val gameIdsWithGraphicsApi = GameProfileConfig.findGamesWithGraphicsApiOverrides(prefs)
-                        val allCandidateGameIds = (coreIdsWithCoreVars + gameIdsWithGraphicsApi).toList()
+                        val gameIdsWithControllers = ControllerConfigsManager.findGamesWithControllerOverrides(prefs)
+                        val allCandidateGameIds =
+                            (coreIdsWithCoreVars + gameIdsWithGraphicsApi + gameIdsWithControllers).toList()
                         val candidateGamesBySystem =
                             if (allCandidateGameIds.isEmpty()) {
                                 emptyMap()
@@ -203,6 +205,7 @@ class CoreSettingsViewModel(
                                 val customizedCount =
                                     (candidateGamesBySystem[systemId].orEmpty()).count { game ->
                                         game.id in coreIdsWithCoreVars ||
+                                            game.id in gameIdsWithControllers ||
                                             (hasInstalledVulkanCore && game.id in gameIdsWithGraphicsApi)
                                     }
 
@@ -408,6 +411,7 @@ class CoreSettingsViewModel(
             val ids =
                 buildSet {
                     addAll(CoreVariablesManager.findGamesWithCoreOverrides(prefs))
+                    addAll(ControllerConfigsManager.findGamesWithControllerOverrides(prefs))
                     if (includeGraphicsApi) {
                         addAll(GameProfileConfig.findGamesWithGraphicsApiOverrides(prefs))
                     }
@@ -461,6 +465,11 @@ class CoreSettingsViewModel(
                         includeGameScope = true,
                         clearAllForSystemIfUnmatched = clearAllForSystem,
                     )
+                    ControllerConfigsManager.clearGameControllerConfigs(
+                        prefs,
+                        listOf(selectedGameId),
+                        coreConfig.coreID,
+                    )
                     if (handlesGraphicsApi) {
                         GameProfileConfig.clearGraphicsApiOverride(
                             prefs,
@@ -484,6 +493,13 @@ class CoreSettingsViewModel(
                         clearAllForSystemIfUnmatched = clearAllForSystem,
                     )
                     ControllerConfigsManager.clearControllerConfigsForCore(prefs, systemId, coreConfig.coreID)
+                    if (includeGameOverridesInSystemReset) {
+                        ControllerConfigsManager.clearGameControllerConfigs(
+                            prefs,
+                            customizedGameIds,
+                            coreConfig.coreID,
+                        )
+                    }
                     val shouldClearPsxLeftJoystick =
                         system.id == SystemID.PSX &&
                             (

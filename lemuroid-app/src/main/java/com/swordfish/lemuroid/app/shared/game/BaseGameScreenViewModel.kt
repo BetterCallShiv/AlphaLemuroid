@@ -153,6 +153,7 @@ class BaseGameScreenViewModel(
         GameViewModelInput(
             appContext,
             system,
+            game.id,
             systemCoreConfig,
             inputDeviceManager,
             controllerConfigsManager,

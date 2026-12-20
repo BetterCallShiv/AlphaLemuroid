@@ -53,6 +53,7 @@ data class ExportedGameCoreOverrides(
     val title: String,
     val graphicsApi: String? = null,
     val coreVariables: Map<String, ExportedPrefValue> = emptyMap(),
+    val controllerTypes: Map<Int, String> = emptyMap(),
 )
 
 @Serializable

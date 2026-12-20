@@ -49,6 +49,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import java.util.Locale
 
 @Composable
@@ -333,10 +334,14 @@ fun CoreControllersOptions(
     context: Context,
     resetRevision: Int = 0,
     includeHeader: Boolean = true,
+    gameId: Int? = null,
+    scope: SettingsScope = SettingsScope.SYSTEM,
+    includeSharedSwitches: Boolean = true,
 ) {
+    val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
     val controllers = coreConfig.controllerConfigs
-    val showPsxLeftJoystick = systemID == SystemID.PSX.dbname
-    val showSwapThreeDsDpadJoystick = systemID == SystemID.NINTENDO_3DS.dbname
+    val showPsxLeftJoystick = includeSharedSwitches && systemID == SystemID.PSX.dbname
+    val showSwapThreeDsDpadJoystick = includeSharedSwitches && systemID == SystemID.NINTENDO_3DS.dbname
     val visibleControllers =
         (0 until maxOf(1, connectedGamePads))
             .map { it to controllers[it] }
@@ -348,7 +353,7 @@ fun CoreControllersOptions(
 
     val content: @Composable () -> Unit = {
         visibleControllers.forEach { (port, controllerConfigs) ->
-            key(systemID, coreConfig.coreID, port, resetRevision) {
+            key(systemID, coreConfig.coreID, port, gameId, scope, resetRevision) {
                 val controllerTitle = context.getString(R.string.core_settings_controller, (port + 1).toString())
                 LemuroidSettingsList(
                     title = { Text(text = controllerTitle) },
@@ -359,8 +364,16 @@ fun CoreControllersOptions(
                                 systemID,
                                 coreConfig.coreID,
                                 port,
+                                gameId,
+                                scope,
                             ),
-                            controllerConfigs.map { it.name }.first(),
+                            ControllerConfigsManager.resolveControllerConfig(
+                                prefs,
+                                systemID,
+                                coreConfig.coreID,
+                                port,
+                                controllerConfigs,
+                            ).name,
                             controllerConfigs.map { it.name },
                         ),
                 )

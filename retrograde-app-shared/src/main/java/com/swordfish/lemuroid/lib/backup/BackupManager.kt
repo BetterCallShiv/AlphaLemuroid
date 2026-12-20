@@ -1381,6 +1381,7 @@ class BackupManager(
             "profile_display_game_",
             "profile_gameplay_game_",
             "cv_game_",
+            "pref_key_controller_type_game_",
         )
         private val GAME_ID_SUFFIX_PREFIXES = listOf(
             "overscan_crop_game_",

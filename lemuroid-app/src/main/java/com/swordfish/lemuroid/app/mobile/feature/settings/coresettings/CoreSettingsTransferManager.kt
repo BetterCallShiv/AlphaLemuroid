@@ -59,6 +59,7 @@ class CoreSettingsTransferManager internal constructor(
             val allCandidateGameIds =
                 (
                     CoreVariablesManager.findGamesWithCoreOverrides(prefs) +
+                        ControllerConfigsManager.findGamesWithControllerOverrides(prefs) +
                         GameProfileConfig.findGamesWithGraphicsApiOverrides(prefs)
                 ).toList()
             val gamesBySystem =
@@ -160,7 +161,13 @@ class CoreSettingsTransferManager internal constructor(
                                         game.id,
                                         system.id.dbname,
                                     )
-                            if (hasVars || hasApi) {
+                            val hasControllers =
+                                ControllerConfigsManager.hasGameControllerOverrides(
+                                    prefs,
+                                    game.id,
+                                    coreConfig.coreID,
+                                )
+                            if (hasVars || hasApi || hasControllers) {
                                 modifiedGameIds.add(game.id)
                             }
                         }
@@ -188,6 +195,7 @@ class CoreSettingsTransferManager internal constructor(
                 if (options.includeGameOverrides) {
                     (
                         CoreVariablesManager.findGamesWithCoreOverrides(prefs) +
+                            ControllerConfigsManager.findGamesWithControllerOverrides(prefs) +
                             GameProfileConfig.findGamesWithGraphicsApiOverrides(prefs)
                     ).toList()
                 } else {
@@ -572,7 +580,8 @@ class CoreSettingsTransferManager internal constructor(
                                     } else {
                                         emptySet()
                                     }
-                                (CoreVariablesManager.findGamesWithCoreOverrides(prefs) + gameApiIds)
+                                val gameControllerIds = ControllerConfigsManager.findGamesWithControllerOverrides(prefs)
+                                (CoreVariablesManager.findGamesWithCoreOverrides(prefs) + gameApiIds + gameControllerIds)
                                     .filter { it in systemGameIds }
                             } else {
                                 emptyList()
@@ -593,6 +602,11 @@ class CoreSettingsTransferManager internal constructor(
                             ControllerConfigsManager.clearControllerConfigsForCore(
                                 prefs,
                                 system.id.dbname,
+                                targetCore.coreID,
+                            )
+                            ControllerConfigsManager.clearGameControllerConfigs(
+                                prefs,
+                                existingCustomizedGameIds,
                                 targetCore.coreID,
                             )
                         }
@@ -654,26 +668,10 @@ class CoreSettingsTransferManager internal constructor(
                         appliedAnythingToCore = true
                     }
 
-                    if (!matchedCore.isCompatibleSiblingFallback && entry.controllerTypes.isNotEmpty()) {
-                        val controllerEditor = prefs.edit()
-                        var wroteControllers = false
-                        entry.controllerTypes.forEach { (port, controllerName) ->
-                            val validControllers = targetCore.controllerConfigs[port].orEmpty()
-                            if (validControllers.any { it.name == controllerName }) {
-                                val prefId =
-                                    ControllerConfigsManager.getSharedPreferencesId(
-                                        system.id.dbname,
-                                        targetCore.coreID,
-                                        port,
-                                    )
-                                controllerEditor.putString(prefId, controllerName)
-                                wroteControllers = true
-                            }
-                        }
-                        if (wroteControllers) {
-                            controllerEditor.commit()
-                            appliedAnythingToCore = true
-                        }
+                    if (!matchedCore.isCompatibleSiblingFallback &&
+                        writeControllerTypes(entry.controllerTypes, system, targetCore)
+                    ) {
+                        appliedAnythingToCore = true
                     }
 
                     if (entry.psxLeftJoystick != null &&
@@ -765,6 +763,17 @@ class CoreSettingsTransferManager internal constructor(
                                 )
                                 gameApplied = true
                             }
+                            if (!matchedCore.isCompatibleSiblingFallback &&
+                                writeControllerTypes(
+                                    gameOverride.controllerTypes,
+                                    system,
+                                    targetCore,
+                                    matchedGame.id,
+                                    SettingsScope.GAME,
+                                )
+                            ) {
+                                gameApplied = true
+                            }
                             if (gameApplied) {
                                 gamesRestored++
                                 appliedAnythingToCore = true
@@ -832,6 +841,53 @@ class CoreSettingsTransferManager internal constructor(
             }
         }
 
+    private fun writeControllerTypes(
+        controllerTypes: Map<Int, String>,
+        system: GameSystem,
+        targetCore: SystemCoreConfig,
+        gameId: Int? = null,
+        scope: SettingsScope = SettingsScope.SYSTEM,
+    ): Boolean {
+        val validTypes =
+            controllerTypes.filter { (port, controllerName) ->
+                targetCore.controllerConfigs[port].orEmpty().any { it.name == controllerName }
+            }
+        if (validTypes.isEmpty()) return false
+        val editor = prefs.edit()
+        validTypes.forEach { (port, controllerName) ->
+            editor.putString(
+                ControllerConfigsManager.getSharedPreferencesId(
+                    system.id.dbname,
+                    targetCore.coreID,
+                    port,
+                    gameId,
+                    scope,
+                ),
+                controllerName,
+            )
+        }
+        editor.commit()
+        return true
+    }
+
+    private fun readControllerTypes(
+        systemId: String,
+        coreConfig: SystemCoreConfig,
+        gameId: Int? = null,
+        scope: SettingsScope = SettingsScope.SYSTEM,
+    ): Map<Int, String> {
+        val result = LinkedHashMap<Int, String>()
+        coreConfig.controllerConfigs.keys.sorted().forEach { port ->
+            val prefId =
+                ControllerConfigsManager.getSharedPreferencesId(systemId, coreConfig.coreID, port, gameId, scope)
+            val savedName = prefs.getString(prefId, null)
+            if (!savedName.isNullOrBlank()) {
+                result[port] = savedName
+            }
+        }
+        return result
+    }
+
     private fun filterAndNormalizeCoreVariables(
         rawVariables: Map<String, ExportedPrefValue>,
         system: GameSystem,
@@ -887,14 +943,7 @@ class CoreSettingsTransferManager internal constructor(
             }
         }
 
-        val controllerTypes = LinkedHashMap<Int, String>()
-        coreConfig.controllerConfigs.keys.sorted().forEach { port ->
-            val prefId = ControllerConfigsManager.getSharedPreferencesId(systemId, coreConfig.coreID, port)
-            val savedName = prefs.getString(prefId, null)
-            if (!savedName.isNullOrBlank()) {
-                controllerTypes[port] = savedName
-            }
-        }
+        val controllerTypes = readControllerTypes(systemId, coreConfig)
 
         val handlesGraphicsApi = VulkanCoreRegistry.isSettingVisible(appContext, coreConfig.coreID)
         val systemGraphicsApi =
@@ -999,7 +1048,9 @@ class CoreSettingsTransferManager internal constructor(
                         } else {
                             null
                         }
-                    if (filteredGameVars.isEmpty() && gameGraphicsApi == null) {
+                    val gameControllerTypes =
+                        readControllerTypes(systemId, coreConfig, game.id, SettingsScope.GAME)
+                    if (filteredGameVars.isEmpty() && gameGraphicsApi == null && gameControllerTypes.isEmpty()) {
                         null
                     } else {
                         ExportedGameCoreOverrides(
@@ -1008,6 +1059,7 @@ class CoreSettingsTransferManager internal constructor(
                             title = game.title,
                             graphicsApi = gameGraphicsApi,
                             coreVariables = filteredGameVars,
+                            controllerTypes = gameControllerTypes,
                         )
                     }
                 }

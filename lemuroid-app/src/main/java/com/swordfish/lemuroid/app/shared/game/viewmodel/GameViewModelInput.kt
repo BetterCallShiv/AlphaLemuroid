@@ -61,6 +61,7 @@ import kotlin.math.abs
 class GameViewModelInput(
     private val appContext: Context,
     private val system: GameSystem,
+    private val gameId: Int,
     private val systemCoreConfig: SystemCoreConfig,
     private val inputDeviceManager: InputDeviceManager,
     private val controllerConfigsManager: ControllerConfigsManager,
@@ -807,7 +808,7 @@ class GameViewModelInput(
     private suspend fun initializeControllersConfigFlow() {
         try {
             retroGameView.waitRetroGameViewInitialized()
-            val controllers = controllerConfigsManager.getControllerConfigs(system.id, systemCoreConfig)
+            val controllers = controllerConfigsManager.getControllerConfigs(system.id, systemCoreConfig, gameId)
             controllerConfigsState.value = controllers
         } catch (e: Exception) {
             Timber.e(e)

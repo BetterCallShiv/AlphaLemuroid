@@ -86,6 +86,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
+import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
@@ -747,12 +748,14 @@ fun CoreSettingsDetailScreen(
             val hasGameCoreVars =
                 effectiveGameId != null &&
                     remember(prefRevision, resetRevision, effectiveGameId) {
-                        CoreVariablesManager.hasGameOverrides(prefs, effectiveGameId)
+                        CoreVariablesManager.hasGameOverrides(prefs, effectiveGameId) ||
+                            ControllerConfigsManager.hasGameControllerOverrides(prefs, effectiveGameId)
                     }
             if (selectedScope == SettingsScope.GAME && effectiveGameId != null && hasGameCoreVars) {
                 TextButton(
                     onClick = {
                         CoreVariablesManager.promoteGameOverridesToSystem(prefs, systemDbName, effectiveGameId)
+                        ControllerConfigsManager.promoteGameControllersToSystem(prefs, systemDbName, effectiveGameId)
                         resetRevision++
                         Toast.makeText(
                             context,
@@ -911,7 +914,7 @@ fun CoreSettingsDetailScreen(
             syncRevision = syncRevision,
         )
 
-        if (selectedScope == SettingsScope.SYSTEM) {
+        if (selectedScope == SettingsScope.SYSTEM || effectiveGameId != null) {
             val portCount = (selectedCore.controllerConfigs.keys.maxOrNull() ?: 0) + 1
             CoreControllersOptions(
                 systemID = systemDbName,
@@ -919,6 +922,9 @@ fun CoreSettingsDetailScreen(
                 connectedGamePads = portCount,
                 context = context,
                 resetRevision = resetRevision,
+                gameId = effectiveGameId,
+                scope = selectedScope,
+                includeSharedSwitches = selectedScope == SettingsScope.SYSTEM,
             )
         }
 

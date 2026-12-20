@@ -60,7 +60,8 @@ object CoreOptionsPreferenceHelper {
 
             val hasOverrides =
                 if (scope == SettingsScope.GAME) {
-                    CoreVariablesManager.hasGameOverrides(prefs, gameId)
+                    CoreVariablesManager.hasGameOverrides(prefs, gameId) ||
+                        ControllerConfigsManager.hasGameControllerOverrides(prefs, gameId)
                 } else {
                     CoreVariablesManager.hasSystemOverrides(prefs, systemID)
                 }
@@ -92,6 +93,8 @@ object CoreOptionsPreferenceHelper {
         coreID: CoreID,
         connectedGamePads: Int,
         controllers: Map<Int, List<ControllerConfig>>,
+        gameId: Int? = null,
+        scope: SettingsScope = SettingsScope.SYSTEM,
     ) {
         val visibleControllers =
             (0 until connectedGamePads)
@@ -108,7 +111,7 @@ object CoreOptionsPreferenceHelper {
 
         visibleControllers
             .forEach { (port, controllers) ->
-                val preference = buildControllerPreference(context, systemID, coreID, port, controllers!!)
+                val preference = buildControllerPreference(context, systemID, coreID, port, controllers!!, gameId, scope)
                 category.addPreference(preference)
             }
     }
@@ -222,15 +225,27 @@ object CoreOptionsPreferenceHelper {
         coreID: CoreID,
         port: Int,
         controllerConfigs: List<ControllerConfig>,
+        gameId: Int?,
+        scope: SettingsScope,
     ): Preference {
+        val currentName =
+            ControllerConfigsManager.resolveControllerConfig(
+                SharedPreferencesHelper.getSharedPreferences(context),
+                systemID,
+                coreID,
+                port,
+                controllerConfigs,
+                gameId.takeIf { scope == SettingsScope.GAME },
+            ).name
         val preference = ListPreference(context)
-        preference.key = ControllerConfigsManager.getSharedPreferencesId(systemID, coreID, port)
+        preference.key = ControllerConfigsManager.getSharedPreferencesId(systemID, coreID, port, gameId, scope)
         preference.title = context.getString(R.string.core_settings_controller, (port + 1).toString())
         preference.entries = controllerConfigs.map { context.getString(it.displayName) }.toTypedArray()
         preference.entryValues = controllerConfigs.map { it.name }.toTypedArray()
         preference.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
         preference.isIconSpaceReserved = false
-        preference.setDefaultValue(controllerConfigs.map { it.name }.first())
+        preference.setDefaultValue(currentName)
+        preference.value = currentName
         return preference
     }
 

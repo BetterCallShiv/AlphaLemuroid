@@ -14,6 +14,7 @@ import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.gamemenu.GameMenuHelper
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
+import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.common.coroutines.launchOnState
@@ -123,6 +124,12 @@ class TVGameMenuFragment(
                     game.id,
                     coreOptionsScope,
                 )
+                if (coreOptionsScope == SettingsScope.GAME) {
+                    ControllerConfigsManager.clearGameControllerConfigs(
+                        SharedPreferencesHelper.getSharedPreferences(requireContext()),
+                        listOf(game.id),
+                    )
+                }
                 activity?.setResult(
                     Activity.RESULT_OK,
                     Intent().putExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, true),
@@ -137,6 +144,8 @@ class TVGameMenuFragment(
             systemCoreConfig.coreID,
             connectedGamePads,
             systemCoreConfig.controllerConfigs,
+            game.id,
+            if (coreOptions.isEmpty() && advancedCoreOptions.isEmpty()) SettingsScope.SYSTEM else coreOptionsScope,
         )
     }
 
