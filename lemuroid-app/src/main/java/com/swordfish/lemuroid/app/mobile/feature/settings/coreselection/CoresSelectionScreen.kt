@@ -287,6 +287,12 @@ private fun CoreUpdatesTabContent(
         ) {
             val summaryText =
                 when {
+                    state.updateCount > 0 && state.totalUpdateBytes > 0L ->
+                        stringResource(
+                            R.string.settings_core_updates_summary_available_size,
+                            state.updateCount,
+                            Formatter.formatShortFileSize(context, state.totalUpdateBytes),
+                        )
                     state.updateCount > 0 ->
                         stringResource(R.string.settings_core_updates_summary_available, state.updateCount)
                     state.manifestLoaded ->
@@ -362,6 +368,7 @@ private fun CoreUpdatesTabContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedButton(
+                        modifier = if (hasUpdates) Modifier.weight(1f) else Modifier,
                         enabled = !state.isChecking && !state.anyDownloading,
                         contentPadding = buttonPadding,
                         onClick = onCheckForUpdates,
@@ -376,6 +383,7 @@ private fun CoreUpdatesTabContent(
                                 text = stringResource(R.string.settings_core_action_checking),
                                 maxLines = 1,
                                 softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         } else {
                             Icon(
@@ -395,23 +403,14 @@ private fun CoreUpdatesTabContent(
                                     ),
                                 maxLines = 1,
                                 softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
 
                     if (hasUpdates) {
-                        val label =
-                            if (state.totalUpdateBytes > 0L) {
-                                stringResource(
-                                    R.string.settings_core_action_update_all_size,
-                                    state.updateCount,
-                                    Formatter.formatShortFileSize(context, state.totalUpdateBytes),
-                                )
-                            } else {
-                                stringResource(R.string.settings_core_action_update_all, state.updateCount)
-                            }
                         Button(
-                            modifier = if (isCompactWidth) Modifier.weight(1f) else Modifier,
+                            modifier = Modifier.weight(1f),
                             enabled = actionsEnabled && !state.isChecking && !state.anyDownloading,
                             contentPadding = buttonPadding,
                             onClick = onUpdateAll,
@@ -423,7 +422,7 @@ private fun CoreUpdatesTabContent(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = label,
+                                text = stringResource(R.string.settings_core_action_update_all),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,

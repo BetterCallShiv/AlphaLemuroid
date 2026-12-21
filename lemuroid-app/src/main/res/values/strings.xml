@@ -152,8 +152,8 @@
     <string name="settings_core_action_check_updates">Check for updates</string>
     <string name="settings_core_action_check_short">Check</string>
     <string name="settings_core_action_checking">Checking…</string>
-    <string name="settings_core_action_update_all">Update all (%1$d)</string>
-    <string name="settings_core_action_update_all_size">Update (%2$s)</string>
+    <string name="settings_core_action_update_all">Update all</string>
+    <string name="settings_core_action_update_all_size">Update all (%2$s)</string>
     <string name="settings_core_status_up_to_date">Up to date</string>
     <string name="settings_core_status_update_available">Update available</string>
     <string name="settings_core_status_update_badge">Update</string>
@@ -162,6 +162,7 @@
     <string name="settings_core_status_updated_override">Updated</string>
     <string name="settings_core_status_error">Failed</string>
     <string name="settings_core_updates_summary_available">%1$d core update(s) available</string>
+    <string name="settings_core_updates_summary_available_size">%1$d core update(s) available · %2$s</string>
     <string name="settings_core_updates_summary_none">All installed cores are up to date</string>
     <string name="settings_core_updates_summary_not_checked">Check for updates from AlphaLemuroidCores</string>
     <string name="settings_core_updates_last_checked">Last checked: %1$s</string>
