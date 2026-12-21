@@ -377,7 +377,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u`, `.zip`, `.7z` | [flycast](https://docs.libretro.com/library/flycast/) | ❌ |
 | **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) / [SwanStation](https://docs.libretro.com/library/swanstation/) | ✅ (PCSX-ReARMed) |
 | **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.chd`, `.zip`, `.7z` | [ppsspp](https://docs.libretro.com/library/ppsspp/) | ❌ |
-| **Sony PlayStation Vita** | `psvita` | `.vpk`, `.zip`, `.pkg`, game folder (`eboot.bin`) | [Vita3K](https://github.com/WizzardSK/vita3k-libretro) (64-bit only, experimental) | ❌ |
+| **Sony PlayStation Vita** | `psvita` | `.vpk`, `.zip`, `.pkg`, game folder (`eboot.bin`) | [Vita3K](https://github.com/WizzardSK/vita3k-libretro) (64-bit only) | ❌ |
 | **Arcade (FBNeo)** | `fbneo` | `.zip` | [fbneo](https://github.com/libretro/FBNeo/) | ✅ |
 | **Arcade (MAME 2003-Plus)** | `mame2003plus` | `.zip` | [mame2003_plus](https://docs.libretro.com/library/mame2003_plus/) | ❌ |
 | **Atari 2600** | `atari2600` | `.a26`, `.zip`, `.7z` | [stella](https://docs.libretro.com/library/stella/) | ✅ |
