@@ -254,8 +254,7 @@ class GameLoader(
         context: Context,
         coreID: CoreID,
     ): File? {
-        return CoreUpdater.findBundledLibrary(context, coreID)
-            ?: CoreUpdater.findDownloadedLibrary(directoriesManager, coreID)
+        return CoreUpdater.resolveActiveLibrary(context, directoriesManager, coreID)
     }
 
     private fun isAzaharOnly3dsFormat(

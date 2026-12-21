@@ -8,6 +8,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.lib.storage.scanner.ParamSfo
 import com.swordfish.lemuroid.lib.storage.scanner.VitaScanner
+import timber.log.Timber
 import java.io.File
 import java.util.zip.ZipFile
 
@@ -57,7 +58,9 @@ object VitaInstallation {
         withSize: Boolean,
     ): Content? {
         realFile(game)?.let { file ->
-            return runCatching { readFile(file, file.name, withSize) }.getOrNull()
+            return runCatching { readFile(file, file.name, withSize) }
+                .onFailure { Timber.w(it, "Failed reading Vita game file: %s", game.fileName) }
+                .getOrNull()
         }
         if (formatOf(game.fileName) == Format.FOLDER) return null
         return runCatching {
@@ -69,6 +72,8 @@ object VitaInstallation {
                     sizeHint = descriptor.statSize.takeIf { it > 0L },
                 )
             }
+        }.onFailure {
+            Timber.w(it, "Failed reading Vita game via descriptor: %s", game.fileName)
         }.getOrNull()
     }
 
@@ -173,6 +178,7 @@ object VitaInstallation {
         if (removed) {
             File(notes, "lazy_$titleId").delete()
         }
+        Timber.i("Removed Vita title data for %s (removed=%s)", titleId, removed)
         return removed
     }
 

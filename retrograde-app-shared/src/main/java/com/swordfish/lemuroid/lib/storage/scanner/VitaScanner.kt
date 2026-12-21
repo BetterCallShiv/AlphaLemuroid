@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.lib.storage.scanner
 
+import timber.log.Timber
 import java.io.File
 import java.io.InputStream
 
@@ -76,7 +77,10 @@ object VitaScanner {
         }
         var unreadable = false
         for (root in gameRoots) {
-            val info = runCatching { readEntry(root.paramSfoEntry)?.let { ParamSfo.parse(it) } }.getOrNull()
+            val info =
+                runCatching { readEntry(root.paramSfoEntry)?.let { ParamSfo.parse(it) } }
+                    .onFailure { Timber.w(it, "Failed parsing Vita archive param.sfo: %s", root.paramSfoEntry) }
+                    .getOrNull()
             when {
                 info == null -> unreadable = true
                 info.isGame -> return Detection.Game(info.titleId, info.title)
@@ -100,6 +104,8 @@ object VitaScanner {
         val info =
             runCatching {
                 if (paramSfo.length() in 1..ParamSfo.MAX_SIZE.toLong()) ParamSfo.parse(paramSfo.readBytes()) else null
+            }.onFailure {
+                Timber.w(it, "Failed parsing Vita folder param.sfo: %s", paramSfo.absolutePath)
             }.getOrNull()
         return when {
             info == null -> Detection.Game(null, folder.name)
@@ -144,7 +150,12 @@ object VitaScanner {
             else -> return Detection.NotVita
         }
 
-        val info = readPkgParamSfo(inputStream, head, sfoOffset, sfoSize)?.let { ParamSfo.parse(it) }
+        val info =
+            readPkgParamSfo(inputStream, head, sfoOffset, sfoSize)?.let {
+                runCatching { ParamSfo.parse(it) }
+                    .onFailure { err -> Timber.w(err, "Failed parsing Vita PKG param.sfo (titleId=%s)", contentIdTitleId) }
+                    .getOrNull()
+            }
         return when {
             info == null -> Detection.Game(contentIdTitleId, null)
             info.isGame -> Detection.Game(info.titleId ?: contentIdTitleId, info.title)

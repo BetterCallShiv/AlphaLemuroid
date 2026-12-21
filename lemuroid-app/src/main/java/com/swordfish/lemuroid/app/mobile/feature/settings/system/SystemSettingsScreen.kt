@@ -37,8 +37,8 @@ fun SystemSettingsScreen(
             LemuroidSettingsMenuLink(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.CORES_SELECTION, highlightKey),
                 icon = { Icon(imageVector = Icons.Outlined.Extension, contentDescription = null) },
-                title = { Text(text = stringResource(id = R.string.settings_title_open_cores_selection)) },
-                subtitle = { Text(text = stringResource(id = R.string.settings_description_open_cores_selection)) },
+                title = { Text(text = stringResource(id = R.string.settings_title_core_manager)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_core_manager)) },
                 onClick = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
             )
             LemuroidSettingsMenuLink(

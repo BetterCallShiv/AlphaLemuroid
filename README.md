@@ -334,6 +334,7 @@
 
 ### ⚙️ 14. Core Settings, Export/Import & Per-Core Factory Reset
 
+* **Core Manager & In-App Core Updater:** Switch cores per system and update any of the 38 managed cores directly from **Settings → System & Cores → Core Manager** (**Switch Cores** & **Updates** tabs), backed by `AlphaLemuroidCores` with SHA-256 verification, **What's new** upstream changelogs, **Update all**, **Revert** to bundled, **Delete** for downloadable cores and automatic stale-override cleanup on app upgrades.
 * **Core Settings:** Inspect and edit options for any installed core directly from **Settings → System & Cores → Core Settings** without launching a game.
 * **Core Settings Export & Import:** Export per-core or all-core configurations (core variables, controller layouts, renderer presets, per-game overrides and 3DS nickname) to `.json` files and restore them with **Replace** or **Merge** modes.
 * **Per-Core Factory Reset:** Reset any core (or all cores) back to factory defaults—clearing core options, controller configs and renderer overrides—without losing saves or app data.

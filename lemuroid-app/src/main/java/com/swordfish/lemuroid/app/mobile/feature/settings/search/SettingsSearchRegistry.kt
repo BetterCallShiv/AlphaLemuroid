@@ -635,10 +635,10 @@ object SettingsSearchRegistry {
             // System, Cores & Advanced
             SettingsSearchEntry(
                 id = SettingsSearchIds.CORES_SELECTION,
-                titleRes = R.string.settings_title_open_cores_selection,
-                subtitleRes = R.string.settings_description_open_cores_selection,
+                titleRes = R.string.settings_title_core_manager,
+                subtitleRes = R.string.settings_description_core_manager,
                 categoryTitleRes = R.string.settings_category_system,
-                keywords = listOf("core", "cores", "emulator", "libretro"),
+                keywords = listOf("core", "cores", "manager", "update", "updater", "download", "revert", "emulator", "libretro"),
                 targetRoute = MainRoute.SETTINGS_CORES_SELECTION,
             ),
             SettingsSearchEntry(

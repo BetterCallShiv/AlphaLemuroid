@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.File
 
 class GameInteractor(
@@ -217,12 +218,17 @@ class GameInteractor(
         val appContext = activity.activity().applicationContext
         GlobalScope.launch(Dispatchers.IO) {
             if (VitaInstallation.isVita(game) && GameProcessLock.isHeldByAnotherProcess(appContext)) {
+                Timber.w("Blocked deleting Vita game=%d while game process is active", game.id)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(appContext, R.string.vita_delete_while_running, Toast.LENGTH_SHORT).show()
                 }
                 return@launch
             }
-            val vitaDeletion = runCatching { vitaDeletion(appContext, game) }.getOrNull()
+            Timber.i("Deleting game=%d (%s, file=%s)", game.id, game.systemId, game.fileName)
+            val vitaDeletion =
+                runCatching { vitaDeletion(appContext, game) }
+                    .onFailure { Timber.w(it, "Failed computing Vita deletion plan for game=%d", game.id) }
+                    .getOrNull()
             val romBasename = LibraryGameArchiveManager.identityBase(game)
 
             val dataFiles = runCatching {
@@ -248,6 +254,8 @@ class GameInteractor(
                         DirectoriesManager(appContext).getSystemDirectory(),
                         vitaDeletion.titleId,
                     )
+                }.onFailure {
+                    Timber.w(it, "Failed removing Vita title data for game=%d (titleId=%s)", game.id, vitaDeletion.titleId)
                 }
             }
 
@@ -329,6 +337,14 @@ class GameInteractor(
             runCatching { retrogradeDb.cheatDao().deleteCheatsForGame(game.id) }
             runCatching { retrogradeDb.gameDao().delete(listOf(game)) }
 
+            Timber.i(
+                "Deleted game=%d (%s): romDeleted=%s vitaFolder=%s removeVitaData=%s",
+                game.id,
+                game.systemId,
+                romDeleted,
+                vitaFolder != null,
+                vitaDeletion?.removeData == true,
+            )
             withContext(Dispatchers.Main) {
                 val message = if (romDeleted) {
                     appContext.getString(R.string.toast_delete_rom_success, game.displayName())
@@ -346,12 +362,16 @@ class GameInteractor(
             "content" -> {
                 val deletedByContract = runCatching {
                     DocumentsContract.deleteDocument(context.contentResolver, uri)
+                }.onFailure {
+                    Timber.w(it, "DocumentsContract.deleteDocument failed for scheme=content")
                 }.getOrDefault(false)
                 if (deletedByContract) {
                     true
                 } else {
                     runCatching {
                         DocumentFile.fromSingleUri(context, uri)?.delete() == true
+                    }.onFailure {
+                        Timber.w(it, "DocumentFile.delete failed for scheme=content")
                     }.getOrDefault(false)
                 }
             }

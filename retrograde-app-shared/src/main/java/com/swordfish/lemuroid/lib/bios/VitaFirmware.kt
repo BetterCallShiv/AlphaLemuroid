@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.lib.bios
 
+import timber.log.Timber
 import java.io.DataInputStream
 import java.io.File
 import java.io.InputStream
@@ -105,16 +106,35 @@ object VitaFirmware {
     private fun readHeader(input: InputStream): Header? {
         val data = DataInputStream(input)
         val header = ByteArray(HEADER_BYTES)
-        runCatching { data.readFully(header) }.getOrElse { return null }
-        if (!header.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) return null
+        runCatching { data.readFully(header) }.getOrElse {
+            Timber.w(it, "Failed reading Vita PUP header")
+            return null
+        }
+        if (!header.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) {
+            Timber.w("Rejected Vita PUP: invalid magic header")
+            return null
+        }
         val buffer = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
-        if (buffer.getLong(0x08) != PUP_VERSION) return null
+        val version = buffer.getLong(0x08)
+        if (version != PUP_VERSION) {
+            Timber.w("Rejected Vita PUP: unsupported version %d", version)
+            return null
+        }
         val count = buffer.getLong(0x18)
-        if (count <= 0L || count > MAX_SEGMENTS) return null
+        if (count <= 0L || count > MAX_SEGMENTS) {
+            Timber.w("Rejected Vita PUP: invalid segment count %d", count)
+            return null
+        }
         val dataLength = buffer.getLong(0x28)
-        if (dataLength <= 0L) return null
+        if (dataLength <= 0L) {
+            Timber.w("Rejected Vita PUP: invalid data length %d", dataLength)
+            return null
+        }
         val segments = ByteArray(count.toInt() * SEGMENT_BYTES)
-        runCatching { data.readFully(segments) }.getOrElse { return null }
+        runCatching { data.readFully(segments) }.getOrElse {
+            Timber.w(it, "Failed reading Vita PUP segment table (count=%d)", count)
+            return null
+        }
         val segmentBuffer = ByteBuffer.wrap(segments).order(ByteOrder.LITTLE_ENDIAN)
         val ids = (0 until count.toInt()).map { segmentBuffer.getLong(it * SEGMENT_BYTES) }.toSet()
         return Header(ids, dataLength)

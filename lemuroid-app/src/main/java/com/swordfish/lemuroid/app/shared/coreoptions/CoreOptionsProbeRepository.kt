@@ -37,8 +37,7 @@ class CoreOptionsProbeRepository(
     )
 
     suspend fun findInstalledCoreLibrary(coreID: CoreID): File? =
-        CoreUpdater.findBundledLibrary(appContext, coreID)
-            ?: CoreUpdater.findDownloadedLibrary(directoriesManager, coreID)
+        CoreUpdater.resolveActiveLibrary(appContext, directoriesManager, coreID)
 
     suspend fun loadCachedCoreOptions(coreID: CoreID): List<CoreOption> =
         withContext(Dispatchers.IO) {

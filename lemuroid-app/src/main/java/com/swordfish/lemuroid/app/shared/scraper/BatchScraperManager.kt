@@ -239,12 +239,24 @@ class BatchScraperManager(
             }
 
             val finalScrapedCount = scrapedCount.get()
+            val summary = outcomes.toSummary()
+            Timber.tag("BatchScraperManager").i(
+                "scrapePlatform complete (%s): scraped=%d/%d both=%d ss=%d igdb=%d libretro=%d failed=%d",
+                systemTitle,
+                finalScrapedCount,
+                gamesToScrape.size,
+                summary.bothCount,
+                summary.screenScraperOnlyCount,
+                summary.igdbOnlyCount,
+                summary.libretroOnlyCount,
+                summary.failedCount,
+            )
             postNotification(
                 notification = notificationsManager.scrapingCompleteNotification(
                     platformName = systemTitle,
                     scrapedCount = finalScrapedCount,
                     totalCount = gamesToScrape.size,
-                    summary = outcomes.toSummary(),
+                    summary = summary,
                 ),
                 notificationId = NotificationsManager.SCRAPER_COMPLETE_NOTIFICATION_ID,
             )
@@ -406,13 +418,24 @@ class BatchScraperManager(
             }
 
             val finalScrapedCount = overallScrapedCount.get()
+            val summary = outcomes.toSummary()
+            Timber.tag("BatchScraperManager").i(
+                "scrapeAllPlatforms complete: scraped=%d/%d both=%d ss=%d igdb=%d libretro=%d failed=%d",
+                finalScrapedCount,
+                overallTotal,
+                summary.bothCount,
+                summary.screenScraperOnlyCount,
+                summary.igdbOnlyCount,
+                summary.libretroOnlyCount,
+                summary.failedCount,
+            )
             postNotification(
                 notification = notificationsManager.scrapingCompleteNotification(
                     platformName = allPlatformsTitle,
                     scrapedCount = finalScrapedCount,
                     totalCount = overallTotal,
                     isAllPlatforms = true,
-                    summary = outcomes.toSummary(),
+                    summary = summary,
                 ),
                 notificationId = NotificationsManager.SCRAPER_COMPLETE_NOTIFICATION_ID,
             )
@@ -526,6 +549,8 @@ class BatchScraperManager(
                         crc = hashInfo.crc32
                         fileSize = hashInfo.uncompressedBytes
                     }
+                }.onFailure {
+                    Timber.tag("BatchScraperManager").w(it, "Failed hashing ROM for game=%d (%s)", game.id, game.systemId)
                 }
                 if (fileSize == null) {
                     runCatching {
@@ -588,7 +613,8 @@ class BatchScraperManager(
                         )
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Throwable) {
+                    } catch (e: Throwable) {
+                        Timber.tag("BatchScraperManager").w(e, "ScreenScraper lookup failed for game=%d (%s)", game.id, game.systemId)
                         null
                     } ?: return@async null
                     try {
@@ -602,7 +628,8 @@ class BatchScraperManager(
                         )
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Throwable) {
+                    } catch (e: Throwable) {
+                        Timber.tag("BatchScraperManager").w(e, "ScreenScraper JSON parse failed for game=%d (%s)", game.id, game.systemId)
                         null
                     }
                 }
@@ -617,7 +644,8 @@ class BatchScraperManager(
                         )
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Throwable) {
+                    } catch (e: Throwable) {
+                        Timber.tag("BatchScraperManager").w(e, "IGDB lookup failed for game=%d (%s)", game.id, game.systemId)
                         null
                     }
                 }

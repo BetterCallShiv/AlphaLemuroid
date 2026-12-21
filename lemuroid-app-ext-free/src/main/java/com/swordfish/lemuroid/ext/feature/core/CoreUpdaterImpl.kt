@@ -25,6 +25,10 @@ import android.net.Uri
 import android.os.Process
 import com.swordfish.lemuroid.common.files.safeDelete
 import com.swordfish.lemuroid.common.kotlin.writeToFile
+import com.swordfish.lemuroid.lib.core.CoreAbiArtifact
+import com.swordfish.lemuroid.lib.core.CoreManifestEntry
+import com.swordfish.lemuroid.lib.core.CoreUpdateManifest
+import com.swordfish.lemuroid.lib.core.CoreUpdateStorage
 import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -49,6 +53,32 @@ class CoreUpdaterImpl(
     private val baseUri = Uri.parse("https://github.com/BetterCallShiv/AlphaLemuroidCores/")
 
     private val api = retrofit.create(CoreUpdater.CoreManagerApi::class.java)
+
+    override fun supportsInAppUpdates(): Boolean = true
+
+    override suspend fun fetchUpdateManifest(context: Context): CoreUpdateManifest {
+        return CoreUpdateStorage.fetchAndCacheManifest(api, context, directoriesManager)
+    }
+
+    override suspend fun updateCore(
+        context: Context,
+        coreID: CoreID,
+        artifact: CoreAbiArtifact,
+        entry: CoreManifestEntry,
+        onProgress: (Long, Long) -> Unit,
+    ): File {
+        val sharedPreferences = SharedPreferencesHelper.getSharedPreferences(context.applicationContext)
+        retrieveAssets(coreID, sharedPreferences)
+        return CoreUpdater.downloadVerifiedCoreFromArtifact(
+            api = api,
+            context = context.applicationContext,
+            directoriesManager = directoriesManager,
+            coreID = coreID,
+            artifact = artifact,
+            entry = entry,
+            onProgress = onProgress,
+        )
+    }
 
     override suspend fun downloadCores(
         context: Context,

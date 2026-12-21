@@ -22,6 +22,8 @@ object DolphinAssetsManager {
             return
         }
 
+        Timber.i("Extracting Dolphin Sys assets from %s", ASSET_ZIP_NAME)
+        var extractedFiles = 0
         runCatching {
             systemDirectory.mkdirs()
             val rootCanonical = systemDirectory.canonicalPath + File.separator
@@ -32,6 +34,7 @@ object DolphinAssetsManager {
                         val destFile = File(systemDirectory, entry.name)
                         val destCanonical = destFile.canonicalPath
                         if (!destCanonical.startsWith(rootCanonical)) {
+                            Timber.w("Skipping unsafe Dolphin Sys archive entry: %s", entry.name)
                             zipStream.closeEntry()
                             continue
                         }
@@ -51,6 +54,7 @@ object DolphinAssetsManager {
                                     tempFile.copyTo(destFile, overwrite = true)
                                     tempFile.delete()
                                 }
+                                extractedFiles++
                             } finally {
                                 if (tempFile.exists()) {
                                     tempFile.delete()
@@ -63,6 +67,7 @@ object DolphinAssetsManager {
             }
             markerFile.parentFile?.mkdirs()
             markerFile.writeText("1")
+            Timber.i("Extracted %d Dolphin Sys asset files", extractedFiles)
         }.onFailure {
             Timber.e(it, "Failed to extract Dolphin Sys files")
         }

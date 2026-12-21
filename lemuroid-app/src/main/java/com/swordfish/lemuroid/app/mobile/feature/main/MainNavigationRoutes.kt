@@ -199,7 +199,7 @@ enum class MainRoute(
     ),
     SETTINGS_CORES_SELECTION(
         route = "settings/cores",
-        titleId = R.string.settings_title_open_cores_selection,
+        titleId = R.string.settings_title_core_manager,
         parent = SETTINGS_SYSTEM,
         showBottomNavigation = false,
     ),

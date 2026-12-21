@@ -9,6 +9,7 @@ import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.File
 
 class CoreVariablesManager(
@@ -105,13 +106,16 @@ class CoreVariablesManager(
             when {
                 systemID == SystemID.ATARI5200 && "a5200_bios" !in baseDefaults -> {
                     val hasOfficialBios = File(directoriesManager.getSystemDirectory(), "5200.rom").exists()
-                    baseDefaults + ("a5200_bios" to if (hasOfficialBios) "official" else "internal")
+                    val selected = if (hasOfficialBios) "official" else "internal"
+                    Timber.i("Resolved default a5200_bios=%s", selected)
+                    baseDefaults + ("a5200_bios" to selected)
                 }
                 systemID == SystemID.THREE_DO && "opera_bios" !in baseDefaults -> {
                     val systemDir = directoriesManager.getSystemDirectory()
                     val preferredBios =
                         THREE_DO_BIOS_PRIORITY.firstOrNull { File(systemDir, it).exists() }
                     if (preferredBios != null) {
+                        Timber.i("Resolved default opera_bios=%s", preferredBios)
                         baseDefaults + ("opera_bios" to preferredBios)
                     } else {
                         baseDefaults
@@ -122,18 +126,27 @@ class CoreVariablesManager(
                     if (!File(systemDir, "psxonpsp660.bin").exists()) {
                         baseDefaults
                     } else {
-                        buildMap {
-                            putAll(baseDefaults)
-                            if (!File(systemDir, "scph5500.bin").exists()) {
-                                put("swanstation_BIOS_PathNTSCJ", "psxonpsp660.bin")
+                        val fallbackRegions = ArrayList<String>(3)
+                        val resolved =
+                            buildMap {
+                                putAll(baseDefaults)
+                                if (!File(systemDir, "scph5500.bin").exists()) {
+                                    put("swanstation_BIOS_PathNTSCJ", "psxonpsp660.bin")
+                                    fallbackRegions.add("NTSCJ")
+                                }
+                                if (!File(systemDir, "scph5501.bin").exists()) {
+                                    put("swanstation_BIOS_PathNTSCU", "psxonpsp660.bin")
+                                    fallbackRegions.add("NTSCU")
+                                }
+                                if (!File(systemDir, "scph5502.bin").exists()) {
+                                    put("swanstation_BIOS_PathPAL", "psxonpsp660.bin")
+                                    fallbackRegions.add("PAL")
+                                }
                             }
-                            if (!File(systemDir, "scph5501.bin").exists()) {
-                                put("swanstation_BIOS_PathNTSCU", "psxonpsp660.bin")
-                            }
-                            if (!File(systemDir, "scph5502.bin").exists()) {
-                                put("swanstation_BIOS_PathPAL", "psxonpsp660.bin")
-                            }
+                        if (fallbackRegions.isNotEmpty()) {
+                            Timber.i("Using psxonpsp660.bin fallback for SwanStation regions: %s", fallbackRegions.joinToString(","))
                         }
+                        resolved
                     }
                 }
                 else -> baseDefaults
