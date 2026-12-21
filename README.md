@@ -436,9 +436,9 @@ You can check which BIOS files are active anytime under **Settings → BIOS**. Y
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5502.bin` | `D786F0B9` | `32736F17079D0B2B7024407C39BD3050` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph1001.bin` | `37157331` | `924E392ED05558FFDB115408C263DCCF` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `psxonpsp660.bin` | `5660F34F` | `C53CA5908936D412331790F4426C6C33` |
-| **Sony PlayStation Vita** | Required (matched by file header, any file name or version) | `firmware.pup` (System Firmware, Sony's `PSVUPDAT.PUP`) | – | – |
-| **Sony PlayStation Vita** | Required (matched by file header, any file name or version) | `preinst.pup` (Preinstalled Package, Sony's `PSP2UPDAT.PUP`) | – | – |
-| **Sony PlayStation Vita** | Required (matched by file header, any file name or version) | `font.pup` (Font Package) | – | – |
+| **Sony PlayStation Vita** | Required (matched by file header, any file name or version; hashes vary by version) | `firmware.pup` (System Firmware, Sony's `PSVUPDAT.PUP`) | `39075D41` | `F2C7B12FE85496EC88A0391B514D6E3B` |
+| **Sony PlayStation Vita** | Required (matched by file header, any file name or version; hashes vary by version) | `preinst.pup` (Preinstalled Package, Sony's `PSP2UPDAT.PUP`) | `90A23107` | `EFD1EF6C1CC2FE92E72E9E783E421237` |
+| **Sony PlayStation Vita** | Required (matched by file header, any file name or version; hashes vary by version) | `font.pup` (Font Package) | `C0C3A1FE` | `8B5F60B56C3DA8365B973DBA570C53A5` |
 
 ---
 
