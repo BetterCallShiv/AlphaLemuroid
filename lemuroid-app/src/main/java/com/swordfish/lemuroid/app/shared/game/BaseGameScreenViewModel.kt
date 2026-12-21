@@ -174,6 +174,8 @@ class BaseGameScreenViewModel(
             sideEffects,
             viewModelScope,
             isRewindToggleMode = { cachedRewindMode == "toggle" },
+            psxLeftJoystickFlow = settingsManager.psxLeftJoystickFlow(),
+            swapThreeDsDpadJoystickFlow = settingsManager.swapThreeDsDpadJoystickFlow(),
         )
     @Volatile
     private var currentCheats: List<Cheat> = emptyList()
@@ -503,6 +505,22 @@ class BaseGameScreenViewModel(
         return touchControls.getComboPressedKeys()
     }
 
+    fun getLatchedButtonKeys(): Flow<Set<Id.Key>> {
+        return touchControls.getLatchedButtonKeys()
+    }
+
+    fun getLatchHoldProgress(): Flow<Map<Id.Key, Float>> {
+        return touchControls.getLatchHoldProgress()
+    }
+
+    fun getAnalogLockStates(): Flow<Map<Id.ContinuousDirection, com.swordfish.touchinput.radial.AnalogLockVisualState>> {
+        return touchControls.getAnalogLockStates()
+    }
+
+    fun clearVirtualInputs(preserveSpeedLongPress: Boolean = false) {
+        touchControls.resetVirtualDirections(preserveSpeedLongPress = preserveSpeedLongPress)
+    }
+
     fun createRetroView(
         context: Context,
         lifecycle: LifecycleOwner,
@@ -597,6 +615,7 @@ class BaseGameScreenViewModel(
     fun showEditControls(show: Boolean) {
         if (show) {
             inputs.clearAllPressedKeys()
+            clearVirtualInputs()
         }
         touchControls.showEditControls(show)
     }
@@ -655,6 +674,7 @@ class BaseGameScreenViewModel(
     fun openGameMenu() {
         setRewindActive(false)
         inputs.clearAllPressedKeys()
+        clearVirtualInputs()
         sideEffects.showMenu(tilt, inputs)
     }
 
@@ -1293,6 +1313,7 @@ class BaseGameScreenViewModel(
         if (leaveInProgress) return true
         if (!isVitaLeaveWarningEnabled()) return false
         inputs.clearAllPressedKeys()
+        clearVirtualInputs()
         leaveWarning.value = request
         return true
     }

@@ -3,8 +3,14 @@ package com.swordfish.touchinput.radial.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -13,8 +19,15 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
 import com.swordfish.touchinput.radial.LocalComboPressedKeys
+import com.swordfish.touchinput.radial.LocalLatchHapticEnabled
+import com.swordfish.touchinput.radial.LocalLatchHoldProgress
+import com.swordfish.touchinput.radial.LocalLatchedKeys
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.controls.drawLatchProgressPath
 import gg.padkit.PadKitScope
 import gg.padkit.controls.ControlButton
 import gg.padkit.ids.Id
@@ -71,12 +84,25 @@ fun FlatCrossArmButton(
 ) {
     val theme = LocalLemuroidPadTheme.current
     val comboPressedKeys = LocalComboPressedKeys.current
+    val latchedKeys = LocalLatchedKeys.current
+    val latchHoldProgress = LocalLatchHoldProgress.current[id] ?: 0f
+    val isLatched = id in latchedKeys
+    val latchHapticEnabled = LocalLatchHapticEnabled.current
+    val haptic = LocalHapticFeedback.current
+    var wasLatched by remember(id) { mutableStateOf(isLatched) }
+    LaunchedEffect(isLatched, latchHapticEnabled) {
+        if (isLatched && !wasLatched && latchHapticEnabled) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        wasLatched = isLatched
+    }
+    val accentColor = MaterialTheme.colorScheme.primary
     ControlButton(
         modifier = modifier.padding(theme.padding),
         id = id,
         background = { },
         foreground = { pressState ->
-            val pressed = pressState.value || id in comboPressedKeys
+            val pressed = pressState.value || id in comboPressedKeys || isLatched
             val fill = theme.foregroundFill(pressed)
             val border = theme.foregroundBorder(pressed)
             val borderWidthDp = theme.flatDpadBorderWidth
@@ -116,6 +142,14 @@ fun FlatCrossArmButton(
                     if (border.alpha > 0.005f) {
                         drawPath(path = armPath, color = border, style = strokeStyle)
                     }
+                    if (latchHoldProgress > 0.01f) {
+                        drawLatchProgressPath(
+                            path = armPath,
+                            progress = latchHoldProgress,
+                            color = accentColor,
+                            strokePx = maxOf(strokePx, 3.dp.toPx()),
+                        )
+                    }
                 }
             }
         },
@@ -127,8 +161,13 @@ fun FlatCrossForeground(
     allowDiagonals: Boolean,
     directionState: State<Offset>,
     modifier: Modifier = Modifier,
+    upProgress: Float = 0f,
+    rightProgress: Float = 0f,
+    downProgress: Float = 0f,
+    leftProgress: Float = 0f,
 ) {
     val theme = LocalLemuroidPadTheme.current
+    val accentColor = MaterialTheme.colorScheme.primary
     val rawOffset = directionState.value
     val dx = if (rawOffset.x.isFinite()) rawOffset.x else 0f
     val dy = if (rawOffset.y.isFinite()) rawOffset.y else 0f
@@ -180,35 +219,26 @@ fun FlatCrossForeground(
         val rTip = (side * 0.016f).coerceAtMost(hw * 0.3f)
 
         val armPath =
-            Path().apply {
-                moveTo(cx - hw + rOut, yTop)
-                lineTo(cx + hw - rOut, yTop)
-                quadraticTo(cx + hw, yTop, cx + hw, yTop + rOut)
-                lineTo(cx + hw, yShoulder - rCorner)
-                quadraticTo(
-                    cx + hw,
-                    yShoulder,
-                    cx + hw - rCorner * INV_SQRT_2,
-                    yShoulder + rCorner * INV_SQRT_2,
-                )
-                lineTo(cx + rTip * INV_SQRT_2, yTip - rTip * INV_SQRT_2)
-                quadraticTo(cx, yTip, cx - rTip * INV_SQRT_2, yTip - rTip * INV_SQRT_2)
-                lineTo(cx - hw + rCorner * INV_SQRT_2, yShoulder + rCorner * INV_SQRT_2)
-                quadraticTo(cx - hw, yShoulder, cx - hw, yShoulder - rCorner)
-                lineTo(cx - hw, yTop + rOut)
-                quadraticTo(cx - hw, yTop, cx - hw + rOut, yTop)
-                close()
-            }
+            buildChevronArmPath(
+                cx = cx,
+                yTop = yTop,
+                yTip = yTip,
+                hw = hw,
+                rOut = rOut,
+                rCorner = rCorner,
+                rTip = rTip,
+            )
 
         val arms =
             listOf(
-                0f to upPressed,
-                90f to rightPressed,
-                180f to downPressed,
-                270f to leftPressed,
+                Triple(0f, upPressed, upProgress),
+                Triple(90f, rightPressed, rightProgress),
+                Triple(180f, downPressed, downProgress),
+                Triple(270f, leftPressed, leftProgress),
             )
 
-        arms.forEach { (angle, pressed) ->
+        val progressStrokePx = maxOf(strokePx, 3.dp.toPx())
+        arms.forEach { (angle, pressed, progress) ->
             rotate(degrees = angle, pivot = Offset(cx, cy)) {
                 val fill = if (pressed) pressedFill else idleFill
                 val border = if (pressed) pressedBorder else idleBorder
@@ -217,6 +247,14 @@ fun FlatCrossForeground(
                 }
                 if (border.alpha > 0.005f) {
                     drawPath(path = armPath, color = border, style = strokeStyle)
+                }
+                if (progress > 0.01f) {
+                    drawLatchProgressPath(
+                        path = armPath,
+                        progress = progress,
+                        color = accentColor,
+                        strokePx = progressStrokePx,
+                    )
                 }
             }
         }

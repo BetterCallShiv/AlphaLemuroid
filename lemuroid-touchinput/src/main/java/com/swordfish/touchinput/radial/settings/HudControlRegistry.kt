@@ -124,6 +124,13 @@ object HudControlIds {
     }
 }
 
+data class HudToggleableMember(
+    val childControlId: String,
+    val keyCode: Int,
+    val label: String,
+    val iconRes: Int? = null,
+)
+
 data class HudControlSpec(
     val id: String,
     val label: String,
@@ -134,6 +141,9 @@ data class HudControlSpec(
     val widthAspect: Float = 1.0f,
     val heightAspect: Float = 1.0f,
     val flatAspect: Pair<Float, Float>? = null,
+    val toggleKeyCode: Int? = null,
+    val toggleMembers: List<HudToggleableMember> = emptyList(),
+    val supportsHoldToLock: Boolean = false,
     val content: @Composable PadKitScope.() -> Unit,
 )
 
@@ -179,6 +189,8 @@ fun getHudControlSpecs(
     settings: TouchControllerSettingsManager.Settings,
     includeFpsCounter: Boolean = false,
     includeRewind: Boolean = true,
+    psxLeftJoystick: Boolean = false,
+    swapThreeDsDpadJoystick: Boolean = false,
 ): List<HudControlSpec> {
     val screenshotSpec =
         when (controllerId) {
@@ -239,7 +251,12 @@ fun getHudControlSpecs(
         }
     val rewindSpecs = if (includeRewind) listOf(rewindButtonSpec()) else emptyList()
     val fpsSpecs = if (includeFpsCounter) listOf(fpsCounterSpec()) else emptyList()
-    return getBaseHudControlSpecs(controllerId, settings) +
+    return getBaseHudControlSpecs(
+        controllerId,
+        settings,
+        psxLeftJoystick = psxLeftJoystick,
+        swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
+    ) +
         screenshotSpec +
         rewindSpecs +
         fpsSpecs +
@@ -299,6 +316,8 @@ private fun comboButtonSpecs(
 private fun getBaseHudControlSpecs(
     controllerId: TouchControllerID,
     settings: TouchControllerSettingsManager.Settings,
+    psxLeftJoystick: Boolean = false,
+    swapThreeDsDpadJoystick: Boolean = false,
 ): List<HudControlSpec> {
     val primaryDpad =
         dpadSpecs(
@@ -628,7 +647,7 @@ private fun getBaseHudControlSpecs(
                 )
 
         TouchControllerID.PSX ->
-            psxLeftSpecs(settings.ungroupDpad) +
+            psxLeftSpecs(settings.ungroupDpad, psxLeftJoystick) +
                 psxFaceSpecs(settings.ungroupFaceButtons) +
                 listOf(
                     l1ButtonSpec(),
@@ -733,9 +752,9 @@ private fun getBaseHudControlSpecs(
             val groupedDpad = primaryDpad.singleOrNull()
             val mainAnalog = leftAnalogSpec(analogPressId = null)
             val dpadSlot =
-                groupedDpad?.let { listOf(threeDsSwappableSpec(it, mainAnalog, "D-Pad / Joystick")) } ?: primaryDpad
+                groupedDpad?.let { listOf(threeDsSwappableSpec(it, mainAnalog, "D-Pad / Joystick", swapThreeDsDpadJoystick)) } ?: primaryDpad
             val analogSlot =
-                groupedDpad?.let { threeDsSwappableSpec(leftAnalog, it, "Joystick / D-Pad") } ?: leftAnalog
+                groupedDpad?.let { threeDsSwappableSpec(leftAnalog, it, "Joystick / D-Pad", swapThreeDsDpadJoystick) } ?: leftAnalog
             dpadSlot +
                 faceSpecs(
                     ungrouped = settings.ungroupFaceButtons,
@@ -1406,9 +1425,13 @@ private fun threeDsSwappableSpec(
     spec: HudControlSpec,
     other: HudControlSpec,
     label: String,
+    swapped: Boolean = false,
 ): HudControlSpec =
     spec.copy(
         label = label,
+        toggleKeyCode = if (swapped) other.toggleKeyCode else spec.toggleKeyCode,
+        toggleMembers = if (swapped) other.toggleMembers else spec.toggleMembers,
+        supportsHoldToLock = if (swapped) other.supportsHoldToLock else spec.supportsHoldToLock,
         content = {
             if (LocalSwapThreeDsDpadJoystick.current) {
                 other.content(this)
@@ -1418,13 +1441,17 @@ private fun threeDsSwappableSpec(
         },
     )
 
-private fun psxLeftSpecs(ungrouped: Boolean): List<HudControlSpec> {
+private fun psxLeftSpecs(
+    ungrouped: Boolean,
+    leftJoystick: Boolean = false,
+): List<HudControlSpec> {
     if (ungrouped) {
         return dpadSpecs(
             motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
             ungrouped = true,
         )
     }
+    val items = directionalItemsFor(ComposeTouchLayouts.MOTION_SOURCE_DPAD, isSecondary = false, labelPrefix = "")
     return listOf(
         HudControlSpec(
             id = HudControlIds.LEFT_DPAD,
@@ -1432,6 +1459,19 @@ private fun psxLeftSpecs(ungrouped: Boolean): List<HudControlSpec> {
             baseSizeDp = 160f,
             defaultXFraction = 0.18f,
             defaultYFraction = 0.72f,
+            supportsHoldToLock = leftJoystick,
+            toggleMembers =
+                if (leftJoystick) {
+                    emptyList()
+                } else {
+                    items.map { item ->
+                        HudToggleableMember(
+                            childControlId = item.controlId,
+                            keyCode = item.keyCode,
+                            label = item.label,
+                        )
+                    }
+                },
         ) {
             if (LocalPsxLeftJoystick.current) {
                 LemuroidControlAnalog(
@@ -1469,6 +1509,7 @@ private fun dpadSpecs(
     alternateStyle: Boolean = false,
     ungrouped: Boolean = false,
 ): List<HudControlSpec> {
+    val directionalItems = directionalItemsFor(motionSource, isSecondary, childLabelPrefix)
     if (!ungrouped) {
         return listOf(
             HudControlSpec(
@@ -1477,6 +1518,14 @@ private fun dpadSpecs(
                 baseSizeDp = baseSizeDp,
                 defaultXFraction = defaultX,
                 defaultYFraction = defaultY,
+                toggleMembers =
+                    directionalItems.map { item ->
+                        HudToggleableMember(
+                            childControlId = item.controlId,
+                            keyCode = item.keyCode,
+                            label = item.label,
+                        )
+                    },
             ) {
                 LemuroidControlCross(
                     modifier = Modifier.fillMaxSize(),
@@ -1498,7 +1547,7 @@ private fun dpadSpecs(
     }
 
     val scaleRatio = baseSizeDp / 160f
-    return directionalItemsFor(motionSource, isSecondary, childLabelPrefix).map { item ->
+    return directionalItems.map { item ->
         val normX = item.unitOffsetX / HUD_GROUP_RADIAL_UNIT_OFFSET
         val normY = item.unitOffsetY / HUD_GROUP_RADIAL_UNIT_OFFSET
         val isVerticalArm =
@@ -1511,6 +1560,7 @@ private fun dpadSpecs(
             defaultXFraction = (defaultX + normX * DEFAULT_GROUP_OFFSET_X * scaleRatio).coerceIn(0.04f, 0.96f),
             defaultYFraction = (defaultY + normY * DEFAULT_GROUP_OFFSET_Y * scaleRatio).coerceIn(0.04f, 0.96f),
             flatAspect = if (isVerticalArm) 0.84f to 1.24f else 1.24f to 0.84f,
+            toggleKeyCode = item.keyCode,
         ) {
             val theme = LocalLemuroidPadTheme.current
             if (theme.isFlat) {
@@ -1556,6 +1606,20 @@ private fun faceSpecs(
                 Id.Key(item.keyCode) to fg
             }.toPersistentMap()
 
+        val toggleMembers =
+            if (items.size > 1) {
+                items.mapIndexed { index, item ->
+                    HudToggleableMember(
+                        childControlId = HudControlIds.faceButtonId(index),
+                        keyCode = item.keyCode,
+                        label = item.editorLabel,
+                        iconRes = item.iconRes,
+                    )
+                }
+            } else {
+                emptyList()
+            }
+
         return listOf(
             HudControlSpec(
                 id = HudControlIds.RIGHT_FACE,
@@ -1563,6 +1627,8 @@ private fun faceSpecs(
                 baseSizeDp = baseSizeDp,
                 defaultXFraction = defaultX,
                 defaultYFraction = defaultY,
+                toggleKeyCode = if (items.size == 1) items.first().keyCode else null,
+                toggleMembers = toggleMembers,
             ) {
                 LemuroidControlFaceButtons(
                     modifier = Modifier.fillMaxSize(),
@@ -1586,6 +1652,7 @@ private fun faceSpecs(
             baseSizeDp = SPLIT_STANDARD_BUTTON_DP,
             defaultXFraction = (defaultX + dx * DEFAULT_GROUP_OFFSET_X).coerceIn(0.04f, 0.96f),
             defaultYFraction = (defaultY + dy * DEFAULT_GROUP_OFFSET_Y).coerceIn(0.04f, 0.96f),
+            toggleKeyCode = item.keyCode,
         ) {
             LemuroidControlButton(
                 modifier = Modifier.fillMaxSize(),
@@ -1645,6 +1712,15 @@ private fun central6FaceSpecs(
                 baseSizeDp = 160f,
                 defaultXFraction = defaultX,
                 defaultYFraction = defaultY,
+                toggleMembers =
+                    items.mapIndexed { index, item ->
+                        HudToggleableMember(
+                            childControlId = HudControlIds.faceButtonId(index),
+                            keyCode = item.keyCode,
+                            label = item.editorLabel,
+                            iconRes = item.iconRes,
+                        )
+                    },
             ) {
                 val anchors =
                     remember(rotation, items) {
@@ -1672,6 +1748,7 @@ private fun central6FaceSpecs(
             baseSizeDp = SPLIT_CENTRAL6_BUTTON_DP,
             defaultXFraction = (defaultX + pos.x * scaleX).coerceIn(0.04f, 0.96f),
             defaultYFraction = (defaultY + pos.y * scaleY).coerceIn(0.04f, 0.96f),
+            toggleKeyCode = item.keyCode,
         ) {
             LemuroidControlButton(
                 modifier = Modifier.fillMaxSize(),
@@ -1731,6 +1808,15 @@ private fun gameCubeFaceSpecs(
                 baseSizeDp = baseSizeDp,
                 defaultXFraction = defaultX,
                 defaultYFraction = defaultY,
+                toggleMembers =
+                    items.mapIndexed { index, item ->
+                        HudToggleableMember(
+                            childControlId = HudControlIds.faceButtonId(index),
+                            keyCode = item.keyCode,
+                            label = item.editorLabel,
+                            iconRes = item.iconRes,
+                        )
+                    },
             ) {
                 LemuroidControlFaceButtons(
                     modifier = Modifier.fillMaxSize(),
@@ -1751,6 +1837,7 @@ private fun gameCubeFaceSpecs(
             baseSizeDp = baseSizeDp * anchor.size * 0.85f,
             defaultXFraction = (defaultX + anchor.position.x * 0.122f).coerceIn(0.04f, 0.96f),
             defaultYFraction = (defaultY + anchor.position.y * 0.055f).coerceIn(0.04f, 0.96f),
+            toggleKeyCode = item.keyCode,
         ) {
             LemuroidControlButton(
                 modifier = Modifier.fillMaxSize(),
@@ -1922,6 +2009,7 @@ private fun leftAnalogSpec(
     baseSizeDp = baseSizeDp,
     defaultXFraction = defaultXFraction,
     defaultYFraction = defaultYFraction,
+    supportsHoldToLock = true,
 ) {
     LemuroidControlAnalog(
         modifier = Modifier.fillMaxSize(),
@@ -1942,6 +2030,7 @@ private fun rightAnalogSpec(
     baseSizeDp = baseSizeDp,
     defaultXFraction = defaultXFraction,
     defaultYFraction = defaultYFraction,
+    supportsHoldToLock = true,
 ) {
     LemuroidControlAnalog(
         modifier = Modifier.fillMaxSize(),
@@ -1965,6 +2054,7 @@ private fun textButtonSpec(
     defaultXFraction = defaultX,
     defaultYFraction = defaultY,
     flatAspect = flatShoulderWidthAspect?.let { it to 0.78f },
+    toggleKeyCode = keyCode,
 ) {
     val isFlat = LocalLemuroidPadTheme.current.isFlat
     val isBeanShoulder =
@@ -2006,6 +2096,7 @@ private fun iconButtonSpec(
     defaultXFraction = defaultX,
     defaultYFraction = defaultY,
     canHide = canHide,
+    toggleKeyCode = keyCode.takeIf { id != HudControlIds.BTN_MENU && id != HudControlIds.BTN_KEYBOARD },
 ) {
     LemuroidControlButton(
         modifier = Modifier.fillMaxSize(),

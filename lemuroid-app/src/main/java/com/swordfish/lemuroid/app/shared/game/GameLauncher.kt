@@ -76,6 +76,7 @@ class GameLauncher(
         leanback: Boolean,
         onLaunchRejected: (() -> Unit)? = null,
         minLaunchBeatMs: Long = 0L,
+        forceVitaRunMode: String? = null,
     ): Boolean {
         if (!launchInProgress.compareAndSet(false, true)) {
             return false
@@ -122,7 +123,7 @@ class GameLauncher(
                 val coreConfig = coresSelection.getCoreConfigForSystem(system)
                 val launchedGame =
                     if (VitaInstallation.isVita(game)) {
-                        prepareVitaLaunch(activity, game, coreConfig)
+                        prepareVitaLaunch(activity, game, coreConfig, forceVitaRunMode)
                     } else {
                         game
                     }
@@ -172,6 +173,7 @@ class GameLauncher(
         activity: Activity,
         libraryGame: Game,
         coreConfig: SystemCoreConfig,
+        forceVitaRunMode: String? = null,
     ): Game? {
         val appContext = activity.applicationContext
         val game = grantedFileGame(appContext, libraryGame) ?: libraryGame
@@ -182,6 +184,15 @@ class GameLauncher(
             return game
         }
         val content = VitaInstallation.readContent(appContext, game)
+        if (VitaInstallation.isDeletingTitleData(content?.titleId)) {
+            Timber.w("Blocked launching Vita game=%d while title data is being deleted (titleId=%s)", game.id, content?.titleId)
+            withContext(Dispatchers.Main) {
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    activity.displayToast(R.string.game_interactory_busy)
+                }
+            }
+            return null
+        }
         val cachedCopy =
             GameCacheUtils.getCacheFileForGame(StorageAccessFrameworkProvider.SAF_CACHE_SUBFOLDER, appContext, game)
         var pendingCopyBytes = 0L
@@ -201,6 +212,36 @@ class GameLauncher(
 
         val prefs = SharedPreferencesHelper.getSharedPreferences(appContext)
         val systemId = game.systemId
+        if (forceVitaRunMode != null) {
+            if (forceVitaRunMode == VitaInstallation.RUN_MODE_INSTALL) {
+                val required = content?.let { VitaInstallation.requiredInstallBytes(systemDir, it) }
+                val available = VitaInstallation.availableBytes(systemDir)?.let { (it - pendingCopyBytes).coerceAtLeast(0L) }
+                if (required != null && available != null && required > available) {
+                    withContext(Dispatchers.Main) {
+                        if (!activity.isFinishing && !activity.isDestroyed) {
+                            android.widget.Toast.makeText(
+                                activity,
+                                activity.getString(
+                                    R.string.vita_run_mode_no_space,
+                                    Formatter.formatShortFileSize(activity, required),
+                                    Formatter.formatShortFileSize(activity, available),
+                                ),
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }
+                    return null
+                }
+            }
+            CoreVariablesManager.putTypedCoreVariables(
+                prefs,
+                systemId,
+                game.id,
+                SettingsScope.GAME,
+                mapOf(VitaInstallation.RUN_MODE_KEY to forceVitaRunMode),
+            )
+            return game
+        }
         val gameKey =
             CoreVariablesManager.computeSharedPreferenceKey(
                 VitaInstallation.RUN_MODE_KEY,

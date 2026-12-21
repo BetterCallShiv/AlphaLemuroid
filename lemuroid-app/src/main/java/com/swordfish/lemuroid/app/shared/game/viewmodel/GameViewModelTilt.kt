@@ -44,6 +44,10 @@ class GameViewModelTilt(
         return tiltConfiguration
     }
 
+    fun getCurrentControlIds(): Set<gg.padkit.ids.Id> {
+        return tiltConfiguration.value.controlIds()
+    }
+
     fun getSimulatedTiltEvents(): Flow<InputState> {
         return tiltConfiguration
             .flatMapLatest { config ->

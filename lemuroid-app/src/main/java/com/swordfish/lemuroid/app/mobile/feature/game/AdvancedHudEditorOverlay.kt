@@ -331,7 +331,9 @@ internal fun areHudControlOverridesEqual(
             firstOverride.scale.approxEquals(secondOverride.scale) &&
             firstOverride.visible == secondOverride.visible &&
             firstOverride.explicitVisibility == secondOverride.explicitVisibility &&
-            firstOverride.opacity.approxEqualsNullable(secondOverride.opacity)
+            firstOverride.opacity.approxEqualsNullable(secondOverride.opacity) &&
+            firstOverride.toggleMode == secondOverride.toggleMode &&
+            firstOverride.toggleChildIds == secondOverride.toggleChildIds
     }
 }
 
@@ -352,12 +354,20 @@ fun finalizeHudEditorSettings(
     initialSettings: TouchControllerSettingsManager.Settings,
     controllerId: TouchControllerID? = null,
     includeFpsCounter: Boolean = false,
+    psxLeftJoystick: Boolean = false,
+    swapThreeDsDpadJoystick: Boolean = false,
 ): TouchControllerSettingsManager.Settings {
     val anyUngrouped = draft.ungroupDpad || draft.ungroupFaceButtons || draft.ungroupSecondaryDpad
     val hasComboButtons = draft.comboButtons.isNotEmpty()
     val activeIds =
         controllerId?.let { id ->
-            getHudControlSpecs(id, draft, includeFpsCounter = includeFpsCounter).map { it.id }.toSet()
+            getHudControlSpecs(
+                id,
+                draft,
+                includeFpsCounter = includeFpsCounter,
+                psxLeftJoystick = psxLeftJoystick,
+                swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
+            ).map { it.id }.toSet()
         }
     val draftOverridesForCheck =
         if (activeIds != null) draft.controlOverrides.filterKeys { it in activeIds } else draft.controlOverrides
@@ -406,6 +416,8 @@ fun AdvancedHudEditorOverlay(
     includeRewind: Boolean = true,
     hideScreenshotGlobally: Boolean = false,
     beanShoulderButtons: Boolean = false,
+    psxLeftJoystick: Boolean = false,
+    swapThreeDsDpadJoystick: Boolean = false,
     hudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
     onToggleShowHidden: () -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
@@ -432,12 +444,16 @@ fun AdvancedHudEditorOverlay(
             draft.comboButtons,
             includeFpsCounter,
             includeRewind,
+            psxLeftJoystick,
+            swapThreeDsDpadJoystick,
         ) {
             getHudControlSpecs(
                 controllerId,
                 draft,
                 includeFpsCounter = includeFpsCounter,
                 includeRewind = includeRewind,
+                psxLeftJoystick = psxLeftJoystick,
+                swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
             )
         }
     val context = LocalContext.current
@@ -813,6 +829,70 @@ fun AdvancedHudEditorOverlay(
                                     shape = RoundedCornerShape(12.dp),
                                 ),
                     ) {
+                        val isCompactControl = resolved.widthDp < 52.dp || resolved.heightDp < 44.dp
+                        val toggleBadgeText =
+                            when {
+                                spec.supportsHoldToLock && currentOverride?.toggleMode == true ->
+                                    if (isCompactControl) "L" else "L·1.5s"
+                                spec.toggleKeyCode != null && currentOverride?.toggleMode == true -> "T"
+                                spec.toggleMembers.isNotEmpty() -> {
+                                    val activeMembers =
+                                        spec.toggleMembers.filter {
+                                            it.childControlId in currentOverride?.toggleChildIds.orEmpty()
+                                        }
+                                    when {
+                                        activeMembers.isEmpty() -> null
+                                        activeMembers.size == 1 -> {
+                                            val label = activeMembers.first().label
+                                            val normalizedLabel = label.removePrefix("C-").removePrefix("R-")
+                                            val shortLabel =
+                                                when (normalizedLabel) {
+                                                    "Up" -> "↑"
+                                                    "Down" -> "↓"
+                                                    "Left" -> "←"
+                                                    "Right" -> "→"
+                                                    else -> if (label.length <= 2) label else null
+                                                }
+                                            if (shortLabel != null) "T·$shortLabel" else "T·1"
+                                        }
+                                        else -> "T·${activeMembers.size}"
+                                    }
+                                }
+                                else -> null
+                            }
+                        if (toggleBadgeText != null) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                shape = RoundedCornerShape(bottomEnd = 8.dp, topStart = 10.dp),
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(end = if (!resolved.visible) 20.dp else 0.dp),
+                            ) {
+                                Text(
+                                    text = toggleBadgeText,
+                                    style =
+                                        if (isCompactControl) {
+                                            MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 8.sp,
+                                                lineHeight = 10.sp,
+                                            )
+                                        } else {
+                                            MaterialTheme.typography.labelSmall
+                                        },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
+                                    modifier =
+                                        Modifier.padding(
+                                            horizontal = if (isCompactControl) 3.dp else 5.dp,
+                                            vertical = if (isCompactControl) 0.dp else 1.dp,
+                                        ),
+                                )
+                            }
+                        }
                         if (!resolved.visible) {
                             Box(
                                 modifier =
@@ -848,11 +928,21 @@ fun AdvancedHudEditorOverlay(
                     canvasWidthPx = widthPx,
                     canvasHeightPx = heightPx,
                     densityScale = density.density,
+                    psxLeftJoystick = psxLeftJoystick,
+                    swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
                 )
             onDraftChange(updatedDraft)
             val currentSelId = (selection as? HudSelection.Control)?.spec?.id
             if (currentSelId != null && controlGroupForId(currentSelId, controllerId) == kind) {
-                val nextSpecs = getHudControlSpecs(controllerId, updatedDraft, includeFpsCounter = includeFpsCounter)
+                val nextSpecs =
+                    getHudControlSpecs(
+                        controllerId,
+                        updatedDraft,
+                        includeFpsCounter = includeFpsCounter,
+                        includeRewind = includeRewind,
+                        psxLeftJoystick = psxLeftJoystick,
+                        swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
+                    )
                 val replacement =
                     if (nextUngrouped) {
                         nextSpecs.firstOrNull { controlGroupForId(it.id, controllerId) == kind }
@@ -886,6 +976,7 @@ fun AdvancedHudEditorOverlay(
                 lockGameScreenAspect = lockGameScreenAspect,
                 showHiddenInEditor = showHiddenInEditor,
                 hideScreenshotGlobally = hideScreenshotGlobally,
+                psxLeftJoystick = psxLeftJoystick,
                 showGrid = showGrid,
                 snapToGrid = snapToGrid,
                 onToggleDock = { dockOverride = !dockInspectorAtTop },
@@ -1051,6 +1142,8 @@ fun AdvancedHudEditorOverlay(
                     payload = parsed.payload,
                     targetControllerId = controllerId,
                     baseline = baseline,
+                    psxLeftJoystick = psxLeftJoystick,
+                    swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
                 )
             selection = null
             onDraftChange(imported)
@@ -1162,7 +1255,14 @@ fun AdvancedHudEditorOverlay(
                     val updatedDraft = draft.copy(comboButtons = updatedCombos)
                     onDraftChange(updatedDraft)
                     val updatedSpec =
-                        getHudControlSpecs(controllerId, updatedDraft, includeFpsCounter = includeFpsCounter)
+                        getHudControlSpecs(
+                            controllerId,
+                            updatedDraft,
+                            includeFpsCounter = includeFpsCounter,
+                            includeRewind = includeRewind,
+                            psxLeftJoystick = psxLeftJoystick,
+                            swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
+                        )
                             .firstOrNull { it.id == editingConfig.id }
                     if (updatedSpec != null) {
                         selection = HudSelection.Control(updatedSpec)
@@ -1196,7 +1296,14 @@ fun AdvancedHudEditorOverlay(
                             )
                         onDraftChange(updatedDraft)
                         val newSpec =
-                            getHudControlSpecs(controllerId, updatedDraft, includeFpsCounter = includeFpsCounter)
+                            getHudControlSpecs(
+                                controllerId,
+                                updatedDraft,
+                                includeFpsCounter = includeFpsCounter,
+                                includeRewind = includeRewind,
+                                psxLeftJoystick = psxLeftJoystick,
+                                swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
+                            )
                                 .firstOrNull { it.id == newId }
                         if (newSpec != null) {
                             selection = HudSelection.Control(newSpec)
@@ -1221,6 +1328,7 @@ private fun HudInspectorBar(
     lockGameScreenAspect: Boolean,
     showHiddenInEditor: Boolean,
     hideScreenshotGlobally: Boolean,
+    psxLeftJoystick: Boolean = false,
     showGrid: Boolean,
     snapToGrid: Boolean,
     onToggleDock: () -> Unit,
@@ -1261,9 +1369,33 @@ private fun HudInspectorBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                val toggleModeLabel = stringResource(R.string.touch_hud_editor_combo_mode_toggle)
+                val analogLockLabel = stringResource(R.string.touch_hud_editor_analog_lock)
                 val titleText =
                     when (selection) {
-                        is HudSelection.Control -> selection.spec.label
+                        is HudSelection.Control -> {
+                            val selectedSpec = selection.spec
+                            val selectedOverride =
+                                draft.controlOverrides[selectedSpec.id] ?: baseline.controlOverrides[selectedSpec.id]
+                            when {
+                                selectedSpec.supportsHoldToLock && selectedOverride?.toggleMode == true ->
+                                    "${selectedSpec.label} • $analogLockLabel"
+                                selectedSpec.toggleKeyCode != null && selectedOverride?.toggleMode == true ->
+                                    "${selectedSpec.label} • $toggleModeLabel"
+                                selectedSpec.toggleMembers.isNotEmpty() -> {
+                                    val activeLabels =
+                                        selectedSpec.toggleMembers
+                                            .filter { it.childControlId in selectedOverride?.toggleChildIds.orEmpty() }
+                                            .map { it.label }
+                                    if (activeLabels.isNotEmpty()) {
+                                        "${selectedSpec.label} • $toggleModeLabel: ${activeLabels.joinToString(", ")}"
+                                    } else {
+                                        selectedSpec.label
+                                    }
+                                }
+                                else -> selectedSpec.label
+                            }
+                        }
                         is HudSelection.GameScreen -> stringResource(R.string.touch_hud_editor_game_screen)
                         null -> stringResource(R.string.touch_hud_editor_hint)
                     }
@@ -1587,20 +1719,7 @@ private fun HudInspectorBar(
                     }
                 }
 
-                if (selectedGroupKind != null) {
-                    val isUngrouped = isGroupUngrouped(draft, selectedGroupKind)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Start,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        HudGroupToggleChip(
-                            label = groupToggleLabel(controllerId, selectedGroupKind, isUngrouped),
-                            isUngrouped = isUngrouped,
-                            onClick = { onToggleGroup(selectedGroupKind) },
-                        )
-                    }
-                } else if (HudControlIds.isComboControlId(spec.id)) {
+                if (HudControlIds.isComboControlId(spec.id)) {
                     val comboConfig = draft.comboButtons.firstOrNull { it.id == spec.id }
                     if (comboConfig != null) {
                         val isToggleMode =
@@ -1666,6 +1785,130 @@ private fun HudInspectorBar(
                                 onClick = { onDeleteCombo(spec.id) },
                             )
                         }
+                    }
+                } else if (spec.toggleMembers.isNotEmpty()) {
+                    val activeToggleChildIds = currentOverride.toggleChildIds
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (selectedGroupKind != null) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                val isUngrouped = isGroupUngrouped(draft, selectedGroupKind)
+                                HudGroupToggleChip(
+                                    label = groupToggleLabel(controllerId, selectedGroupKind, isUngrouped),
+                                    isUngrouped = isUngrouped,
+                                    onClick = { onToggleGroup(selectedGroupKind) },
+                                )
+                            }
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "${stringResource(R.string.touch_hud_editor_combo_mode_toggle)}:",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                            )
+                            spec.toggleMembers.forEach { member ->
+                                val memberSelected = member.childControlId in activeToggleChildIds
+                                HudToggleMemberChip(
+                                    label = member.label,
+                                    iconRes = member.iconRes,
+                                    selected = memberSelected,
+                                    onClick = {
+                                        val nextChildIds =
+                                            if (memberSelected) {
+                                                activeToggleChildIds - member.childControlId
+                                            } else {
+                                                activeToggleChildIds + member.childControlId
+                                            }
+                                        val updated = draft.controlOverrides.toMutableMap()
+                                        updated[spec.id] = currentOverride.copy(toggleChildIds = nextChildIds)
+                                        onDraftChange(draft.copy(controlOverrides = updated))
+                                    },
+                                )
+                            }
+                        }
+                    }
+                } else if (spec.toggleKeyCode != null) {
+                    val isToggleMode = currentOverride.toggleMode
+                    val modeLabelRes =
+                        if (isToggleMode) {
+                            R.string.touch_hud_editor_combo_mode_toggle
+                        } else {
+                            R.string.touch_hud_editor_combo_mode_hold
+                        }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (selectedGroupKind != null) {
+                            val isUngrouped = isGroupUngrouped(draft, selectedGroupKind)
+                            HudGroupToggleChip(
+                                label = groupToggleLabel(controllerId, selectedGroupKind, isUngrouped),
+                                isUngrouped = isUngrouped,
+                                onClick = { onToggleGroup(selectedGroupKind) },
+                            )
+                        }
+                        HudInspectorActionChip(
+                            label = stringResource(modeLabelRes),
+                            highlighted = isToggleMode,
+                            onClick = {
+                                val updated = draft.controlOverrides.toMutableMap()
+                                updated[spec.id] = currentOverride.copy(toggleMode = !isToggleMode)
+                                onDraftChange(draft.copy(controlOverrides = updated))
+                            },
+                        )
+                    }
+                } else if (spec.supportsHoldToLock) {
+                    val isLockEnabled = currentOverride.toggleMode
+                    val canToggleGroup =
+                        selectedGroupKind != null &&
+                            !(controllerId == TouchControllerID.PSX && psxLeftJoystick && selectedGroupKind == HudControlGroupKind.DPAD)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (canToggleGroup) {
+                            val isUngrouped = isGroupUngrouped(draft, selectedGroupKind!!)
+                            HudGroupToggleChip(
+                                label = groupToggleLabel(controllerId, selectedGroupKind, isUngrouped),
+                                isUngrouped = isUngrouped,
+                                onClick = { onToggleGroup(selectedGroupKind) },
+                            )
+                        }
+                        HudInspectorActionChip(
+                            label = stringResource(R.string.touch_hud_editor_analog_lock),
+                            highlighted = isLockEnabled,
+                            onClick = {
+                                val updated = draft.controlOverrides.toMutableMap()
+                                updated[spec.id] = currentOverride.copy(toggleMode = !isLockEnabled)
+                                onDraftChange(draft.copy(controlOverrides = updated))
+                            },
+                        )
+                    }
+                } else if (selectedGroupKind != null) {
+                    val isUngrouped = isGroupUngrouped(draft, selectedGroupKind)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Start,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HudGroupToggleChip(
+                            label = groupToggleLabel(controllerId, selectedGroupKind, isUngrouped),
+                            isUngrouped = isUngrouped,
+                            onClick = { onToggleGroup(selectedGroupKind) },
+                        )
                     }
                 }
             }
@@ -2801,6 +3044,66 @@ private fun HudComboBindableChip(
                 text = button.displayLabel,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HudToggleMemberChip(
+    label: String,
+    iconRes: Int?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color =
+            if (selected) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            },
+        contentColor =
+            if (selected) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        border =
+            BorderStroke(
+                width = if (selected) 1.5.dp else 1.dp,
+                color =
+                    if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    },
+            ),
+        modifier =
+            Modifier
+                .height(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (iconRes != null) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = label,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }

@@ -67,6 +67,7 @@
     <string name="touch_hud_editor_combo_delete">Delete</string>
     <string name="touch_hud_editor_combo_mode_hold">Hold</string>
     <string name="touch_hud_editor_combo_mode_toggle">Toggle</string>
+    <string name="touch_hud_editor_analog_lock">Hold-to-lock (1.5s)</string>
     <string name="touch_hud_editor_combo_mode_turbo">Turbo</string>
     <string name="touch_hud_editor_combo_turbo_rapid_fire">Turbo (Rapid-fire)</string>
     <string name="touch_hud_editor_combo_buttons_hint">Select 2–4 buttons to press simultaneously</string>

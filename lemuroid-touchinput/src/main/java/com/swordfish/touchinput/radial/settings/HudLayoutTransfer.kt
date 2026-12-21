@@ -40,6 +40,8 @@ data class HudLayoutExportControl(
     val visible: Boolean = true,
     val explicitVisibility: Boolean = false,
     val opacity: Float? = null,
+    val toggleMode: Boolean = false,
+    val toggleChildIds: List<String>? = null,
 )
 
 @Serializable
@@ -151,6 +153,17 @@ fun buildHudLayoutExportPayload(
                 ?.takeIf { it.isFinite() }
                 ?.let { TouchControllerSettingsManager.quantizeOpacity(it).roundTo4() }
 
+        val validToggleMemberIds = spec.toggleMembers.mapTo(mutableSetOf()) { it.childControlId }
+        val exportedToggleChildIds =
+            if (validToggleMemberIds.isNotEmpty()) {
+                ov?.toggleChildIds
+                    ?.filter { it in validToggleMemberIds }
+                    ?.sorted()
+                    ?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+
         exportedControls[spec.id] =
             HudLayoutExportControl(
                 label = spec.label,
@@ -161,6 +174,8 @@ fun buildHudLayoutExportPayload(
                 visible = visible,
                 explicitVisibility = explicitVisibility,
                 opacity = controlOpacity,
+                toggleMode = (spec.toggleKeyCode != null || spec.supportsHoldToLock) && (ov?.toggleMode == true),
+                toggleChildIds = exportedToggleChildIds,
             )
     }
 
@@ -290,6 +305,8 @@ fun applyHudLayoutImport(
     payload: HudLayoutExportPayload,
     targetControllerId: TouchControllerID,
     baseline: TouchControllerSettingsManager.Settings,
+    psxLeftJoystick: Boolean = false,
+    swapThreeDsDpadJoystick: Boolean = false,
 ): TouchControllerSettingsManager.Settings {
     val groupSettings = normalizeImportedGroupSettings(payload, targetControllerId)
 
@@ -341,13 +358,30 @@ fun applyHudLayoutImport(
     val includeFps =
         payload.controls.containsKey(HudControlIds.FPS_COUNTER) ||
             baseline.controlOverrides.containsKey(HudControlIds.FPS_COUNTER)
-    val targetSpecs = getHudControlSpecs(targetControllerId, intermediate, includeFpsCounter = includeFps)
+    val targetSpecs =
+        getHudControlSpecs(
+            targetControllerId,
+            intermediate,
+            includeFpsCounter = includeFps,
+            psxLeftJoystick = psxLeftJoystick,
+            swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
+        )
     val sanitizedOverrides = linkedMapOf<String, TouchControllerSettingsManager.HudControlOverride>()
     targetSpecs.forEach { spec ->
         val importedControl = payload.controls[spec.id]
         val baseControl = baseline.controlOverrides[spec.id]
         val resolved =
             if (importedControl != null) {
+                val validToggleMemberIds = spec.toggleMembers.mapTo(mutableSetOf()) { it.childControlId }
+                val sanitizedToggleChildIds =
+                    if (validToggleMemberIds.isNotEmpty()) {
+                        importedControl.toggleChildIds
+                            ?.filter { it in validToggleMemberIds }
+                            ?.toSet()
+                            .orEmpty()
+                    } else {
+                        emptySet()
+                    }
                 TouchControllerSettingsManager.HudControlOverride(
                     xFraction = importedControl.xFraction.finiteOr(spec.defaultXFraction).coerceIn(0.04f, 0.96f),
                     yFraction = importedControl.yFraction.finiteOr(spec.defaultYFraction).coerceIn(0.04f, 0.96f),
@@ -361,6 +395,8 @@ fun applyHudLayoutImport(
                         importedControl.opacity
                             ?.takeIf { it.isFinite() }
                             ?.let(TouchControllerSettingsManager::quantizeOpacity),
+                    toggleMode = (spec.toggleKeyCode != null || spec.supportsHoldToLock) && importedControl.toggleMode,
+                    toggleChildIds = sanitizedToggleChildIds,
                 )
             } else {
                 baseControl

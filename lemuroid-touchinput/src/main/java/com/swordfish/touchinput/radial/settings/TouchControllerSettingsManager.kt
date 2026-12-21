@@ -33,6 +33,8 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val visible: Boolean = true,
         val opacity: Float? = null,
         val explicitVisibility: Boolean = false,
+        val toggleMode: Boolean = false,
+        val toggleChildIds: Set<String> = emptySet(),
     )
 
     @Serializable

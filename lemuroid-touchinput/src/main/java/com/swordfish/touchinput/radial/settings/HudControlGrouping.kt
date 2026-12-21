@@ -93,9 +93,17 @@ fun toggleHudControlGroup(
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
+    psxLeftJoystick: Boolean = false,
+    swapThreeDsDpadJoystick: Boolean = false,
 ): TouchControllerSettingsManager.Settings {
     if (!supportsControlGroup(controllerId, kind)) return draft
     val groupId = groupedControlIdFor(controllerId, kind) ?: return draft
+    val toggleGroupId =
+        if (controllerId == TouchControllerID.NINTENDO_3DS && kind == HudControlGroupKind.DPAD && swapThreeDsDpadJoystick) {
+            HudControlIds.LEFT_ANALOG
+        } else {
+            groupId
+        }
 
     val safeW = canvasWidthPx.coerceAtLeast(1f)
     val safeH = canvasHeightPx.coerceAtLeast(1f)
@@ -104,18 +112,42 @@ fun toggleHudControlGroup(
     val updatedOverrides = draft.controlOverrides.toMutableMap()
 
     if (ungrouped) {
-        val groupedSpecs = getHudControlSpecs(controllerId, setGroupUngrouped(draft, kind, false))
+        val groupedSpecs =
+            getHudControlSpecs(
+                controllerId,
+                setGroupUngrouped(draft, kind, false),
+                psxLeftJoystick = psxLeftJoystick,
+                swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
+            )
         val groupSpec = groupedSpecs.firstOrNull { it.id == groupId } ?: return draft
+        val groupOverride = draft.controlOverrides[groupId] ?: baseline.controlOverrides[groupId]
+        val isPsxJoystickDpad =
+            controllerId == TouchControllerID.PSX && kind == HudControlGroupKind.DPAD && psxLeftJoystick
+        val toggleGroupSpec = groupedSpecs.firstOrNull { it.id == toggleGroupId }
+        val toggleGroupOverride = draft.controlOverrides[toggleGroupId] ?: baseline.controlOverrides[toggleGroupId]
+        val hasToggleMembers = toggleGroupSpec?.toggleMembers?.isNotEmpty() == true
+        val parentToggleChildIds =
+            if (hasToggleMembers || isPsxJoystickDpad) {
+                toggleGroupOverride?.toggleChildIds.orEmpty()
+            } else {
+                emptySet()
+            }
         val groupBounds =
             resolveHudControlBounds(
                 spec = groupSpec,
-                override = draft.controlOverrides[groupId] ?: baseline.controlOverrides[groupId],
+                override = groupOverride,
                 canvasWidthPx = safeW,
                 canvasHeightPx = safeH,
                 densityScale = safeDensity,
             )
 
-        val ungroupedSpecs = getHudControlSpecs(controllerId, setGroupUngrouped(draft, kind, true))
+        val ungroupedSpecs =
+            getHudControlSpecs(
+                controllerId,
+                setGroupUngrouped(draft, kind, true),
+                psxLeftJoystick = psxLeftJoystick,
+                swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
+            )
         val unitOffsets = getGroupChildUnitOffsets(controllerId, kind, draft.rotation).toMap()
 
         val halfGroupPx = groupBounds.sizePx / 2f
@@ -125,7 +157,13 @@ fun toggleHudControlGroup(
         ungroupedSpecs
             .filter { controlGroupForId(it.id, controllerId) == kind }
             .forEach { childSpec ->
-                if (!updatedOverrides.containsKey(childSpec.id)) {
+                val existingChild = updatedOverrides[childSpec.id]
+                if (existingChild != null) {
+                    if (hasToggleMembers && !isPsxJoystickDpad) {
+                        updatedOverrides[childSpec.id] =
+                            existingChild.copy(toggleMode = childSpec.id in parentToggleChildIds)
+                    }
+                } else {
                     val (ux, uy) = unitOffsets[childSpec.id] ?: (0f to 0f)
                     val childScale =
                         groupBounds.scale.coerceIn(
@@ -147,46 +185,96 @@ fun toggleHudControlGroup(
                             scale = childScale,
                             visible = groupBounds.visible,
                             opacity = groupBounds.opacityOverride,
+                            toggleMode = childSpec.id in parentToggleChildIds,
                         )
                 }
             }
-    } else if (!updatedOverrides.containsKey(groupId)) {
-        val baseGroup = baseline.controlOverrides[groupId]
-        if (baseGroup != null) {
-            updatedOverrides[groupId] = baseGroup
-        } else {
-            val childIds =
-                getGroupChildUnitOffsets(controllerId, kind, draft.rotation)
-                    .map { it.first }
-                    .toSet()
-            val childOverrides = updatedOverrides.filterKeys { it in childIds }.values
-            if (childOverrides.isNotEmpty()) {
-                val visibleChildren = childOverrides.filter { it.visible }.ifEmpty { childOverrides }
-                val avgX = visibleChildren.map { it.xFraction }.average().toFloat()
-                val avgY = visibleChildren.map { it.yFraction }.average().toFloat()
-                val avgScale =
-                    visibleChildren.map { it.scale }.average().toFloat().coerceIn(
-                        TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE,
-                        TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
-                    )
-                val overriddenOpacities = visibleChildren.mapNotNull { it.opacity }
-                val avgOpacity =
-                    if (overriddenOpacities.isNotEmpty()) {
-                        TouchControllerSettingsManager.quantizeOpacity(
-                            overriddenOpacities.average().toFloat(),
-                        )
-                    } else {
-                        null
-                    }
-                updatedOverrides[groupId] =
-                    TouchControllerSettingsManager.HudControlOverride(
-                        xFraction = avgX.coerceIn(0.04f, 0.96f),
-                        yFraction = avgY.coerceIn(0.04f, 0.96f),
-                        scale = avgScale,
-                        visible = childOverrides.any { it.visible },
-                        opacity = avgOpacity,
-                    )
+    } else {
+        val childIds =
+            getGroupChildUnitOffsets(controllerId, kind, draft.rotation)
+                .map { it.first }
+                .toSet()
+        val isPsxJoystickDpad =
+            controllerId == TouchControllerID.PSX && kind == HudControlGroupKind.DPAD && psxLeftJoystick
+        val toggleGroupSpec =
+            getHudControlSpecs(
+                controllerId,
+                setGroupUngrouped(draft, kind, false),
+                psxLeftJoystick = psxLeftJoystick,
+                swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
+            ).firstOrNull { it.id == toggleGroupId }
+        val supportsGroupMembers = toggleGroupSpec?.toggleMembers?.isNotEmpty() == true
+        val shouldSyncToggleChildren =
+            supportsGroupMembers || (isPsxJoystickDpad && childIds.any { it in updatedOverrides })
+        val syncedToggleChildIds =
+            if (shouldSyncToggleChildren) {
+                childIds.filter { updatedOverrides[it]?.toggleMode == true }.toSet()
+            } else {
+                emptySet()
             }
+        val existingGroup = updatedOverrides[groupId]
+        if (existingGroup != null) {
+            updatedOverrides[groupId] =
+                if (shouldSyncToggleChildren && toggleGroupId == groupId) {
+                    existingGroup.copy(toggleChildIds = syncedToggleChildIds)
+                } else {
+                    existingGroup
+                }
+        } else {
+            val baseGroup = baseline.controlOverrides[groupId]
+            if (baseGroup != null) {
+                updatedOverrides[groupId] =
+                    if (shouldSyncToggleChildren && toggleGroupId == groupId) {
+                        baseGroup.copy(toggleChildIds = syncedToggleChildIds)
+                    } else {
+                        baseGroup
+                    }
+            } else {
+                val childOverrides = updatedOverrides.filterKeys { it in childIds }.values
+                if (childOverrides.isNotEmpty()) {
+                    val visibleChildren = childOverrides.filter { it.visible }.ifEmpty { childOverrides }
+                    val avgX = visibleChildren.map { it.xFraction }.average().toFloat()
+                    val avgY = visibleChildren.map { it.yFraction }.average().toFloat()
+                    val avgScale =
+                        visibleChildren.map { it.scale }.average().toFloat().coerceIn(
+                            TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE,
+                            TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
+                        )
+                    val overriddenOpacities = visibleChildren.mapNotNull { it.opacity }
+                    val avgOpacity =
+                        if (overriddenOpacities.isNotEmpty()) {
+                            TouchControllerSettingsManager.quantizeOpacity(
+                                overriddenOpacities.average().toFloat(),
+                            )
+                        } else {
+                            null
+                        }
+                    updatedOverrides[groupId] =
+                        TouchControllerSettingsManager.HudControlOverride(
+                            xFraction = avgX.coerceIn(0.04f, 0.96f),
+                            yFraction = avgY.coerceIn(0.04f, 0.96f),
+                            scale = avgScale,
+                            visible = childOverrides.any { it.visible },
+                            opacity = avgOpacity,
+                            toggleChildIds = if (toggleGroupId == groupId && shouldSyncToggleChildren) syncedToggleChildIds else emptySet(),
+                        )
+                }
+            }
+        }
+        if (supportsGroupMembers && toggleGroupId != groupId) {
+            val existingToggleGroup = updatedOverrides[toggleGroupId] ?: baseline.controlOverrides[toggleGroupId]
+            updatedOverrides[toggleGroupId] =
+                if (existingToggleGroup != null) {
+                    existingToggleGroup.copy(toggleChildIds = syncedToggleChildIds)
+                } else {
+                    TouchControllerSettingsManager.HudControlOverride(
+                        xFraction = toggleGroupSpec.defaultXFraction,
+                        yFraction = toggleGroupSpec.defaultYFraction,
+                        scale = 1.0f,
+                        visible = true,
+                        toggleChildIds = syncedToggleChildIds,
+                    )
+                }
         }
     }
 

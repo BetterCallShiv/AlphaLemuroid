@@ -143,7 +143,6 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalGameLaunchTransition
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledSystemTray
-import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalUiLaunchAnimationsEnabled
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.isSystemAnimatorScaleEnabled
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerLetterOverlay
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationCoordinator
@@ -402,6 +401,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val launchGameRestart: (Game) -> Unit = { game ->
                 launchTransitionController.launchWithTransition(game) { minBeatMs, onRejected ->
                     gameInteractor.onGameRestart(
+                        game = game,
+                        minTransitionBeatMs = minBeatMs,
+                        onLaunchRejected = onRejected,
+                    )
+                }
+            }
+            val launchGameInstallVita: (Game) -> Unit = { game ->
+                launchTransitionController.launchWithTransition(game) { minBeatMs, onRejected ->
+                    gameInteractor.onGameInstallVita(
                         game = game,
                         minTransitionBeatMs = minBeatMs,
                         onLaunchRejected = onRejected,
@@ -963,7 +971,6 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 LocalMainLayoutConfig provides layoutConfig,
                 LocalImmersiveUi provides layoutConfig.isFullscreen,
                 LocalControllerNavigationState provides controllerNavigation,
-                LocalUiLaunchAnimationsEnabled provides uiLaunchAnimationsEnabled,
                 LocalGameLaunchTransition provides launchTransitionController,
                 LocalAmoledSystemTray provides amoledSystemTray,
             ) {
@@ -1676,6 +1683,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 onClearCustomCoverUri = { game -> gameInteractor.onClearCustomCoverUri(game) },
                 onDeleteGame = { game -> gameInteractor.onDeleteGame(game) },
                 vitaFreedBytes = { game -> gameInteractor.vitaFreedBytes(game) },
+                vitaInstallInfo = { game -> gameInteractor.vitaInstallInfo(game) },
+                onInstallVitaGame = launchGameInstallVita,
+                onUninstallVitaData = { game -> gameInteractor.onUninstallVitaData(game) },
             )
 
             if (showBatchScrapeDialog && metaSystemForScrape != null) {

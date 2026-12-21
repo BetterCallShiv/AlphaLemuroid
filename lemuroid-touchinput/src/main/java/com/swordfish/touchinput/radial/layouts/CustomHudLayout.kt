@@ -35,7 +35,9 @@ import com.swordfish.touchinput.radial.LocalFpsCounterEnabled
 import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalKeypadVisible
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalPsxLeftJoystick
 import com.swordfish.touchinput.radial.LocalRewindEnabled
+import com.swordfish.touchinput.radial.LocalSwapThreeDsDpadJoystick
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.HudControlSpec
@@ -163,6 +165,8 @@ fun PadKitScope.CustomHudOverlay(
     includeRewind: Boolean = true,
 ) {
     val baseTheme = LocalLemuroidPadTheme.current
+    val psxLeftJoystick = LocalPsxLeftJoystick.current
+    val swapThreeDsDpadJoystick = LocalSwapThreeDsDpadJoystick.current
     val specs =
         remember(
             controllerId,
@@ -173,12 +177,16 @@ fun PadKitScope.CustomHudOverlay(
             settings.comboButtons,
             showFpsCounter,
             includeRewind,
+            psxLeftJoystick,
+            swapThreeDsDpadJoystick,
         ) {
             getHudControlSpecs(
                 controllerId,
                 settings,
                 includeFpsCounter = showFpsCounter,
                 includeRewind = includeRewind,
+                psxLeftJoystick = psxLeftJoystick,
+                swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
             )
         }
     val density = LocalDensity.current

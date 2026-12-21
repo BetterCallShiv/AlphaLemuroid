@@ -84,7 +84,7 @@ internal fun computeBeanGeometry(
     )
 }
 
-private fun buildBeanPath(geom: BeanGeometry): Path {
+internal fun buildBeanPath(geom: BeanGeometry): Path {
     val sinA = sin(BEAN_SWEEP_HALF_RAD)
     val cosA = cos(BEAN_SWEEP_HALF_RAD)
     val rightCapCx = geom.cx + geom.rMid * sinA

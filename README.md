@@ -100,7 +100,7 @@
   * Adaptive navigation rail and widescreen layouts across Home, Systems, Games, Favorites and Settings for phones and handhelds.
 
 * **UI & Launch Animations:**
-  * Optional **UI & launch animations** toggle under **Settings → Appearance** for tactile card press bounce feedback and a smooth blackout cover-zoom game launch transition.
+  * **Launch animation** toggle under **Settings → Appearance** for the cover-zoom game launch transition.
 
 * **Carousel View & AMOLED System Tray:**
   * Optional **Carousel view** accessible via the 3-dot menu (`⋮`) or **Settings → Appearance** to browse systems and games in a horizontal coverflow layout with game artwork backdrops, release year, user ratings, developer/publisher info and genre tags.
@@ -193,6 +193,11 @@
 * **3DS D-Pad & Joystick Swap:** Swap the on-screen D-pad and joystick positions for Nintendo 3DS under **Settings → Controls** or **Core Settings → Nintendo 3DS**.
 * **Custom Combo & Macro Buttons:** Add up to 8 custom on-screen combo buttons per console in the Advanced HUD Editor binding 2–4 inputs.
 * **Turbo (Rapid-Fire) & Trigger Modes:** Configure **Hold** or **Toggle** trigger modes alongside a **Turbo (Rapid-fire)** toggle for any buttons with 5 customizable rapid-fire speeds (`5`, `10`, `15`, `20`, `30 taps/sec`).
+* **Button Toggle / Latch & Analog Stick Hold-to-Lock:** Lock any gameplay button, D-Pad / C-Button direction, or analog stick direction held down hands-free.
+  * **How to use — Standalone buttons (`L`, `R`, `Z`, `ZL`, `ZR`, `Rear Touch`, `Start`, `Select`, `Mic`, `Close Lid`, `Shake`, ungrouped buttons):** Open **Pause Menu → Edit HUD**, tap the button, switch **`Hold` → `Toggle`** (shows a **`T`** badge), and tap **Save**. In-game, quick taps still work normally; hold for **1.5 seconds** until the ring fills and vibrates to latch it held down, and tap once to release.
+  * **How to use — Grouped Face Buttons & D-Pad / C-Buttons:** Tap the Face Button cluster or D-Pad in **Edit HUD**, tap the button(s) or direction(s) you want under **`Toggle:`** (e.g., `B` or `Right` — shows **`T·B`** / **`T·→`** / **`T·2`**), and tap **Save**. In-game, hold that button or direction for **1.5 seconds** to latch it and tap it again to release. Your picks sync automatically if you later **Split** or merge the group.
+  * **How to use — Analog Stick Hold-to-Lock (1.5s):** Tap **Left Analog** or **Right Analog** in **Edit HUD**, enable **`Hold-to-lock (1.5s)`** (shows an **`L·1.5s`** badge), and tap **Save**. In-game, push and hold the stick steadily past center at any angle for **1.5 seconds** until the progress ring fills and vibrates, then lift your thumb — it stays locked at that exact position. Touch the stick again anytime to unlock immediately.
+  * **Safety:** Opening the pause menu, rotating the screen, opening **Edit HUD**, hiding the control, or connecting a physical gamepad automatically releases all latched buttons, directions and sticks.
 * **Move, Resize & Hide Buttons:** Drag individual buttons and sticks anywhere on screen, split D-Pad/face button groups, resize controls (`0.5x`–`2.2x`) or hide ones you don't need.
 * **Custom HUD Opacity:** Adjust overall or per-control button transparency (`5%`–`100%`) per console and orientation from the Edit Controls dialog or Advanced HUD Editor.
 * **Movable & Resizable Game Screen:** Move the game screen anywhere you want and resize it by dragging the corner or using the Width/Height sliders.

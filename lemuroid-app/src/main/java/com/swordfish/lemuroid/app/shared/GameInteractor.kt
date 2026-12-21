@@ -15,7 +15,9 @@ import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.common.displayToast
+import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
 import com.swordfish.lemuroid.lib.library.VitaInstallation
@@ -23,6 +25,7 @@ import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -81,6 +84,31 @@ class GameInteractor(
             leanback = useLeanback,
             onLaunchRejected = onLaunchRejected,
             minLaunchBeatMs = minTransitionBeatMs,
+        )
+    }
+
+    fun onGameInstallVita(
+        game: Game,
+        minTransitionBeatMs: Long = 0L,
+        onLaunchRejected: (() -> Unit)? = null,
+    ): Boolean {
+        if (!VitaInstallation.isVita(game)) {
+            return false
+        }
+        if (!ensureNotBusy()) {
+            return false
+        }
+        if (!ensureNotificationsPermissionAvailable()) {
+            return false
+        }
+        return gameLauncher.launchGameAsync(
+            activity = activity.activity(),
+            game = game,
+            loadSave = true,
+            leanback = useLeanback,
+            onLaunchRejected = onLaunchRejected,
+            minLaunchBeatMs = minTransitionBeatMs,
+            forceVitaRunMode = VitaInstallation.RUN_MODE_INSTALL,
         )
     }
 
@@ -162,6 +190,110 @@ class GameInteractor(
     }
 
 
+    data class VitaInstallInfo(
+        val titleId: String?,
+        val installed: Boolean,
+        val dataBytes: Long,
+        val sharedWithOtherGame: Boolean,
+    )
+
+    suspend fun vitaInstallInfo(game: Game): VitaInstallInfo? =
+        withContext(Dispatchers.IO) {
+            if (!VitaInstallation.isVita(game)) return@withContext null
+            runCatching {
+                val appContext = activity.activity().applicationContext
+                val titleId = VitaInstallation.readTitleId(appContext, game)
+                val systemDir = DirectoriesManager(appContext).getSystemDirectory()
+                val installed = VitaInstallation.isInstalled(systemDir, titleId)
+                if (!installed) {
+                    return@runCatching VitaInstallInfo(titleId, false, 0L, false)
+                }
+                val dataBytes = VitaInstallation.titleDataBytes(systemDir, titleId)
+                val shared =
+                    titleId != null &&
+                        retrogradeDb.gameDao().selectAllGames()
+                            .filter { it.id != game.id && VitaInstallation.isVita(it) }
+                            .any { VitaInstallation.readTitleId(appContext, it) == titleId }
+                VitaInstallInfo(titleId, true, dataBytes, shared)
+            }.onFailure {
+                Timber.w(it, "Failed reading Vita install state for game=%d", game.id)
+            }.getOrNull()
+        }
+
+    fun onUninstallVitaData(game: Game) {
+        val appContext = activity.activity().applicationContext
+        GlobalScope.launch(Dispatchers.IO) {
+            if (!VitaInstallation.isVita(game)) return@launch
+            if (GameProcessLock.isHeldByAnotherProcess(appContext)) {
+                Timber.w("Blocked uninstalling Vita data for game=%d while game process is active", game.id)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(appContext, R.string.vita_delete_while_running, Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            val titleId = VitaInstallation.readTitleId(appContext, game)
+            if (titleId == null) {
+                Timber.w("Could not resolve Vita titleId for uninstall game=%d", game.id)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        appContext,
+                        appContext.getString(R.string.toast_vita_uninstall_failed, game.displayName()),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                return@launch
+            }
+            val systemDir = DirectoriesManager(appContext).getSystemDirectory()
+            if (!VitaInstallation.tryBeginDeletingTitleData(titleId)) {
+                Timber.w("Blocked uninstalling Vita data for game=%d while deletion already in progress", game.id)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(appContext, R.string.game_interactory_busy, Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            val removed =
+                try {
+                    val didRemove =
+                        runCatching { VitaInstallation.removeTitleData(systemDir, titleId) }
+                            .onFailure { Timber.w(it, "Failed uninstalling Vita data for game=%d (titleId=%s)", game.id, titleId) }
+                            .getOrDefault(false)
+                    if (didRemove) {
+                        val prefs = SharedPreferencesHelper.getSharedPreferences(appContext)
+                        val matchingGames =
+                            runCatching { retrogradeDb.gameDao().selectAllGames() }
+                                .getOrDefault(listOf(game))
+                                .filter {
+                                    VitaInstallation.isVita(it) &&
+                                        (it.id == game.id || VitaInstallation.readTitleId(appContext, it) == titleId)
+                                }
+                        matchingGames.forEach { entry ->
+                            val prefKey =
+                                CoreVariablesManager.computeSharedPreferenceKey(
+                                    VitaInstallation.RUN_MODE_KEY,
+                                    entry.systemId,
+                                    entry.id,
+                                    SettingsScope.GAME,
+                                )
+                            CoreVariablesManager.removeCustomCoreVariable(prefs, prefKey)
+                        }
+                    }
+                    didRemove
+                } finally {
+                    VitaInstallation.endDeletingTitleData(titleId)
+                }
+            Timber.i("Uninstalled Vita data for game=%d (titleId=%s, removed=%s)", game.id, titleId, removed)
+            withContext(Dispatchers.Main) {
+                val messageRes =
+                    if (removed) R.string.toast_vita_uninstall_success else R.string.toast_vita_uninstall_failed
+                Toast.makeText(
+                    appContext,
+                    appContext.getString(messageRes, game.displayName()),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
     suspend fun vitaFreedBytes(game: Game): Pair<Long, Boolean>? =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -229,6 +361,16 @@ class GameInteractor(
                 runCatching { vitaDeletion(appContext, game) }
                     .onFailure { Timber.w(it, "Failed computing Vita deletion plan for game=%d", game.id) }
                     .getOrNull()
+            val lockedVitaTitleId =
+                if (vitaDeletion != null && vitaDeletion.removeData) vitaDeletion.titleId else null
+            if (lockedVitaTitleId != null && !VitaInstallation.tryBeginDeletingTitleData(lockedVitaTitleId)) {
+                Timber.w("Blocked deleting Vita game=%d while deletion already in progress (titleId=%s)", game.id, lockedVitaTitleId)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(appContext, R.string.game_interactory_busy, Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            try {
             val romBasename = LibraryGameArchiveManager.identityBase(game)
 
             val dataFiles = runCatching {
@@ -352,6 +494,11 @@ class GameInteractor(
                     appContext.getString(R.string.toast_delete_rom_partial, game.displayName())
                 }
                 Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+            }
+            } finally {
+                if (lockedVitaTitleId != null) {
+                    VitaInstallation.endDeletingTitleData(lockedVitaTitleId)
+                }
             }
         }
     }

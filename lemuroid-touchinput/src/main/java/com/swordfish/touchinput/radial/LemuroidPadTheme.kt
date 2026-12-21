@@ -2,6 +2,7 @@ package com.swordfish.touchinput.radial
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.DefaultShadowColor
 import androidx.compose.ui.unit.Dp
@@ -349,6 +350,20 @@ val LocalKeypadVisible = compositionLocalOf { false }
 val LocalActiveComboIds = compositionLocalOf<Set<String>> { emptySet() }
 
 val LocalComboPressedKeys = compositionLocalOf<Set<Id.Key>> { emptySet() }
+
+val LocalLatchedKeys = compositionLocalOf<Set<Id.Key>> { emptySet() }
+
+val LocalLatchHoldProgress = compositionLocalOf<Map<Id.Key, Float>> { emptyMap() }
+
+data class AnalogLockVisualState(
+    val progress: Float = 0f,
+    val lockedOffset: Offset? = null,
+)
+
+val LocalAnalogLockStates =
+    compositionLocalOf<Map<Id.ContinuousDirection, AnalogLockVisualState>> { emptyMap() }
+
+val LocalLatchHapticEnabled = compositionLocalOf { false }
 
 val LocalFpsCounterEnabled = compositionLocalOf { false }
 

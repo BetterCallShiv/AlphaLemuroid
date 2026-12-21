@@ -16,14 +16,18 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LEFT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RIGHT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
+import com.swordfish.touchinput.radial.AnalogLockVisualState
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.VirtualDirectionPadTracker
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
+import com.swordfish.touchinput.radial.settings.getHudControlSpecs
 import com.swordfish.touchinput.radial.settings.sanitizeComboButtons
 import com.swordfish.touchinput.radial.settings.turboHalfPeriodMillis
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.hypot
 import gg.padkit.ids.Id
 import gg.padkit.inputevents.InputEvent
 import kotlinx.coroutines.CoroutineScope
@@ -38,10 +42,547 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
+
+internal enum class LatchButtonResult {
+    NOT_TOGGLED,
+    HOLD_STARTED,
+    HOLD_RELEASED,
+    UNLATCHED,
+    CONSUME_RELEASE,
+    RELEASED_STALE,
+}
+
+internal data class CrossDirectionKeys(
+    val up: Int,
+    val down: Int,
+    val left: Int,
+    val right: Int,
+)
+
+internal data class LatchTickResult(
+    val newlyLatched: List<Int> = emptyList(),
+    val releasedNonCrossKeys: List<Int> = emptyList(),
+    val crossSourcesToEmit: Set<Int> = emptySet(),
+)
+
+internal class TouchInputLatchState {
+    private data class HoldState(
+        val startedAtMs: Long,
+        val progress: Float = 0f,
+    )
+
+    @Volatile
+    var toggleModeKeyCodes: Set<Int> = emptySet()
+        private set
+
+    private val latchedKeyCodes = mutableSetOf<Int>()
+    private val latchedFromCrossKeys = mutableSetOf<Int>()
+    private val holdingKeys = mutableMapOf<Int, HoldState>()
+    private val holdingFromCrossKeys = mutableSetOf<Int>()
+    private val unlatchedUntilRelease = mutableSetOf<Int>()
+    private val rawCrossAxes = mutableMapOf<Int, Pair<Int, Int>>()
+
+    fun snapshotLatchedKeyCodes(): Set<Int> = latchedKeyCodes.toSet()
+
+    fun hasActiveHold(): Boolean = holdingKeys.isNotEmpty()
+
+    fun snapshotHoldProgress(): Map<Int, Float> {
+        if (holdingKeys.isEmpty()) return emptyMap()
+        return buildMap {
+            holdingKeys.forEach { (keyCode, hold) ->
+                if (hold.progress > 0f) {
+                    put(keyCode, hold.progress)
+                }
+            }
+        }
+    }
+
+    fun syncToggleModeKeys(nextKeys: Set<Int>): Pair<List<Int>, Set<Int>> {
+        toggleModeKeyCodes = nextKeys
+        val staleHolding = holdingKeys.keys.filter { it !in nextKeys }.toSet()
+        staleHolding.forEach { key ->
+            holdingKeys.remove(key)
+            holdingFromCrossKeys.remove(key)
+        }
+        unlatchedUntilRelease.removeAll { it !in nextKeys && !isRawCrossKeyActive(it) }
+        val staleLatched = latchedKeyCodes.filter { it !in nextKeys }
+        if (staleLatched.isEmpty()) {
+            return emptyList<Int>() to emptySet()
+        }
+        val staleSet = staleLatched.toSet()
+        latchedKeyCodes.removeAll(staleSet)
+        val nonCrossToRelease = mutableListOf<Int>()
+        val crossSourcesToEmit = mutableSetOf<Int>()
+        staleLatched.forEach { key ->
+            if (latchedFromCrossKeys.remove(key)) {
+                crossSourcesForKey(key).forEach { crossSourcesToEmit.add(it) }
+            } else {
+                nonCrossToRelease.add(key)
+            }
+        }
+        return nonCrossToRelease to crossSourcesToEmit
+    }
+
+    fun handleButton(
+        keyCode: Int,
+        pressed: Boolean,
+        nowMs: Long = 0L,
+    ): LatchButtonResult {
+        if (keyCode in toggleModeKeyCodes) {
+            if (pressed) {
+                return when {
+                    keyCode in latchedKeyCodes -> {
+                        latchedKeyCodes.remove(keyCode)
+                        holdingKeys.remove(keyCode)
+                        latchedFromCrossKeys.remove(keyCode)
+                        holdingFromCrossKeys.remove(keyCode)
+                        unlatchedUntilRelease.add(keyCode)
+                        LatchButtonResult.UNLATCHED
+                    }
+                    keyCode in unlatchedUntilRelease || keyCode in holdingKeys -> {
+                        LatchButtonResult.CONSUME_RELEASE
+                    }
+                    else -> {
+                        holdingKeys[keyCode] = HoldState(startedAtMs = nowMs, progress = 0f)
+                        holdingFromCrossKeys.remove(keyCode)
+                        LatchButtonResult.HOLD_STARTED
+                    }
+                }
+            }
+            if (unlatchedUntilRelease.remove(keyCode)) {
+                return LatchButtonResult.CONSUME_RELEASE
+            }
+            if (keyCode in latchedKeyCodes) {
+                return LatchButtonResult.CONSUME_RELEASE
+            }
+            holdingKeys.remove(keyCode)
+            holdingFromCrossKeys.remove(keyCode)
+            return LatchButtonResult.HOLD_RELEASED
+        }
+        val wasLatched = latchedKeyCodes.remove(keyCode)
+        val wasHolding = holdingKeys.remove(keyCode) != null
+        latchedFromCrossKeys.remove(keyCode)
+        holdingFromCrossKeys.remove(keyCode)
+        unlatchedUntilRelease.remove(keyCode)
+        if (!pressed && (wasLatched || wasHolding)) {
+            return LatchButtonResult.RELEASED_STALE
+        }
+        return LatchButtonResult.NOT_TOGGLED
+    }
+
+    fun handleDiscreteCross(
+        motionSource: Int,
+        xAxis: Float,
+        yAxis: Float,
+        nowMs: Long = 0L,
+    ): Pair<Float, Float> {
+        val safeX = if (xAxis.isFinite()) xAxis else 0f
+        val safeY = if (yAxis.isFinite()) yAxis else 0f
+        val source = canonicalCrossSource(motionSource)
+        val keys = crossDirectionKeys(source) ?: return safeX to safeY
+
+        val rawX = if (safeX > 0.5f) 1 else if (safeX < -0.5f) -1 else 0
+        val rawY = if (safeY > 0.5f) 1 else if (safeY < -0.5f) -1 else 0
+        val (prevX, prevY) = rawCrossAxes[source] ?: (0 to 0)
+        val wasNeutral = prevX == 0 && prevY == 0
+        rawCrossAxes[source] = rawX to rawY
+
+        val directions =
+            listOf(
+                Triple(keys.up, prevY < 0, rawY < 0),
+                Triple(keys.down, prevY > 0, rawY > 0),
+                Triple(keys.left, prevX < 0, rawX < 0),
+                Triple(keys.right, prevX > 0, rawX > 0),
+            )
+        directions.forEach { (keyCode, wasActive, isActive) ->
+            if (!wasActive && isActive && keyCode in toggleModeKeyCodes) {
+                if (keyCode in latchedKeyCodes) {
+                    if (wasNeutral) {
+                        latchedKeyCodes.remove(keyCode)
+                        latchedFromCrossKeys.remove(keyCode)
+                        holdingKeys.remove(keyCode)
+                        holdingFromCrossKeys.remove(keyCode)
+                        unlatchedUntilRelease.add(keyCode)
+                    }
+                } else if (keyCode !in unlatchedUntilRelease) {
+                    holdingKeys[keyCode] = HoldState(startedAtMs = nowMs, progress = 0f)
+                    holdingFromCrossKeys.add(keyCode)
+                }
+            } else if (wasActive && !isActive) {
+                unlatchedUntilRelease.remove(keyCode)
+                holdingKeys.remove(keyCode)
+                holdingFromCrossKeys.remove(keyCode)
+            }
+        }
+
+        val hasAnyOverride =
+            keys.up in latchedKeyCodes ||
+                keys.down in latchedKeyCodes ||
+                keys.left in latchedKeyCodes ||
+                keys.right in latchedKeyCodes ||
+                keys.up in unlatchedUntilRelease ||
+                keys.down in unlatchedUntilRelease ||
+                keys.left in unlatchedUntilRelease ||
+                keys.right in unlatchedUntilRelease
+        if (!hasAnyOverride) {
+            return safeX to safeY
+        }
+        return computeMergedCross(source)
+    }
+
+    fun onTick(nowMs: Long): LatchTickResult {
+        if (holdingKeys.isEmpty()) return LatchTickResult()
+        val newlyLatched = mutableListOf<Int>()
+        val releasedNonCrossKeys = mutableListOf<Int>()
+        val crossSourcesToEmit = mutableSetOf<Int>()
+        val keys = holdingKeys.keys.toList()
+        keys.forEach { keyCode ->
+            val hold = holdingKeys[keyCode] ?: return@forEach
+            val elapsed = (nowMs - hold.startedAtMs).coerceAtLeast(0L)
+            if (elapsed >= HOLD_TO_LATCH_DURATION_MS) {
+                holdingKeys.remove(keyCode)
+                oppositeCrossKey(keyCode)?.let { opposite ->
+                    if (latchedKeyCodes.remove(opposite)) {
+                        newlyLatched.remove(opposite)
+                        if (latchedFromCrossKeys.remove(opposite)) {
+                            crossSourcesForKey(opposite).forEach { crossSourcesToEmit.add(it) }
+                        } else {
+                            releasedNonCrossKeys.add(opposite)
+                        }
+                    }
+                }
+                latchedKeyCodes.add(keyCode)
+                if (holdingFromCrossKeys.remove(keyCode)) {
+                    latchedFromCrossKeys.add(keyCode)
+                }
+                newlyLatched += keyCode
+            } else {
+                val progress = (elapsed.toFloat() / HOLD_TO_LATCH_DURATION_MS).coerceIn(0f, 1f)
+                holdingKeys[keyCode] = hold.copy(progress = progress)
+            }
+        }
+        return LatchTickResult(newlyLatched, releasedNonCrossKeys, crossSourcesToEmit)
+    }
+
+    internal fun oppositeCrossKey(keyCode: Int): Int? {
+        for (source in crossSourcesForKey(keyCode)) {
+            val keys = crossDirectionKeys(source) ?: continue
+            return when (keyCode) {
+                keys.up -> keys.down
+                keys.down -> keys.up
+                keys.left -> keys.right
+                keys.right -> keys.left
+                else -> null
+            }
+        }
+        return null
+    }
+
+    fun computeMergedCross(motionSource: Int): Pair<Float, Float> {
+        val source = canonicalCrossSource(motionSource)
+        val keys = crossDirectionKeys(source) ?: return 0f to 0f
+        val (rawX, rawY) = rawCrossAxes[source] ?: (0 to 0)
+        return resolveAxis(keys.left, keys.right, rawX) to resolveAxis(keys.up, keys.down, rawY)
+    }
+
+    fun computeCrossAxesWithCombo(
+        motionSource: Int,
+        comboX: Float,
+        comboY: Float,
+    ): Pair<Float, Float> {
+        val source = canonicalCrossSource(motionSource)
+        val keys = crossDirectionKeys(source) ?: return comboX to comboY
+        val (rawX, rawY) = rawCrossAxes[source] ?: (0 to 0)
+        return resolveAxis(keys.left, keys.right, rawX, comboX) to resolveAxis(keys.up, keys.down, rawY, comboY)
+    }
+
+    private fun resolveAxis(
+        negKey: Int,
+        posKey: Int,
+        rawAxis: Int,
+        comboAxis: Float = 0f,
+    ): Float {
+        val negLatched = negKey in latchedKeyCodes
+        val posLatched = posKey in latchedKeyCodes
+        val negActive = (rawAxis < 0 && negKey !in unlatchedUntilRelease) || comboAxis < -0.5f
+        val posActive = (rawAxis > 0 && posKey !in unlatchedUntilRelease) || comboAxis > 0.5f
+        val neg = if (negActive || posActive) negActive else negLatched
+        val pos = if (negActive || posActive) posActive else posLatched
+        return (if (pos) 1f else 0f) - (if (neg) 1f else 0f)
+    }
+
+    private fun isRawCrossKeyActive(keyCode: Int): Boolean {
+        return crossSourcesForKey(keyCode).any { source ->
+            val keys = crossDirectionKeys(source) ?: return@any false
+            val (rawX, rawY) = rawCrossAxes[source] ?: return@any false
+            when (keyCode) {
+                keys.up -> rawY < 0
+                keys.down -> rawY > 0
+                keys.left -> rawX < 0
+                keys.right -> rawX > 0
+                else -> false
+            }
+        }
+    }
+
+    fun clearAll(): Set<Int> {
+        val activeCrossSources =
+            (rawCrossAxes.keys + latchedFromCrossKeys.flatMap(::crossSourcesForKey)).toSet()
+        rawCrossAxes.clear()
+        unlatchedUntilRelease.clear()
+        holdingKeys.clear()
+        holdingFromCrossKeys.clear()
+        latchedFromCrossKeys.clear()
+        latchedKeyCodes.clear()
+        return activeCrossSources
+    }
+
+    companion object {
+        const val HOLD_TO_LATCH_DURATION_MS = 1_500L
+
+        fun canonicalCrossSource(motionSource: Int): Int =
+            when (motionSource) {
+                ComposeTouchLayouts.MOTION_SOURCE_RIGHT_STICK,
+                ComposeTouchLayouts.MOTION_SOURCE_RIGHT_DPAD,
+                -> ComposeTouchLayouts.MOTION_SOURCE_RIGHT_DPAD
+                else -> motionSource
+            }
+    }
+
+    fun crossDirectionKeys(motionSource: Int): CrossDirectionKeys? =
+        when (motionSource) {
+            ComposeTouchLayouts.MOTION_SOURCE_DPAD ->
+                CrossDirectionKeys(
+                    up = KeyEvent.KEYCODE_DPAD_UP,
+                    down = KeyEvent.KEYCODE_DPAD_DOWN,
+                    left = KeyEvent.KEYCODE_DPAD_LEFT,
+                    right = KeyEvent.KEYCODE_DPAD_RIGHT,
+                )
+            ComposeTouchLayouts.MOTION_SOURCE_DPAD_AND_LEFT_STICK ->
+                CrossDirectionKeys(
+                    up = ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_UP,
+                    down = ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_DOWN,
+                    left = ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_LEFT,
+                    right = ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_RIGHT,
+                )
+            ComposeTouchLayouts.MOTION_SOURCE_RIGHT_STICK,
+            ComposeTouchLayouts.MOTION_SOURCE_RIGHT_DPAD,
+            ->
+                CrossDirectionKeys(
+                    up = ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_UP,
+                    down = ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_DOWN,
+                    left = ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_LEFT,
+                    right = ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_RIGHT,
+                )
+            else -> null
+        }
+
+    fun crossSourcesForKey(keyCode: Int): List<Int> =
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            -> listOf(ComposeTouchLayouts.MOTION_SOURCE_DPAD)
+            ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_UP,
+            ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_DOWN,
+            ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_LEFT,
+            ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_RIGHT,
+            -> listOf(ComposeTouchLayouts.MOTION_SOURCE_DPAD_AND_LEFT_STICK)
+            ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_UP,
+            ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_DOWN,
+            ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_LEFT,
+            ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_RIGHT,
+            -> listOf(ComposeTouchLayouts.MOTION_SOURCE_RIGHT_DPAD)
+            else -> emptyList()
+        }
+}
+
+internal data class AnalogLockSnapshot(
+    val progress: Float,
+    val lockedX: Float?,
+    val lockedY: Float?,
+)
+
+internal class AnalogStickLockState {
+    private sealed class StickPhase {
+        data class Holding(
+            val anchorX: Float,
+            val anchorY: Float,
+            val startedAtMs: Long,
+            val progress: Float = 0f,
+        ) : StickPhase()
+
+        data class ArmedLocked(
+            val lockedX: Float,
+            val lockedY: Float,
+        ) : StickPhase()
+
+        data class Locked(
+            val lockedX: Float,
+            val lockedY: Float,
+        ) : StickPhase()
+    }
+
+    @Volatile
+    var enabledSources: Set<Int> = emptySet()
+        private set
+
+    private val phases = mutableMapOf<Int, StickPhase>()
+
+    fun hasActiveHold(): Boolean = phases.values.any { it is StickPhase.Holding }
+
+    fun syncEnabledSources(nextSources: Set<Int>): Set<Int> {
+        enabledSources = nextSources
+        val stale = phases.keys.filter { it !in nextSources }.toSet()
+        stale.forEach { phases.remove(it) }
+        return stale
+    }
+
+    fun snapshotVisuals(): Map<Int, AnalogLockSnapshot> {
+        if (phases.isEmpty()) return emptyMap()
+        return buildMap {
+            phases.forEach { (source, phase) ->
+                when (phase) {
+                    is StickPhase.Holding -> {
+                        if (phase.progress > 0f) {
+                            put(source, AnalogLockSnapshot(progress = phase.progress, lockedX = null, lockedY = null))
+                        }
+                    }
+                    is StickPhase.ArmedLocked ->
+                        put(source, AnalogLockSnapshot(progress = 1f, lockedX = phase.lockedX, lockedY = phase.lockedY))
+                    is StickPhase.Locked ->
+                        put(source, AnalogLockSnapshot(progress = 1f, lockedX = phase.lockedX, lockedY = phase.lockedY))
+                }
+            }
+        }
+    }
+
+    fun onInput(
+        motionSource: Int,
+        xAxis: Float,
+        yAxis: Float,
+        nowMs: Long,
+    ): Pair<Float, Float> {
+        if (motionSource !in enabledSources) {
+            return xAxis to yAxis
+        }
+        val isFinite = xAxis.isFinite() && yAxis.isFinite()
+        val mag = if (isFinite) hypot(xAxis.toDouble(), yAxis.toDouble()).toFloat() else 0f
+        val phase = phases[motionSource]
+
+        if (!isFinite) {
+            return when (phase) {
+                is StickPhase.ArmedLocked -> {
+                    phases[motionSource] = StickPhase.Locked(phase.lockedX, phase.lockedY)
+                    phase.lockedX to phase.lockedY
+                }
+                is StickPhase.Locked -> {
+                    phase.lockedX to phase.lockedY
+                }
+                is StickPhase.Holding -> {
+                    phases.remove(motionSource)
+                    0f to 0f
+                }
+                null -> 0f to 0f
+            }
+        }
+
+        if (mag < RELEASE_THRESHOLD) {
+            if (phase != null) {
+                phases.remove(motionSource)
+                return 0f to 0f
+            }
+            return xAxis to yAxis
+        }
+
+        return when (phase) {
+            is StickPhase.Locked -> {
+                phases.remove(motionSource)
+                if (mag >= HOLD_TO_LOCK_MIN_MAGNITUDE) {
+                    phases[motionSource] = StickPhase.Holding(xAxis, yAxis, nowMs, progress = 0f)
+                }
+                xAxis to yAxis
+            }
+            is StickPhase.ArmedLocked -> {
+                val drift = hypot((xAxis - phase.lockedX).toDouble(), (yAxis - phase.lockedY).toDouble()).toFloat()
+                if (drift <= HOLD_TO_LOCK_DRIFT_TOLERANCE) {
+                    phase.lockedX to phase.lockedY
+                } else {
+                    phases.remove(motionSource)
+                    if (mag >= HOLD_TO_LOCK_MIN_MAGNITUDE) {
+                        phases[motionSource] = StickPhase.Holding(xAxis, yAxis, nowMs, progress = 0f)
+                    }
+                    xAxis to yAxis
+                }
+            }
+            is StickPhase.Holding -> {
+                if (mag < HOLD_TO_LOCK_MIN_MAGNITUDE) {
+                    phases.remove(motionSource)
+                    xAxis to yAxis
+                } else {
+                    val drift = hypot((xAxis - phase.anchorX).toDouble(), (yAxis - phase.anchorY).toDouble()).toFloat()
+                    if (drift > HOLD_TO_LOCK_DRIFT_TOLERANCE) {
+                        phases[motionSource] = StickPhase.Holding(xAxis, yAxis, nowMs, progress = 0f)
+                        xAxis to yAxis
+                    } else {
+                        val elapsed = (nowMs - phase.startedAtMs).coerceAtLeast(0L)
+                        if (elapsed >= HOLD_TO_LOCK_DURATION_MS) {
+                            phases[motionSource] = StickPhase.ArmedLocked(phase.anchorX, phase.anchorY)
+                            phase.anchorX to phase.anchorY
+                        } else {
+                            val progress = (elapsed.toFloat() / HOLD_TO_LOCK_DURATION_MS).coerceIn(0f, 1f)
+                            phases[motionSource] = phase.copy(progress = progress)
+                            xAxis to yAxis
+                        }
+                    }
+                }
+            }
+            null -> {
+                if (mag >= HOLD_TO_LOCK_MIN_MAGNITUDE) {
+                    phases[motionSource] = StickPhase.Holding(xAxis, yAxis, nowMs, progress = 0f)
+                }
+                xAxis to yAxis
+            }
+        }
+    }
+
+    fun onTick(nowMs: Long): List<Triple<Int, Float, Float>> {
+        if (phases.isEmpty()) return emptyList()
+        val newlyLocked = mutableListOf<Triple<Int, Float, Float>>()
+        val keys = phases.keys.toList()
+        keys.forEach { source ->
+            val phase = phases[source] as? StickPhase.Holding ?: return@forEach
+            val elapsed = (nowMs - phase.startedAtMs).coerceAtLeast(0L)
+            if (elapsed >= HOLD_TO_LOCK_DURATION_MS) {
+                phases[source] = StickPhase.ArmedLocked(phase.anchorX, phase.anchorY)
+                newlyLocked += Triple(source, phase.anchorX, phase.anchorY)
+            } else {
+                val progress = (elapsed.toFloat() / HOLD_TO_LOCK_DURATION_MS).coerceIn(0f, 1f)
+                phases[source] = phase.copy(progress = progress)
+            }
+        }
+        return newlyLocked
+    }
+
+    fun clearAll(): Set<Int> {
+        val active = phases.keys.toSet()
+        phases.clear()
+        return active
+    }
+
+    companion object {
+        const val HOLD_TO_LOCK_DURATION_MS = 1_500L
+        const val HOLD_TO_LOCK_MIN_MAGNITUDE = 0.35f
+        const val HOLD_TO_LOCK_DRIFT_TOLERANCE = 0.25f
+        private const val RELEASE_THRESHOLD = 0.05f
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GameViewModelTouchControls(
@@ -53,6 +594,8 @@ class GameViewModelTouchControls(
     private val sideEffects: GameViewModelSideEffects,
     private val scope: CoroutineScope,
     private val isRewindToggleMode: () -> Boolean = { false },
+    private val psxLeftJoystickFlow: Flow<Boolean> = flowOf(false),
+    private val swapThreeDsDpadJoystickFlow: Flow<Boolean> = flowOf(false),
 ) : DefaultLifecycleObserver {
     private val touchControlId = MutableStateFlow(TouchControllerID.GB)
     private val screenOrientation = MutableStateFlow(TouchControllerSettingsManager.Orientation.PORTRAIT)
@@ -62,13 +605,28 @@ class GameViewModelTouchControls(
     private val keypadVisible = MutableStateFlow(false)
     private val activeComboIds = MutableStateFlow<Set<String>>(emptySet())
     private val comboPressedKeys = MutableStateFlow<Set<Id.Key>>(emptySet())
+    private val latchedButtonKeys = MutableStateFlow<Set<Id.Key>>(emptySet())
+    private val latchHoldProgress = MutableStateFlow<Map<Id.Key, Float>>(emptyMap())
+    private val analogLockStates = MutableStateFlow<Map<Id.ContinuousDirection, AnalogLockVisualState>>(emptyMap())
+    private val latchState = TouchInputLatchState()
+    private val analogLockState = AnalogStickLockState()
+    private var holdTickJob: Job? = null
     private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
     private val virtualDirectionTracker = VirtualDirectionPadTracker()
+    private val virtualTrackerAxes = mutableMapOf<Int, Pair<Float, Float>>()
     private val activeSourcesByLeafKey = mutableMapOf<Int, MutableSet<Int>>()
+    private val physicallyHeldSplitKeys = mutableSetOf<Int>()
+    private val suppressedSplitLatchedKeys = mutableSetOf<Int>()
     private val turboJobsByVirtualKey = mutableMapOf<Int, Job>()
     private var colecoKey9Pressed = false
     private var colecoKey0Pressed = false
     private val activeAnalogNumpadKeys = mutableMapOf<Int, Int>()
+
+    @Volatile
+    private var currentPsxLeftJoystick: Boolean = false
+
+    @Volatile
+    private var currentSwapThreeDsDpadJoystick: Boolean = false
 
     @Volatile
     private var activeCombosByVirtualKey: Map<Int, TouchControllerSettingsManager.HudComboButtonConfig> = emptyMap()
@@ -79,6 +637,13 @@ class GameViewModelTouchControls(
         owner.launchOnState(Lifecycle.State.CREATED) {
             getTouchControllerConfig().safeCollect {
                 touchControlId.value = it.touchControllerID
+            }
+        }
+        owner.launchOnState(Lifecycle.State.CREATED) {
+            isTouchControllerVisible().safeCollect { visible ->
+                if (!visible) {
+                    resetVirtualDirections()
+                }
             }
         }
         owner.launchOnState(Lifecycle.State.CREATED) {
@@ -97,8 +662,19 @@ class GameViewModelTouchControls(
             screenOrientation,
         ) { touchControlId, orientation -> touchControlId to orientation }
             .flatMapLatest { (touchControlId, orientation) ->
-                touchControllerSettingsManager.observeSettings(touchControlId, orientation, density, insets)
-                    .onEach { settings -> syncActiveCombos(touchControlId, settings) }
+                combine(
+                    touchControllerSettingsManager.observeSettings(touchControlId, orientation, density, insets),
+                    psxLeftJoystickFlow.distinctUntilChanged(),
+                    swapThreeDsDpadJoystickFlow.distinctUntilChanged(),
+                    tilt.getTiltConfiguration().distinctUntilChanged(),
+                ) { settings, psxLeftJoystick, swapThreeDsDpadJoystick, _ ->
+                    currentPsxLeftJoystick = psxLeftJoystick
+                    currentSwapThreeDsDpadJoystick = swapThreeDsDpadJoystick
+                    syncActiveCombos(touchControlId, settings)
+                    syncToggleModeKeys(touchControlId, settings)
+                    syncAnalogLockSources(touchControlId, settings)
+                    settings
+                }
             }
     }
 
@@ -108,6 +684,263 @@ class GameViewModelTouchControls(
 
     fun getComboPressedKeys(): Flow<Set<Id.Key>> {
         return comboPressedKeys
+    }
+
+    fun getLatchedButtonKeys(): Flow<Set<Id.Key>> {
+        return latchedButtonKeys
+    }
+
+    fun getLatchHoldProgress(): Flow<Map<Id.Key, Float>> {
+        return latchHoldProgress
+    }
+
+    fun getAnalogLockStates(): Flow<Map<Id.ContinuousDirection, AnalogLockVisualState>> {
+        return analogLockStates
+    }
+
+    private fun syncAnalogLockSources(
+        controllerId: TouchControllerID,
+        settings: TouchControllerSettingsManager.Settings?,
+    ) {
+        val simulatedIds = tilt.getCurrentControlIds()
+        val nextSources =
+            if (settings != null && settings.customHudEnabled) {
+                buildSet {
+                    getHudControlSpecs(
+                        controllerId,
+                        settings,
+                        psxLeftJoystick = currentPsxLeftJoystick,
+                        swapThreeDsDpadJoystick = currentSwapThreeDsDpadJoystick,
+                    ).forEach { spec ->
+                        if (!spec.supportsHoldToLock) return@forEach
+                        val ov = settings.controlOverrides[spec.id]
+                        if (ov?.visible == false || ov?.toggleMode != true) return@forEach
+                        val motionSource =
+                            when (spec.id) {
+                                HudControlIds.LEFT_ANALOG,
+                                HudControlIds.LEFT_DPAD,
+                                -> ComposeTouchLayouts.MOTION_SOURCE_LEFT_STICK
+                                HudControlIds.RIGHT_ANALOG -> ComposeTouchLayouts.MOTION_SOURCE_RIGHT_STICK
+                                else -> null
+                            }
+                        if (motionSource != null && Id.ContinuousDirection(motionSource) !in simulatedIds) {
+                            add(motionSource)
+                        }
+                    }
+                }
+            } else {
+                emptySet()
+            }
+        val prev = analogLockState.enabledSources
+        val staleSources = analogLockState.syncEnabledSources(nextSources)
+        if (prev != nextSources) {
+            Timber.i(
+                "Synced analog hold-to-lock sources for %s (sources=%s)",
+                controllerId.name,
+                nextSources.sorted().joinToString(","),
+            )
+        }
+        if (staleSources.isNotEmpty()) {
+            Timber.d("Resetting %d stale analog lock source(s)", staleSources.size)
+            staleSources.forEach { source ->
+                handleVirtualInputDirection(source, 0f, 0f)
+            }
+        }
+        publishAnalogLockStates()
+        if (!analogLockState.hasActiveHold() && !latchState.hasActiveHold()) {
+            stopHoldTicker()
+        }
+    }
+
+    private fun publishAnalogLockStates() {
+        val next =
+            analogLockState.snapshotVisuals().entries.associate { (source, raw) ->
+                Id.ContinuousDirection(source) to
+                    AnalogLockVisualState(
+                        progress = raw.progress,
+                        lockedOffset =
+                            if (raw.lockedX != null && raw.lockedY != null) {
+                                Offset(raw.lockedX, raw.lockedY)
+                            } else {
+                                null
+                            },
+                    )
+            }
+        if (analogLockStates.value != next) {
+            analogLockStates.value = next
+        }
+    }
+
+    private fun publishLatchHoldProgress() {
+        val next =
+            latchState.snapshotHoldProgress().entries.associate { (keyCode, progress) ->
+                Id.Key(keyCode) to progress
+            }
+        if (latchHoldProgress.value != next) {
+            latchHoldProgress.value = next
+        }
+    }
+
+    private fun startHoldTickerIfNeeded() {
+        if (!analogLockState.hasActiveHold() && !latchState.hasActiveHold()) {
+            stopHoldTicker()
+            return
+        }
+        if (holdTickJob?.isActive == true) return
+        holdTickJob =
+            scope.launch(Dispatchers.Main.immediate) {
+                while (isActive && (analogLockState.hasActiveHold() || latchState.hasActiveHold())) {
+                    delay(HOLD_TICK_MS)
+                    val nowMs = SystemClock.uptimeMillis()
+                    val newlyLocked = analogLockState.onTick(nowMs)
+                    newlyLocked.forEach { (source, lx, ly) ->
+                        Timber.i("Analog stick locked (source=%d, x=%.2f, y=%.2f)", source, lx, ly)
+                        handleVirtualInputDirection(source, lx, ly)
+                    }
+                    val tickResult = latchState.onTick(nowMs)
+                    if (
+                        tickResult.newlyLatched.isNotEmpty() ||
+                        tickResult.releasedNonCrossKeys.isNotEmpty() ||
+                        tickResult.crossSourcesToEmit.isNotEmpty()
+                    ) {
+                        updateLatchedButtonKeysState()
+                        tickResult.releasedNonCrossKeys.forEach { releaseLeafSource(it) }
+                        tickResult.crossSourcesToEmit.forEach { emitCombinedCrossDirection(it) }
+                        if (tickResult.newlyLatched.isNotEmpty()) {
+                            Timber.d("Hold-latched keys=%s", tickResult.newlyLatched.sorted().joinToString(","))
+                        }
+                    }
+                    publishAnalogLockStates()
+                    publishLatchHoldProgress()
+                }
+            }
+    }
+
+    private fun stopHoldTicker() {
+        holdTickJob?.cancel()
+        holdTickJob = null
+    }
+
+    private fun handleContinuousAnalogInput(
+        motionSource: Int,
+        xAxis: Float,
+        yAxis: Float,
+    ) {
+        if (motionSource !in analogLockState.enabledSources) {
+            handleVirtualInputDirection(motionSource, xAxis, yAxis)
+            return
+        }
+        val (outX, outY) = analogLockState.onInput(motionSource, xAxis, yAxis, SystemClock.uptimeMillis())
+        publishAnalogLockStates()
+        startHoldTickerIfNeeded()
+        handleVirtualInputDirection(motionSource, outX, outY)
+    }
+
+    private fun syncToggleModeKeys(
+        controllerId: TouchControllerID,
+        settings: TouchControllerSettingsManager.Settings?,
+    ) {
+        val simulatedIds = tilt.getCurrentControlIds()
+        val nextKeys =
+            if (settings != null && settings.customHudEnabled) {
+                buildSet {
+                    getHudControlSpecs(
+                        controllerId,
+                        settings,
+                        psxLeftJoystick = currentPsxLeftJoystick,
+                        swapThreeDsDpadJoystick = currentSwapThreeDsDpadJoystick,
+                    ).forEach { spec ->
+                        val ov = settings.controlOverrides[spec.id]
+                        if (ov?.visible == false) return@forEach
+                        val isToggleKeySimulated: (Int) -> Boolean = { keyCode ->
+                            Id.Key(keyCode) in simulatedIds ||
+                                latchState.crossSourcesForKey(keyCode).any {
+                                    Id.DiscreteDirection(it) in simulatedIds
+                                }
+                        }
+                        val singleKey = spec.toggleKeyCode
+                        if (singleKey != null && ov?.toggleMode == true && !isToggleKeySimulated(singleKey)) {
+                            add(singleKey)
+                        }
+                        if (spec.toggleMembers.isNotEmpty()) {
+                            val selectedChildren = ov?.toggleChildIds.orEmpty()
+                            spec.toggleMembers.forEach { member ->
+                                if (member.childControlId in selectedChildren && !isToggleKeySimulated(member.keyCode)) {
+                                    add(member.keyCode)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                emptySet()
+            }
+        val previousKeys = latchState.toggleModeKeyCodes
+        val (nonCrossToRelease, crossSourcesToEmit) = latchState.syncToggleModeKeys(nextKeys)
+        if (previousKeys != nextKeys) {
+            Timber.i(
+                "Synced toggle-mode keys for %s (count=%d, keys=%s)",
+                controllerId.name,
+                nextKeys.size,
+                nextKeys.sorted().joinToString(","),
+            )
+        }
+        publishLatchHoldProgress()
+        if (!analogLockState.hasActiveHold() && !latchState.hasActiveHold()) {
+            stopHoldTicker()
+        }
+        if (nonCrossToRelease.isNotEmpty() || crossSourcesToEmit.isNotEmpty()) {
+            Timber.d(
+                "Releasing stale latched keys (buttons=%d, crossSources=%d)",
+                nonCrossToRelease.size,
+                crossSourcesToEmit.size,
+            )
+            updateLatchedButtonKeysState()
+            nonCrossToRelease.forEach { releaseLeafSource(it) }
+            crossSourcesToEmit.forEach { source ->
+                emitCombinedCrossDirection(source)
+            }
+        }
+    }
+
+    private fun updateLatchedButtonKeysState() {
+        val next = latchState.snapshotLatchedKeyCodes().mapTo(mutableSetOf()) { Id.Key(it) }
+        if (latchedButtonKeys.value != next) {
+            latchedButtonKeys.value = next
+        }
+    }
+
+    private fun handleDiscreteCrossInput(
+        motionSource: Int,
+        xAxis: Float,
+        yAxis: Float,
+    ) {
+        val before = latchState.snapshotLatchedKeyCodes()
+        val (mergedX, mergedY) = latchState.handleDiscreteCross(motionSource, xAxis, yAxis, SystemClock.uptimeMillis())
+        val after = latchState.snapshotLatchedKeyCodes()
+        if (before != after) {
+            updateLatchedButtonKeysState()
+            Timber.d("D-Pad latch updated (source=%d, latched=%s)", motionSource, after.sorted().joinToString(","))
+        }
+        publishLatchHoldProgress()
+        startHoldTickerIfNeeded()
+        emitCombinedCrossDirection(motionSource, fallbackAxes = mergedX to mergedY)
+    }
+
+    private fun emitCombinedCrossDirection(
+        motionSource: Int,
+        fallbackAxes: Pair<Float, Float>? = null,
+    ) {
+        val canonical = TouchInputLatchState.canonicalCrossSource(motionSource)
+        val combo = virtualTrackerAxes[canonical]
+        val (outX, outY) =
+            when {
+                combo != null && (combo.first != 0f || combo.second != 0f) ->
+                    latchState.computeCrossAxesWithCombo(canonical, combo.first, combo.second)
+                fallbackAxes != null -> fallbackAxes
+                else -> latchState.computeMergedCross(canonical)
+            }
+        handleVirtualInputDirection(canonical, outX, outY)
     }
 
     private fun syncActiveCombos(
@@ -155,6 +988,8 @@ class GameViewModelTouchControls(
         val controller = touchControlId.value
         val orientation = screenOrientation.value
         syncActiveCombos(controller, touchControllerSettings)
+        syncToggleModeKeys(controller, touchControllerSettings)
+        syncAnalogLockSources(controller, touchControllerSettings)
         touchControllerSettingsManager.updateCachedSettings(controller, orientation, touchControllerSettings)
         scope.launch {
             touchControllerSettingsManager.storeSettings(
@@ -169,6 +1004,8 @@ class GameViewModelTouchControls(
         val controller = touchControlId.value
         val orientation = screenOrientation.value
         syncActiveCombos(controller, null)
+        syncToggleModeKeys(controller, null)
+        syncAnalogLockSources(controller, null)
         touchControllerSettingsManager.updateCachedSettings(controller, orientation, null)
         scope.launch {
             touchControllerSettingsManager.resetSettings(
@@ -234,21 +1071,26 @@ class GameViewModelTouchControls(
             onScreenshotPressed((screenshotEvent as InputEvent.Button).pressed)
         }
 
-        val buttonPresses = events.filterIsInstance<InputEvent.Button>().filter { it.pressed }
-        val buttonReleases = events.filterIsInstance<InputEvent.Button>().filter { !it.pressed }
-        buttonPresses.forEach { handleVirtualInputButton(it) }
-        buttonReleases.forEach { handleVirtualInputButton(it) }
+        val buttonEvents = events.filterIsInstance<InputEvent.Button>()
+        val hasDuplicateButtonId =
+            buttonEvents.size > 1 && buttonEvents.mapTo(mutableSetOf()) { it.id }.size < buttonEvents.size
+        if (hasDuplicateButtonId) {
+            buttonEvents.forEach { handleVirtualInputButton(it) }
+        } else {
+            buttonEvents.filter { it.pressed }.forEach { handleVirtualInputButton(it) }
+            buttonEvents.filter { !it.pressed }.forEach { handleVirtualInputButton(it) }
+        }
 
         events.forEach { event ->
             when (event) {
                 is InputEvent.Button -> Unit
 
                 is InputEvent.DiscreteDirection -> {
-                    handleVirtualInputDirection(event.id, event.direction.x, -event.direction.y)
+                    handleDiscreteCrossInput(event.id, event.direction.x, -event.direction.y)
                 }
 
                 is InputEvent.ContinuousDirection -> {
-                    handleVirtualInputDirection(event.id, event.direction.x, -event.direction.y)
+                    handleContinuousAnalogInput(event.id, event.direction.x, -event.direction.y)
                 }
             }
         }
@@ -362,20 +1204,33 @@ class GameViewModelTouchControls(
 
     private var rewindVirtualPressed = false
 
-    private fun resetVirtualDirections() {
+    fun resetVirtualDirections(preserveSpeedLongPress: Boolean = false) {
         fastForwardJob?.cancel()
         fastForwardJob = null
-        fastForwardLongPressTriggered = false
+        if (!preserveSpeedLongPress) {
+            fastForwardLongPressTriggered = false
+        }
         rewindLongPressJob?.cancel()
         rewindLongPressJob = null
-        rewindLongPressTriggered = false
+        if (!preserveSpeedLongPress) {
+            rewindLongPressTriggered = false
+        }
         if (rewindVirtualPressed) {
             rewindVirtualPressed = false
             sideEffects.sendRewindInput(false)
         }
         releaseAllVirtualKeys()
         virtualDirectionTracker.resetAll().forEach { update ->
-            handleVirtualInputDirection(update.motionSource, update.xAxis, update.yAxis)
+            val canonical = TouchInputLatchState.canonicalCrossSource(update.motionSource)
+            virtualTrackerAxes.remove(canonical)
+            emitCombinedCrossDirection(canonical)
+        }
+        if (virtualTrackerAxes.isNotEmpty()) {
+            val remainingSources = virtualTrackerAxes.keys.toList()
+            virtualTrackerAxes.clear()
+            remainingSources.forEach { source ->
+                emitCombinedCrossDirection(source)
+            }
         }
         if (colecoKey9Pressed || colecoKey0Pressed) {
             colecoKey9Pressed = false
@@ -418,9 +1273,9 @@ class GameViewModelTouchControls(
     ) {
         targetKeys.forEach { targetKey ->
             val sources = activeSourcesByLeafKey.getOrPut(targetKey) { mutableSetOf() }
-            val wasEmpty = sources.isEmpty()
+            val wasInactive = sources.isEmpty() || suppressedSplitLatchedKeys.remove(targetKey)
             sources.add(sourceId)
-            if (wasEmpty) {
+            if (wasInactive) {
                 dispatchLeafKeyEvent(targetKey, true)
             }
         }
@@ -436,11 +1291,35 @@ class GameViewModelTouchControls(
             if (entry.value.remove(sourceId) && entry.value.isEmpty()) {
                 val targetKey = entry.key
                 iterator.remove()
-                dispatchLeafKeyEvent(targetKey, false)
+                if (!suppressedSplitLatchedKeys.remove(targetKey)) {
+                    dispatchLeafKeyEvent(targetKey, false)
+                }
             }
         }
         if (ComposeTouchLayouts.comboSlotIndexFromVirtualKey(sourceId) != null) {
             updateComboPressedKeysState()
+        }
+    }
+
+    private fun suppressOppositeLatchedSplitKey(keyCode: Int) {
+        if (latchState.crossSourcesForKey(keyCode).isEmpty()) return
+        physicallyHeldSplitKeys.add(keyCode)
+        val opposite = latchState.oppositeCrossKey(keyCode) ?: return
+        if (opposite in physicallyHeldSplitKeys) return
+        if (opposite !in latchState.snapshotLatchedKeyCodes()) return
+        if (activeSourcesByLeafKey[opposite] != setOf(opposite)) return
+        if (suppressedSplitLatchedKeys.add(opposite)) {
+            dispatchLeafKeyEvent(opposite, false, emitCrossDirection = false)
+        }
+    }
+
+    private fun restoreSuppressedOppositeSplitKey(keyCode: Int) {
+        if (latchState.crossSourcesForKey(keyCode).isEmpty()) return
+        physicallyHeldSplitKeys.remove(keyCode)
+        val opposite = latchState.oppositeCrossKey(keyCode) ?: return
+        if (!suppressedSplitLatchedKeys.remove(opposite)) return
+        if (opposite in latchState.snapshotLatchedKeyCodes() && opposite in activeSourcesByLeafKey[opposite].orEmpty()) {
+            dispatchLeafKeyEvent(opposite, true)
         }
     }
 
@@ -492,6 +1371,15 @@ class GameViewModelTouchControls(
 
     private fun releaseAllVirtualKeys() {
         stopAllTurboJobs()
+        stopHoldTicker()
+        val activeCrossSources = latchState.clearAll()
+        if (latchedButtonKeys.value.isNotEmpty()) {
+            Timber.d("Clearing %d latched toggle key(s)", latchedButtonKeys.value.size)
+        }
+        updateLatchedButtonKeysState()
+        publishLatchHoldProgress()
+        physicallyHeldSplitKeys.clear()
+        suppressedSplitLatchedKeys.clear()
         if (activeSourcesByLeafKey.isNotEmpty()) {
             val activeKeys = activeSourcesByLeafKey.keys.toList()
             activeSourcesByLeafKey.clear()
@@ -504,6 +1392,17 @@ class GameViewModelTouchControls(
         }
         if (comboPressedKeys.value.isNotEmpty()) {
             comboPressedKeys.value = emptySet()
+        }
+        activeCrossSources.forEach { source ->
+            emitCombinedCrossDirection(source)
+        }
+        val activeAnalogSources = analogLockState.clearAll()
+        if (activeAnalogSources.isNotEmpty()) {
+            Timber.d("Clearing %d analog lock/hold source(s)", activeAnalogSources.size)
+        }
+        publishAnalogLockStates()
+        activeAnalogSources.forEach { source ->
+            handleVirtualInputDirection(source, 0f, 0f)
         }
     }
 
@@ -575,16 +1474,60 @@ class GameViewModelTouchControls(
             return
         }
 
+        when (latchState.handleButton(event.id, event.pressed, SystemClock.uptimeMillis())) {
+            LatchButtonResult.HOLD_STARTED -> {
+                Timber.d("Latch hold started key=%d", event.id)
+                suppressOppositeLatchedSplitKey(event.id)
+                acquireLeafKeys(event.id, listOf(event.id))
+                publishLatchHoldProgress()
+                startHoldTickerIfNeeded()
+                return
+            }
+            LatchButtonResult.HOLD_RELEASED -> {
+                Timber.d("Latch hold cancelled key=%d", event.id)
+                releaseLeafSource(event.id)
+                restoreSuppressedOppositeSplitKey(event.id)
+                publishLatchHoldProgress()
+                startHoldTickerIfNeeded()
+                return
+            }
+            LatchButtonResult.UNLATCHED -> {
+                updateLatchedButtonKeysState()
+                publishLatchHoldProgress()
+                releaseLeafSource(event.id)
+                Timber.d("Unlatched toggle key=%d", event.id)
+                return
+            }
+            LatchButtonResult.CONSUME_RELEASE -> {
+                if (!event.pressed) {
+                    physicallyHeldSplitKeys.remove(event.id)
+                }
+                return
+            }
+            LatchButtonResult.RELEASED_STALE -> {
+                updateLatchedButtonKeysState()
+                publishLatchHoldProgress()
+                releaseLeafSource(event.id)
+                restoreSuppressedOppositeSplitKey(event.id)
+                Timber.d("Released stale latched key=%d", event.id)
+                return
+            }
+            LatchButtonResult.NOT_TOGGLED -> Unit
+        }
+
         if (event.pressed) {
+            suppressOppositeLatchedSplitKey(event.id)
             acquireLeafKeys(event.id, listOf(event.id))
         } else {
             releaseLeafSource(event.id)
+            restoreSuppressedOppositeSplitKey(event.id)
         }
     }
 
     private fun dispatchLeafKeyEvent(
         keyCode: Int,
         pressed: Boolean,
+        emitCrossDirection: Boolean = true,
     ) {
         when (keyCode) {
             ComposeTouchLayouts.VIRTUAL_KEY_COLECO_9 -> {
@@ -610,11 +1553,15 @@ class GameViewModelTouchControls(
         }
         val directionUpdate = virtualDirectionTracker.onKeyEvent(keyCode, pressed)
         if (directionUpdate != null) {
-            handleVirtualInputDirection(
-                directionUpdate.motionSource,
-                directionUpdate.xAxis,
-                directionUpdate.yAxis,
-            )
+            val canonical = TouchInputLatchState.canonicalCrossSource(directionUpdate.motionSource)
+            if (directionUpdate.xAxis == 0f && directionUpdate.yAxis == 0f) {
+                virtualTrackerAxes.remove(canonical)
+            } else {
+                virtualTrackerAxes[canonical] = directionUpdate.xAxis to directionUpdate.yAxis
+            }
+            if (emitCrossDirection) {
+                emitCombinedCrossDirection(canonical)
+            }
             return
         }
         val action = if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
@@ -674,6 +1621,7 @@ class GameViewModelTouchControls(
 
     companion object {
         const val MENU_LOADING_ANIMATION_MILLIS = 500
+        private const val HOLD_TICK_MS = 50L
         private val ANALOG_KEYPAD_BINDINGS =
             mapOf(
                 ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_2 to AnalogKeypadBinding(MOTION_SOURCE_ANALOG_RIGHT, 0f, -1f),

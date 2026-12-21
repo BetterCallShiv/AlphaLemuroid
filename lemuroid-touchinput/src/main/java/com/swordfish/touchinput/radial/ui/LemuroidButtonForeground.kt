@@ -10,6 +10,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,12 +65,13 @@ fun LemuroidButtonForeground(
     shape: GlassSurfaceShape = GlassSurfaceShape.PILL,
     labelRotationDegrees: Float = 0f,
 ) {
+    val stablePressed = rememberUpdatedState(pressed.value)
     LemuroidButtonForeground(
         modifier = modifier,
-        pressed = pressed,
+        pressed = stablePressed,
         shape = shape,
-        label = { LemuroidButtonForegroundLabel(label, labelScale, pressed, shape, labelRotationDegrees) },
-        icon = { LemuroidButtonForegroundIcon(icon, imageVector, iconScale, pressed) },
+        label = { LemuroidButtonForegroundLabel(label, labelScale, stablePressed, shape, labelRotationDegrees) },
+        icon = { LemuroidButtonForegroundIcon(icon, imageVector, iconScale, stablePressed) },
     )
 }
 

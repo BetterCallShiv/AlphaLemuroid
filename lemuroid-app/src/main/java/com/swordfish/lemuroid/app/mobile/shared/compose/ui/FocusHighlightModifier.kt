@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -45,8 +44,6 @@ import kotlinx.coroutines.launch
 import java.util.WeakHashMap
 import kotlin.math.abs
 
-val LocalUiLaunchAnimationsEnabled = staticCompositionLocalOf { false }
-
 fun isSystemAnimatorScaleEnabled(context: Context): Boolean {
     val scale =
         runCatching {
@@ -61,9 +58,8 @@ fun isSystemAnimatorScaleEnabled(context: Context): Boolean {
 
 @Composable
 fun rememberUiAnimationsEnabled(): Boolean {
-    val userEnabled = LocalUiLaunchAnimationsEnabled.current
     val context = LocalContext.current
-    return userEnabled && isSystemAnimatorScaleEnabled(context)
+    return isSystemAnimatorScaleEnabled(context)
 }
 
 fun Modifier.lemuroidPressBounce(

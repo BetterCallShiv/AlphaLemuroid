@@ -1,13 +1,24 @@
 package com.swordfish.touchinput.radial.controls
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.swordfish.touchinput.radial.LocalComboPressedKeys
+import com.swordfish.touchinput.radial.LocalLatchHapticEnabled
+import com.swordfish.touchinput.radial.LocalLatchHoldProgress
+import com.swordfish.touchinput.radial.LocalLatchedKeys
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.ui.LemuroidCompositeForeground
 import com.swordfish.touchinput.radial.ui.LemuroidControlBackground
@@ -36,7 +47,11 @@ fun LemuroidControlFaceButtons(
     idsForegrounds: PersistentMap<Id.Key, @Composable (State<Boolean>) -> Unit>,
 ) {
     val theme = LocalLemuroidPadTheme.current
-    val comboPressedKeysState = rememberUpdatedState(LocalComboPressedKeys.current)
+    val comboPressedKeys = LocalComboPressedKeys.current
+    val latchedKeys = LocalLatchedKeys.current
+    val holdProgressMap = LocalLatchHoldProgress.current
+    val latchHapticEnabled = LocalLatchHapticEnabled.current
+    val haptic = LocalHapticFeedback.current
     ControlFaceButtons(
         modifier =
             modifier
@@ -46,11 +61,29 @@ fun LemuroidControlFaceButtons(
         trackPointers = trackPointers,
         rotationInDegrees = rotationInDegrees,
         foreground = { id, pressed ->
-            val combinedPressed =
-                remember(id, pressed) {
-                    derivedStateOf { pressed.value || id in comboPressedKeysState.value }
+            val isLatched = id in latchedKeys
+            val holdProgress = holdProgressMap[id] ?: 0f
+            var wasLatched by remember(id) { mutableStateOf(isLatched) }
+            LaunchedEffect(isLatched, latchHapticEnabled) {
+                if (isLatched && !wasLatched && latchHapticEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 }
-            (idsForegrounds[id]!!)(combinedPressed)
+                wasLatched = isLatched
+            }
+            val combinedPressed = rememberUpdatedState(pressed.value || id in comboPressedKeys || isLatched)
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                (idsForegrounds[id]!!)(combinedPressed)
+                if (holdProgress > 0.01f) {
+                    LatchProgressOverlay(
+                        progress = holdProgress,
+                        modifier = Modifier.fillMaxSize().padding(theme.foregroundPadding),
+                        forceCircle = true,
+                    )
+                }
+            }
         },
         background = background,
         foregroundComposite = { LemuroidCompositeForeground(it) },
@@ -72,7 +105,11 @@ fun LemuroidControlFaceButtons(
     idsForegrounds: PersistentMap<Id.Key, @Composable (State<Boolean>) -> Unit>,
 ) {
     val theme = LocalLemuroidPadTheme.current
-    val comboPressedKeysState = rememberUpdatedState(LocalComboPressedKeys.current)
+    val comboPressedKeys = LocalComboPressedKeys.current
+    val latchedKeys = LocalLatchedKeys.current
+    val holdProgressMap = LocalLatchHoldProgress.current
+    val latchHapticEnabled = LocalLatchHapticEnabled.current
+    val haptic = LocalHapticFeedback.current
     ControlFaceButtons(
         modifier =
             modifier
@@ -81,11 +118,30 @@ fun LemuroidControlFaceButtons(
         compositeAnchors = persistentListOf(),
         trackPointers = trackPointers,
         foreground = { id, pressed ->
-            val combinedPressed =
-                remember(id, pressed) {
-                    derivedStateOf { pressed.value || id in comboPressedKeysState.value }
+            val isLatched = id in latchedKeys
+            val holdProgress = holdProgressMap[id] ?: 0f
+            var wasLatched by remember(id) { mutableStateOf(isLatched) }
+            LaunchedEffect(isLatched, latchHapticEnabled) {
+                if (isLatched && !wasLatched && latchHapticEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 }
-            (idsForegrounds[id]!!)(combinedPressed)
+                wasLatched = isLatched
+            }
+            val combinedPressed = rememberUpdatedState(pressed.value || id in comboPressedKeys || isLatched)
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                (idsForegrounds[id]!!)(combinedPressed)
+                if (holdProgress > 0.01f) {
+                    val inset = if (applyPadding) theme.foregroundPadding else theme.padding + theme.foregroundPadding
+                    LatchProgressOverlay(
+                        progress = holdProgress,
+                        modifier = Modifier.fillMaxSize().padding(inset),
+                        forceCircle = true,
+                    )
+                }
+            }
         },
         background = background,
         foregroundComposite = { LemuroidCompositeForeground(it) },

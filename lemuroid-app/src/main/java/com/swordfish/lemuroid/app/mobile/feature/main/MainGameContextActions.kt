@@ -33,6 +33,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.AppShortcut
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -78,6 +80,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidModalBottomSh
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSmallGameImage
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
+import com.swordfish.lemuroid.app.shared.GameInteractor
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.library.VitaInstallation
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -102,6 +105,9 @@ fun MainGameContextActions(
     onClearCustomCoverUri: (Game) -> Unit,
     onDeleteGame: (Game) -> Unit,
     vitaFreedBytes: suspend (Game) -> Pair<Long, Boolean>? = { null },
+    vitaInstallInfo: suspend (Game) -> GameInteractor.VitaInstallInfo? = { null },
+    onInstallVitaGame: (Game) -> Unit = {},
+    onUninstallVitaData: (Game) -> Unit = {},
 ) {
     val modalSheetState = rememberModalBottomSheetState(true)
     val selectedGame = selectedGameState.value
@@ -137,6 +143,9 @@ fun MainGameContextActions(
                 onClearCustomCoverUri = onClearCustomCoverUri,
                 onDeleteGame = onDeleteGame,
                 vitaFreedBytes = vitaFreedBytes,
+                vitaInstallInfo = vitaInstallInfo,
+                onInstallVitaGame = onInstallVitaGame,
+                onUninstallVitaData = onUninstallVitaData,
             )
         }
     }
@@ -161,10 +170,24 @@ private fun ContextActionContent(
     onClearCustomCoverUri: (Game) -> Unit,
     onDeleteGame: (Game) -> Unit,
     vitaFreedBytes: suspend (Game) -> Pair<Long, Boolean>?,
+    vitaInstallInfo: suspend (Game) -> GameInteractor.VitaInstallInfo?,
+    onInstallVitaGame: (Game) -> Unit,
+    onUninstallVitaData: (Game) -> Unit,
 ) {
     val context = LocalContext.current
     var showCustomizeDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+    var showUninstallVitaConfirmDialog by remember { mutableStateOf(false) }
+    val isVitaGame = VitaInstallation.isVita(selectedGame)
+    val vitaState by produceState<GameInteractor.VitaInstallInfo?>(
+        initialValue = null,
+        selectedGame.id,
+        isVitaGame,
+    ) {
+        if (isVitaGame) {
+            value = vitaInstallInfo(selectedGame)
+        }
+    }
 
     val imagePickerLauncher =
         rememberLauncherForActivityResult(
@@ -296,6 +319,28 @@ private fun ContextActionContent(
             },
         )
 
+        val currentVitaState = vitaState
+        if (isVitaGame && currentVitaState != null) {
+            if (!currentVitaState.installed) {
+                ContextActionEntry(
+                    label = stringResource(id = com.swordfish.lemuroid.lib.R.string.value_vita3k_pkg_mode_install),
+                    icon = Icons.Default.Download,
+                    onClick = {
+                        onInstallVitaGame(selectedGame)
+                        selectedGameState.value = null
+                    },
+                )
+            } else {
+                ContextActionEntry(
+                    label = stringResource(id = R.string.game_context_menu_vita_uninstall),
+                    icon = Icons.Default.DeleteOutline,
+                    onClick = {
+                        showUninstallVitaConfirmDialog = true
+                    },
+                )
+            }
+        }
+
         HorizontalDivider()
 
         ContextActionEntry(
@@ -426,6 +471,51 @@ private fun ContextActionContent(
                 }
             },
         )
+    }
+
+    if (showUninstallVitaConfirmDialog) {
+        val currentVitaState = vitaState
+        if (currentVitaState?.installed == true) {
+            val formattedSize = Formatter.formatShortFileSize(context, currentVitaState.dataBytes)
+            LemuroidAlertDialog(
+                onDismissRequest = { showUninstallVitaConfirmDialog = false },
+                title = { Text(text = stringResource(id = R.string.game_context_menu_vita_uninstall)) },
+                text = {
+                    Text(
+                        text =
+                            stringResource(
+                                id =
+                                    if (currentVitaState.sharedWithOtherGame) {
+                                        R.string.dialog_vita_uninstall_message_shared
+                                    } else {
+                                        R.string.dialog_vita_uninstall_message
+                                    },
+                                formattedSize,
+                                selectedGame.displayName(),
+                            ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showUninstallVitaConfirmDialog = false
+                            onUninstallVitaData(selectedGame)
+                            selectedGameState.value = null
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.dialog_delete_rom_confirm),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showUninstallVitaConfirmDialog = false }) {
+                        Text(text = stringResource(id = android.R.string.cancel))
+                    }
+                },
+            )
+        }
     }
 
     if (showDeleteConfirmDialog) {

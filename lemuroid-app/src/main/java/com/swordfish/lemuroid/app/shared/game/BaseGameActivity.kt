@@ -453,10 +453,12 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     is GameViewModelSideEffects.UiEffect.ToggleFastForward -> performToggleFastForward()
                     is GameViewModelSideEffects.UiEffect.ShowFastForwardSpeedDialog -> {
                         baseGameScreenViewModel.clearAllPhysicalPressedKeys()
+                        baseGameScreenViewModel.clearVirtualInputs(preserveSpeedLongPress = true)
                         baseGameScreenViewModel.showFastForwardSpeedDialog.value = true
                     }
                     is GameViewModelSideEffects.UiEffect.ShowRewindSpeedDialog -> {
                         baseGameScreenViewModel.clearAllPhysicalPressedKeys()
+                        baseGameScreenViewModel.clearVirtualInputs(preserveSpeedLongPress = true)
                         baseGameScreenViewModel.showRewindSpeedDialog.value = true
                     }
                     is GameViewModelSideEffects.UiEffect.RewindInput -> {
@@ -509,6 +511,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     protected open fun showVulkanRestartPrompt(
         @StringRes messageRes: Int,
     ) {
+        baseGameScreenViewModel.clearAllPhysicalPressedKeys()
+        baseGameScreenViewModel.clearVirtualInputs()
         baseGameScreenViewModel.showVulkanRestartDialog.value = messageRes
     }
 

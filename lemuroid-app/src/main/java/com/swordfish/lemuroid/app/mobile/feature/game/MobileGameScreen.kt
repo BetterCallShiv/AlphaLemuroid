@@ -103,6 +103,7 @@ import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.LemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalActiveComboIds
+import com.swordfish.touchinput.radial.LocalAnalogLockStates
 import com.swordfish.touchinput.radial.LocalBeanShoulderButtons
 import com.swordfish.touchinput.radial.LocalComboPressedKeys
 import com.swordfish.touchinput.radial.LocalCurrentFps
@@ -110,6 +111,9 @@ import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalFpsCounterEnabled
 import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalKeypadVisible
+import com.swordfish.touchinput.radial.LocalLatchHapticEnabled
+import com.swordfish.touchinput.radial.LocalLatchHoldProgress
+import com.swordfish.touchinput.radial.LocalLatchedKeys
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalPsxLeftJoystick
 import com.swordfish.touchinput.radial.LocalSwapThreeDsDpadJoystick
@@ -327,6 +331,12 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     bezelLayer.cutoutForPage(bezelActivePage.index)?.let { bezelActivePage to it }
                 else -> null
             }
+
+        LaunchedEffect(hideBuiltInForOverlay) {
+            if (hideBuiltInForOverlay) {
+                viewModel.clearVirtualInputs()
+            }
+        }
 
         LaunchedEffect(showInteractiveOverlay, hideBuiltInForOverlay, touchLayer?.overlayId) {
             val touchConfig = touchLayer?.config ?: return@LaunchedEffect
@@ -644,6 +654,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     val isRewindActive = viewModel.isRewindActive.collectAsState().value
                     val activeComboIds = viewModel.getActiveComboIds().collectAsState(emptySet()).value
                     val comboPressedKeys = viewModel.getComboPressedKeys().collectAsState(emptySet()).value
+                    val latchedButtonKeys = viewModel.getLatchedButtonKeys().collectAsState(emptySet()).value
+                    val latchHoldProgress = viewModel.getLatchHoldProgress().collectAsState(emptyMap()).value
+                    val analogLockStates = viewModel.getAnalogLockStates().collectAsState(emptyMap()).value
                     val padOpacity =
                         effectiveSettings.opacity.coerceIn(
                             TouchControllerSettingsManager.MIN_OPACITY,
@@ -662,6 +675,10 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         LocalKeypadVisible provides isKeypadVisible,
                         LocalActiveComboIds provides activeComboIds,
                         LocalComboPressedKeys provides comboPressedKeys,
+                        LocalLatchedKeys provides latchedButtonKeys,
+                        LocalLatchHoldProgress provides latchHoldProgress,
+                        LocalAnalogLockStates provides analogLockStates,
+                        LocalLatchHapticEnabled provides (hapticFeedbackMode.value != HapticFeedbackMode.NONE),
                         LocalFpsCounterEnabled provides showFpsCounter,
                         LocalHideScreenshotButton provides hideScreenshotButton,
                         LocalBeanShoulderButtons provides beanLrButtons,
@@ -966,6 +983,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 includeRewind = viewModel.isRewindSupported(),
                 hideScreenshotGlobally = hideScreenshotButton,
                 beanShoulderButtons = beanLrButtons,
+                psxLeftJoystick = psxLeftJoystick,
+                swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
                 hudStyle = activeDraft.hudStyle ?: globalHudStyle,
                 onToggleShowHidden = { showHiddenInEditor = !showHiddenInEditor },
                 onDraftChange = { editorDraft = it },
@@ -990,6 +1009,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             initialSettings = editorInitialSettings ?: touchControllerSettings ?: activeBaseline,
                             controllerId = activeControllerConfig.touchControllerID,
                             includeFpsCounter = showFpsCounter,
+                            psxLeftJoystick = psxLeftJoystick,
+                            swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
                         )
                     viewModel.updateTouchControllerSettings(finalized)
                     editorDraft = null

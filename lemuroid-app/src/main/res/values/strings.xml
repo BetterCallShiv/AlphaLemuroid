@@ -497,6 +497,11 @@
     <string name="vita_access_copy">A copy instead takes another %1$s (%2$s free).</string>
     <string name="vita_access_copy_anyway">Copy anyway</string>
     <string name="vita_delete_while_running">Close the game before deleting it.</string>
+    <string name="game_context_menu_vita_uninstall">Delete installed data</string>
+    <string name="dialog_vita_uninstall_message">Remove %1$s of installed data for \"%2$s\"? Your game file and saves will be kept.</string>
+    <string name="dialog_vita_uninstall_message_shared">Remove %1$s of installed data for \"%2$s\"? This data is shared with another copy in your library. Your game files and saves will be kept.</string>
+    <string name="toast_vita_uninstall_success">Removed installed data for %1$s. Saves were kept.</string>
+    <string name="toast_vita_uninstall_failed">Could not remove installed data for %1$s.</string>
     <string name="vita_closing_slow">Closing the game, this may take a moment.</string>
     <string name="vita_exit_title">Exit game?</string>
     <string name="vita_restart_title">Restart game?</string>
@@ -1240,8 +1245,8 @@
     <string name="ui_fullscreen_mode_both">Both</string>
     <string name="settings_title_hide_top_bar_on_scroll">Hide top bar on scroll</string>
     <string name="settings_description_hide_top_bar_on_scroll">Hides the top bar while scrolling down</string>
-    <string name="settings_title_ui_launch_animations">UI &amp; launch animations</string>
-    <string name="settings_description_ui_launch_animations">Animate tile presses and zoom the game cover on launch</string>
+    <string name="settings_title_ui_launch_animations">Launch animation</string>
+    <string name="settings_description_ui_launch_animations">Zoom animation on game launch</string>
     <string name="settings_group_home_screen">Home Screen</string>
     <string name="settings_title_home_show_top_rated">Show Top rated</string>
     <string name="settings_description_home_show_top_rated">Display the Top rated section on the home screen</string>

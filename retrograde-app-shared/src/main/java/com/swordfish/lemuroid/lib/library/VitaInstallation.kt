@@ -10,6 +10,7 @@ import com.swordfish.lemuroid.lib.storage.scanner.ParamSfo
 import com.swordfish.lemuroid.lib.storage.scanner.VitaScanner
 import timber.log.Timber
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
 
 object VitaInstallation {
@@ -22,6 +23,15 @@ object VitaInstallation {
     private const val CONTENT_ID_DASH = 6
     private const val CONTENT_ID_TITLE_START = 7
     private const val CONTENT_ID_TITLE_END = 16
+    private val deletingTitleIds = ConcurrentHashMap.newKeySet<String>()
+
+    fun tryBeginDeletingTitleData(titleId: String): Boolean = deletingTitleIds.add(titleId)
+
+    fun endDeletingTitleData(titleId: String) {
+        deletingTitleIds.remove(titleId)
+    }
+
+    fun isDeletingTitleData(titleId: String?): Boolean = titleId != null && titleId in deletingTitleIds
 
     enum class Format { PKG, ARCHIVE, FOLDER }
 
