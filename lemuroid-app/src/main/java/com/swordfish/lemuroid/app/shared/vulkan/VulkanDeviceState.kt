@@ -30,6 +30,7 @@ object VulkanDeviceState {
     private const val FEATURE_STORAGE8 = "storage8"
     private const val FEATURE_STORAGE16 = "storage16"
     private const val FEATURE_EXTERNAL_MEMORY_HOST = "externalMemoryHost"
+    private const val QUALCOMM_VENDOR_ID = 0x5143
     private const val TIMEOUT_MAX_LAUNCHES = 3
     private const val KILL_SWITCH_BLOCK_COUNT = 3
     private const val GAME_PROCESS_SUFFIX = ":game"
@@ -152,6 +153,14 @@ object VulkanDeviceState {
 
     internal fun cachedProbeDriverVersion(context: Context): Long? = probeFields(context)?.getOrNull(2)?.toLongOrNull()
 
+    fun isProprietaryAdreno(context: Context): Boolean {
+        val fields = probeFields(context) ?: return false
+        if (fields.getOrNull(0) != "1") return false
+        val vendorId = fields.getOrNull(5)?.toIntOrNull() ?: return false
+        val deviceName = fields.getOrNull(6).orEmpty()
+        return vendorId == QUALCOMM_VENDOR_ID && !deviceName.contains("turnip", ignoreCase = true)
+    }
+
     fun cachedProbeFeatures(context: Context): VulkanCoreRegistry.DeviceFeatures? {
         val fields = probeFields(context) ?: return null
         if (fields.getOrNull(0) != "1") return null
@@ -176,6 +185,8 @@ object VulkanDeviceState {
         reason: String,
         driverVersion: Long?,
         features: VulkanCoreRegistry.DeviceFeatures?,
+        vendorId: Int? = null,
+        deviceName: String? = null,
     ) {
         val flags =
             features?.let {
@@ -192,6 +203,8 @@ object VulkanDeviceState {
                 driverVersion?.toString() ?: "",
                 features?.effectiveApiVersion?.toString() ?: "",
                 flags ?: "",
+                vendorId?.toString() ?: "",
+                deviceName?.replace(FIELD_SEPARATOR, '/') ?: "",
             ).joinToString(FIELD_SEPARATOR.toString())
         edit(context) { putString("$PROBE_PREFIX${Build.FINGERPRINT}", record) }
     }

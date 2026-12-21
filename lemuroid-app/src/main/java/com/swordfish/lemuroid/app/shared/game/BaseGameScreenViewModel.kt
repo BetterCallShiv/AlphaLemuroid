@@ -1436,11 +1436,11 @@ class BaseGameScreenViewModel(
         refreshOverlayState()
         periodicSramFlushJob?.cancel()
         periodicSramFlushJob =
-            viewModelScope.launch {
+            viewModelScope.launch(Dispatchers.IO) {
                 while (true) {
                     delay(PERIODIC_SRAM_FLUSH_INTERVAL_MS)
                     if (!loadingState.value && !isFinishRequested) {
-                        saves.flushSramIfChanged(useEmulationThread = false)
+                        saves.flushSramIfChanged(useEmulationThread = true)
                     }
                 }
             }

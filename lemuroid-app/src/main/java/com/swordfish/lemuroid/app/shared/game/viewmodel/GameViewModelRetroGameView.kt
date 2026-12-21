@@ -31,6 +31,7 @@ import com.swordfish.lemuroid.lib.core.CoreOptionCatalog
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.bios.VitaFirmware
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.core.assetsmanager.DolphinAssetsManager
 import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.game.GameLoaderError
 import com.swordfish.lemuroid.lib.game.GameLoaderException
@@ -322,6 +323,16 @@ class GameViewModelRetroGameView(
                         if (!useVulkan && VulkanCoreRegistry.isVulkanOnly(systemCoreConfig.coreID)) {
                             requestVulkanOnlyFailure()
                             return@collect
+                        }
+                        if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
+                            val disablePerfQueries =
+                                useVulkan && VulkanDeviceState.isProprietaryAdreno(applicationContext)
+                            withContext(Dispatchers.IO) {
+                                DolphinAssetsManager.syncPerfQueriesWorkaround(
+                                    loadingState.gameData.savesDirectory,
+                                    disablePerfQueries,
+                                )
+                            }
                         }
                         sessionGraphicsApi = graphicsApi
                         val retroViewData =

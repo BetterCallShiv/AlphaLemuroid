@@ -56,6 +56,8 @@ object VulkanApiResolver {
             probe.failureReason,
             probe.driverVersion,
             VulkanCoreRegistry.DeviceFeatures.from(probe),
+            vendorId = probe.vendorId,
+            deviceName = probe.deviceName,
         )
         if (!probe.available) return "probe: ${probe.failureReason}"
 
