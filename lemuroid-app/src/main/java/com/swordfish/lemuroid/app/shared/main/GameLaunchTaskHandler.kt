@@ -52,12 +52,14 @@ class GameLaunchTaskHandler(
                     data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR)
                         ?: activity.getString(R.string.game_loader_error_generic)
                 val missingBios = data?.getBooleanExtra(BaseGameActivity.PLAY_GAME_RESULT_MISSING_BIOS, false) == true
+                val vulkanBlockedCore = data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_VULKAN_BLOCKED_CORE)
                 Timber.e("Game session ended with error (missingBios=%b): %s", missingBios, errorMsg)
                 handleUnsuccessfulGameFinish(
                     activity,
                     errorMsg,
                     null,
                     missingBios,
+                    vulkanBlockedCore,
                 )
             }
             BaseGameActivity.RESULT_UNEXPECTED_ERROR -> {
@@ -90,8 +92,9 @@ class GameLaunchTaskHandler(
         message: String,
         messageDetail: String?,
         isMissingBios: Boolean = false,
+        vulkanBlockedCore: String? = null,
     ) {
-        GameCrashActivity.launch(activity, message, messageDetail, isMissingBios)
+        GameCrashActivity.launch(activity, message, messageDetail, isMissingBios, vulkanBlockedCore)
     }
 
     private suspend fun handleSuccessfulGameFinish(

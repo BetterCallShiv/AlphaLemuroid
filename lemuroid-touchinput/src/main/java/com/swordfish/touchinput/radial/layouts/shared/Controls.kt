@@ -40,8 +40,14 @@ fun SecondaryButtonSelect(position: Int = 0) {
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
 fun SecondaryButtonL1() {
-    LemuroidControlButton(
-        modifier = Modifier.radialPosition(90f).trackHudBounds(HudControlIds.BTN_L1),
+    com.swordfish.touchinput.radial.controls.LemuroidSecondaryShoulderButton(
+        normalAngleDegrees = 90f,
+        beanAngleDegrees = 90f,
+        flatAngleDegrees = 90f,
+        flatWidthScale = 1.12f,
+        flatHeightScale = 0.76f,
+        flatOnly = true,
+        controlId = HudControlIds.BTN_L1,
         id = Id.Key(KeyEvent.KEYCODE_BUTTON_L1),
         label = "L1",
     )
@@ -50,8 +56,14 @@ fun SecondaryButtonL1() {
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
 fun SecondaryButtonL2() {
-    LemuroidControlButton(
-        modifier = Modifier.radialPosition(120f).trackHudBounds(HudControlIds.BTN_L2),
+    com.swordfish.touchinput.radial.controls.LemuroidSecondaryShoulderButton(
+        normalAngleDegrees = 120f,
+        beanAngleDegrees = 120f,
+        flatAngleDegrees = 126f,
+        flatWidthScale = 1.12f,
+        flatHeightScale = 0.76f,
+        flatOnly = true,
+        controlId = HudControlIds.BTN_L2,
         id = Id.Key(KeyEvent.KEYCODE_BUTTON_L2),
         label = "L2",
     )
@@ -60,8 +72,14 @@ fun SecondaryButtonL2() {
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
 fun SecondaryButtonR1() {
-    LemuroidControlButton(
-        modifier = Modifier.radialPosition(90f).trackHudBounds(HudControlIds.BTN_R1),
+    com.swordfish.touchinput.radial.controls.LemuroidSecondaryShoulderButton(
+        normalAngleDegrees = 90f,
+        beanAngleDegrees = 90f,
+        flatAngleDegrees = 90f,
+        flatWidthScale = 1.12f,
+        flatHeightScale = 0.76f,
+        flatOnly = true,
+        controlId = HudControlIds.BTN_R1,
         id = Id.Key(KeyEvent.KEYCODE_BUTTON_R1),
         label = "R1",
     )
@@ -70,8 +88,14 @@ fun SecondaryButtonR1() {
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
 fun SecondaryButtonR2() {
-    LemuroidControlButton(
-        modifier = Modifier.radialPosition(60f).trackHudBounds(HudControlIds.BTN_R2),
+    com.swordfish.touchinput.radial.controls.LemuroidSecondaryShoulderButton(
+        normalAngleDegrees = 60f,
+        beanAngleDegrees = 60f,
+        flatAngleDegrees = 54f,
+        flatWidthScale = 1.12f,
+        flatHeightScale = 0.76f,
+        flatOnly = true,
+        controlId = HudControlIds.BTN_R2,
         id = Id.Key(KeyEvent.KEYCODE_BUTTON_R2),
         label = "R2",
     )

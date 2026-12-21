@@ -115,7 +115,7 @@
 ### 🌐 3. High-Performance Metadata & Offline Media Scraper
 
 * **3 Scraping Modes:**
-  * **Mixed (Default):** Queries ScreenScraper and IGDB in parallel and merges missing descriptions, genres, ratings and artwork.
+  * **Mixed (Default):** Queries ScreenScraper and IGDB in parallel, scores synopses by quality to skip store blurbs and links and merges missing descriptions, genres, ratings and artwork.
   * **ScreenScraper:** Exclusively uses ScreenScraper metadata and media.
   * **IGDB:** Exclusively uses IGDB metadata and media.
 
@@ -167,7 +167,7 @@
 * **Native .7z & .zip Archive Support:**
   * Built-in native C++ extraction via LibretroDroid for fast and low-memory .zip/.7z playback from any storage folder.
   * Works with cartridge ROMs and multi-track / compressed disc archives. (.gdi, .cue + .bin, .chd, .cdi, .iso, .pbp, .rvz, .wbfs, .gcz)
-  * Note: Arcade romsets (`fbneo`, `mame2003plus`, or versioned/named arcade folders) support .zip only.
+  * Note: Arcade romsets (`fbneo`, `mame2003plus` or versioned/named arcade folders) support .zip only.
 
 ---
 
@@ -175,21 +175,22 @@
 
 * **One-Click Full & Selective Backup:**
   * Create portable .zip backup archives containing any combination of your data:
-    * **Game Saves (`.srm` & System Save Data):** In-game battery/memory card saves plus PSP, 3DS, GameCube and Wii system save directories.
+    * **Game Saves (`.srm` & System Save Data):** In-game battery/memory card saves plus PSP, PS Vita, 3DS, GameCube and Wii system save directories.
     * **Save States (`.slot*` & metadata):** Full state dumps, custom titles and screenshot preview thumbnails.
     * **Scraped Offline Media:** Box arts, hero banners, fanarts, logo wheels, screenshots, title screens and gameplay videos.
     * **Overlays & Bezels:** Imported RetroArch `.cfg` overlay packs, animated handheld skins and custom bezel images.
     * **Cheats (`.cht`):** Discovered, imported and custom cheat codes.
     * **Custom Collections:** User-created collections and playlist entries.
     * **Game Database & Metadata:** Cache of scraped titles, genres, ratings, developer info, play statistics, plus custom user-edited details & artwork.
-    * **Application Settings:** Core configurations, touch controller and custom HUD layouts, and app preferences.
+    * **Application Settings:** Core configurations, touch controller and custom HUD layouts and app preferences.
 
 ---
 
 ### 🎛️ 7. Advanced HUD & Touch Controls Editor
 
-* **HUD Visual Styles (Classic, Outline & Glass):** Switch between Classic, Outline and Glass button styles under Settings → Input → HUD style or from the Edit Controls dialog.
+* **HUD Visual Styles (Classic, Outline, Glass & Flat):** Switch between Classic, Outline, Glass and Flat button styles under **Settings → Controls → HUD style** or from the Edit Controls dialog.
 * **Bean-Shaped L/R Buttons:** Enable classic curved L / R bean buttons under **Settings → Controls → Bean-shaped L/R buttons**.
+* **3DS D-Pad & Joystick Swap:** Swap the on-screen D-pad and joystick positions for Nintendo 3DS under **Settings → Controls** or **Core Settings → Nintendo 3DS**.
 * **Custom Combo & Macro Buttons:** Add up to 8 custom on-screen combo buttons per console in the Advanced HUD Editor binding 2–4 inputs.
 * **Turbo (Rapid-Fire) & Trigger Modes:** Configure **Hold** or **Toggle** trigger modes alongside a **Turbo (Rapid-fire)** toggle for any buttons with 5 customizable rapid-fire speeds (`5`, `10`, `15`, `20`, `30 taps/sec`).
 * **Move, Resize & Hide Buttons:** Drag individual buttons and sticks anywhere on screen, split D-Pad/face button groups, resize controls (`0.5x`–`2.2x`) or hide ones you don't need.
@@ -306,7 +307,7 @@
   * Stored cleanly inside `<DataFolder>/overlays/` with automatic Data Folder migration and Backup & Restore support.
 
 * **Per-Game, Per-System & Global Scoping:**
-  * Assign different overlays per game, per system (e.g., all GBA or NES games) or globally, with live **Opacity** (seamless offscreen compositing) and **Scale** sliders, automatic hiding of default touch controls for interactive skins, and configurable gamepad visibility behavior.
+  * Assign different overlays per game, per system (e.g., all GBA or NES games) or globally, with live **Opacity** (seamless offscreen compositing) and **Scale** sliders, automatic hiding of default touch controls for interactive skins and configurable gamepad visibility behavior.
 
 * **Layered Overlay Stacking:**
   * Stack Touch Pad, Bezel and Scanline / Effect overlays together with separate opacity sliders.
@@ -319,13 +320,14 @@
 
 ---
 
-### 🔥 13. Vulkan Renderer, Dolphin (GameCube & Wii) & Azahar 3DS Core
+### 🔥 13. Vulkan Renderer
 
 * **Vulkan Graphics Backend:** Switch between OpenGL and Vulkan globally, per system or per game with full support for all shaders, HD Mode, CAS sharpening and automatic OpenGL fallback.
-* **Supported Vulkan Cores:** PPSSPP, SwanStation, Flycast, Mupen64Plus-Next / ParaLLEl-RDP, Azahar and Dolphin.
+* **Supported Vulkan Cores:** PPSSPP, SwanStation, Flycast, Mupen64Plus-Next / ParaLLEl-RDP, Azahar, Dolphin and Vita3K.
 * **Dolphin GameCube & Wii Core (64-bit):** Downloadable on demand (`arm64-v8a` & `x86_64`) with Vulkan & OpenGL rendering, `1x`–`6x` internal resolution scaling (up to 4K), Ubershaders & async shader compilation modes, CPU clock override, `.m3u` multi-disc support, save states, rumble and 6 Wii controller profiles (**Wiimote + Nunchuk**, **Sideways / Upright Wiimote**, **Classic Controller / Pro**, **GameCube Pad**) with touch & stick **Wiimote IR Pointer** support.
+* **Vita3K PS Vita Core (64-bit):** Downloadable on demand (`arm64-v8a` & `x86_64`), Vulkan 1.1 only (Android 9+). Needs your own PS Vita firmware (system, preinstalled and font `.pup` files, imported from **Settings → System & Cores → BIOS**) and All files access. Runs `.vpk`, NoNpDrm `.zip`, `.pkg` (with its license next to it) and extracted game folders, straight from the file or installed. No save states: save inside the game. Multi-touch, rear touch (hold **Rear**) and motion controls.
 * **Azahar 3DS Core (ARM64):** Downloadable on demand alongside Citra with Vulkan by default, save states (slots, quick save, autosave), microphone support, 1x–18x resolution scaling and automatic in-game save sharing with Citra.
-* **3DS NAND & Sysdata Importer:** Import 3DS `nand` / `sysdata` dumps (`.zip`, `.7z`, standalone `shared_font.bin` or unzipped folders) from **Settings → System & Cores → BIOS**, **Nintendo 3DS Core Settings**, or in-game **Pause Menu → Settings** with readiness inspection for Software Keyboard applets and Shared Font.
+* **3DS NAND & Sysdata Importer:** Import 3DS `nand` / `sysdata` dumps (`.zip`, `.7z`, standalone `shared_font.bin` or unzipped folders) from **Settings → System & Cores → BIOS**, **Nintendo 3DS Core Settings** or in-game **Pause Menu → Settings** with readiness inspection for Software Keyboard applets and Shared Font.
 * **3DS System Nickname Editor:** Set a custom 3DS nickname (up to 10 characters) directly from in-game **Pause Menu → Settings** or **Settings → System & Cores → Core Settings → Nintendo 3DS** for HLE keyboard prompts when no NAND dump is installed instead of defaulting to `CITRA`.
 
 ---
@@ -346,7 +348,7 @@
 
 ---
 
-## 🕹️ Supported Systems (43)
+## 🕹️ Supported Systems (44)
 
 If you organize ROMs by folder, name each folder using the Folder column below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
 
@@ -375,6 +377,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u`, `.zip`, `.7z` | [flycast](https://docs.libretro.com/library/flycast/) | ❌ |
 | **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) / [SwanStation](https://docs.libretro.com/library/swanstation/) | ✅ (PCSX-ReARMed) |
 | **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.chd`, `.zip`, `.7z` | [ppsspp](https://docs.libretro.com/library/ppsspp/) | ❌ |
+| **Sony PlayStation Vita** | `psvita` | `.vpk`, `.zip`, `.pkg`, game folder (`eboot.bin`) | [Vita3K](https://github.com/WizzardSK/vita3k-libretro) (64-bit only, experimental) | ❌ |
 | **Arcade (FBNeo)** | `fbneo` | `.zip` | [fbneo](https://github.com/libretro/FBNeo/) | ✅ |
 | **Arcade (MAME 2003-Plus)** | `mame2003plus` | `.zip` | [mame2003_plus](https://docs.libretro.com/library/mame2003_plus/) | ❌ |
 | **Atari 2600** | `atari2600` | `.a26`, `.zip`, `.7z` | [stella](https://docs.libretro.com/library/stella/) | ✅ |
@@ -400,9 +403,9 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 
 ## 🔐 Supported BIOS Files
 
-Place BIOS files directly in any configured **ROM folder** (for example inside `coleco/`, `scd/`, `saturn/`, or the root ROM directory) or inside a .zip / .7z archive then tap **Rescan** in Settings, or import individual BIOS files / archives directly using the file picker in **Settings → BIOS** (and from the missing-BIOS recovery screen). AlphaLemuroid automatically matches supported BIOS files by **CRC32** first (fallback to filename/aliases) and copies them into its system directory.
+Place BIOS files directly in any configured **ROM folder** (for example inside `coleco/`, `scd/`, `saturn/` or the root ROM directory) or inside a .zip / .7z archive then tap **Rescan** in Settings or import individual BIOS files / archives directly using the file picker in **Settings → BIOS** (and from the missing-BIOS recovery screen). AlphaLemuroid automatically matches supported BIOS files by **CRC32** first (fallback to filename/aliases) and copies them into its system directory.
 
-You can check which BIOS files are active anytime under **Settings → BIOS**. You can also import optional **Nintendo 3DS NAND & Sysdata** backups (`.zip`, `.7z`, `.bin`, or unzipped folders) there, in **Nintendo 3DS Core Settings**, or in-game via **Pause Menu → Settings** to enable LLE applets like the on-screen keyboard.
+You can check which BIOS files are active anytime under **Settings → BIOS**. You can also import optional **Nintendo 3DS NAND & Sysdata** backups (`.zip`, `.7z`, `.bin` or unzipped folders) there, in **Nintendo 3DS Core Settings** or in-game via **Pause Menu → Settings** to enable LLE applets like the on-screen keyboard.
 
 | System | Status | File Names | CRC32 | MD5 |
 |---|---|---|---|---|
@@ -433,6 +436,9 @@ You can check which BIOS files are active anytime under **Settings → BIOS**. Y
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5502.bin` | `D786F0B9` | `32736F17079D0B2B7024407C39BD3050` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph1001.bin` | `37157331` | `924E392ED05558FFDB115408C263DCCF` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `psxonpsp660.bin` | `5660F34F` | `C53CA5908936D412331790F4426C6C33` |
+| **Sony PlayStation Vita** | Required (matched by file header, any file name or version) | `firmware.pup` (System Firmware, Sony's `PSVUPDAT.PUP`) | – | – |
+| **Sony PlayStation Vita** | Required (matched by file header, any file name or version) | `preinst.pup` (Preinstalled Package, Sony's `PSP2UPDAT.PUP`) | – | – |
+| **Sony PlayStation Vita** | Required (matched by file header, any file name or version) | `font.pup` (Font Package) | – | – |
 
 ---
 

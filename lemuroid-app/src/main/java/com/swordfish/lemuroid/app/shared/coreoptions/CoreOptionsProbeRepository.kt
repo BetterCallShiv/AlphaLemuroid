@@ -124,7 +124,8 @@ class CoreOptionsProbeRepository(
         val curated =
             (coreConfig.exposedSettings + coreConfig.exposedAdvancedSettings)
                 .mapNotNull(::resolveExposed)
-        val extra = probedOptions.filter { it.optionValues.size >= 2 }
+        val extra =
+            probedOptions.filter { it.optionValues.size >= 2 && !coreConfig.isOptionHidden(it.variable.key) }
         return CoreOptionsBundle(
             curatedOptions = curated,
             allCoreOptions = extra,

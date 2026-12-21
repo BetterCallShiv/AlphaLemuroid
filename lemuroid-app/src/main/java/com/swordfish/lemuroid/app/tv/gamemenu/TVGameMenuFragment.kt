@@ -21,10 +21,14 @@ import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.VitaInstallation
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class TVGameMenuFragment(
     private val statesManager: StatesManager,
@@ -49,6 +53,7 @@ class TVGameMenuFragment(
 ) : LeanbackPreferenceFragmentCompat() {
     private var coreOptionsScope: SettingsScope = SettingsScope.GAME
     private var lastConnectedGamePads: Int = 0
+    private var vitaInstalled: Boolean = false
 
     override fun onCreatePreferences(
         savedInstanceState: Bundle?,
@@ -94,8 +99,22 @@ class TVGameMenuFragment(
     }
 
     private suspend fun initializeControllers() {
+        vitaInstalled = readVitaInstalled()
         inputDeviceManager.getGamePadsObservable()
             .safeCollect { setupCoreOptions(it.size) }
+    }
+
+    private suspend fun readVitaInstalled(): Boolean {
+        if (!VitaInstallation.isVita(game)) return false
+        val context = requireContext().applicationContext
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                VitaInstallation.isInstalled(
+                    DirectoriesManager(context).getSystemDirectory(),
+                    VitaInstallation.readTitleId(context, game),
+                )
+            }.getOrDefault(false)
+        }
     }
 
     private fun setupCoreOptions(connectedGamePads: Int) {
@@ -136,6 +155,7 @@ class TVGameMenuFragment(
                 )
                 setupCoreOptions(lastConnectedGamePads)
             },
+            vitaInstalled = vitaInstalled,
         )
 
         CoreOptionsPreferenceHelper.addControllers(

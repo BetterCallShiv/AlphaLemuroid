@@ -3,7 +3,10 @@ package com.swordfish.lemuroid.app.shared.game.viewmodel
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.RectF
 import android.os.Build
+import android.os.SystemClock
+import android.text.format.Formatter
 import android.view.MotionEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -26,6 +29,7 @@ import com.swordfish.lemuroid.common.graphics.takeScreenshot
 import com.swordfish.lemuroid.common.view.disableTouchEvents
 import com.swordfish.lemuroid.lib.core.CoreOptionCatalog
 import com.swordfish.lemuroid.lib.core.CoreVariable
+import com.swordfish.lemuroid.lib.bios.VitaFirmware
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.game.GameLoaderError
@@ -37,6 +41,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.lemuroid.lib.storage.RomFiles
 import com.swordfish.libretrodroid.AspectRatioMode
+import com.swordfish.libretrodroid.CoreEvent
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ImmersiveMode
@@ -49,6 +54,7 @@ import com.swordfish.libretrodroid.VulkanRetroView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,9 +122,30 @@ class GameViewModelRetroGameView(
     private var coreLibraryPath: String? = null
     private var sessionGraphicsApi: String? = null
     private var currentGameId: Int? = null
+    private var lastCoreMessage: String? = null
+    private var lastCoreMessageAtMs = 0L
+    private val pendingCoreMessageJobs = mutableListOf<Job>()
     private val aspectRatioModeFlow = MutableStateFlow("original")
     private val overscanCropFlow = MutableStateFlow(OverscanCropConfig())
     private val showFpsCounterFlow = MutableStateFlow(false)
+
+    @Volatile
+    private var hudTouchExclusionRects: List<RectF> = emptyList()
+
+    fun setHudTouchExclusionRects(rects: List<RectF>) {
+        hudTouchExclusionRects = rects
+    }
+
+    private fun isInsideHudControl(
+        x: Float,
+        y: Float,
+    ): Boolean {
+        val rects = hudTouchExclusionRects
+        for (i in rects.indices) {
+            if (rects[i].contains(x, y)) return true
+        }
+        return false
+    }
 
     fun getShowFpsCounterFlow(): StateFlow<Boolean> = showFpsCounterFlow.asStateFlow()
 
@@ -284,14 +311,19 @@ class GameViewModelRetroGameView(
                     if (loadingState is GameLoader.LoadingState.Ready) {
                         Timber.i("Setting state to loaded")
                         coreLibraryPath = loadingState.gameData.coreLibrary
+                        val graphicsApi = sessionGraphicsApiFor(resolvedDisplay.graphicsApi)
                         val useVulkan =
                             VulkanApiResolver.shouldUseVulkan(
                                 applicationContext,
                                 systemCoreConfig.coreID,
-                                resolvedDisplay.graphicsApi,
+                                graphicsApi,
                                 loadingState.gameData.coreLibrary,
                             )
-                        sessionGraphicsApi = resolvedDisplay.graphicsApi
+                        if (!useVulkan && VulkanCoreRegistry.isVulkanOnly(systemCoreConfig.coreID)) {
+                            requestVulkanOnlyFailure()
+                            return@collect
+                        }
+                        sessionGraphicsApi = graphicsApi
                         val retroViewData =
                             buildRetroViewData(
                                 applicationContext,
@@ -344,7 +376,9 @@ class GameViewModelRetroGameView(
             isFocusableInTouchMode = false
         }
 
-        if (system.hasTouchScreen) {
+        if (system.hasTouchScreen && systemCoreConfig.multiTouchSupported) {
+            installMultiTouchHandler(result)
+        } else if (system.hasTouchScreen) {
             installStylusTouchHandler(result)
         } else {
             result.surfaceView.disableTouchEvents()
@@ -427,7 +461,7 @@ class GameViewModelRetroGameView(
                 MotionEvent.ACTION_DOWN -> {
                     val x = event.getX(0)
                     val y = event.getY(0)
-                    if (isInsideViewport(x, y)) {
+                    if (isInsideViewport(x, y) && !isInsideHudControl(x, y)) {
                         activePointerId = event.getPointerId(0)
                         sendNormalizedTouch(x, y)
                     } else {
@@ -440,7 +474,7 @@ class GameViewModelRetroGameView(
                         val index = event.actionIndex
                         val x = event.getX(index)
                         val y = event.getY(index)
-                        if (isInsideViewport(x, y)) {
+                        if (isInsideViewport(x, y) && !isInsideHudControl(x, y)) {
                             activePointerId = event.getPointerId(index)
                             sendNormalizedTouch(x, y)
                         }
@@ -464,7 +498,9 @@ class GameViewModelRetroGameView(
                     if (event.getPointerId(liftedIndex) == activePointerId) {
                         val nextIndex =
                             (0 until event.pointerCount).firstOrNull { index ->
-                                index != liftedIndex && isInsideViewport(event.getX(index), event.getY(index))
+                                index != liftedIndex &&
+                                    isInsideViewport(event.getX(index), event.getY(index)) &&
+                                    !isInsideHudControl(event.getX(index), event.getY(index))
                             }
                         if (nextIndex != null) {
                             activePointerId = event.getPointerId(nextIndex)
@@ -482,6 +518,68 @@ class GameViewModelRetroGameView(
                         sendOutsideTouch()
                     }
                 }
+            }
+            true
+        }
+    }
+
+    private fun installMultiTouchHandler(retroView: RetroView) {
+        val view = retroView.surfaceView
+        val trackedPointerIds = LinkedHashSet<Int>()
+        var sentPoints = 0
+
+        fun isInsideViewport(
+            x: Float,
+            y: Float,
+        ): Boolean {
+            val nx = x / view.width
+            val ny = y / view.height
+            val vp = retroView.viewport
+            return nx in vp.left..vp.right && ny in vp.top..vp.bottom
+        }
+
+        view.setOnTouchListener { _, event ->
+            if (view.width <= 0 || view.height <= 0) return@setOnTouchListener true
+
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                        trackedPointerIds.clear()
+                    }
+                    val index = event.actionIndex
+                    val x = event.getX(index)
+                    val y = event.getY(index)
+                    if (trackedPointerIds.size < MAX_TOUCH_POINTS && isInsideViewport(x, y) && !isInsideHudControl(x, y)) {
+                        trackedPointerIds.add(event.getPointerId(index))
+                    }
+                }
+
+                MotionEvent.ACTION_POINTER_UP -> {
+                    trackedPointerIds.remove(event.getPointerId(event.actionIndex))
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    trackedPointerIds.clear()
+                }
+            }
+
+            val coordinates = FloatArray(trackedPointerIds.size * 2)
+            var count = 0
+            val iterator = trackedPointerIds.iterator()
+            while (iterator.hasNext()) {
+                val index = event.findPointerIndex(iterator.next())
+                if (index == -1) {
+                    iterator.remove()
+                    continue
+                }
+                coordinates[count * 2] = (2f * event.getX(index) / view.width - 1f).coerceIn(-1f, 1f)
+                coordinates[count * 2 + 1] = (2f * event.getY(index) / view.height - 1f).coerceIn(-1f, 1f)
+                count++
+            }
+
+            if (count > 0 || sentPoints > 0) {
+                LibretroDroid.onTouchPoints(coordinates.copyOf(count * 2))
+                sentPoints = count
             }
             true
         }
@@ -599,6 +697,8 @@ class GameViewModelRetroGameView(
             rumbleEventsEnabled = requestRumble
             skipDuplicateFrames = systemCoreConfig.skipDuplicateFrames
             enableMicrophone = requestMicrophone
+            enableCoreMessages = systemCoreConfig.coreMessagesSupported
+            enableSensors = systemCoreConfig.motionSensorsSupported
             immersiveMode = buildImmersiveModeConfiguration(enableImmersiveMode)
         }
     }
@@ -665,6 +765,10 @@ class GameViewModelRetroGameView(
             initializeRetroGameViewErrorsFlow()
         }
 
+        owner.launchOnState(Lifecycle.State.STARTED) {
+            initializeCoreEventsFlow()
+        }
+
         owner.launchOnState(Lifecycle.State.RESUMED) {
             initializeCoreVariablesFlow()
         }
@@ -698,7 +802,28 @@ class GameViewModelRetroGameView(
         updateAspectRatioMode(resolvedDisplay.aspectRatioMode)
         updateShowFpsCounter(resolvedDisplay.showFps)
         initializeCoreVariablesFlow()
-        promptRestartIfRendererChanged(resolvedDisplay.graphicsApi)
+        promptRestartIfRendererChanged(sessionGraphicsApiFor(resolvedDisplay.graphicsApi))
+    }
+
+    private fun sessionGraphicsApiFor(graphicsApi: String): String =
+        if (VulkanCoreRegistry.isVulkanOnly(systemCoreConfig.coreID)) {
+            GameProfileConfig.GRAPHICS_API_VULKAN
+        } else {
+            graphicsApi
+        }
+
+    private suspend fun requestVulkanOnlyFailure() {
+        val coreId = systemCoreConfig.coreID
+        val blocked = withContext(Dispatchers.IO) { VulkanDeviceState.isBlocked(appContext, coreId) }
+        Timber.w("Vulkan is not available for $coreId (blocked=$blocked) and the core has no OpenGL fallback")
+        if (blocked) {
+            sideEffects.requestFailureFinish(
+                appContext.getString(R.string.vulkan_only_blocked_error, coreId.coreDisplayName),
+                vulkanBlockedCore = coreId,
+            )
+        } else {
+            sideEffects.requestFailureFinish(appContext.getString(R.string.game_loader_error_unsupported_architecture))
+        }
     }
 
     private fun promptRestartIfRendererChanged(graphicsApi: String) {
@@ -725,6 +850,61 @@ class GameViewModelRetroGameView(
             .collect { handleRetroViewError(it) }
     }
 
+    private suspend fun initializeCoreEventsFlow() {
+        if (!systemCoreConfig.coreMessagesSupported) return
+        retroGameViewFlow().getCoreEvents()
+            .catch { Timber.e(it, "Exception in core events") }
+            .collect { handleCoreEvent(it) }
+    }
+
+    private fun handleCoreEvent(event: CoreEvent) {
+        when (event) {
+            is CoreEvent.Message -> {
+                val coreText = event.text.trim()
+                Timber.i("Core message (level ${event.level}, type ${event.type}): $coreText")
+                if (!isCoreMessageShown(event, coreText)) return
+                val text =
+                    when {
+                        coreText.contains(PKG_LICENCE_INVALID_MARKER, ignoreCase = true) ->
+                            appContext.getString(R.string.vita_pkg_licence_invalid)
+                        coreText.contains(PKG_LICENCE_MESSAGE_MARKER, ignoreCase = true) ->
+                            appContext.getString(R.string.vita_pkg_licence_missing)
+                        else -> coreText
+                    }
+                lastCoreMessage = text
+                lastCoreMessageAtMs = SystemClock.elapsedRealtime()
+                val job =
+                    scope.launch {
+                        delay(CORE_MESSAGE_DELAY_MS)
+                        sideEffects.showToast(text)
+                    }
+                pendingCoreMessageJobs.removeAll { !it.isActive }
+                pendingCoreMessageJobs.add(job)
+            }
+
+            is CoreEvent.Shutdown -> {
+                Timber.w("Core asked to close the game")
+                pendingCoreMessageJobs.forEach { it.cancel() }
+                pendingCoreMessageJobs.clear()
+                val recentMessage =
+                    lastCoreMessage?.takeIf {
+                        SystemClock.elapsedRealtime() - lastCoreMessageAtMs <= CORE_MESSAGE_SHUTDOWN_WINDOW_MS
+                    }
+                lastCoreMessage = null
+                val message = recentMessage ?: appContext.getString(R.string.game_loader_error_load_game)
+                sideEffects.requestFailureFinish(message)
+            }
+        }
+    }
+
+    private fun isCoreMessageShown(
+        event: CoreEvent.Message,
+        text: String,
+    ): Boolean {
+        if (text.isEmpty() || event.type == CoreEvent.TYPE_PROGRESS) return false
+        return HIDDEN_CORE_MESSAGE_MARKERS.none { text.contains(it, ignoreCase = true) }
+    }
+
     private fun updateCoreVariables(options: List<CoreVariable>) {
         val updatedVariables =
             withGraphicsApiOverrides(options.map { Variable(it.key, it.value) }, isVulkanSession())
@@ -740,7 +920,8 @@ class GameViewModelRetroGameView(
 
     fun resetCoreVariablesToDefaults() {
         val gameView = retroGameView ?: return
-        val systemDefaults = systemCoreConfig.defaultSettings.associate { it.key to it.value }
+        val systemDefaults =
+            (systemCoreConfig.defaultSettings + systemCoreConfig.fixedSettings).associate { it.key to it.value }
         val resetVariables =
             gameView.getVariables().mapNotNull { variable ->
                 val key = variable.key ?: return@mapNotNull null
@@ -874,8 +1055,17 @@ class GameViewModelRetroGameView(
                     }
                 scope.launch {
                     blockVulkan(coreId, reason)
-                    Timber.w("Vulkan failed for $coreId before the first frame ($reason), restarting on OpenGL")
-                    sideEffects.requestVulkanFallbackRestart()
+                    if (VulkanCoreRegistry.isVulkanOnly(coreId)) {
+                        Timber.w("Vulkan failed for $coreId before the first frame ($reason), closing the game")
+                        sideEffects.requestVulkanFailureFinish(
+                            appContext.getString(R.string.vulkan_only_blocked_error, coreId.coreDisplayName),
+                            killProcess = true,
+                            vulkanBlockedCore = coreId,
+                        )
+                    } else {
+                        Timber.w("Vulkan failed for $coreId before the first frame ($reason), restarting on OpenGL")
+                        sideEffects.requestVulkanFallbackRestart()
+                    }
                 }
             }
             RetroView.ERROR_VULKAN_DEVICE_LOST -> {
@@ -883,10 +1073,18 @@ class GameViewModelRetroGameView(
                 scope.launch {
                     blockVulkan(coreId, reason)
                     Timber.w("Vulkan stopped for $coreId ($reason), closing the game")
-                    sideEffects.requestVulkanFailureFinish(
-                        appContext.getString(R.string.vulkan_device_lost_error),
-                        killProcess = false,
-                    )
+                    if (VulkanCoreRegistry.isVulkanOnly(coreId)) {
+                        sideEffects.requestVulkanFailureFinish(
+                            appContext.getString(R.string.vulkan_only_device_lost_error),
+                            killProcess = false,
+                            vulkanBlockedCore = coreId,
+                        )
+                    } else {
+                        sideEffects.requestVulkanFailureFinish(
+                            appContext.getString(R.string.vulkan_device_lost_error),
+                            killProcess = false,
+                        )
+                    }
                 }
             }
             else -> {
@@ -940,9 +1138,32 @@ class GameViewModelRetroGameView(
                     appContext.getString(R.string.game_loader_error_azahar_required)
                 }
                 is GameLoaderError.MissingBiosFiles -> {
+                    val missingVitaParts =
+                        gameError.missingFiles.mapNotNull {
+                            when (it) {
+                                VitaFirmware.FIRMWARE -> appContext.getString(R.string.vita_firmware_part_system)
+                                VitaFirmware.PREINST -> appContext.getString(R.string.vita_firmware_part_preinst)
+                                VitaFirmware.FONT -> appContext.getString(R.string.vita_firmware_part_font)
+                                else -> null
+                            }
+                        }
+                    if (missingVitaParts.isNotEmpty()) {
+                        appContext.getString(
+                            R.string.game_loader_error_missing_vita_firmware,
+                            missingVitaParts.joinToString(", "),
+                        )
+                    } else {
+                        appContext.getString(
+                            R.string.game_loader_error_missing_bios,
+                            gameError.missingFiles.joinToString(", "),
+                        )
+                    }
+                }
+                is GameLoaderError.NotEnoughSpace -> {
                     appContext.getString(
-                        R.string.game_loader_error_missing_bios,
-                        gameError.missingFiles.joinToString(", "),
+                        R.string.game_loader_error_vita_firmware_space,
+                        Formatter.formatShortFileSize(appContext, gameError.requiredBytes),
+                        Formatter.formatShortFileSize(appContext, gameError.availableBytes),
                     )
                 }
             }
@@ -959,5 +1180,22 @@ class GameViewModelRetroGameView(
         private const val PICTURE_POLL_INTERVAL_MS = 50L
         private const val PICTURE_SAMPLE_SIZE = 48
         private const val EMPTY_PICTURE_BLACK_LEVEL = 24
+        private const val MAX_TOUCH_POINTS = 8
+        private const val CORE_MESSAGE_DELAY_MS = 300L
+        private const val CORE_MESSAGE_SHUTDOWN_WINDOW_MS = 5_000L
+        private val HIDDEN_CORE_MESSAGE_MARKERS =
+            listOf(
+                "RetroArch",
+                "restarting content",
+                "Algunes opcions requereixen un contingut per aplicar-ho correctament.",
+                "Einige Einstellungsänderungen erfordern einen Neustart des Inhalts, um vollständig wirksam zu werden.",
+                "Es necesario reiniciar el contenido para poder aplicar algunos de los cambios en los ajustes.",
+                "Éilíonn roinnt athruithe roghanna atosú an ábhair le go gcuirfear i bhfeidhm go hiomlán iad.",
+                "Niektoré zmeny nastavení vyžadujú reštart obsahu, aby sa úplne prejavili.",
+                "Vissa ändringar i alternativen kräver att innehållet startas om för att tillämpas fullt ut.",
+                "Một số thay đổi tùy chọn cần khởi động lại nội dung để được áp dụng hoàn toàn.",
+            )
+        private const val PKG_LICENCE_MESSAGE_MARKER = "zRIF"
+        private const val PKG_LICENCE_INVALID_MARKER = "Invalid zRIF"
     }
 }

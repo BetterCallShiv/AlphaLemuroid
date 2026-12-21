@@ -65,6 +65,8 @@ import com.swordfish.touchinput.radial.layouts.PCELeft
 import com.swordfish.touchinput.radial.layouts.PCERight
 import com.swordfish.touchinput.radial.layouts.PSPLeft
 import com.swordfish.touchinput.radial.layouts.PSPRight
+import com.swordfish.touchinput.radial.layouts.PSVitaLeft
+import com.swordfish.touchinput.radial.layouts.PSVitaRight
 import com.swordfish.touchinput.radial.layouts.PSXDualShockCenter
 import com.swordfish.touchinput.radial.layouts.PSXDualShockLeft
 import com.swordfish.touchinput.radial.layouts.PSXDualShockRight
@@ -153,6 +155,7 @@ enum class TouchControllerID {
     WII_UPRIGHT,
     WII_CLASSIC,
     WII_CLASSIC_PRO,
+    PSVITA,
     ;
 
     class Config(
@@ -467,6 +470,12 @@ enum class TouchControllerID {
                         { modifier, settings -> WiiClassicLeft(modifier, settings, isPro = true) },
                         { modifier, settings -> WiiClassicRight(modifier, settings, isPro = true) },
                         { modifier, settings -> WiiClassicCenter(modifier, settings) },
+                    )
+
+                PSVITA ->
+                    Config(
+                        { modifier, settings -> PSVitaLeft(modifier, settings) },
+                        { modifier, settings -> PSVitaRight(modifier, settings) },
                     )
             }
         }

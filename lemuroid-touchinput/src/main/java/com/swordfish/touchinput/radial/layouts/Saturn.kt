@@ -10,6 +10,7 @@ import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
+import com.swordfish.touchinput.radial.controls.LemuroidSecondaryShoulderButton
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryAnalogLeft
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenu
@@ -64,8 +65,12 @@ context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
 private fun SaturnLeftTopButtons() {
     val isFfEnabled = LocalFastForwardEnabled.current
-    LemuroidControlButton(
-        modifier = Modifier.radialPosition(120f).trackHudBounds(HudControlIds.BTN_L2),
+    LemuroidSecondaryShoulderButton(
+        normalAngleDegrees = 120f,
+        beanAngleDegrees = 135f,
+        flatInwardShiftFraction = 0.18f,
+        flatOnly = true,
+        controlId = HudControlIds.BTN_L2,
         id = Id.Key(KeyEvent.KEYCODE_BUTTON_L2),
         label = "L",
     )
@@ -104,8 +109,12 @@ fun PadKitScope.SaturnRight(
             )
         },
         secondaryDials = {
-            LemuroidControlButton(
-                modifier = Modifier.radialPosition(60f).trackHudBounds(HudControlIds.BTN_R2),
+            LemuroidSecondaryShoulderButton(
+                normalAngleDegrees = 60f,
+                beanAngleDegrees = 45f,
+                flatInwardShiftFraction = 0.18f,
+                flatOnly = true,
+                controlId = HudControlIds.BTN_R2,
                 id = Id.Key(KeyEvent.KEYCODE_BUTTON_R2),
                 label = "R",
             )

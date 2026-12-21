@@ -58,6 +58,7 @@
     <string name="touch_hud_editor_style_classic">Classic</string>
     <string name="touch_hud_editor_style_outline">Outline</string>
     <string name="touch_hud_editor_style_glass">Glass</string>
+    <string name="touch_hud_editor_style_flat">Flat</string>
     <string name="touch_hud_editor_set_global">Set as Global</string>
     <string name="touch_hud_editor_add_combo">Combo</string>
     <string name="touch_hud_editor_combo_create_title">Add Combo Button</string>

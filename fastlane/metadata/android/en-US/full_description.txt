@@ -28,6 +28,7 @@ Supported Systems:
 - Nintendo 3DS (3DS)
 - Nintendo GameCube (GC)
 - Nintendo Wii (Wii)
+- PlayStation Vita (PS Vita, experimental)
 
 
 Features:
@@ -46,6 +47,8 @@ Features:
 - No ads
 - Local multiplayer (connect multiple gamepads to the same device)
 
-Keep in mind not every device can emulate every console. A very powerful one is required for more recent systems such as PSP, DS, 3DS, GameCube and Wii.
+Keep in mind not every device can emulate every console. A very powerful one is required for more recent systems such as PSP, DS, 3DS, GameCube, Wii and PS Vita.
+
+PS Vita needs Vulkan, your own firmware and All files access, and has no save states.
 
 This application does not contain any games. You need to provide your own legally owned ROM files.

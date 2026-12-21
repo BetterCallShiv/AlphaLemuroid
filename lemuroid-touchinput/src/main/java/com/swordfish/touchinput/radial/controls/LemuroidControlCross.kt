@@ -25,7 +25,9 @@ fun LemuroidControlCross(
     id: Id.DiscreteDirection,
     allowDiagonals: Boolean = true,
     background: @Composable () -> Unit = {
-        LemuroidControlBackground()
+        if (!LocalLemuroidPadTheme.current.isFlat) {
+            LemuroidControlBackground()
+        }
     },
     foreground: @Composable (State<Offset>) -> Unit = {
         LemuroidCrossForeground(

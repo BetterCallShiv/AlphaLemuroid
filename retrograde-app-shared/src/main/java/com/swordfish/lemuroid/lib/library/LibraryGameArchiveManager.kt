@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.lib.library
 
 import android.content.Context
+import android.net.Uri
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
@@ -65,6 +66,7 @@ class LibraryGameArchiveManager(
         val title: String,
         val normalizedTitle: String,
         val normalizedFileBase: String,
+        val identityName: String? = null,
         val developer: String? = null,
         val coverFrontUrl: String? = null,
         val lastPlayedAt: Long? = null,
@@ -145,7 +147,7 @@ class LibraryGameArchiveManager(
         targetGame: Game,
     ) {
         val oldGame = snapshot.game
-        val sameFileName = oldGame.fileName.equals(targetGame.fileName, ignoreCase = true)
+        val sameFileName = identityName(oldGame).equals(identityName(targetGame), ignoreCase = true)
         val migratedCustomCoverUri = if (oldGame.customCoverUri != null) {
             customCoverManager.migrateCover(oldGame.id, targetGame.id) ?: targetGame.customCoverUri
         } else {
@@ -191,6 +193,7 @@ class LibraryGameArchiveManager(
     }
 
     fun hasSaveOrStateFiles(game: Game): Boolean {
+        if (game.systemId == SystemID.PSVITA.dbname) return false
         val baseName = game.fileName.substringBeforeLast(".", game.fileName)
         val savesDir = directoriesManager.getSavesDirectory()
         if (SAVE_EXTENSIONS.any { ext ->
@@ -216,7 +219,8 @@ class LibraryGameArchiveManager(
         oldFileName: String,
         targetGame: Game,
     ) {
-        if (oldSystemId != targetGame.systemId ||
+        if (oldSystemId == SystemID.PSVITA.dbname ||
+            oldSystemId != targetGame.systemId ||
             oldFileName.equals(targetGame.fileName, ignoreCase = true)
         ) {
             return
@@ -285,8 +289,9 @@ class LibraryGameArchiveManager(
 
             for (snapshot in worthArchiving) {
                 val g = snapshot.game
+                val gameIdentity = identityName(g)
                 val replaced = current.filter {
-                    it.systemId == g.systemId && it.fileName.equals(g.fileName, ignoreCase = true)
+                    it.systemId == g.systemId && entryIdentityName(it).equals(gameIdentity, ignoreCase = true)
                 }
                 replaced.forEach { customCoverManager.deleteArchivedCoversForKey(it.archiveId) }
                 current.removeAll(replaced)
@@ -309,7 +314,8 @@ class LibraryGameArchiveManager(
                         fileName = g.fileName,
                         title = g.title,
                         normalizedTitle = normalizeComparableKey(g.title),
-                        normalizedFileBase = normalizeComparableKey(g.fileName.substringBeforeLast('.')),
+                        normalizedFileBase = normalizeComparableKey(identityBase(g)),
+                        identityName = gameIdentity.takeIf { it != g.fileName },
                         developer = g.developer,
                         coverFrontUrl = g.coverFrontUrl,
                         lastPlayedAt = g.lastPlayedAt,
@@ -348,7 +354,7 @@ class LibraryGameArchiveManager(
             found
         } ?: return false
 
-        val sameFileName = matched.fileName.equals(game.fileName, ignoreCase = true)
+        val sameFileName = entryIdentityName(matched).equals(identityName(game), ignoreCase = true)
         val restoredCoverUri = if (matched.hasCustomCover) {
             customCoverManager.restoreArchivedCover(matched.archiveId, game.id) ?: game.customCoverUri
         } else {
@@ -475,7 +481,8 @@ class LibraryGameArchiveManager(
         val sameSystem = entries.filter { it.systemId == game.systemId }
         if (sameSystem.isEmpty()) return null
 
-        sameSystem.firstOrNull { it.fileName.equals(game.fileName, ignoreCase = true) }
+        val gameIdentity = identityName(game)
+        sameSystem.firstOrNull { entryIdentityName(it).equals(gameIdentity, ignoreCase = true) }
             ?.let { return it }
 
         val keys = candidateKeysForGame(game)
@@ -674,6 +681,7 @@ class LibraryGameArchiveManager(
 
     companion object {
         private const val ARCHIVE_FILE_NAME = "deleted_games_archive.json"
+        private const val VITA_FOLDER_FILE_NAME = "eboot.bin"
         private const val MAX_ARCHIVE_ENTRIES = 1000
         private val SAVE_EXTENSIONS = listOf("srm", "rtc", "dsv", "sav")
         private val STATE_SLOT_SUFFIX_REGEX = Regex("^slot\\d+(?:\\.metadata)?$")
@@ -691,7 +699,8 @@ class LibraryGameArchiveManager(
             val sameSystem = candidates.filter { it.systemId == deletedGame.systemId }
             if (sameSystem.isEmpty()) return null
 
-            sameSystem.firstOrNull { it.fileName.equals(deletedGame.fileName, ignoreCase = true) }
+            val deletedIdentity = identityName(deletedGame)
+            sameSystem.firstOrNull { identityName(it).equals(deletedIdentity, ignoreCase = true) }
                 ?.let { return it }
 
             val deletedKeys = candidateKeysForGame(deletedGame)
@@ -722,10 +731,30 @@ class LibraryGameArchiveManager(
             val keys = mutableSetOf<String>()
             val titleKey = normalizeComparableKey(game.title)
             if (titleKey.isNotEmpty()) keys.add(titleKey)
-            val fileKey = normalizeComparableKey(game.fileName.substringBeforeLast('.'))
+            val fileKey = normalizeComparableKey(identityBase(game))
             if (fileKey.isNotEmpty()) keys.add(fileKey)
             return keys
         }
+
+        private fun isVitaFolderGame(game: Game): Boolean =
+            game.systemId == SystemID.PSVITA.dbname && game.fileName.equals(VITA_FOLDER_FILE_NAME, ignoreCase = true)
+
+        fun identityName(game: Game): String {
+            if (!isVitaFolderGame(game)) return game.fileName
+            val folder = Uri.decode(game.fileUri)
+                .split('/', ':')
+                .filter { it.isNotEmpty() }
+                .dropLast(1)
+                .lastOrNull()
+            return folder ?: game.fileName
+        }
+
+        fun identityBase(game: Game): String {
+            val identity = identityName(game)
+            return if (identity != game.fileName) identity else game.fileName.substringBeforeLast('.')
+        }
+
+        private fun entryIdentityName(entry: ArchivedGameEntry): String = entry.identityName ?: entry.fileName
 
         fun normalizeComparableKey(raw: String): String {
             if (raw.isBlank()) return ""

@@ -61,6 +61,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 "msx2" to listOf("msx2", "msx 2", "msx2plus", "msx2+", "msx 2+", "msxturbor", "microsoft msx2"),
                 "gc" to listOf("gc", "gamecube", "game cube", "nintendo gamecube"),
                 "wii" to listOf("wii", "nintendo wii", "wiiware"),
+                "psvita" to listOf("psvita", "ps vita", "vita", "playstation vita"),
                 "fbneo" to listOf("fbneo", "finalburn neo", "final burn neo", "fba", "neogeo", "neo geo", "cps1", "cps2", "cps3"),
                 "mame2003plus" to listOf("mame2003plus", "mame2003 plus", "mame 2003 plus", "mame2003", "mame"),
             )
@@ -334,7 +335,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         if (file.systemID == null) return null
 
         return GameMetadata(
-            name = displayNameFor(file),
+            name = file.title ?: displayNameFor(file),
             romName = file.name,
             thumbnail = null,
             system = file.systemID!!.dbname,

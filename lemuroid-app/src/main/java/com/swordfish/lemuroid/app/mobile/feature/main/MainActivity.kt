@@ -1675,6 +1675,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 onSetCustomCoverUri = { game, uri -> gameInteractor.onSetCustomCoverUri(game, uri) },
                 onClearCustomCoverUri = { game -> gameInteractor.onClearCustomCoverUri(game) },
                 onDeleteGame = { game -> gameInteractor.onDeleteGame(game) },
+                vitaFreedBytes = { game -> gameInteractor.vitaFreedBytes(game) },
             )
 
             if (showBatchScrapeDialog && metaSystemForScrape != null) {

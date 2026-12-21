@@ -51,6 +51,7 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
                 HudVisualStyle.DEFAULT -> "default"
                 HudVisualStyle.OUTLINE -> "outline"
                 HudVisualStyle.GLASS -> "glass"
+                HudVisualStyle.FLAT -> "flat"
             }
         sharedPreferences.getString(getString(R.string.pref_key_touch_hud_style), "default").set(raw)
     }

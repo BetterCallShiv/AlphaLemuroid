@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.lib.bios
 
 import android.content.Context
 import android.net.Uri
+import android.os.StatFs
 import androidx.documentfile.provider.DocumentFile
 import com.swordfish.lemuroid.common.files.safeDelete
 import com.swordfish.lemuroid.common.kotlin.ArchiveFormat
@@ -13,6 +14,9 @@ import com.swordfish.lemuroid.common.kotlin.openUriInputStream
 import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.common.kotlin.toStringCRC32
 import com.swordfish.lemuroid.common.kotlin.writeToFile
+import com.swordfish.lemuroid.lib.core.CoresSelection
+import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -42,6 +46,8 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                 bios.externalAliases.forEach { alias -> putIfAbsent(alias.lowercase(), bios) }
             }
         }
+
+    private val fileNameLookup = SUPPORTED_BIOS.associateBy { it.libretroFileName }
 
     fun getMissingBiosFiles(
         coreConfig: SystemCoreConfig,
@@ -75,7 +81,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
         val missingDirectFiles =
             coreConfig.requiredBIOSFiles
-                .filter { !File(systemDir, it).exists() }
+                .filter { !isBiosPresent(systemDir, it) }
 
         val missingAlternativeGroups =
             coreConfig.alternativeBIOSFiles
@@ -84,6 +90,29 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
         return missingDirectFiles + missingRegionalFiles + missingAlternativeGroups
     }
+
+    fun getMissingInstallSpace(coreConfig: SystemCoreConfig): Pair<Long, Long>? {
+        if (coreConfig.coreID != CoreID.VITA3K) return null
+        val systemDir = directoriesManager.getSystemDirectory()
+        if (!VitaFirmware.hasPendingInstall(systemDir)) return null
+        val available = runCatching { StatFs(systemDir.path).availableBytes }.getOrNull() ?: return null
+        return if (available < VitaFirmware.INSTALL_BYTES) VitaFirmware.INSTALL_BYTES to available else null
+    }
+
+    private fun isBiosPresent(
+        systemDir: File,
+        fileName: String,
+    ): Boolean {
+        return if (VitaFirmware.isFirmwareFile(fileName)) {
+            VitaFirmware.isAvailable(systemDir, fileName)
+        } else {
+            File(systemDir, fileName).exists()
+        }
+    }
+
+    private fun isVitaSupportedOnDevice(): Boolean =
+        GameSystem.findById(SystemID.PSVITA.dbname).systemCoreConfigs
+            .any { CoresSelection.isCoreConfigSupportedOnDevice(it) }
 
     private fun extractRegionKeys(
         title: String,
@@ -120,8 +149,10 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     fun deleteBiosBefore(timestampMs: Long) {
         Timber.i("Pruning old bios files")
         val importedFileNames = readImportedBiosFileNames()
+        val systemDir = directoriesManager.getSystemDirectory()
         SUPPORTED_BIOS
             .filterNot { it.libretroFileName in importedFileNames }
+            .filter { !VitaFirmware.isFirmwareFile(it.libretroFileName) || VitaFirmware.isInstalled(systemDir, it.libretroFileName) }
             .flatMap { it.installedFileNames() }
             .map { File(directoriesManager.getSystemDirectory(), it) }
             .filter { it.lastModified() < normalizeTimestamp(timestampMs) }
@@ -133,10 +164,13 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
     @Deprecated("Use the suspend variant")
     fun getBiosInfo(): BiosInfo {
+        val systemDir = directoriesManager.getSystemDirectory()
+        val vitaListed = isVitaSupportedOnDevice()
         val bios =
-            SUPPORTED_BIOS.groupBy {
-                File(directoriesManager.getSystemDirectory(), it.libretroFileName).exists()
-            }.withDefault { listOf() }
+            SUPPORTED_BIOS
+                .filter { it.systemID != SystemID.PSVITA || vitaListed }
+                .groupBy { isBiosPresent(systemDir, it.libretroFileName) }
+                .withDefault { listOf() }
 
         return BiosInfo(bios.getValue(true), bios.getValue(false))
     }
@@ -161,11 +195,19 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         openRawStream: () -> InputStream?,
         timestampMs: Long,
     ): Boolean {
-        val bios = findBiosMatch(storageFile.name, storageFile.crc) ?: return false
+        val isNestedArchiveEntry = !baseStorageFile.name.equals(storageFile.name, ignoreCase = true)
+        val bios =
+            findBiosMatch(storageFile.name, storageFile.crc)
+                ?: findVitaFirmware(storageFile.name.takeUnless { isNestedArchiveEntry }, openRawStream)
+                ?: return false
 
         Timber.i("Importing bios file: $bios from ${baseStorageFile.name}")
 
         val systemDirectory = directoriesManager.getSystemDirectory()
+        if (VitaFirmware.isInstalled(systemDirectory, bios.libretroFileName)) {
+            Timber.d("Firmware part already installed: ${bios.libretroFileName}")
+            return true
+        }
         val alreadyPresent =
             bios.installedFileNames().all {
                 refreshExistingBiosFile(File(systemDirectory, it), storageFile.size, timestampMs)
@@ -177,7 +219,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
         val biosFile = File(systemDirectory, bios.libretroFileName)
         biosFile.parentFile?.mkdirs()
-        val isNestedArchiveEntry = !baseStorageFile.name.equals(storageFile.name, ignoreCase = true)
         val archiveFormat =
             if (isNestedArchiveEntry) {
                 ExternalStorageHelper.getArchiveFormat(context, storageFile.uri, baseStorageFile.name)
@@ -206,8 +247,12 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     }
                     null -> {
                         openRawStream()?.use { stream ->
-                            stream.writeToFile(tempFile)
-                            true
+                            if (VitaFirmware.isFirmwareFile(bios.libretroFileName)) {
+                                copyStreamBounded(stream, tempFile, VitaFirmware.MAX_PUP_BYTES)
+                            } else {
+                                stream.writeToFile(tempFile)
+                                true
+                            }
                         } ?: false
                     }
                 }
@@ -287,6 +332,9 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         displayName: String,
         timestampMs: Long,
     ): List<Bios> {
+        if (VitaFirmware.isPupName(displayName)) {
+            return importVitaFirmwareUri(context, uri, displayName, timestampMs)
+        }
         val tempFile = createTempBiosFile()
         return try {
             val copied =
@@ -300,6 +348,38 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         } finally {
             tempFile.safeDelete()
         }
+    }
+
+    private fun importVitaFirmwareUri(
+        context: Context,
+        uri: Uri,
+        displayName: String,
+        timestampMs: Long,
+    ): List<Bios> {
+        val bios = findVitaFirmware(displayName) { context.openUriInputStream(uri) } ?: return emptyList()
+        val biosFile = File(directoriesManager.getSystemDirectory(), bios.libretroFileName)
+        val tempFile = createTempBiosFile(biosFile)
+        return try {
+            val copied =
+                context.openUriInputStream(uri)?.use { stream ->
+                    copyStreamBounded(stream, tempFile, VitaFirmware.MAX_PUP_BYTES)
+                } ?: false
+            if (copied && installTempBiosFile(tempFile, bios, timestampMs)) listOf(bios) else emptyList()
+        } finally {
+            tempFile.safeDelete()
+        }
+    }
+
+    private fun findVitaFirmware(
+        fileName: String?,
+        openStream: () -> InputStream?,
+    ): Bios? {
+        if (fileName == null || !VitaFirmware.isPupName(fileName)) return null
+        val detected =
+            runCatching {
+                openStream()?.use { VitaFirmware.detect(fileName, it) }
+            }.getOrNull() ?: return null
+        return fileNameLookup[detected]
     }
 
     private fun importBiosFromZipUri(
@@ -407,6 +487,27 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         }
         Timber.i("Installed bios file: ${bios.libretroFileName}")
         return true
+    }
+
+    private fun copyStreamBounded(
+        input: InputStream,
+        destFile: File,
+        maxBytes: Long,
+    ): Boolean {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var totalBytes = 0L
+        FileOutputStream(destFile).use { output ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                totalBytes += read
+                if (totalBytes > maxBytes) {
+                    return false
+                }
+                output.write(buffer, 0, read)
+            }
+        }
+        return totalBytes > 0L
     }
 
     private fun copyStreamWithCrc32(
@@ -875,6 +976,30 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     "AD1B7F16",
                     "IPL.bin",
                     alternativeCRC32s = setOf("4F319F43"),
+                    matchByCRC32Only = true,
+                ),
+                Bios(
+                    VitaFirmware.FIRMWARE,
+                    "",
+                    "PS Vita System Firmware (Required)",
+                    SystemID.PSVITA,
+                    externalName = "firmware.pup",
+                    matchByCRC32Only = true,
+                ),
+                Bios(
+                    VitaFirmware.PREINST,
+                    "",
+                    "PS Vita Preinstalled Package (Required)",
+                    SystemID.PSVITA,
+                    externalName = "preinst.pup",
+                    matchByCRC32Only = true,
+                ),
+                Bios(
+                    VitaFirmware.FONT,
+                    "",
+                    "PS Vita Font Package (Required)",
+                    SystemID.PSVITA,
+                    externalName = "font.pup",
                     matchByCRC32Only = true,
                 ),
             )

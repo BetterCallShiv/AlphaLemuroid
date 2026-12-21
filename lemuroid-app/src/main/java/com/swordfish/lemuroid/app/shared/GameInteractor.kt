@@ -13,9 +13,12 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.games.CoverAspectRatioCache
 import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
+import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
+import com.swordfish.lemuroid.lib.library.VitaInstallation
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -23,6 +26,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.scanner.VitaScanner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
@@ -157,10 +161,69 @@ class GameInteractor(
     }
 
 
+    suspend fun vitaFreedBytes(game: Game): Pair<Long, Boolean>? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                vitaDeletion(activity.activity().applicationContext, game)
+                    ?.let {
+                        val includesData = it.removeData && it.dataBytes > 0L
+                        (it.gameBytes + if (includesData) it.dataBytes else 0L) to includesData
+                    }
+            }.getOrNull()
+        }
+
+    private class VitaDeletion(
+        val titleId: String?,
+        val folder: File?,
+        val gameBytes: Long,
+        val dataBytes: Long,
+        val removeData: Boolean,
+    )
+
+    private suspend fun vitaDeletion(
+        appContext: Context,
+        game: Game,
+    ): VitaDeletion? {
+        if (!VitaInstallation.isVita(game)) return null
+        val content = VitaInstallation.readContent(appContext, game)
+        val titleId = content?.titleId
+        val realFile = VitaInstallation.realFile(game)
+        val folder =
+            if (content?.format == VitaInstallation.Format.FOLDER) {
+                realFile?.parentFile?.takeIf { VitaScanner.findParamSfo(it) != null }
+            } else {
+                null
+            }
+        val gameBytes =
+            when {
+                folder != null -> folder.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                realFile != null -> realFile.length()
+                else ->
+                    runCatching {
+                        appContext.contentResolver.openFileDescriptor(Uri.parse(game.fileUri), "r")?.use { it.statSize }
+                    }.getOrNull()?.coerceAtLeast(0L) ?: 0L
+            }
+        val shared =
+            titleId != null &&
+                retrogradeDb.gameDao().selectAllGames()
+                    .filter { it.id != game.id && VitaInstallation.isVita(it) }
+                    .any { VitaInstallation.readTitleId(appContext, it) == titleId }
+        val systemDir = DirectoriesManager(appContext).getSystemDirectory()
+        val dataBytes = if (shared) 0L else VitaInstallation.titleDataBytes(systemDir, titleId)
+        return VitaDeletion(titleId, folder, gameBytes, dataBytes, !shared)
+    }
+
     fun onDeleteGame(game: Game) {
         val appContext = activity.activity().applicationContext
         GlobalScope.launch(Dispatchers.IO) {
-            val romBasename = game.fileName.substringBeforeLast('.')
+            if (VitaInstallation.isVita(game) && GameProcessLock.isHeldByAnotherProcess(appContext)) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(appContext, R.string.vita_delete_while_running, Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            val vitaDeletion = runCatching { vitaDeletion(appContext, game) }.getOrNull()
+            val romBasename = LibraryGameArchiveManager.identityBase(game)
 
             val dataFiles = runCatching {
                 retrogradeDb.dataFileDao().selectDataFilesForGame(game.id)
@@ -172,7 +235,21 @@ class GameInteractor(
                 runCatching { retrogradeDb.dataFileDao().delete(dataFiles) }
             }
 
-            val romDeleted = deleteUriFile(appContext, game.fileUri)
+            val vitaFolder = vitaDeletion?.folder
+            val romDeleted =
+                if (vitaFolder != null) {
+                    vitaFolder.deleteRecursively()
+                } else {
+                    deleteUriFile(appContext, game.fileUri)
+                }
+            if (vitaDeletion != null && vitaDeletion.removeData) {
+                runCatching {
+                    VitaInstallation.removeTitleData(
+                        DirectoriesManager(appContext).getSystemDirectory(),
+                        vitaDeletion.titleId,
+                    )
+                }
+            }
 
             val remainingGames =
                 runCatching {
@@ -181,12 +258,12 @@ class GameInteractor(
 
             val hasOtherGameWithSameBasename =
                 remainingGames.any {
-                    it.fileName.substringBeforeLast('.') == romBasename
+                    LibraryGameArchiveManager.identityBase(it) == romBasename
                 }
             val hasOtherGameWithSameBasenameInSystem =
                 remainingGames.any {
                     it.systemId == game.systemId &&
-                        it.fileName.substringBeforeLast('.') == romBasename
+                        LibraryGameArchiveManager.identityBase(it) == romBasename
                 }
 
             if (!hasOtherGameWithSameBasenameInSystem) {
@@ -199,7 +276,7 @@ class GameInteractor(
             }
 
             val directoriesManager = DirectoriesManager(appContext)
-            if (!hasOtherGameWithSameBasename) {
+            if (!hasOtherGameWithSameBasename && !VitaInstallation.isVita(game)) {
                 val savesDir = directoriesManager.getSavesDirectory()
                 runCatching {
                     File(savesDir, "$romBasename.srm").delete()

@@ -13,6 +13,7 @@ import coil.imageLoader
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
 import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfoForUri
+import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
 import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -348,6 +349,7 @@ class BatchScraperManager(
                     MetaSystemID.ATARI800 -> "[A800]"
                     MetaSystemID.MSX -> "[MSX]"
                     MetaSystemID.GAMECUBE -> "[GC]"
+                    MetaSystemID.PSVITA -> "[VITA]"
                     else -> "[${meta.name}]"
                 }
 
@@ -546,7 +548,7 @@ class BatchScraperManager(
                 }.getOrNull()
             } else null
 
-            val romBasename = game.fileName.substringBeforeLast('.')
+            val romBasename = LibraryGameArchiveManager.identityBase(game)
             val systemId = game.systemId
             val downloadedUrlMap = ConcurrentHashMap<String, java.io.File>()
 
@@ -679,7 +681,9 @@ class BatchScraperManager(
                     alphaLemuroidData?.themes?.takeIf { it.isNotEmpty() }?.joinToString(", "),
                 ).joinToString(", ").takeIf { it.isNotBlank() }
                 val ssGenres = screenScraperData?.genres?.takeIf { it.isNotBlank() }
-                val effectiveGenres = if (preferIgdb) {
+                val effectiveGenres = if (scraperMode == "MIXED") {
+                    MixedMetadataPicker.genres(ssGenres, igdbGenres)
+                } else if (preferIgdb) {
                     igdbGenres ?: ssGenres
                 } else {
                     ssGenres ?: igdbGenres
@@ -688,7 +692,9 @@ class BatchScraperManager(
                 val igdbSynopsis = alphaLemuroidData?.summary?.takeIf { it.isNotBlank() }
                     ?: alphaLemuroidData?.storyline?.takeIf { it.isNotBlank() }
                 val ssSynopsis = screenScraperData?.synopsis?.takeIf { it.isNotBlank() }
-                val effectiveSynopsis = if (preferIgdb) {
+                val effectiveSynopsis = if (scraperMode == "MIXED") {
+                    MixedMetadataPicker.synopsis(ssSynopsis, igdbSynopsis)
+                } else if (preferIgdb) {
                     igdbSynopsis ?: ssSynopsis
                 } else {
                     ssSynopsis ?: igdbSynopsis
@@ -703,13 +709,17 @@ class BatchScraperManager(
                     ssPublisher ?: igdbPublisher ?: libretroRom?.developer ?: game.developer
                 }
 
-                val effectiveReleaseDate = if (preferIgdb) {
+                val effectiveReleaseDate = if (scraperMode == "MIXED") {
+                    MixedMetadataPicker.releaseDate(screenScraperData?.releaseDate, alphaLemuroidData?.releaseDate)
+                } else if (preferIgdb) {
                     alphaLemuroidData?.releaseDate ?: screenScraperData?.releaseDate
                 } else {
                     screenScraperData?.releaseDate ?: alphaLemuroidData?.releaseDate
                 }
 
-                val effectiveRating = if (preferIgdb) {
+                val effectiveRating = if (scraperMode == "MIXED") {
+                    MixedMetadataPicker.rating(screenScraperData?.rating, alphaLemuroidData?.rating, alphaLemuroidData?.ratingCount)
+                } else if (preferIgdb) {
                     alphaLemuroidData?.rating?.takeIf { it > 0 } ?: screenScraperData?.rating?.takeIf { it > 0 }
                 } else {
                     screenScraperData?.rating?.takeIf { it > 0 } ?: alphaLemuroidData?.rating?.takeIf { it > 0 }

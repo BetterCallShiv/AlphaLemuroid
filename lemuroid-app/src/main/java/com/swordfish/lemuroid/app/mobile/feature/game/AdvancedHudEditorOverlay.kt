@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
@@ -196,6 +197,7 @@ fun buildBaselineCustomSettings(
     rightInsetFraction: Float = 0f,
     includeFpsCounter: Boolean = false,
     beanShoulderButtons: Boolean = false,
+    hudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
 ): TouchControllerSettingsManager.Settings {
     val specs = getHudControlSpecs(controllerId, baseSettings, includeFpsCounter = includeFpsCounter)
     val orientation =
@@ -245,7 +247,7 @@ fun buildBaselineCustomSettings(
             val measured = measuredControlBounds[spec.id]
             val override =
                 if (safeFull != null && measured != null && measured.width > 1f && measured.height > 1f) {
-                    val (effectiveWidthAspect, _) = resolveSpecAspect(spec, beanShoulderButtons)
+                    val (effectiveWidthAspect, _) = resolveSpecAspect(spec, beanShoulderButtons, hudStyle)
                     val measuredWidthDp = measured.width / density.density
                     val baseWidthDp = (spec.baseSizeDp * effectiveWidthAspect).coerceAtLeast(1f)
                     val scale =
@@ -404,6 +406,7 @@ fun AdvancedHudEditorOverlay(
     includeRewind: Boolean = true,
     hideScreenshotGlobally: Boolean = false,
     beanShoulderButtons: Boolean = false,
+    hudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
     onToggleShowHidden: () -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
     onResetAll: () -> Unit,
@@ -461,6 +464,7 @@ fun AdvancedHudEditorOverlay(
     val latestShowHidden by rememberUpdatedState(showHiddenInEditor)
     val latestHideScreenshotGlobally by rememberUpdatedState(hideScreenshotGlobally)
     val latestBeanShoulderButtons by rememberUpdatedState(beanShoulderButtons)
+    val latestHudStyle by rememberUpdatedState(hudStyle)
     val latestSnapToGrid by rememberUpdatedState(snapToGrid)
     val latestGameAspectRatio by rememberUpdatedState(gameAspectRatio)
     val latestLockGameScreenAspect by rememberUpdatedState(lockGameScreenAspect)
@@ -520,6 +524,7 @@ fun AdvancedHudEditorOverlay(
                                     showHiddenInEditor = latestShowHidden,
                                     hideScreenshotGlobally = latestHideScreenshotGlobally,
                                     beanShoulderButtons = latestBeanShoulderButtons,
+                                    hudStyle = latestHudStyle,
                                     canvasWidthPx = widthPx,
                                     canvasHeightPx = heightPx,
                                     densityScale = density.density,
@@ -541,6 +546,7 @@ fun AdvancedHudEditorOverlay(
                                     draft = latestDraft,
                                     baseline = latestBaseline,
                                     beanShoulderButtons = latestBeanShoulderButtons,
+                                    hudStyle = latestHudStyle,
                                     canvasWidthPx = widthPx,
                                     canvasHeightPx = heightPx,
                                     densityScale = density.density,
@@ -559,6 +565,7 @@ fun AdvancedHudEditorOverlay(
                                                 draft = latestDraft,
                                                 baseline = latestBaseline,
                                                 beanShoulderButtons = latestBeanShoulderButtons,
+                                                hudStyle = latestHudStyle,
                                                 canvasWidthPx = widthPx,
                                                 canvasHeightPx = heightPx,
                                                 densityScale = density.density,
@@ -573,6 +580,7 @@ fun AdvancedHudEditorOverlay(
                                                 draft = latestDraft,
                                                 baseline = latestBaseline,
                                                 beanShoulderButtons = latestBeanShoulderButtons,
+                                                hudStyle = latestHudStyle,
                                                 canvasWidthPx = widthPx,
                                                 canvasHeightPx = heightPx,
                                                 densityScale = density.density,
@@ -593,6 +601,7 @@ fun AdvancedHudEditorOverlay(
                                                     draft = latestDraft,
                                                     baseline = latestBaseline,
                                                     beanShoulderButtons = latestBeanShoulderButtons,
+                                                    hudStyle = latestHudStyle,
                                                     canvasWidthPx = widthPx,
                                                     canvasHeightPx = heightPx,
                                                     densityScale = density.density,
@@ -607,6 +616,7 @@ fun AdvancedHudEditorOverlay(
                                                     draft = latestDraft,
                                                     baseline = latestBaseline,
                                                     beanShoulderButtons = latestBeanShoulderButtons,
+                                                    hudStyle = latestHudStyle,
                                                     canvasWidthPx = widthPx,
                                                     canvasHeightPx = heightPx,
                                                     densityScale = density.density,
@@ -775,6 +785,7 @@ fun AdvancedHudEditorOverlay(
                         densityScale = density.density,
                         hideScreenshotGlobally = hideScreenshotGlobally,
                         beanShoulderButtons = beanShoulderButtons,
+                        hudStyle = hudStyle,
                     )
 
                 if (resolved.visible || showHiddenInEditor) {
@@ -2197,30 +2208,40 @@ internal fun HudStyleSelectorRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HudStyleChip(
-            label = stringResource(R.string.touch_hud_editor_style_global),
-            selected = selectedOverride == null,
-            onClick = { onSelectStyle(null) },
-            modifier = Modifier.weight(1f),
-        )
-        HudStyleChip(
-            label = stringResource(R.string.touch_hud_editor_style_classic),
-            selected = selectedOverride == HudVisualStyle.DEFAULT,
-            onClick = { onSelectStyle(HudVisualStyle.DEFAULT) },
-            modifier = Modifier.weight(1f),
-        )
-        HudStyleChip(
-            label = stringResource(R.string.touch_hud_editor_style_outline),
-            selected = selectedOverride == HudVisualStyle.OUTLINE,
-            onClick = { onSelectStyle(HudVisualStyle.OUTLINE) },
-            modifier = Modifier.weight(1f),
-        )
-        HudStyleChip(
-            label = stringResource(R.string.touch_hud_editor_style_glass),
-            selected = selectedOverride == HudVisualStyle.GLASS,
-            onClick = { onSelectStyle(HudVisualStyle.GLASS) },
-            modifier = Modifier.weight(0.9f),
-        )
+        Row(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HudStyleChip(
+                label = stringResource(R.string.touch_hud_editor_style_global),
+                selected = selectedOverride == null,
+                onClick = { onSelectStyle(null) },
+            )
+            HudStyleChip(
+                label = stringResource(R.string.touch_hud_editor_style_classic),
+                selected = selectedOverride == HudVisualStyle.DEFAULT,
+                onClick = { onSelectStyle(HudVisualStyle.DEFAULT) },
+            )
+            HudStyleChip(
+                label = stringResource(R.string.touch_hud_editor_style_outline),
+                selected = selectedOverride == HudVisualStyle.OUTLINE,
+                onClick = { onSelectStyle(HudVisualStyle.OUTLINE) },
+            )
+            HudStyleChip(
+                label = stringResource(R.string.touch_hud_editor_style_glass),
+                selected = selectedOverride == HudVisualStyle.GLASS,
+                onClick = { onSelectStyle(HudVisualStyle.GLASS) },
+            )
+            HudStyleChip(
+                label = stringResource(R.string.touch_hud_editor_style_flat),
+                selected = selectedOverride == HudVisualStyle.FLAT,
+                onClick = { onSelectStyle(HudVisualStyle.FLAT) },
+            )
+        }
         if (selectedOverride != null && selectedOverride != globalStyle) {
             Surface(
                 shape = RoundedCornerShape(8.dp),
@@ -2287,7 +2308,7 @@ private fun HudStyleChip(
                 .clickable(onClick = onClick),
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -2848,6 +2869,7 @@ private fun hitTestHudTarget(
     showHiddenInEditor: Boolean,
     hideScreenshotGlobally: Boolean = false,
     beanShoulderButtons: Boolean = false,
+    hudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
@@ -2864,6 +2886,7 @@ private fun hitTestHudTarget(
                 densityScale = densityScale,
                 hideScreenshotGlobally = hideScreenshotGlobally,
                 beanShoulderButtons = beanShoulderButtons,
+                hudStyle = hudStyle,
             )
         if (!resolved.visible && !showHiddenInEditor) continue
         val halfHitW = max(resolved.widthPx / 2f, minControlHalfHitPx)
@@ -2901,6 +2924,7 @@ private fun initRawDragAnchor(
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
     beanShoulderButtons: Boolean = false,
+    hudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
@@ -2921,6 +2945,7 @@ private fun initRawDragAnchor(
                     canvasHeightPx = safeH,
                     densityScale = densityScale,
                     beanShoulderButtons = beanShoulderButtons,
+                    hudStyle = hudStyle,
                 )
             Offset(resolved.centerXFraction * safeW, resolved.centerYFraction * safeH)
         }
@@ -2941,6 +2966,7 @@ private fun clampRawDragAnchor(
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
     beanShoulderButtons: Boolean = false,
+    hudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
@@ -2961,6 +2987,7 @@ private fun clampRawDragAnchor(
                     canvasHeightPx = safeH,
                     densityScale = densityScale,
                     beanShoulderButtons = beanShoulderButtons,
+                    hudStyle = hudStyle,
                 )
             val halfW = (resolved.widthPx / 2f).coerceAtMost(safeW / 2f)
             val halfH = (resolved.heightPx / 2f).coerceAtMost(safeH / 2f)
@@ -3004,6 +3031,7 @@ private fun applyHudDragAtRawPosition(
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
     beanShoulderButtons: Boolean = false,
+    hudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
     densityScale: Float,
@@ -3038,6 +3066,7 @@ private fun applyHudDragAtRawPosition(
                     canvasHeightPx = safeH,
                     densityScale = densityScale,
                     beanShoulderButtons = beanShoulderButtons,
+                    hudStyle = hudStyle,
                 )
             val halfW = (curBounds.widthPx / 2f).coerceAtMost(safeW / 2f)
             val halfH = (curBounds.heightPx / 2f).coerceAtMost(safeH / 2f)

@@ -359,6 +359,16 @@ fun getBindableButtonsForController(controllerId: TouchControllerID): List<HudBi
                     startSystemButton(),
                 ) + standardDpadButtons()
 
+        TouchControllerID.PSVITA ->
+            psxFacePrimary() +
+                listOf(
+                    bindable(KeyEvent.KEYCODE_BUTTON_L1, "L"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_R1, "R"),
+                    selectSystemButton(),
+                    startSystemButton(),
+                    bindable(KeyEvent.KEYCODE_BUTTON_L2, "Rear Touch", "REAR", category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM),
+                ) + standardDpadButtons()
+
         TouchControllerID.N64 ->
             listOf(
                 bindable(KeyEvent.KEYCODE_BUTTON_B, "A"),

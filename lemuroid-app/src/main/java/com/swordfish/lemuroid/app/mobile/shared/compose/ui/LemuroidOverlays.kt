@@ -4,13 +4,16 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.DialogInterface
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import androidx.activity.ComponentDialog
 import androidx.activity.compose.BackHandler
+import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.appcompat.app.AlertDialog
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.BorderStroke
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BottomSheetDefaults
@@ -48,9 +52,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -58,10 +64,17 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.PopupProperties
-import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
 
 val LocalImmersiveUi = compositionLocalOf { false }
 
@@ -254,7 +267,6 @@ fun LemuroidDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LemuroidAlertDialog(
     onDismissRequest: () -> Unit,
@@ -272,6 +284,43 @@ fun LemuroidAlertDialog(
     tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
     properties: DialogProperties = DialogProperties(),
 ) {
+    LemuroidDialog(
+        onDismissRequest = onDismissRequest,
+        properties = properties,
+    ) {
+        LemuroidAlertDialogSurface(
+            confirmButton = confirmButton,
+            modifier = modifier,
+            dismissButton = dismissButton,
+            icon = icon,
+            title = title,
+            text = text,
+            shape = shape,
+            containerColor = containerColor,
+            iconContentColor = iconContentColor,
+            titleContentColor = titleContentColor,
+            textContentColor = textContentColor,
+            tonalElevation = tonalElevation,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LemuroidAlertDialogSurface(
+    confirmButton: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    shape: Shape = AlertDialogDefaults.shape,
+    containerColor: Color = AlertDialogDefaults.containerColor,
+    iconContentColor: Color = AlertDialogDefaults.iconContentColor,
+    titleContentColor: Color = AlertDialogDefaults.titleContentColor,
+    textContentColor: Color = AlertDialogDefaults.textContentColor,
+    tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
+) {
     val isAmoled = LocalAmoledBlack.current
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val isCompactHeight = screenHeightDp < 500
@@ -284,120 +333,189 @@ fun LemuroidAlertDialog(
             containerColor
         }
 
-    LemuroidDialog(
-        onDismissRequest = onDismissRequest,
-        properties = properties,
+    Surface(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(max = maxDialogHeight),
+        shape = shape,
+        color = effectiveContainerColor,
+        tonalElevation = if (isAmoled) 0.dp else tonalElevation,
+        border = amoledOverlayBorder(),
     ) {
-        Surface(
+        Column(
             modifier =
-                modifier
-                    .fillMaxWidth()
-                    .heightIn(max = maxDialogHeight),
-            shape = shape,
-            color = effectiveContainerColor,
-            tonalElevation = if (isAmoled) 0.dp else tonalElevation,
-            border = amoledOverlayBorder(),
+                Modifier.padding(
+                    start = if (isCompactHeight) 20.dp else 24.dp,
+                    end = if (isCompactHeight) 20.dp else 24.dp,
+                    top = if (isCompactHeight) 16.dp else 20.dp,
+                    bottom =
+                        if (hasButtons) {
+                            if (isCompactHeight) 10.dp else 14.dp
+                        } else {
+                            if (isCompactHeight) 14.dp else 18.dp
+                        },
+                ),
         ) {
-            Column(
-                modifier =
-                    Modifier.padding(
-                        start = if (isCompactHeight) 20.dp else 24.dp,
-                        end = if (isCompactHeight) 20.dp else 24.dp,
-                        top = if (isCompactHeight) 16.dp else 20.dp,
-                        bottom =
-                            if (hasButtons) {
-                                if (isCompactHeight) 10.dp else 14.dp
-                            } else {
-                                if (isCompactHeight) 14.dp else 18.dp
-                            },
-                    ),
-            ) {
-                if (icon != null) {
-                    CompositionLocalProvider(LocalContentColor provides iconContentColor) {
+            if (icon != null) {
+                CompositionLocalProvider(LocalContentColor provides iconContentColor) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = if (isCompactHeight) 8.dp else 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        icon()
+                    }
+                }
+            }
+
+            if (title != null) {
+                CompositionLocalProvider(LocalContentColor provides titleContentColor) {
+                    val titleStyle =
+                        if (isCompactHeight) {
+                            MaterialTheme.typography.titleLarge
+                        } else {
+                            MaterialTheme.typography.headlineSmall
+                        }
+                    ProvideTextStyle(titleStyle) {
                         Box(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = if (isCompactHeight) 8.dp else 12.dp),
-                            contentAlignment = Alignment.Center,
+                                    .padding(
+                                        bottom =
+                                            if (text != null) {
+                                                if (isCompactHeight) 8.dp else 12.dp
+                                            } else {
+                                                0.dp
+                                            },
+                                    ),
+                            contentAlignment =
+                                if (icon != null) Alignment.Center else Alignment.CenterStart,
                         ) {
-                            icon()
+                            title()
                         }
                     }
                 }
+            }
 
-                if (title != null) {
-                    CompositionLocalProvider(LocalContentColor provides titleContentColor) {
-                        val titleStyle =
-                            if (isCompactHeight) {
-                                MaterialTheme.typography.titleLarge
-                            } else {
-                                MaterialTheme.typography.headlineSmall
-                            }
-                        ProvideTextStyle(titleStyle) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(
-                                            bottom =
-                                                if (text != null) {
-                                                    if (isCompactHeight) 8.dp else 12.dp
-                                                } else {
-                                                    0.dp
-                                                },
-                                        ),
-                                contentAlignment =
-                                    if (icon != null) Alignment.Center else Alignment.CenterStart,
-                            ) {
-                                title()
-                            }
+            if (text != null) {
+                CompositionLocalProvider(LocalContentColor provides textContentColor) {
+                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f, fill = false)
+                                    .padding(
+                                        bottom =
+                                            if (hasButtons) {
+                                                if (isCompactHeight) 8.dp else 12.dp
+                                            } else {
+                                                0.dp
+                                            },
+                                    ),
+                        ) {
+                            text()
                         }
                     }
                 }
+            }
 
-                if (text != null) {
-                    CompositionLocalProvider(LocalContentColor provides textContentColor) {
-                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f, fill = false)
-                                        .padding(
-                                            bottom =
-                                                if (hasButtons) {
-                                                    if (isCompactHeight) 8.dp else 12.dp
-                                                } else {
-                                                    0.dp
-                                                },
-                                        ),
-                            ) {
-                                text()
-                            }
-                        }
-                    }
-                }
-
-                if (hasButtons) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides MaterialTheme.colorScheme.primary,
-                    ) {
-                        ProvideTextStyle(MaterialTheme.typography.labelLarge) {
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                dismissButton?.invoke()
-                                confirmButton?.invoke()
-                            }
+            if (hasButtons) {
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.primary,
+                ) {
+                    ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            dismissButton?.invoke()
+                            confirmButton?.invoke()
                         }
                     }
                 }
             }
         }
     }
+}
+
+fun Activity.showMaterialDialog(
+    cancelable: Boolean = true,
+    onDismiss: () -> Unit = {},
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    dismissButton: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
+    confirmButton: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
+): ComponentDialog {
+    val dialog = ComponentDialog(this)
+    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+    dialog.setCancelable(cancelable)
+    dialog.setCanceledOnTouchOutside(cancelable)
+
+    val lifecycle = (this as? LifecycleOwner)?.lifecycle
+    var lifecycleObserver: LifecycleEventObserver? = null
+    dialog.setOnDismissListener {
+        lifecycleObserver?.let { lifecycle?.removeObserver(it) }
+        onDismiss()
+    }
+    lifecycleObserver =
+        LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_DESTROY && dialog.isShowing) {
+                dialog.dismiss()
+            }
+        }.also { lifecycle?.addObserver(it) }
+
+    val dismissAction: () -> Unit = {
+        if (dialog.isShowing) {
+            dialog.dismiss()
+        }
+    }
+
+    val composeView =
+        ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                AppTheme {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LemuroidAlertDialogSurface(
+                            modifier = Modifier.widthIn(min = 280.dp, max = 480.dp),
+                            title = title,
+                            text = text,
+                            dismissButton = dismissButton?.let { block -> { block(dismissAction) } },
+                            confirmButton = confirmButton?.let { block -> { block(dismissAction) } },
+                        )
+                    }
+                }
+            }
+        }
+
+    dialog.setContentView(composeView)
+    dialog.window?.apply {
+        decorView.setViewTreeLifecycleOwner(dialog)
+        decorView.setViewTreeSavedStateRegistryOwner(dialog)
+        decorView.setViewTreeOnBackPressedDispatcherOwner(dialog)
+        (this@showMaterialDialog as? ViewModelStoreOwner)?.let {
+            decorView.setViewTreeViewModelStoreOwner(it)
+        }
+        setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+        addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        setDimAmount(0.55f)
+    }
+
+    dialog.showImmersiveIfNeeded(this)
+    return dialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

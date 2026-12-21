@@ -10,9 +10,11 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Process
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +51,7 @@ import com.swordfish.lemuroid.common.kotlin.serializable
 import com.swordfish.lemuroid.lib.core.CoreOptionCatalog
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.game.GameLoader
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.ExposedSetting
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
@@ -59,13 +62,17 @@ import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
+import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import dagger.Lazy
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -275,7 +282,22 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             ?.let { LemuroidCoreOption(exposedSetting, it) }
     }
 
-    private fun displayOptionsDialog(
+    private suspend fun queryDiskInfoNonBlocking(): Pair<Int, Int> {
+        val retroView = baseGameScreenViewModel.retroGameView.retroGameView ?: return 0 to 0
+        val deferred = CompletableDeferred<Pair<Int, Int>>()
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result =
+                runCatching {
+                    val current = retroView.getCurrentDisk()
+                    val total = retroView.getAvailableDisks()
+                    current to total
+                }.getOrDefault(0 to 0)
+            deferred.complete(result)
+        }
+        return withTimeoutOrNull(DISK_QUERY_TIMEOUT_MS) { deferred.await() } ?: (0 to 0)
+    }
+
+    private suspend fun displayOptionsDialog(
         currentTiltConfiguration: TiltConfiguration,
         tiltConfigurations: List<TiltConfiguration>,
     ) {
@@ -285,6 +307,15 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         baseGameScreenViewModel.setRewindActive(false)
         val coreOptions = getCoreOptions()
+        val (currentDisk, totalDisks) =
+            if (system.hasMultiDiskSupport) {
+                queryDiskInfoNonBlocking()
+            } else {
+                0 to 0
+            }
+        if (isFinishing || isDestroyed) {
+            return
+        }
 
         val options =
             systemCoreConfig.exposedSettings
@@ -296,7 +327,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         val extraCoreOptions =
             coreOptions.filter { option ->
-                option.optionValues.size >= 2
+                option.optionValues.size >= 2 && !systemCoreConfig.isOptionHidden(option.variable.key)
             }
 
         val intent =
@@ -304,22 +335,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 this.putExtra(GameMenuContract.EXTRA_CORE_OPTIONS, options.toTypedArray())
                 this.putExtra(GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS, advancedOptions.toTypedArray())
                 this.putExtra(GameMenuContract.EXTRA_ALL_CORE_OPTIONS, extraCoreOptions.toTypedArray())
-                this.putExtra(
-                    GameMenuContract.EXTRA_CURRENT_DISK,
-                    if (system.hasMultiDiskSupport) {
-                        baseGameScreenViewModel.retroGameView.retroGameView?.getCurrentDisk() ?: 0
-                    } else {
-                        0
-                    },
-                )
-                this.putExtra(
-                    GameMenuContract.EXTRA_DISKS,
-                    if (system.hasMultiDiskSupport) {
-                        baseGameScreenViewModel.retroGameView.retroGameView?.getAvailableDisks() ?: 0
-                    } else {
-                        0
-                    },
-                )
+                this.putExtra(GameMenuContract.EXTRA_CURRENT_DISK, currentDisk)
+                this.putExtra(GameMenuContract.EXTRA_DISKS, totalDisks)
                 this.putExtra(GameMenuContract.EXTRA_GAME, game)
                 this.putExtra(GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
                 this.putExtra(
@@ -425,12 +442,12 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     is GameViewModelSideEffects.UiEffect.ToggleAudioMute ->
                         baseGameScreenViewModel.toggleAudioMute()
                     is GameViewModelSideEffects.UiEffect.FailureFinish ->
-                        performErrorFinish(it.message, it.isMissingBios)
+                        performErrorFinish(it.message, it.isMissingBios, it.vulkanBlockedCore)
                     is GameViewModelSideEffects.UiEffect.VulkanFallbackRestart -> performVulkanFallbackRestart()
                     is GameViewModelSideEffects.UiEffect.VulkanRestartPrompt -> showVulkanRestartPrompt(it.messageRes)
                     is GameViewModelSideEffects.UiEffect.ReloadGame -> performReloadGame(it.loadSave)
                     is GameViewModelSideEffects.UiEffect.VulkanFailureFinish ->
-                        performVulkanFailureFinish(it.message, it.killProcess)
+                        performVulkanFailureFinish(it.message, it.killProcess, it.vulkanBlockedCore)
                     is GameViewModelSideEffects.UiEffect.SaveQuickSave -> performSaveQuickSave()
                     is GameViewModelSideEffects.UiEffect.LoadQuickSave -> performLoadQuickSave()
                     is GameViewModelSideEffects.UiEffect.ToggleFastForward -> performToggleFastForward()
@@ -570,13 +587,16 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private fun performErrorFinish(
         message: String,
         isMissingBios: Boolean = false,
+        vulkanBlockedCore: CoreID? = null,
     ) {
+        if (finishTriggered) return
         val hasRenderedFrame =
             ::baseGameScreenViewModel.isInitialized && baseGameScreenViewModel.hasRenderedFrame
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_ERROR, message)
                 putExtra(PLAY_GAME_RESULT_MISSING_BIOS, isMissingBios)
+                putExtra(PLAY_GAME_RESULT_VULKAN_BLOCKED_CORE, vulkanBlockedCore?.name)
                 putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
@@ -597,12 +617,50 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         GlobalScope.launch {
             delay(fallbackDelayMs)
             if (!isDestroyed && !destroyStarted) {
-                GameService.requestTermination(sessionId)
+                requestProcessTermination()
             }
         }
         finish()
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
+
+    private fun requestProcessTermination() {
+        if (::systemCoreConfig.isInitialized && systemCoreConfig.coreID == CoreID.VITA3K) {
+            GameService.schedule { awaitCoreClose() }
+        }
+        GameService.requestTermination(sessionId)
+    }
+
+    private suspend fun awaitCoreClose() =
+        withContext(Dispatchers.IO) {
+            val start = SystemClock.elapsedRealtime()
+            val toastAt = start + CORE_CLOSE_TOAST_DELAY_MS
+            val deadline = start + CORE_CLOSE_TIMEOUT_MS
+            val coreThreads =
+                Thread.getAllStackTraces().keys
+                    .filter { it.name == CORE_RENDER_THREAD_NAME && it.isAlive && it !== Thread.currentThread() }
+            coreThreads.forEach { thread ->
+                val remaining = toastAt - SystemClock.elapsedRealtime()
+                if (remaining > 0) {
+                    thread.join(remaining)
+                }
+            }
+            if (coreThreads.any { it.isAlive }) {
+                val appContext = applicationContext
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(appContext, R.string.vita_closing_slow, Toast.LENGTH_LONG).show()
+                }
+            }
+            coreThreads.forEach { thread ->
+                val remaining = deadline - SystemClock.elapsedRealtime()
+                if (remaining > 0) {
+                    thread.join(remaining)
+                }
+                if (thread.isAlive) {
+                    Timber.w("Core did not close within %d ms", CORE_CLOSE_TIMEOUT_MS)
+                }
+            }
+        }
 
     private fun performReloadGame(loadSave: Boolean) {
         val resultIntent =
@@ -640,6 +698,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private fun performVulkanFailureFinish(
         message: String,
         killProcess: Boolean,
+        vulkanBlockedCore: CoreID? = null,
     ) {
         if (finishTriggered) return
         lifecycleScope.launch {
@@ -647,8 +706,14 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             if (killProcess) {
                 GameService.killProcessOnExit()
             }
-            performErrorFinish(message)
+            performErrorFinish(message, vulkanBlockedCore = vulkanBlockedCore)
         }
+    }
+
+    protected suspend fun awaitFirstFrame(): Boolean {
+        if (!::baseGameScreenViewModel.isInitialized) return false
+        baseGameScreenViewModel.retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+        return true
     }
 
     open fun onFinishTriggered() {
@@ -688,7 +753,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         AppLoggingManager.flushAll()
         super.onDestroy()
         if (!isChangingConfigurations) {
-            GameService.requestTermination(sessionId)
+            requestProcessTermination()
         } else {
             GameService.unregisterSession(sessionId)
         }
@@ -833,6 +898,10 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         private const val DEBUG_EXTRA_BLUR = "blur"
         private const val FALLBACK_TERMINATION_GRACE_MS = 1000L
         private const val FALLBACK_TERMINATION_MIN_MS = 4000L
+        const val CORE_CLOSE_TIMEOUT_MS = 20_000L
+        private const val CORE_CLOSE_TOAST_DELAY_MS = 600L
+        private const val DISK_QUERY_TIMEOUT_MS = 350L
+        private const val CORE_RENDER_THREAD_NAME = "RetroVkThread"
 
         private const val EXTRA_GAME = "GAME"
         private const val EXTRA_LOAD_SAVE = "LOAD_SAVE"
@@ -854,6 +923,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         const val PLAY_GAME_RESULT_SESSION_STARTED = "PLAY_GAME_RESULT_SESSION_STARTED"
         const val PLAY_GAME_RESULT_ERROR = "PLAY_GAME_RESULT_ERROR"
         const val PLAY_GAME_RESULT_MISSING_BIOS = "PLAY_GAME_RESULT_MISSING_BIOS"
+        const val PLAY_GAME_RESULT_VULKAN_BLOCKED_CORE = "PLAY_GAME_RESULT_VULKAN_BLOCKED_CORE"
 
         const val RESULT_ERROR = Activity.RESULT_FIRST_USER + 2
         const val RESULT_UNEXPECTED_ERROR = Activity.RESULT_FIRST_USER + 3

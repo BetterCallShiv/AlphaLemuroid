@@ -59,6 +59,7 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.RetroView
 import com.swordfish.touchinput.radial.HudVisualStyle
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
@@ -755,10 +756,17 @@ class BaseGameScreenViewModel(
 
     fun restartGameForPendingOptions() {
         showVulkanRestartDialog.value = null
-        restartGame(loadSave = true)
+        if (leaveInProgress) return
+        reloadGame(loadSave = true)
     }
 
     fun restartGame(loadSave: Boolean) {
+        if (isFinishRequested) return
+        if (askBeforeLeaving(LeaveRequest.Restart(loadSave))) return
+        reloadGame(loadSave)
+    }
+
+    private fun reloadGame(loadSave: Boolean) {
         if (isFinishRequested) return
         isFinishRequested = true
         GameService.setOnTaskRemovedFlush(null)
@@ -1085,24 +1093,30 @@ class BaseGameScreenViewModel(
                 flow {
                     var windowStartNs = 0L
                     var lastFrameNs = 0L
-                    var frameCount = 0
+                    var lastUniqueFrames = 0L
                     view.getGLRetroEvents().collect { event ->
                         if (event !is GLRetroView.GLRetroEvents.FrameRendered) return@collect
                         val now = System.nanoTime()
                         if (windowStartNs == 0L || (now - lastFrameNs) > 500_000_000L) {
                             windowStartNs = now
                             lastFrameNs = now
-                            frameCount = 0
+                            lastUniqueFrames = LibretroDroid.getUniqueFrameCount()
                             return@collect
                         }
                         lastFrameNs = now
-                        frameCount += 1
                         val elapsedNs = now - windowStartNs
                         if (elapsedNs >= 500_000_000L) {
-                            val fps = ((frameCount * 1_000_000_000.0) / elapsedNs).roundToInt().coerceIn(0, 999)
+                            val uniqueFrames = LibretroDroid.getUniqueFrameCount()
+                            if (uniqueFrames < lastUniqueFrames) {
+                                windowStartNs = now
+                                lastUniqueFrames = uniqueFrames
+                                return@collect
+                            }
+                            val delta = uniqueFrames - lastUniqueFrames
+                            val fps = ((delta * 1_000_000_000.0) / elapsedNs).roundToInt().coerceIn(0, 999)
                             emit(fps)
                             windowStartNs = now
-                            frameCount = 0
+                            lastUniqueFrames = uniqueFrames
                         }
                     }
                 }
@@ -1226,6 +1240,12 @@ class BaseGameScreenViewModel(
 
     suspend fun reset() {
         if (loadingState.value) return
+        if (askBeforeLeaving(LeaveRequest.Reset)) return
+        resetGame()
+    }
+
+    private suspend fun resetGame() {
+        if (loadingState.value) return
         withLoading {
             try {
                 saves.cancelPendingAutoSaveRestore()
@@ -1252,7 +1272,70 @@ class BaseGameScreenViewModel(
         }
     }
 
+    sealed interface LeaveRequest {
+        data class Exit(val exitApp: Boolean) : LeaveRequest
+
+        data object Reset : LeaveRequest
+
+        data class Restart(val loadSave: Boolean) : LeaveRequest
+    }
+
+    val leaveWarning = MutableStateFlow<LeaveRequest?>(null)
+
+    @Volatile
+    private var leaveInProgress = false
+
+    fun isVitaLeaveWarningEnabled(): Boolean =
+        systemCoreConfig.coreID == CoreID.VITA3K &&
+            sharedPreferences.getBoolean(appContext.getString(R.string.pref_key_vita_exit_warning), true)
+
+    private fun askBeforeLeaving(request: LeaveRequest): Boolean {
+        if (leaveInProgress) return true
+        if (!isVitaLeaveWarningEnabled()) return false
+        inputs.clearAllPressedKeys()
+        leaveWarning.value = request
+        return true
+    }
+
+    fun confirmLeave(dontShowAgain: Boolean) {
+        val request = leaveWarning.value ?: return
+        leaveInProgress = true
+        leaveWarning.value = null
+        viewModelScope.launch {
+            try {
+                if (dontShowAgain) {
+                    withContext(Dispatchers.IO) {
+                        sharedPreferences.edit()
+                            .putBoolean(appContext.getString(R.string.pref_key_vita_exit_warning), false)
+                            .commit()
+                    }
+                }
+                when (request) {
+                    is LeaveRequest.Exit -> finishGame(request.exitApp)
+                    is LeaveRequest.Reset -> resetGame()
+                    is LeaveRequest.Restart -> reloadGame(request.loadSave)
+                }
+            } finally {
+                leaveInProgress = false
+            }
+        }
+    }
+
+    fun dismissLeaveWarning() {
+        leaveWarning.value = null
+    }
+
+    fun setHudTouchExclusionRects(rects: List<android.graphics.RectF>) {
+        retroGameView.setHudTouchExclusionRects(rects)
+    }
+
     fun requestFinish(exitApp: Boolean = false) {
+        if (loadingState.value || isFinishRequested) return
+        if (askBeforeLeaving(LeaveRequest.Exit(exitApp))) return
+        finishGame(exitApp)
+    }
+
+    private fun finishGame(exitApp: Boolean) {
         if (loadingState.value) return
         isFinishRequested = true
         GameService.setOnTaskRemovedFlush(null)

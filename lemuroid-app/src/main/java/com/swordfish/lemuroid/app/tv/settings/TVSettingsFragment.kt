@@ -23,6 +23,9 @@ import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
 import com.swordfish.lemuroid.common.kotlin.NTuple2
+import com.swordfish.lemuroid.lib.core.CoresSelection
+import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import dagger.android.support.AndroidSupportInjection
@@ -110,6 +113,9 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
                 val tierLabel = getString(HDModeQuality.parse(preference.value).labelResId())
                 "${getString(R.string.settings_description_hd_quality)} ($tierLabel)"
             }
+
+        findPreference<SwitchPreference>(getString(R.string.pref_key_vita_exit_warning))?.isVisible =
+            CoresSelection.supportedCoreConfigs(GameSystem.findById(SystemID.PSVITA.dbname)).isNotEmpty()
 
         val isGles3 = requireContext().getGLSLVersion() >= 3
         if (!isGles3) {

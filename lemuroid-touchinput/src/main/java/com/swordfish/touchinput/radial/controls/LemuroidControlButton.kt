@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import com.swordfish.touchinput.radial.LocalBeanShoulderButtons
 import com.swordfish.touchinput.radial.LocalComboPressedKeys
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
@@ -58,7 +59,7 @@ fun LemuroidControlButton(
             )
         },
         background = {
-            if (!theme.isGlass) {
+            if (!theme.isGlass && !theme.isFlat) {
                 LemuroidControlBackground(shape = shape)
             }
         },
@@ -77,8 +78,11 @@ fun LemuroidShoulderButton(
     tiltDegrees: Float = if (isLeft) -10f else 10f,
     inwardShiftFraction: Float = 0f,
     controlId: String? = null,
+    flatOnly: Boolean = false,
 ) {
-    if (!LocalBeanShoulderButtons.current) {
+    val isFlat = LocalLemuroidPadTheme.current.isFlat
+    val isBean = !flatOnly && LocalBeanShoulderButtons.current
+    if (!isFlat && !isBean) {
         LemuroidControlButton(
             modifier = modifier.let { if (controlId != null) it.trackHudBounds(controlId) else it },
             id = id,
@@ -96,12 +100,15 @@ fun LemuroidShoulderButton(
             modifier =
                 Modifier
                     .offset(x = shiftX)
-                    .requiredSize(width = baseSize * widthScale, height = baseSize * heightScale)
+                    .requiredSize(
+                        width = baseSize * widthScale,
+                        height = baseSize * if (isFlat && !isBean) minOf(heightScale, 0.80f) else heightScale,
+                    )
                     .let { if (controlId != null) it.trackHudBounds(controlId) else it },
             id = id,
             label = label,
-            shape = GlassSurfaceShape.BEAN,
-            tiltDegrees = tiltDegrees,
+            shape = if (isBean) GlassSurfaceShape.BEAN else GlassSurfaceShape.RECTANGLE,
+            tiltDegrees = if (isBean) tiltDegrees else 0f,
         )
     }
 }
@@ -114,8 +121,15 @@ fun LemuroidSecondaryShoulderButton(
     controlId: String,
     id: Id.Key,
     label: String,
+    flatAngleDegrees: Float = beanAngleDegrees,
+    flatWidthScale: Float = 1.36f,
+    flatHeightScale: Float = 0.76f,
+    flatOnly: Boolean = false,
+    flatInwardShiftFraction: Float = if (flatOnly) 0f else 0.18f,
 ) {
-    if (!LocalBeanShoulderButtons.current) {
+    val isFlat = LocalLemuroidPadTheme.current.isFlat
+    val isBean = !flatOnly && LocalBeanShoulderButtons.current
+    if (!isFlat && !isBean) {
         LemuroidControlButton(
             modifier = Modifier.radialPosition(normalAngleDegrees).trackHudBounds(controlId),
             id = id,
@@ -123,20 +137,33 @@ fun LemuroidSecondaryShoulderButton(
         )
         return
     }
+    val useFlatRect = isFlat && !isBean
+    val angleDegrees = if (useFlatRect) flatAngleDegrees else beanAngleDegrees
     BoxWithConstraints(
-        modifier = Modifier.radialPosition(beanAngleDegrees),
+        modifier = Modifier.radialPosition(angleDegrees),
         contentAlignment = Alignment.Center,
     ) {
         val dialSize = minOf(maxWidth, maxHeight)
+        val shiftDirection =
+            when {
+                angleDegrees > 95f -> 1f
+                angleDegrees < 85f -> -1f
+                else -> 0f
+            }
+        val shiftX = if (useFlatRect) dialSize * flatInwardShiftFraction * shiftDirection else 0.dp
         LemuroidControlButton(
             modifier =
                 Modifier
-                    .requiredSize(width = dialSize * 1.54f, height = dialSize * 0.86f)
+                    .offset(x = shiftX)
+                    .requiredSize(
+                        width = dialSize * if (useFlatRect) flatWidthScale else 1.54f,
+                        height = dialSize * if (useFlatRect) flatHeightScale else 0.86f,
+                    )
                     .trackHudBounds(controlId),
             id = id,
             label = label,
-            shape = GlassSurfaceShape.BEAN,
-            tiltDegrees = 90f - beanAngleDegrees,
+            shape = if (isBean) GlassSurfaceShape.BEAN else GlassSurfaceShape.RECTANGLE,
+            tiltDegrees = if (isBean) 90f - beanAngleDegrees else 0f,
         )
     }
 }

@@ -4,16 +4,39 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelRetroGameView
 
 @Composable
@@ -51,4 +74,65 @@ fun BaseGameScreen(
             }
         }
     }
+
+    LeaveWarningDialog(viewModel)
+}
+
+@Composable
+private fun LeaveWarningDialog(viewModel: BaseGameScreenViewModel) {
+    val leaveRequest = viewModel.leaveWarning.collectAsState().value ?: return
+    var dontShowAgain by remember(leaveRequest) { mutableStateOf(false) }
+    val isExit = leaveRequest is BaseGameScreenViewModel.LeaveRequest.Exit
+    LemuroidAlertDialog(
+        onDismissRequest = { viewModel.dismissLeaveWarning() },
+        title = {
+            Text(text = stringResource(if (isExit) R.string.vita_exit_title else R.string.vita_restart_title))
+        },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.vita_exit_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .toggleable(
+                            role = Role.Checkbox,
+                            value = dontShowAgain,
+                            onValueChange = { dontShowAgain = it },
+                        )
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = dontShowAgain,
+                        onCheckedChange = null,
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.vita_exit_dont_show),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            val confirmFocus = remember { FocusRequester() }
+            LaunchedEffect(leaveRequest) { runCatching { confirmFocus.requestFocus() } }
+            Button(
+                modifier = Modifier.focusRequester(confirmFocus),
+                onClick = { viewModel.confirmLeave(dontShowAgain) },
+            ) {
+                Text(stringResource(if (isExit) R.string.vita_exit_action else R.string.game_menu_restart))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { viewModel.dismissLeaveWarning() }) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }

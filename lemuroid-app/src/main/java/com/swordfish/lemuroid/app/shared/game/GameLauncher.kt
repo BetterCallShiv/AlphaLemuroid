@@ -1,25 +1,65 @@
 package com.swordfish.lemuroid.app.shared.game
 
 import android.app.Activity
+import android.content.ContentResolver
+import android.content.Context
+import android.net.Uri
+import android.os.StatFs
 import android.os.SystemClock
-import androidx.appcompat.app.AlertDialog
+import android.provider.DocumentsContract
+import android.system.Os
+import android.text.format.Formatter
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
-import com.swordfish.lemuroid.app.mobile.shared.compose.ui.showImmersiveIfNeeded
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.showMaterialDialog
+import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.common.displayToast
+import com.swordfish.lemuroid.lib.bios.VitaFirmware
+import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.VitaInstallation
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
+import com.swordfish.lemuroid.lib.storage.local.GameCacheUtils
+import com.swordfish.lemuroid.lib.storage.local.StorageAccessFrameworkProvider
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
 
 class GameLauncher(
     private val coresSelection: CoresSelection,
@@ -65,7 +105,8 @@ class GameLauncher(
 
                 // Allow a recently closed :game process a brief window to finish flushing and exit
                 // instead of rejecting rapid exits/relaunches immediately.
-                if (!GameProcessLock.waitForProcessExit(appContext)) {
+                val exitWaitMs = if (VitaInstallation.isVita(game)) VITA_EXIT_WAIT_MS else DEFAULT_EXIT_WAIT_MS
+                if (!GameProcessLock.waitForProcessExit(appContext, exitWaitMs)) {
                     Timber.w("Game launch blocked: previous :game process still active")
                     rejectedInvoked = true
                     withContext(Dispatchers.Main) {
@@ -79,7 +120,20 @@ class GameLauncher(
 
                 val system = GameSystem.findById(game.systemId)
                 val coreConfig = coresSelection.getCoreConfigForSystem(system)
-                gameLaunchTaskHandler.handleGameStart(appContext, game)
+                val launchedGame =
+                    if (VitaInstallation.isVita(game)) {
+                        prepareVitaLaunch(activity, game, coreConfig)
+                    } else {
+                        game
+                    }
+                if (launchedGame == null) {
+                    rejectedInvoked = true
+                    withContext(Dispatchers.Main) {
+                        onLaunchRejected?.invoke()
+                    }
+                    return@launch
+                }
+                gameLaunchTaskHandler.handleGameStart(appContext, launchedGame)
                 withContext(Dispatchers.Main) {
                     val remainingBeatMs = minLaunchBeatMs - (SystemClock.uptimeMillis() - startUptimeMs)
                     if (remainingBeatMs > 0L) {
@@ -95,7 +149,7 @@ class GameLauncher(
                             loadSave,
                         )
                         launched = true
-                        BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)
+                        BaseGameActivity.launchGame(activity, coreConfig, launchedGame, loadSave, leanback)
                     } else {
                         rejectedInvoked = true
                         onLaunchRejected?.invoke()
@@ -114,6 +168,365 @@ class GameLauncher(
         return true
     }
 
+    private suspend fun prepareVitaLaunch(
+        activity: Activity,
+        libraryGame: Game,
+        coreConfig: SystemCoreConfig,
+    ): Game? {
+        val appContext = activity.applicationContext
+        val game = grantedFileGame(appContext, libraryGame) ?: libraryGame
+        val systemDir = directoriesManager.getSystemDirectory()
+        if (!CoresSelection.isCoreConfigSupportedOnDevice(coreConfig) ||
+            VitaFirmware.ALL.any { !VitaFirmware.isAvailable(systemDir, it) }
+        ) {
+            return game
+        }
+        val content = VitaInstallation.readContent(appContext, game)
+        val cachedCopy =
+            GameCacheUtils.getCacheFileForGame(StorageAccessFrameworkProvider.SAF_CACHE_SUBFOLDER, appContext, game)
+        var pendingCopyBytes = 0L
+        if (VitaInstallation.realFile(game) == null) {
+            if (!Uri.parse(game.fileUri).scheme.equals(ContentResolver.SCHEME_CONTENT, ignoreCase = true)) {
+                return game
+            }
+            if (!cachedCopy.isFile) {
+                if (!askVitaCopy(activity, game)) {
+                    return null
+                }
+                if (isSameVolume(activity.cacheDir, systemDir)) {
+                    pendingCopyBytes = safCopyBytes(activity, game) ?: 0L
+                }
+            }
+        }
+
+        val prefs = SharedPreferencesHelper.getSharedPreferences(appContext)
+        val systemId = game.systemId
+        val gameKey =
+            CoreVariablesManager.computeSharedPreferenceKey(
+                VitaInstallation.RUN_MODE_KEY,
+                systemId,
+                game.id,
+                SettingsScope.GAME,
+            )
+        if (prefs.contains(gameKey)) {
+            return game
+        }
+
+        val answer =
+            if (VitaInstallation.isInstalled(systemDir, content?.titleId)) {
+                VitaInstallation.RUN_MODE_INSTALL
+            } else {
+                val preselected =
+                    CoreVariablesManager.getCustomCoreVariablesSync(prefs, systemId)[VitaInstallation.RUN_MODE_KEY]
+                        ?: coreConfig.defaultSettings.firstOrNull { it.key == VitaInstallation.RUN_MODE_KEY }?.value
+                        ?: VitaInstallation.RUN_MODE_RUN
+                askVitaRunMode(activity, game, content, systemDir, preselected, pendingCopyBytes) ?: return null
+            }
+        CoreVariablesManager.putTypedCoreVariables(
+            prefs,
+            systemId,
+            game.id,
+            SettingsScope.GAME,
+            mapOf(VitaInstallation.RUN_MODE_KEY to answer),
+        )
+        return game
+    }
+
+    private fun grantedFileGame(
+        context: Context,
+        game: Game,
+    ): Game? {
+        val uri = Uri.parse(game.fileUri)
+        if (!uri.scheme.equals(ContentResolver.SCHEME_CONTENT, ignoreCase = true) ||
+            !ExternalStorageHelper.hasAllFilesAccess(context)
+        ) {
+            return null
+        }
+        if (ExternalStorageHelper.consumePermissionTransitionRequiringRescan(context)) {
+            LibraryIndexScheduler.scheduleLibrarySync(context)
+        }
+        val documentId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return null
+        val file =
+            ExternalStorageHelper.resolveTreeUriRawDirectory(
+                context,
+                DocumentsContract.buildTreeDocumentUri(uri.authority, documentId).toString(),
+            )?.takeIf { it.isFile } ?: return null
+        return game.copy(fileUri = Uri.fromFile(file).toString())
+    }
+
+    private suspend fun askVitaRunMode(
+        activity: Activity,
+        game: Game,
+        content: VitaInstallation.Content?,
+        systemDir: File,
+        preselected: String,
+        pendingCopyBytes: Long,
+    ): String? {
+        val required = content?.let { VitaInstallation.requiredInstallBytes(systemDir, it) }
+        val available = VitaInstallation.availableBytes(systemDir)?.let { (it - pendingCopyBytes).coerceAtLeast(0L) }
+        val canInstall = required == null || available == null || required <= available
+        val spaceLine =
+            when {
+                required == null || available == null -> null
+                canInstall ->
+                    activity.getString(
+                        R.string.vita_run_mode_space,
+                        Formatter.formatShortFileSize(activity, required),
+                        Formatter.formatShortFileSize(activity, available),
+                    )
+                else ->
+                    activity.getString(
+                        R.string.vita_run_mode_no_space,
+                        Formatter.formatShortFileSize(activity, required),
+                        Formatter.formatShortFileSize(activity, available),
+                    )
+            }
+        val preferInstall = canInstall && preselected == VitaInstallation.RUN_MODE_INSTALL
+
+        return showVitaDialog(activity) { resume ->
+            var answer: String? = null
+            activity.showMaterialDialog(
+                onDismiss = { resume(answer) },
+                title = { Text(text = game.displayName()) },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.vita_run_mode_question),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.vita_run_mode_install_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (spaceLine != null) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color =
+                                    if (canInstall) {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    } else {
+                                        MaterialTheme.colorScheme.errorContainer
+                                    },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = spaceLine,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color =
+                                        if (canInstall) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.onErrorContainer
+                                        },
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+                    }
+                },
+                dismissButton = { dismiss ->
+                    val runFocus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) {
+                        if (!preferInstall) runCatching { runFocus.requestFocus() }
+                    }
+                    if (!preferInstall) {
+                        Button(
+                            modifier = Modifier.focusRequester(runFocus),
+                            onClick = {
+                                answer = VitaInstallation.RUN_MODE_RUN
+                                dismiss()
+                            },
+                        ) {
+                            Text(text = stringResource(com.swordfish.lemuroid.lib.R.string.value_vita3k_pkg_mode_run))
+                        }
+                    } else {
+                        TextButton(
+                            onClick = {
+                                answer = VitaInstallation.RUN_MODE_RUN
+                                dismiss()
+                            },
+                        ) {
+                            Text(text = stringResource(com.swordfish.lemuroid.lib.R.string.value_vita3k_pkg_mode_run))
+                        }
+                    }
+                },
+                confirmButton = { dismiss ->
+                    val installFocus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) {
+                        if (preferInstall) runCatching { installFocus.requestFocus() }
+                    }
+                    if (preferInstall) {
+                        Button(
+                            enabled = canInstall,
+                            modifier = Modifier.focusRequester(installFocus),
+                            onClick = {
+                                answer = VitaInstallation.RUN_MODE_INSTALL
+                                dismiss()
+                            },
+                        ) {
+                            Text(text = stringResource(com.swordfish.lemuroid.lib.R.string.value_vita3k_pkg_mode_install))
+                        }
+                    } else {
+                        FilledTonalButton(
+                            enabled = canInstall,
+                            onClick = {
+                                answer = VitaInstallation.RUN_MODE_INSTALL
+                                dismiss()
+                            },
+                        ) {
+                            Text(text = stringResource(com.swordfish.lemuroid.lib.R.string.value_vita3k_pkg_mode_install))
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    private suspend fun askVitaCopy(
+        activity: Activity,
+        game: Game,
+    ): Boolean {
+        val canCopy = VitaInstallation.formatOf(game.fileName) == VitaInstallation.Format.ARCHIVE
+        val copyBytes = if (canCopy) safCopyBytes(activity, game) else null
+        val available = runCatching { StatFs(activity.cacheDir.path).availableBytes }.getOrNull()
+        val hasSpace = copyBytes == null || available == null || copyBytes <= available
+        val copySpaceLine =
+            if (canCopy && copyBytes != null && available != null) {
+                activity.getString(
+                    R.string.vita_access_copy,
+                    Formatter.formatShortFileSize(activity, copyBytes),
+                    Formatter.formatShortFileSize(activity, available),
+                )
+            } else {
+                null
+            }
+
+        return showVitaDialog(activity) { resume ->
+            var copy = false
+            activity.showMaterialDialog(
+                onDismiss = { resume(copy) },
+                title = { Text(text = game.displayName()) },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.vita_access_message),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (copySpaceLine != null) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color =
+                                    if (hasSpace) {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    } else {
+                                        MaterialTheme.colorScheme.errorContainer
+                                    },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = copySpaceLine,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color =
+                                        if (hasSpace) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.onErrorContainer
+                                        },
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+                    }
+                },
+                dismissButton = { dismiss ->
+                    TextButton(onClick = dismiss) {
+                        Text(text = stringResource(R.string.cancel))
+                    }
+                    if (canCopy) {
+                        FilledTonalButton(
+                            enabled = hasSpace,
+                            onClick = {
+                                copy = true
+                                dismiss()
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.vita_access_copy_anyway))
+                        }
+                    }
+                },
+                confirmButton = { dismiss ->
+                    val grantFocus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { grantFocus.requestFocus() } }
+                    Button(
+                        modifier = Modifier.focusRequester(grantFocus),
+                        onClick = {
+                            runCatching {
+                                activity.startActivity(ExternalStorageHelper.createManageAllFilesIntent(activity))
+                            }.onFailure {
+                                runCatching {
+                                    activity.startActivity(ExternalStorageHelper.createManageAllFilesFallbackIntent(activity))
+                                }
+                            }
+                            dismiss()
+                        },
+                    ) {
+                        Text(text = stringResource(R.string.data_folder_grant_permission))
+                    }
+                },
+            )
+        } ?: false
+    }
+
+    private fun safCopyBytes(
+        activity: Activity,
+        game: Game,
+    ): Long? =
+        runCatching {
+            activity.contentResolver.openFileDescriptor(Uri.parse(game.fileUri), "r")
+                ?.use { it.statSize }
+        }.getOrNull()?.takeIf { it >= 0L }
+
+    private fun isSameVolume(
+        first: File,
+        second: File,
+    ): Boolean =
+        runCatching {
+            val existing = generateSequence(second) { it.parentFile }.first { it.exists() }
+            Os.stat(first.path).st_dev == Os.stat(existing.path).st_dev
+        }.getOrDefault(false)
+
+    private suspend fun <T> showVitaDialog(
+        activity: Activity,
+        show: (resume: (T) -> Unit) -> Unit,
+    ): T? =
+        withContext(Dispatchers.Main) {
+            if (activity.isFinishing || activity.isDestroyed) {
+                return@withContext null
+            }
+            launchDialogOpenState.value = true
+            try {
+                suspendCancellableCoroutine { continuation ->
+                    show { value ->
+                        launchDialogOpenState.value = false
+                        if (continuation.isActive) {
+                            continuation.resume(value)
+                        }
+                    }
+                }
+            } finally {
+                launchDialogOpenState.value = false
+            }
+        }
+
     private fun showDataFolderErrorDialog(
         activity: Activity,
         status: DirectoriesManager.DataRootStatus,
@@ -125,27 +538,57 @@ class GameLauncher(
             } else {
                 activity.getString(R.string.game_data_folder_unavailable, configuredPath)
             }
+        val missingPermission = status == DirectoriesManager.DataRootStatus.CUSTOM_MISSING_ALL_FILES_ACCESS
 
-        val builder =
-            AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_title_data_folder)
-                .setMessage(message)
-
-        if (status == DirectoriesManager.DataRootStatus.CUSTOM_MISSING_ALL_FILES_ACCESS) {
-            builder.setPositiveButton(R.string.data_folder_grant_permission) { _, _ ->
-                runCatching {
-                    activity.startActivity(ExternalStorageHelper.createManageAllFilesIntent(activity))
-                }.onFailure {
-                    runCatching {
-                        activity.startActivity(ExternalStorageHelper.createManageAllFilesFallbackIntent(activity))
+        activity.showMaterialDialog(
+            title = { Text(text = stringResource(R.string.settings_title_data_folder)) },
+            text = {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            dismissButton =
+                if (missingPermission) {
+                    { dismiss ->
+                        TextButton(onClick = dismiss) {
+                            Text(text = stringResource(R.string.cancel))
+                        }
                     }
+                } else {
+                    null
+                },
+            confirmButton = { dismiss ->
+                Button(
+                    onClick = {
+                        if (missingPermission) {
+                            runCatching {
+                                activity.startActivity(ExternalStorageHelper.createManageAllFilesIntent(activity))
+                            }.onFailure {
+                                runCatching {
+                                    activity.startActivity(ExternalStorageHelper.createManageAllFilesFallbackIntent(activity))
+                                }
+                            }
+                        }
+                        dismiss()
+                    },
+                ) {
+                    Text(
+                        text =
+                            stringResource(
+                                if (missingPermission) R.string.data_folder_grant_permission else R.string.ok,
+                            ),
+                    )
                 }
-            }
-            builder.setNegativeButton(R.string.cancel, null)
-        } else {
-            builder.setPositiveButton(R.string.ok, null)
-        }
+            },
+        )
+    }
 
-        builder.create().showImmersiveIfNeeded(activity)
+    companion object {
+        private val launchDialogOpenState = MutableStateFlow(false)
+        val launchDialogOpen: StateFlow<Boolean> = launchDialogOpenState
+
+        private const val DEFAULT_EXIT_WAIT_MS = 2500L
+        private const val VITA_EXIT_WAIT_MS = BaseGameActivity.CORE_CLOSE_TIMEOUT_MS + DEFAULT_EXIT_WAIT_MS
     }
 }

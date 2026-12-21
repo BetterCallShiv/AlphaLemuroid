@@ -382,6 +382,7 @@ private fun parseOptionalHudStyle(raw: String?): HudVisualStyle? {
         "default" -> HudVisualStyle.DEFAULT
         "outline" -> HudVisualStyle.OUTLINE
         "glass" -> HudVisualStyle.GLASS
+        "flat" -> HudVisualStyle.FLAT
         else -> null
     }
 }

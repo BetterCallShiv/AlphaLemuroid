@@ -20,10 +20,10 @@
 package com.swordfish.lemuroid.lib.game
 
 import android.content.Context
-import android.os.Build
 import android.os.ParcelFileDescriptor
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.core.CoreUpdater
+import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.core.assetsmanager.BlueMSXAssetsManager
@@ -108,6 +108,10 @@ class GameLoader(
                 val missingBiosFiles = biosManager.getMissingBiosFiles(systemCoreConfig, game)
                 if (missingBiosFiles.isNotEmpty()) {
                     throw GameLoaderException(GameLoaderError.MissingBiosFiles(missingBiosFiles))
+                }
+
+                biosManager.getMissingInstallSpace(systemCoreConfig)?.let { (required, available) ->
+                    throw GameLoaderException(GameLoaderError.NotEnoughSpace(required, available))
                 }
 
                 val gameFiles =
@@ -243,8 +247,7 @@ class GameLoader(
     }
 
     private fun isArchitectureSupported(systemCoreConfig: SystemCoreConfig): Boolean {
-        val supportedOnlyArchitectures = systemCoreConfig.supportedOnlyArchitectures ?: return true
-        return Build.SUPPORTED_ABIS.toSet().intersect(supportedOnlyArchitectures).isNotEmpty()
+        return CoresSelection.isCoreConfigSupportedOnDevice(systemCoreConfig)
     }
 
     private suspend fun resolveCoreLibrary(

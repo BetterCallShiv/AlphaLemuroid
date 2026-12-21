@@ -257,6 +257,7 @@ internal object CoverAspectRatioCache {
             "snes", "n64" -> 1.36f
             "gb", "gbc", "gba", "nds", "3ds", "psx", "dreamcast", "pokemini", "pce", "sgx" -> 1.0f
             "psp" -> 0.58f
+            "psvita" -> 0.78f
             else -> 0.72f
         }
 }

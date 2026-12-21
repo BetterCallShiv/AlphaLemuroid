@@ -14,7 +14,9 @@ fun LemuroidCentralButton(
 ) {
     val theme = LocalLemuroidPadTheme.current
     Box(modifier = Modifier.padding(theme.padding)) {
-        LemuroidControlBackground()
+        if (!theme.isGlass && !theme.isFlat) {
+            LemuroidControlBackground()
+        }
         LemuroidButtonForeground(
             pressed = pressedState,
             label = label,

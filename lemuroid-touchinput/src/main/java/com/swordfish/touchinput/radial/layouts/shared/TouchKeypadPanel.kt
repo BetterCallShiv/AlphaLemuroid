@@ -28,7 +28,7 @@ internal fun PadKitScope.TouchKeypadPanel(
         modifier = modifier,
         cornerRadius = 16.dp,
         fillColor =
-            if (theme.isOutlineOrGlass) {
+            if (theme.isOutlineOrGlass || theme.isFlat) {
                 theme.compositeFill(false)
             } else {
                 Color.Black.copy(alpha = 0.28f * theme.opacity.coerceIn(0f, 1f))

@@ -11,8 +11,10 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.shared.startup.GameProcessInitializer
 import com.swordfish.lemuroid.app.shared.startup.MainProcessInitializer
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.utils.android.isMainProcess
 import com.swordfish.lemuroid.ext.feature.context.ContextHandler
+import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.injection.HasWorkerInjector
 import dagger.android.AndroidInjector
 import dagger.android.DispatchingAndroidInjector
@@ -25,6 +27,7 @@ class LemuroidApplication : DaggerApplication(), HasWorkerInjector, ImageLoaderF
 
     @SuppressLint("CheckResult")
     override fun onCreate() {
+        CoresSelection.deviceSupportCheck = { coreId -> VulkanCoreRegistry.canRunOnDevice(this, coreId) }
         super.onCreate()
 
         val initializeComponent =

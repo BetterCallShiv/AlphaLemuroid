@@ -72,7 +72,10 @@ fun LemuroidButtonPressFeedback(
                         .padding(8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                LemuroidControlBackground()
+                val theme = LocalLemuroidPadTheme.current
+                if (!theme.isGlass && !theme.isFlat) {
+                    LemuroidControlBackground()
+                }
                 LemuroidButtonForeground(
                     pressed = remember { mutableStateOf(false) },
                     icon = icon,

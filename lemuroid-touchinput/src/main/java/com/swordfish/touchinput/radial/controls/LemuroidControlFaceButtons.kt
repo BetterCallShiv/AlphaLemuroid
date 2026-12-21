@@ -28,7 +28,11 @@ fun LemuroidControlFaceButtons(
     includeComposite: Boolean = true,
     applyPadding: Boolean = true,
     trackPointers: Boolean = true,
-    background: @Composable () -> Unit = { LemuroidControlBackground() },
+    background: @Composable () -> Unit = {
+        if (!LocalLemuroidPadTheme.current.isFlat) {
+            LemuroidControlBackground()
+        }
+    },
     idsForegrounds: PersistentMap<Id.Key, @Composable (State<Boolean>) -> Unit>,
 ) {
     val theme = LocalLemuroidPadTheme.current
@@ -58,7 +62,11 @@ context(PadKitScope)
 fun LemuroidControlFaceButtons(
     modifier: Modifier = Modifier,
     primaryAnchors: PersistentList<Anchor<Id.Key>>,
-    background: @Composable () -> Unit = { LemuroidControlBackground() },
+    background: @Composable () -> Unit = {
+        if (!LocalLemuroidPadTheme.current.isFlat) {
+            LemuroidControlBackground()
+        }
+    },
     applyPadding: Boolean = true,
     trackPointers: Boolean = true,
     idsForegrounds: PersistentMap<Id.Key, @Composable (State<Boolean>) -> Unit>,

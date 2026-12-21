@@ -14,6 +14,7 @@ enum class HudVisualStyle {
     DEFAULT,
     OUTLINE,
     GLASS,
+    FLAT,
     ;
 
     companion object {
@@ -21,6 +22,7 @@ enum class HudVisualStyle {
             return when (raw?.trim()?.lowercase()) {
                 "outline" -> OUTLINE
                 "glass" -> GLASS
+                "flat" -> FLAT
                 else -> DEFAULT
             }
         }
@@ -35,7 +37,9 @@ data class LemuroidPadTheme(
     private val effectiveOpacity = opacity.coerceIn(0f, 1f)
     val isOutline: Boolean = style == HudVisualStyle.OUTLINE
     val isGlass: Boolean = style == HudVisualStyle.GLASS
+    val isFlat: Boolean = style == HudVisualStyle.FLAT
     val isOutlineOrGlass: Boolean = isOutline || isGlass
+    private val isStyled: Boolean = isOutline || isGlass || isFlat
 
     private fun gray(
         luminosity: Float,
@@ -54,70 +58,142 @@ data class LemuroidPadTheme(
     }
 
     private fun shadow(baseOpacity: Float): Color {
-        return if (isOutlineOrGlass) {
+        return if (isStyled) {
             Color.Transparent
         } else {
             DefaultShadowColor.copy(alpha = baseOpacity * effectiveOpacity)
         }
     }
 
-    val foregroundPadding: Dp = if (isOutlineOrGlass) 4.dp else 8.dp
-    val padding: Dp = if (isOutlineOrGlass) 3.dp else 4.dp
+    val foregroundPadding: Dp = if (isStyled) 4.dp else 8.dp
+    val padding: Dp = if (isStyled) 3.dp else 4.dp
 
     private val icons =
         when (style) {
             HudVisualStyle.DEFAULT -> gray(0.0f, 0.50f)
             HudVisualStyle.OUTLINE -> gray(0.84f, 0.88f)
             HudVisualStyle.GLASS -> gray(1.0f, 0.94f)
+            HudVisualStyle.FLAT -> gray(0.93f, 0.95f)
         }
     private val iconsPressed =
         when (style) {
             HudVisualStyle.DEFAULT -> gray(1.0f, 0.50f)
             HudVisualStyle.OUTLINE -> gray(0.96f, 0.98f)
             HudVisualStyle.GLASS -> gray(1.0f, 1.0f)
+            HudVisualStyle.FLAT -> gray(0.13f, 0.98f)
         }
 
-    private val level3Fill = if (isOutlineOrGlass) Color.Transparent else gray(1.0f, 0.50f)
-    private val level3FillPressed = if (isOutlineOrGlass) gray(0.82f, 0.22f) else gray(0.0f, 0.50f)
+    private val level3Fill =
+        when (style) {
+            HudVisualStyle.DEFAULT -> gray(1.0f, 0.50f)
+            HudVisualStyle.OUTLINE, HudVisualStyle.GLASS -> Color.Transparent
+            HudVisualStyle.FLAT -> gray(0.0f, 0.24f)
+        }
+    private val level3FillPressed =
+        when (style) {
+            HudVisualStyle.DEFAULT -> gray(0.0f, 0.50f)
+            HudVisualStyle.OUTLINE, HudVisualStyle.GLASS -> gray(0.82f, 0.22f)
+            HudVisualStyle.FLAT -> gray(1.0f, 0.92f)
+        }
     val level3Shadow = shadow(0.05f)
-    val level3ShadowWidth = if (isOutlineOrGlass) 0.dp else 4.dp
-    private val level3Border = if (isOutlineOrGlass) gray(0.76f, 0.62f) else Color.Transparent
-    private val level3BorderPressed = if (isOutlineOrGlass) gray(0.95f, 0.90f) else Color.Transparent
+    val level3ShadowWidth = if (isStyled) 0.dp else 4.dp
+    private val level3Border =
+        when (style) {
+            HudVisualStyle.DEFAULT -> Color.Transparent
+            HudVisualStyle.OUTLINE, HudVisualStyle.GLASS -> gray(0.76f, 0.62f)
+            HudVisualStyle.FLAT -> gray(0.91f, 0.90f)
+        }
+    private val level3BorderPressed =
+        when (style) {
+            HudVisualStyle.DEFAULT -> Color.Transparent
+            HudVisualStyle.OUTLINE, HudVisualStyle.GLASS -> gray(0.95f, 0.90f)
+            HudVisualStyle.FLAT -> gray(0.14f, 0.92f)
+        }
     val level3BorderWidth: Dp =
         when (style) {
             HudVisualStyle.DEFAULT -> 0.dp
             HudVisualStyle.OUTLINE -> 1.5.dp
             HudVisualStyle.GLASS -> 1.0.dp
+            HudVisualStyle.FLAT -> 2.0.dp
         }
 
-    private val level2Fill = if (isOutlineOrGlass) Color.Transparent else gray(1.0f, 0.125f)
-    private val level2FillPressed = if (isOutlineOrGlass) gray(0.82f, 0.20f) else gray(0.0f, 0.125f)
+    private val level2Fill =
+        when (style) {
+            HudVisualStyle.DEFAULT -> gray(1.0f, 0.125f)
+            HudVisualStyle.OUTLINE, HudVisualStyle.GLASS -> Color.Transparent
+            HudVisualStyle.FLAT -> gray(0.0f, 0.22f)
+        }
+    private val level2FillPressed =
+        when (style) {
+            HudVisualStyle.DEFAULT -> gray(0.0f, 0.125f)
+            HudVisualStyle.OUTLINE, HudVisualStyle.GLASS -> gray(0.82f, 0.20f)
+            HudVisualStyle.FLAT -> gray(1.0f, 0.34f)
+        }
     val level2Shadow = shadow(0.05f)
-    val level2ShadowWidth = if (isOutlineOrGlass) 0.dp else 4.dp
-    private val level2Border = if (isOutlineOrGlass) gray(0.72f, 0.28f) else Color.Transparent
-    private val level2BorderPressed = if (isOutlineOrGlass) gray(0.90f, 0.64f) else Color.Transparent
+    val level2ShadowWidth = if (isStyled) 0.dp else 4.dp
+    private val level2Border =
+        when (style) {
+            HudVisualStyle.DEFAULT -> Color.Transparent
+            HudVisualStyle.OUTLINE, HudVisualStyle.GLASS -> gray(0.72f, 0.28f)
+            HudVisualStyle.FLAT -> gray(0.91f, 0.72f)
+        }
+    private val level2BorderPressed =
+        when (style) {
+            HudVisualStyle.DEFAULT -> Color.Transparent
+            HudVisualStyle.OUTLINE, HudVisualStyle.GLASS -> gray(0.90f, 0.64f)
+            HudVisualStyle.FLAT -> gray(1.0f, 0.94f)
+        }
     val level2BorderWidth: Dp =
         when (style) {
             HudVisualStyle.DEFAULT -> 0.dp
             HudVisualStyle.OUTLINE -> 1.dp
             HudVisualStyle.GLASS -> 0.85.dp
+            HudVisualStyle.FLAT -> 1.6.dp
         }
 
-    val level1Fill = if (isOutlineOrGlass) Color.Transparent else gray(1.0f, 0.10f)
+    val level1Fill =
+        when (style) {
+            HudVisualStyle.DEFAULT -> gray(1.0f, 0.10f)
+            HudVisualStyle.OUTLINE, HudVisualStyle.GLASS -> Color.Transparent
+            HudVisualStyle.FLAT -> gray(0.0f, 0.14f)
+        }
     val level1Shadow = shadow(0.10f)
-    val level1ShadowWidth = if (isOutlineOrGlass) 0.dp else 4.dp
-    val level1Border = if (isOutlineOrGlass) gray(0.72f, 0.26f) else Color.Transparent
+    val level1ShadowWidth = if (isStyled) 0.dp else 4.dp
+    val level1Border =
+        when (style) {
+            HudVisualStyle.DEFAULT -> Color.Transparent
+            HudVisualStyle.OUTLINE, HudVisualStyle.GLASS -> gray(0.72f, 0.26f)
+            HudVisualStyle.FLAT -> gray(0.91f, 0.82f)
+        }
     val level1BorderWidth: Dp =
         when (style) {
             HudVisualStyle.DEFAULT -> 0.dp
             HudVisualStyle.OUTLINE -> 1.dp
             HudVisualStyle.GLASS -> 0.85.dp
+            HudVisualStyle.FLAT -> 1.8.dp
         }
 
     val level0CornerRadius = 0.dp
-    val level0Fill = if (isOutlineOrGlass) Color.Transparent else gray(1.0f, 0.05f)
+    val level0Fill = if (isStyled) Color.Transparent else gray(1.0f, 0.05f)
     val level0Shadow = shadow(0.10f)
-    val level0ShadowWidth = if (isOutlineOrGlass) 0.dp else 2.dp
+    val level0ShadowWidth = if (isStyled) 0.dp else 2.dp
+
+    val flatDpadBorderWidth: Dp = 1.8.dp
+    val analogRangeFill: Color = gray(0.0f, 0.14f)
+    val analogRangeBorder: Color = gray(0.91f, 0.90f)
+    val analogRangeBorderWidth: Dp = 2.0.dp
+
+    fun analogCapFill(pressed: Boolean): Color {
+        return if (pressed) gray(0.34f, 0.88f) else gray(0.22f, 0.58f)
+    }
+
+    fun analogCapBorder(pressed: Boolean): Color {
+        return if (pressed) gray(1.0f, 0.98f) else gray(0.91f, 0.90f)
+    }
+
+    fun analogCapBorderWidth(pressed: Boolean): Dp {
+        return if (pressed) 2.2.dp else 1.8.dp
+    }
 
     fun backgroundFillGradient(): List<Pair<Float, Color>>? {
         if (!isGlass) return null

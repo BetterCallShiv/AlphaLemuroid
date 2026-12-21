@@ -54,11 +54,11 @@ object ShaderChooser {
             SystemID.SNES -> ShaderConfig.CRT
             SystemID.FBNEO -> ShaderConfig.CRT
             SystemID.SMS -> ShaderConfig.CRT
-            SystemID.PSP -> ShaderConfig.LCD
+            SystemID.PSP -> ShaderConfig.Default
             SystemID.NDS -> ShaderConfig.LCD
             SystemID.GG -> ShaderConfig.LCD
             SystemID.ATARI2600 -> ShaderConfig.CRT
-            SystemID.PSX -> ShaderConfig.CRT
+            SystemID.PSX -> ShaderConfig.Default
             SystemID.MAME2003PLUS -> ShaderConfig.CRT
             SystemID.ATARI7800 -> ShaderConfig.CRT
             SystemID.PC_ENGINE -> ShaderConfig.CRT
@@ -69,14 +69,14 @@ object ShaderChooser {
             SystemID.NGC -> ShaderConfig.LCD
             SystemID.WS -> ShaderConfig.LCD
             SystemID.WSC -> ShaderConfig.LCD
-            SystemID.NINTENDO_3DS -> ShaderConfig.LCD
+            SystemID.NINTENDO_3DS -> ShaderConfig.Default
             SystemID.SEGA_32X -> ShaderConfig.CRT
             SystemID.SG1000 -> ShaderConfig.CRT
             SystemID.SUPERGRAFX -> ShaderConfig.CRT
             SystemID.VB -> ShaderConfig.LCD
             SystemID.POKEMINI -> ShaderConfig.LCD
             SystemID.VECTREX -> ShaderConfig.CRT
-            SystemID.DREAMCAST -> ShaderConfig.CRT
+            SystemID.DREAMCAST -> ShaderConfig.Default
             SystemID.SATURN -> ShaderConfig.CRT
             SystemID.COLECOVISION -> ShaderConfig.CRT
             SystemID.ATARI5200 -> ShaderConfig.CRT
@@ -85,8 +85,9 @@ object ShaderChooser {
             SystemID.ATARI800 -> ShaderConfig.CRT
             SystemID.MSX -> ShaderConfig.CRT
             SystemID.MSX2 -> ShaderConfig.CRT
-            SystemID.GAMECUBE -> ShaderConfig.CRT
-            SystemID.WII -> ShaderConfig.CRT
+            SystemID.GAMECUBE -> ShaderConfig.Default
+            SystemID.WII -> ShaderConfig.Default
+            SystemID.PSVITA -> ShaderConfig.Default
         }
     }
 
@@ -332,6 +333,7 @@ object ShaderChooser {
             SystemID.MSX2 -> upscale8Bits
             SystemID.GAMECUBE -> modern
             SystemID.WII -> modern
+            SystemID.PSVITA -> modern
         }
     }
 }

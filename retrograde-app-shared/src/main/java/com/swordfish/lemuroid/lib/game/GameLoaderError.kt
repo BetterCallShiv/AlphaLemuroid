@@ -20,4 +20,6 @@ sealed class GameLoaderError {
     object AzaharRequired : GameLoaderError()
 
     data class MissingBiosFiles(val missingFiles: List<String>) : GameLoaderError()
+
+    data class NotEnoughSpace(val requiredBytes: Long, val availableBytes: Long) : GameLoaderError()
 }

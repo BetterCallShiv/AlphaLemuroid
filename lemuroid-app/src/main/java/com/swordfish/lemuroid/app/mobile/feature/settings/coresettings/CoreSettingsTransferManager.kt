@@ -14,6 +14,7 @@ import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
@@ -1054,8 +1055,8 @@ class CoreSettingsTransferManager internal constructor(
                         null
                     } else {
                         ExportedGameCoreOverrides(
-                            fileName = game.fileName,
-                            baseName = game.fileName.substringBeforeLast('.'),
+                            fileName = LibraryGameArchiveManager.identityName(game),
+                            baseName = LibraryGameArchiveManager.identityBase(game),
                             title = game.title,
                             graphicsApi = gameGraphicsApi,
                             coreVariables = filteredGameVars,
@@ -1131,10 +1132,10 @@ class CoreSettingsTransferManager internal constructor(
         }.getOrDefault("")
 
     internal class GameLookup(games: List<Game>) {
-        private val byFileName = games.filter { it.fileName.isNotBlank() }.associateBy { it.fileName }
+        private val byFileName = games.filter { it.fileName.isNotBlank() }.associateBy { LibraryGameArchiveManager.identityName(it) }
         private val byBaseName =
             games.mapNotNull { game ->
-                val base = game.fileName.substringBeforeLast('.')
+                val base = LibraryGameArchiveManager.identityBase(game)
                 if (base.isNotBlank()) base to game else null
             }.toMap()
         private val byTitle =
@@ -1144,7 +1145,7 @@ class CoreSettingsTransferManager internal constructor(
             }.toMap()
         private val byNormalized =
             games.mapNotNull { game ->
-                val norm = normalizeName(game.fileName.substringBeforeLast('.'))
+                val norm = normalizeName(LibraryGameArchiveManager.identityBase(game))
                 if (norm.isNotEmpty()) norm to game else null
             }.toMap()
 

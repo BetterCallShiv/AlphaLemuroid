@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game.viewmodel
 
 import androidx.annotation.StringRes
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         data class FailureFinish(
             val message: String,
             val isMissingBios: Boolean = false,
+            val vulkanBlockedCore: CoreID? = null,
         ) : UiEffect
 
         data object VulkanFallbackRestart : UiEffect
@@ -46,6 +48,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         data class VulkanFailureFinish(
             val message: String,
             val killProcess: Boolean,
+            val vulkanBlockedCore: CoreID? = null,
         ) : UiEffect
 
         data object LoadQuickSave : UiEffect
@@ -134,10 +137,11 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     fun requestFailureFinish(
         message: String,
         isMissingBios: Boolean = false,
+        vulkanBlockedCore: CoreID? = null,
     ) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.send(UiEffect.FailureFinish(message, isMissingBios))
+                uiEffects.send(UiEffect.FailureFinish(message, isMissingBios, vulkanBlockedCore))
             }
         }
     }
@@ -171,10 +175,11 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     fun requestVulkanFailureFinish(
         message: String,
         killProcess: Boolean,
+        vulkanBlockedCore: CoreID? = null,
     ) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.send(UiEffect.VulkanFailureFinish(message, killProcess))
+                uiEffects.send(UiEffect.VulkanFailureFinish(message, killProcess, vulkanBlockedCore))
             }
         }
     }

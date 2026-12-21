@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.mobile.feature.main
 
 import android.net.Uri
+import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.documentfile.provider.DocumentFile
@@ -58,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,6 +79,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSmallGameImag
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
+import com.swordfish.lemuroid.lib.library.VitaInstallation
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import timber.log.Timber
 
@@ -98,6 +101,7 @@ fun MainGameContextActions(
     onSetCustomCoverUri: (Game, String) -> Unit,
     onClearCustomCoverUri: (Game) -> Unit,
     onDeleteGame: (Game) -> Unit,
+    vitaFreedBytes: suspend (Game) -> Pair<Long, Boolean>? = { null },
 ) {
     val modalSheetState = rememberModalBottomSheetState(true)
     val selectedGame = selectedGameState.value
@@ -132,6 +136,7 @@ fun MainGameContextActions(
                 onSetCustomCoverUri = onSetCustomCoverUri,
                 onClearCustomCoverUri = onClearCustomCoverUri,
                 onDeleteGame = onDeleteGame,
+                vitaFreedBytes = vitaFreedBytes,
             )
         }
     }
@@ -155,6 +160,7 @@ private fun ContextActionContent(
     onSetCustomCoverUri: (Game, String) -> Unit,
     onClearCustomCoverUri: (Game) -> Unit,
     onDeleteGame: (Game) -> Unit,
+    vitaFreedBytes: suspend (Game) -> Pair<Long, Boolean>?,
 ) {
     val context = LocalContext.current
     var showCustomizeDialog by remember { mutableStateOf(false) }
@@ -426,20 +432,76 @@ private fun ContextActionContent(
         val actualFileName = remember(selectedGame.fileUri, selectedGame.fileName) {
             resolveActualFileName(context, selectedGame.fileUri, selectedGame.fileName)
         }
+        val isVita = VitaInstallation.isVita(selectedGame)
+        val vitaFileLabel =
+            remember(selectedGame.fileUri, actualFileName) {
+                if (isVita && VitaInstallation.formatOf(selectedGame.fileName) == VitaInstallation.Format.FOLDER) {
+                    VitaInstallation.realFile(selectedGame)?.parentFile?.name ?: actualFileName
+                } else {
+                    actualFileName
+                }
+            }
+        val vitaDeleteInfo by produceState<VitaDeleteInfo>(
+            initialValue = if (isVita) VitaDeleteInfo.Loading else VitaDeleteInfo.Unavailable,
+            selectedGame.id,
+            isVita,
+        ) {
+            if (isVita) {
+                val result = vitaFreedBytes(selectedGame)
+                value =
+                    if (result != null && result.first > 0L) {
+                        VitaDeleteInfo.Loaded(result.first, result.second)
+                    } else {
+                        VitaDeleteInfo.Unavailable
+                    }
+            }
+        }
+        val deleteEnabled = !isVita || vitaDeleteInfo !is VitaDeleteInfo.Loading
         LemuroidAlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
             title = { Text(text = stringResource(id = R.string.dialog_delete_rom_title)) },
             text = {
                 Text(
-                    text = stringResource(
-                        id = R.string.dialog_delete_rom_message,
-                        selectedGame.displayName(),
-                        actualFileName,
-                    ),
+                    text =
+                        if (isVita) {
+                            when (val info = vitaDeleteInfo) {
+                                VitaDeleteInfo.Loading ->
+                                    stringResource(
+                                        id = R.string.dialog_delete_vita_message_calculating,
+                                        selectedGame.displayName(),
+                                        vitaFileLabel,
+                                    )
+                                is VitaDeleteInfo.Loaded ->
+                                    stringResource(
+                                        id =
+                                            if (info.includesData) {
+                                                R.string.dialog_delete_vita_message
+                                            } else {
+                                                R.string.dialog_delete_vita_message_no_data
+                                            },
+                                        selectedGame.displayName(),
+                                        vitaFileLabel,
+                                        Formatter.formatShortFileSize(context, info.bytes),
+                                    )
+                                VitaDeleteInfo.Unavailable ->
+                                    stringResource(
+                                        id = R.string.dialog_delete_vita_message_unknown,
+                                        selectedGame.displayName(),
+                                        vitaFileLabel,
+                                    )
+                            }
+                        } else {
+                            stringResource(
+                                id = R.string.dialog_delete_rom_message,
+                                selectedGame.displayName(),
+                                actualFileName,
+                            )
+                        },
                 )
             },
             confirmButton = {
                 TextButton(
+                    enabled = deleteEnabled,
                     onClick = {
                         showDeleteConfirmDialog = false
                         onDeleteGame(selectedGame)
@@ -448,7 +510,12 @@ private fun ContextActionContent(
                 ) {
                     Text(
                         text = stringResource(id = R.string.dialog_delete_rom_confirm),
-                        color = MaterialTheme.colorScheme.error,
+                        color =
+                            if (deleteEnabled) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.error.copy(alpha = 0.38f)
+                            },
                     )
                 }
             },
@@ -562,6 +629,17 @@ private fun FakeScrim(modalSheetState: SheetState) {
                     .background(BottomSheetDefaults.ScrimColor),
         )
     }
+}
+
+private sealed interface VitaDeleteInfo {
+    data object Loading : VitaDeleteInfo
+
+    data class Loaded(
+        val bytes: Long,
+        val includesData: Boolean,
+    ) : VitaDeleteInfo
+
+    data object Unavailable : VitaDeleteInfo
 }
 
 private fun resolveActualFileName(

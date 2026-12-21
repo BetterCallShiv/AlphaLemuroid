@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
+import com.swordfish.touchinput.radial.controls.LemuroidShoulderButton
 import com.swordfish.touchinput.radial.layouts.shared.StackedPadButton
 import com.swordfish.touchinput.radial.layouts.shared.StackedPadCenterColumn
 import com.swordfish.touchinput.radial.layouts.shared.StackedPadCross
@@ -91,13 +92,16 @@ fun PadKitScope.GameCubeRight(
         style = StackedPadStyle.TWO_DIALS,
         isLeft = false,
     ) { dims ->
-        StackedPadButton(
-            dims = dims,
-            centerX = dims.middleX,
-            centerY = dims.topRowY,
-            controlId = HudControlIds.BTN_Z,
-            keyCode = KeyEvent.KEYCODE_BUTTON_R1,
+        LemuroidShoulderButton(
+            modifier = dims.placement(dims.middleX, dims.topRowY, dims.buttonSize),
+            id = Id.Key(KeyEvent.KEYCODE_BUTTON_R1),
             label = "Z",
+            isLeft = false,
+            widthScale = if (dims.isPortrait) 0.96f else 0.84f,
+            heightScale = 0.68f,
+            inwardShiftFraction = 0.04f,
+            controlId = HudControlIds.BTN_Z,
+            flatOnly = true,
         )
         StackedPadShoulder(dims, dims.topRowY, KeyEvent.KEYCODE_BUTTON_R2, isLeft = false)
         if (!dims.isPortrait) {

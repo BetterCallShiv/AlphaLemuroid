@@ -77,6 +77,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.CoreOptionsSearchField
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.RawCoreOptionsList
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.defaultGraphicsApiForScope
+import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.rememberVitaInstalled
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.rendererOptionLocksForCore
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
@@ -544,8 +545,10 @@ fun CoreSettingsDetailScreen(
         remember(context, selectedCore.coreID, vulkanBlockRevision, resetRevision) {
             VulkanDeviceState.isBlocked(context, selectedCore.coreID)
         }
+    val vulkanOnly = remember(selectedCore.coreID) { VulkanCoreRegistry.isVulkanOnly(selectedCore.coreID) }
     val resolvedGraphicsApi =
         remember(prefRevision, resetRevision, selectedScope, effectiveGameId, selectedCore.coreID) {
+            if (vulkanOnly) return@remember GameProfileConfig.GRAPHICS_API_VULKAN
             GameProfileConfig.resolveDisplay(
                 prefs = prefs,
                 scope = selectedScope,
@@ -770,7 +773,7 @@ fun CoreSettingsDetailScreen(
             }
         }
 
-        if (showVulkanSetting) {
+        if (showVulkanSetting && !vulkanOnly) {
             val inheritedScope =
                 if (selectedScope == SettingsScope.GAME) SettingsScope.SYSTEM else SettingsScope.GLOBAL
             val inheritedGraphicsApi =
@@ -886,18 +889,34 @@ fun CoreSettingsDetailScreen(
                     },
                 )
             }
-            if (vulkanAvailable && vulkanBlocked) {
-                val tryAgainTitle = stringResource(R.string.settings_graphics_api_try_again)
-                LemuroidSettingsMenuLink(
-                    icon = { Icon(imageVector = Icons.Outlined.Refresh, contentDescription = tryAgainTitle) },
-                    title = { Text(text = tryAgainTitle) },
-                    onClick = {
-                        VulkanDeviceState.clearBlock(context, selectedCore.coreID)
-                        vulkanBlockRevision++
-                    },
-                )
-            }
         }
+        if (showVulkanSetting && vulkanAvailable && vulkanBlocked) {
+            val tryAgainTitle = stringResource(R.string.settings_graphics_api_try_again)
+            val blockedSubtitle =
+                if (vulkanOnly) {
+                    stringResource(
+                        R.string.settings_graphics_api_blocked,
+                        selectedCore.coreID.coreDisplayName,
+                    )
+                } else {
+                    null
+                }
+            LemuroidSettingsMenuLink(
+                icon = { Icon(imageVector = Icons.Outlined.Refresh, contentDescription = tryAgainTitle) },
+                title = { Text(text = tryAgainTitle) },
+                subtitle = blockedSubtitle?.let { text -> { Text(text = text) } },
+                onClick = {
+                    VulkanDeviceState.clearBlock(context, selectedCore.coreID)
+                    vulkanBlockRevision++
+                },
+            )
+        }
+
+        val vitaInstalled =
+            rememberVitaInstalled(
+                detailState.customizedGames.firstOrNull { it.id == effectiveGameId },
+                resetRevision,
+            )
 
         CoreOptionsList(
             systemID = systemDbName,
@@ -912,6 +931,7 @@ fun CoreSettingsDetailScreen(
             rendererLocks = rendererLocks,
             coreKey = selectedCore.coreID.coreName,
             syncRevision = syncRevision,
+            vitaInstalled = vitaInstalled,
         )
 
         if (selectedScope == SettingsScope.SYSTEM || effectiveGameId != null) {
@@ -1034,6 +1054,7 @@ fun CoreSettingsDetailScreen(
                     rendererLocks = rendererLocks,
                     coreKey = selectedCore.coreID.coreName,
                     syncRevision = syncRevision,
+                    vitaInstalled = vitaInstalled,
                 )
             }
         } else if (!detailState.isProbingOptions && (detailState.blockedByActiveGame || detailState.probeFailed)) {

@@ -6,10 +6,18 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import com.swordfish.touchinput.controller.R
+import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import gg.padkit.ui.DefaultCrossForeground
 
 @Composable
 fun LemuroidCrossForegroundAlternate(directionState: State<Offset>) {
+    if (LocalLemuroidPadTheme.current.isFlat) {
+        FlatCrossForeground(
+            allowDiagonals = false,
+            directionState = directionState,
+        )
+        return
+    }
     DefaultCrossForeground(
         modifier = Modifier.fillMaxSize(),
         directionState = directionState,

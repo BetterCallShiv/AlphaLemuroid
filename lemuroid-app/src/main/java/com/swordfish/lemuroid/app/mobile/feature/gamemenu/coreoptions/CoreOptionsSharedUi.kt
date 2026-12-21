@@ -24,7 +24,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +51,12 @@ import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.library.VitaInstallation
+import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Composable
@@ -199,6 +206,7 @@ fun CoreOptionsList(
     rendererLocks: Map<String, Set<RendererOnlyOptions.Renderer>>,
     coreKey: String = "",
     syncRevision: Int = 0,
+    vitaInstalled: Boolean = false,
 ) {
     if (coreOptions.isEmpty()) {
         return
@@ -241,10 +249,23 @@ fun CoreOptionsList(
                     val defaultValue = fallbackValue.takeIf { it in entriesValues } ?: entriesValues.first()
                     val apiLocked = rawKey == lockedKey
                     val locked = apiLocked || rendererOnly != null
+                    val entries = coreOption.getEntries(context)
+                    val items =
+                        if (vitaInstalled && scope == SettingsScope.GAME && rawKey == VitaInstallation.RUN_MODE_KEY) {
+                            entries.mapIndexed { index, label ->
+                                if (entriesValues.getOrNull(index) == VitaInstallation.RUN_MODE_INSTALL) {
+                                    stringResource(R.string.vita_run_mode_installed)
+                                } else {
+                                    label
+                                }
+                            }
+                        } else {
+                            entries
+                        }
                     LemuroidSettingsList(
                         enabled = !locked,
                         title = { Text(text = coreOption.getDisplayName(context)) },
-                        items = coreOption.getEntries(context),
+                        items = items,
                         state = indexPreferenceState(prefKey, defaultValue, entriesValues),
                         useSelectedValueAsSubtitle = !locked,
                         subtitle = lockSubtitle(apiLocked, rendererOnly),
@@ -253,6 +274,28 @@ fun CoreOptionsList(
             }
         }
     }
+}
+
+@Composable
+fun rememberVitaInstalled(
+    game: Game?,
+    revision: Int,
+): Boolean {
+    val context = LocalContext.current
+    val installed by produceState(false, game?.id, game?.fileUri, revision) {
+        value =
+            game != null &&
+            VitaInstallation.isVita(game) &&
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    VitaInstallation.isInstalled(
+                        DirectoriesManager(context.applicationContext).getSystemDirectory(),
+                        VitaInstallation.readTitleId(context.applicationContext, game),
+                    )
+                }.getOrDefault(false)
+            }
+    }
+    return installed
 }
 
 @Composable
@@ -268,6 +311,7 @@ fun RawCoreOptionsList(
     rendererLocks: Map<String, Set<RendererOnlyOptions.Renderer>>,
     coreKey: String = "",
     syncRevision: Int = 0,
+    vitaInstalled: Boolean = false,
 ) {
     for (coreOption in coreOptions) {
         val entriesValues = coreOption.optionValues
@@ -311,12 +355,24 @@ fun RawCoreOptionsList(
                             }
                         }
                     }
+                val items =
+                    if (vitaInstalled && scope == SettingsScope.GAME && rawKey == VitaInstallation.RUN_MODE_KEY) {
+                        formattedItems.mapIndexed { index, label ->
+                            if (entriesValues.getOrNull(index) == VitaInstallation.RUN_MODE_INSTALL) {
+                                stringResource(R.string.vita_run_mode_installed)
+                            } else {
+                                label
+                            }
+                        }
+                    } else {
+                        formattedItems
+                    }
                 val apiLocked = rawKey == lockedKey
                 val locked = apiLocked || rendererOnly != null
                 LemuroidSettingsList(
                     enabled = !locked,
                     title = { Text(text = coreOption.name) },
-                    items = formattedItems,
+                    items = items,
                     state = indexPreferenceState(prefKey, defaultValue, entriesValues),
                     useSelectedValueAsSubtitle = !locked,
                     subtitle = lockSubtitle(apiLocked, rendererOnly),

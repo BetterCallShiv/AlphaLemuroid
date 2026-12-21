@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.mobile.feature.settings.gameplay
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.swordfish.lemuroid.R
@@ -15,6 +16,9 @@ import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.intIndexPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.settingsHighlightTarget
 import com.swordfish.lemuroid.app.utils.android.stringListResource
+import com.swordfish.lemuroid.lib.core.CoresSelection
+import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
 
 @Composable
 fun GameplaySettingsScreen(
@@ -49,6 +53,18 @@ fun GameplaySettingsScreen(
                 title = { Text(text = stringResource(id = R.string.settings_title_back_opens_menu)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_back_opens_menu)) },
             )
+            val isVitaSupported =
+                remember {
+                    CoresSelection.supportedCoreConfigs(GameSystem.findById(SystemID.PSVITA.dbname)).isNotEmpty()
+                }
+            if (isVitaSupported) {
+                LemuroidSettingsSwitch(
+                    modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.VITA_EXIT_WARNING, highlightKey),
+                    state = booleanPreferenceState(R.string.pref_key_vita_exit_warning, true),
+                    title = { Text(text = stringResource(id = R.string.settings_title_vita_exit_warning)) },
+                    subtitle = { Text(text = stringResource(id = R.string.settings_description_vita_exit_warning)) },
+                )
+            }
             LemuroidSettingsList(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.FAST_FORWARD_SPEED, highlightKey),
                 state =

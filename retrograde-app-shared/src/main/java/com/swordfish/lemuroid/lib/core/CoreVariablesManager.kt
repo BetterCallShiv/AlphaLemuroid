@@ -43,7 +43,8 @@ class CoreVariablesManager(
         val coreVariablesMap =
             defaultMap +
                 convertCoreVariablesToMap(systemVariables) +
-                convertCoreVariablesToMap(gameVariables)
+                convertCoreVariablesToMap(gameVariables) +
+                convertCoreVariablesToMap(systemCoreConfig.fixedSettings)
         val normalizedVariablesMap =
             if (systemID == SystemID.NINTENDO_3DS) {
                 normalize3dsCoreVariables(systemCoreConfig.coreID, coreVariablesMap)

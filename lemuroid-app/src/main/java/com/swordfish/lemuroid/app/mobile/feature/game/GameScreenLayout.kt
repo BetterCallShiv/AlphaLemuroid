@@ -139,6 +139,7 @@ object GameScreenLayout {
         return controllerId == TouchControllerID.PSX_DUALSHOCK ||
             controllerId == TouchControllerID.N64 ||
             controllerId == TouchControllerID.PSP ||
+            controllerId == TouchControllerID.PSVITA ||
             controllerId == TouchControllerID.DOS ||
             controllerId == TouchControllerID.NINTENDO_3DS ||
             controllerId == TouchControllerID.DREAMCAST ||

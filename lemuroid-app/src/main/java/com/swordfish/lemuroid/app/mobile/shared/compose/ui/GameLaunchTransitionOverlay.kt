@@ -40,10 +40,12 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
+import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -171,8 +173,12 @@ class GameLaunchTransitionController(
         safetyTimeoutJob?.cancel()
         safetyTimeoutJob =
             scope.launch {
-                delay(SAFETY_TIMEOUT_MS)
-                dismiss(newRequestId)
+                GameLauncher.launchDialogOpen.collectLatest { open ->
+                    if (!open) {
+                        delay(SAFETY_TIMEOUT_MS)
+                        dismiss(newRequestId)
+                    }
+                }
             }
     }
 

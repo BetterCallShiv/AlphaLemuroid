@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
+import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
 import java.io.File
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,7 @@ import androidx.room.withTransaction
 import coil.imageLoader
 import com.swordfish.lemuroid.app.mobile.feature.games.CoverAspectRatioCache
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.lemuroid.app.shared.scraper.MixedMetadataPicker
 import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfoForUri
 import com.swordfish.lemuroid.lib.cheats.cht.ChtDiscoveryManager
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
@@ -349,7 +351,7 @@ class GameDetailViewModel(
         val game = gwd.game
         val rawUrl = gwd.details?.boxArtBackUrl?.takeIf { it.isNotBlank() && !it.startsWith("file://") } ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val romBasename = game.fileName.substringBeforeLast('.')
+            val romBasename = LibraryGameArchiveManager.identityBase(game)
             val qualityConfig = settingsManager.mediaQualityConfig()
             val target = com.swordfish.lemuroid.lib.scraper.MediaQualityTarget.BOX_ART
             val downloaded = mediaStorageManager.saveOrDownloadMedia(
@@ -377,7 +379,7 @@ class GameDetailViewModel(
         manualLoadingFlow.value = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val romBasename = game.fileName.substringBeforeLast('.')
+                val romBasename = LibraryGameArchiveManager.identityBase(game)
                 val file = mediaStorageManager.saveOrDownloadManual(
                     url = entry.url,
                     systemId = game.systemId,
@@ -644,7 +646,7 @@ class GameDetailViewModel(
                 }.getOrNull()
             } else null
 
-            val romBasename = game.fileName.substringBeforeLast('.')
+            val romBasename = LibraryGameArchiveManager.identityBase(game)
             val systemId = game.systemId
             val downloadedUrlMap = ConcurrentHashMap<String, java.io.File>()
 
@@ -778,7 +780,9 @@ class GameDetailViewModel(
                     alphaLemuroidData?.themes?.takeIf { it.isNotEmpty() }?.joinToString(", "),
                 ).joinToString(", ").takeIf { it.isNotBlank() }
                 val ssGenres = screenScraperData?.genres?.takeIf { it.isNotBlank() }
-                val effectiveGenres = if (preferIgdb) {
+                val effectiveGenres = if (scraperMode == "MIXED") {
+                    MixedMetadataPicker.genres(ssGenres, igdbGenres)
+                } else if (preferIgdb) {
                     igdbGenres ?: ssGenres
                 } else {
                     ssGenres ?: igdbGenres
@@ -787,7 +791,9 @@ class GameDetailViewModel(
                 val igdbSynopsis = alphaLemuroidData?.summary?.takeIf { it.isNotBlank() }
                     ?: alphaLemuroidData?.storyline?.takeIf { it.isNotBlank() }
                 val ssSynopsis = screenScraperData?.synopsis?.takeIf { it.isNotBlank() }
-                val effectiveSynopsis = if (preferIgdb) {
+                val effectiveSynopsis = if (scraperMode == "MIXED") {
+                    MixedMetadataPicker.synopsis(ssSynopsis, igdbSynopsis)
+                } else if (preferIgdb) {
                     igdbSynopsis ?: ssSynopsis
                 } else {
                     ssSynopsis ?: igdbSynopsis
@@ -802,13 +808,17 @@ class GameDetailViewModel(
                     ssPublisher ?: igdbPublisher ?: libretroRom?.developer ?: game.developer
                 }
 
-                val effectiveReleaseDate = if (preferIgdb) {
+                val effectiveReleaseDate = if (scraperMode == "MIXED") {
+                    MixedMetadataPicker.releaseDate(screenScraperData?.releaseDate, alphaLemuroidData?.releaseDate)
+                } else if (preferIgdb) {
                     alphaLemuroidData?.releaseDate ?: screenScraperData?.releaseDate
                 } else {
                     screenScraperData?.releaseDate ?: alphaLemuroidData?.releaseDate
                 }
 
-                val effectiveRating = if (preferIgdb) {
+                val effectiveRating = if (scraperMode == "MIXED") {
+                    MixedMetadataPicker.rating(screenScraperData?.rating, alphaLemuroidData?.rating, alphaLemuroidData?.ratingCount)
+                } else if (preferIgdb) {
                     alphaLemuroidData?.rating?.takeIf { it > 0 } ?: screenScraperData?.rating?.takeIf { it > 0 }
                 } else {
                     screenScraperData?.rating?.takeIf { it > 0 } ?: alphaLemuroidData?.rating?.takeIf { it > 0 }

@@ -349,8 +349,8 @@ class BackupManager(
                         }
 
                         ExportedGameUserData(
-                            fileName = game.fileName,
-                            baseName = game.fileName.substringBeforeLast('.'),
+                            fileName = LibraryGameArchiveManager.identityName(game),
+                            baseName = LibraryGameArchiveManager.identityBase(game),
                             systemId = game.systemId,
                             title = game.title,
                             developer = game.developer,
@@ -382,8 +382,9 @@ class BackupManager(
                             }
                         }
                         ExportedGameDetails(
-                            fileName = game.fileName,
+                            fileName = LibraryGameArchiveManager.identityName(game),
                             systemId = game.systemId,
+                            baseName = LibraryGameArchiveManager.identityBase(game),
                             synopsis = details.synopsis,
                             genres = details.genres,
                             publisher = details.publisher,
@@ -421,9 +422,9 @@ class BackupManager(
                         val gameRefs = refsByCollectionId[col.id].orEmpty().mapNotNull { ref ->
                             val game = gameIdToGame[ref.gameId] ?: return@mapNotNull null
                             ExportedCollectionGameRef(
-                                fileName = game.fileName,
+                                fileName = LibraryGameArchiveManager.identityName(game),
                                 systemId = game.systemId,
-                                baseName = game.fileName.substringBeforeLast('.'),
+                                baseName = LibraryGameArchiveManager.identityBase(game),
                                 addedAt = ref.addedAt,
                             )
                         }
@@ -449,8 +450,9 @@ class BackupManager(
                     val exportedCheats = allCheats.mapNotNull { cheat ->
                         val game = gameIdToGame[cheat.gameId] ?: return@mapNotNull null
                         ExportedCheat(
-                            fileName = game.fileName,
+                            fileName = LibraryGameArchiveManager.identityName(game),
                             systemId = cheat.systemId,
+                            baseName = LibraryGameArchiveManager.identityBase(game),
                             title = cheat.title,
                             description = cheat.description,
                             code = cheat.code,
@@ -787,6 +789,7 @@ class BackupManager(
                         val match = gameLookup.find(
                             fileName = item.fileName,
                             systemId = item.systemId,
+                            baseName = item.baseName ?: item.fileName.substringBeforeLast('.'),
                             allowNormalized = true,
                         )
                         if (match != null) {
@@ -932,6 +935,7 @@ class BackupManager(
                             gameLookup.find(
                                 fileName = item.fileName,
                                 systemId = item.systemId,
+                                baseName = item.baseName ?: item.fileName.substringBeforeLast('.'),
                                 allowNormalized = true,
                             )
                         if (match != null) {
@@ -1044,12 +1048,12 @@ class BackupManager(
     }
 
     internal class GameLookupIndex(games: List<Game>) {
-        private val bySystemAndFileName = games.associateBy { "${it.systemId}::${it.fileName}" }
-        private val bySystemAndBase = games.associateBy { "${it.systemId}::${it.fileName.substringBeforeLast('.')}" }
+        private val bySystemAndFileName = games.associateBy { "${it.systemId}::${LibraryGameArchiveManager.identityName(it)}" }
+        private val bySystemAndBase = games.associateBy { "${it.systemId}::${LibraryGameArchiveManager.identityBase(it)}" }
         private val bySystemAndTitle = games.associateBy { "${it.systemId}::${it.title.lowercase().trim()}" }
         private val bySystemAndNormalized = games
             .mapNotNull { game ->
-                val key = LibraryGameArchiveManager.normalizeComparableKey(game.fileName.substringBeforeLast('.'))
+                val key = LibraryGameArchiveManager.normalizeComparableKey(LibraryGameArchiveManager.identityBase(game))
                 if (key.isNotEmpty()) "${game.systemId}::$key" to game else null
             }
             .toMap()
@@ -1114,6 +1118,16 @@ class BackupManager(
             fbneoDir.listFiles()?.forEach { file ->
                 if (file.isFile && !NomediaManager.isNomediaFile(file) && file.extension.lowercase() in setOf("fs", "hi", "nv", "eep")) {
                     result.add(file)
+                }
+            }
+        }
+
+        val vitaUserDir = File(systemDir, "vita3k/ux0/user")
+        if (vitaUserDir.isDirectory) {
+            vitaUserDir.listFiles()?.forEach { userDir ->
+                val saveDataDir = File(userDir, "savedata")
+                if (userDir.isDirectory && saveDataDir.isDirectory) {
+                    saveDataDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { result.add(it) }
                 }
             }
         }
@@ -1216,8 +1230,8 @@ class BackupManager(
                 val game = gameIdToGame[id] ?: return@mapNotNull null
                 ExportedGameIdEntry(
                     gameId = id,
-                    fileName = game.fileName,
-                    baseName = game.fileName.substringBeforeLast('.'),
+                    fileName = LibraryGameArchiveManager.identityName(game),
+                    baseName = LibraryGameArchiveManager.identityBase(game),
                     systemId = game.systemId,
                     title = game.title,
                 )

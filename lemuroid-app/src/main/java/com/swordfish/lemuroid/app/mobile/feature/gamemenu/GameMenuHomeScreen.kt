@@ -1619,7 +1619,7 @@ fun GameMenuDisplayScreen(
 
             val graphicsApiCoreId = gameMenuRequest.coreConfig.coreID
             val graphicsApiVisible =
-                remember(graphicsApiCoreId) { VulkanCoreRegistry.isSettingVisible(context, graphicsApiCoreId) }
+                remember(graphicsApiCoreId) { VulkanCoreRegistry.isApiChoiceVisible(context, graphicsApiCoreId) }
             if (graphicsApiVisible) {
                 val graphicsApiState = rememberMemoryIntSettingState(graphicsApiIndex(scopeValues.graphicsApi))
                 GraphicsApiSetting(

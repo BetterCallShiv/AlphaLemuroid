@@ -18,6 +18,7 @@ import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
+import com.swordfish.touchinput.radial.controls.LemuroidShoulderButton
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.StackedPadButton
 import com.swordfish.touchinput.radial.layouts.shared.StackedPadCenterColumn
@@ -92,7 +93,17 @@ fun PadKitScope.WiiNunchukLeft(
         style = StackedPadStyle.TWO_DIALS,
         isLeft = true,
     ) { dims ->
-        WiiButton(dims, dims.outerX, dims.topRowY, HudControlIds.BTN_Z, KeyEvent.KEYCODE_BUTTON_Y, "Z")
+        LemuroidShoulderButton(
+            modifier = dims.placement(dims.outerX, dims.topRowY, dims.buttonSize),
+            id = Id.Key(KeyEvent.KEYCODE_BUTTON_Y),
+            label = "Z",
+            isLeft = true,
+            widthScale = if (dims.isPortrait) 1.24f else 0.98f,
+            heightScale = 0.78f,
+            inwardShiftFraction = if (dims.isPortrait) 0.08f else 0.02f,
+            controlId = HudControlIds.BTN_Z,
+            flatOnly = true,
+        )
         WiiButton(dims, dims.middleX, dims.topRowY, HudControlIds.BTN_EXTRA_C, KeyEvent.KEYCODE_BUTTON_X, "C")
         if (!dims.isPortrait) {
             StackedPadFastForward(dims, dims.notchX, dims.notchY)
@@ -250,13 +261,16 @@ fun PadKitScope.WiiClassicLeft(
             keyCode = if (isPro) KeyEvent.KEYCODE_BUTTON_L1 else KeyEvent.KEYCODE_BUTTON_L2,
             isLeft = true,
         )
-        WiiButton(
-            dims = dims,
-            centerX = dims.middleX,
-            centerY = dims.secondRowY,
-            controlId = HudControlIds.BTN_ZL,
-            keyCode = if (isPro) KeyEvent.KEYCODE_BUTTON_L2 else KeyEvent.KEYCODE_BUTTON_L1,
+        LemuroidShoulderButton(
+            modifier = dims.placement(dims.middleX, dims.secondRowY, dims.buttonSize),
+            id = Id.Key(if (isPro) KeyEvent.KEYCODE_BUTTON_L2 else KeyEvent.KEYCODE_BUTTON_L1),
             label = "ZL",
+            isLeft = true,
+            widthScale = if (dims.isPortrait) 0.96f else 0.84f,
+            heightScale = 0.68f,
+            inwardShiftFraction = 0.04f,
+            controlId = HudControlIds.BTN_ZL,
+            flatOnly = true,
         )
         if (dims.isPortrait) {
             StackedPadScreenshot(dims, dims.outerX, dims.topRowY)
@@ -323,13 +337,16 @@ fun PadKitScope.WiiClassicRight(
         style = StackedPadStyle.TWO_DIALS_EXTRA_ROW,
         isLeft = false,
     ) { dims ->
-        WiiButton(
-            dims = dims,
-            centerX = dims.middleX,
-            centerY = dims.secondRowY,
-            controlId = HudControlIds.BTN_ZR,
-            keyCode = if (isPro) KeyEvent.KEYCODE_BUTTON_R2 else KeyEvent.KEYCODE_BUTTON_R1,
+        LemuroidShoulderButton(
+            modifier = dims.placement(dims.middleX, dims.secondRowY, dims.buttonSize),
+            id = Id.Key(if (isPro) KeyEvent.KEYCODE_BUTTON_R2 else KeyEvent.KEYCODE_BUTTON_R1),
             label = "ZR",
+            isLeft = false,
+            widthScale = if (dims.isPortrait) 0.96f else 0.84f,
+            heightScale = 0.68f,
+            inwardShiftFraction = 0.04f,
+            controlId = HudControlIds.BTN_ZR,
+            flatOnly = true,
         )
         StackedPadShoulder(
             dims = dims,

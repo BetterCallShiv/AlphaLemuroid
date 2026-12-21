@@ -34,6 +34,8 @@ import com.swordfish.touchinput.radial.layouts.AtariJaguarKeypadPanel
 import com.swordfish.touchinput.radial.layouts.ColecoKeypadPanel
 import com.swordfish.touchinput.radial.layouts.FpsCounterHudBadge
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
+import com.swordfish.touchinput.radial.ui.FlatCrossArmButton
+import com.swordfish.touchinput.radial.ui.FlatCrossArmDirection
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidCentralButton
 import com.swordfish.touchinput.radial.ui.LemuroidCrossForegroundAlternate
@@ -131,6 +133,7 @@ data class HudControlSpec(
     val canHide: Boolean = true,
     val widthAspect: Float = 1.0f,
     val heightAspect: Float = 1.0f,
+    val flatAspect: Pair<Float, Float>? = null,
     val content: @Composable PadKitScope.() -> Unit,
 )
 
@@ -149,6 +152,7 @@ private data class DirectionalButtonItem(
     val unitOffsetY: Float,
     val arrowVector: ImageVector,
     val altIconRes: Int,
+    val flatArmDirection: FlatCrossArmDirection,
 )
 
 private const val DEFAULT_GROUP_OFFSET_X = 0.066f
@@ -199,6 +203,7 @@ fun getHudControlSpecs(
             TouchControllerID.MELONDS,
             TouchControllerID.PSP,
             TouchControllerID.NINTENDO_3DS,
+            TouchControllerID.PSVITA,
             -> screenshotButtonSpec(defaultX = 0.78f, defaultY = 0.56f)
 
             TouchControllerID.PSX_DUALSHOCK,
@@ -708,6 +713,21 @@ private fun getBaseHudControlSpecs(
                     menuButtonSpec(),
                 )
 
+        TouchControllerID.PSVITA ->
+            primaryDpad +
+                psxFaceSpecs(settings.ungroupFaceButtons) +
+                listOf(
+                    leftAnalogSpec(analogPressId = null),
+                    rightAnalogSpec(analogPressId = null),
+                    lButtonSpec(),
+                    rButtonSpec(),
+                    textButtonSpec(HudControlIds.BTN_L2, "Rear Touch", KeyEvent.KEYCODE_BUTTON_L2, "Rear", 0.24f, 0.54f),
+                    selectButtonSpec(),
+                    startButtonSpec(),
+                    fastForwardButtonSpec(),
+                    menuButtonSpec(),
+                )
+
         TouchControllerID.NINTENDO_3DS -> {
             val leftAnalog = leftAnalogSpec()
             val groupedDpad = primaryDpad.singleOrNull()
@@ -812,12 +832,12 @@ private fun getBaseHudControlSpecs(
                     ungrouped = settings.ungroupSecondaryDpad,
                 ) +
                 listOf(
-                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", 0.093f, 0.454f),
+                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", 0.093f, 0.454f, flatShoulderWidthAspect = 1.48f),
                     fastForwardButtonSpec(defaultX = 0.245f, defaultY = 0.454f),
                     iconButtonSpec(HudControlIds.BTN_SELECT, "Select", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_select, 0.398f, 0.454f),
                     iconButtonSpec(HudControlIds.BTN_START, "Start", KeyEvent.KEYCODE_BUTTON_START, R.drawable.button_start, 0.602f, 0.454f),
                     iconButtonSpec(HudControlIds.BTN_MENU, "Menu", KeyEvent.KEYCODE_BUTTON_MODE, R.drawable.button_menu, 0.755f, 0.454f, canHide = false),
-                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", 0.907f, 0.454f),
+                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", 0.907f, 0.454f, flatShoulderWidthAspect = 1.48f),
                     textButtonSpec(HudControlIds.BTN_B, "B", KeyEvent.KEYCODE_BUTTON_B, "B", 0.30f, 0.798f),
                     textButtonSpec(HudControlIds.BTN_A, "A", KeyEvent.KEYCODE_BUTTON_A, "A", 0.70f, 0.798f),
                 )
@@ -886,8 +906,8 @@ private fun getBaseHudControlSpecs(
                 ) +
                 listOf(
                     leftAnalogSpec(),
-                    textButtonSpec(HudControlIds.BTN_L2, "L", KeyEvent.KEYCODE_BUTTON_L2, "L", 0.11f, 0.54f),
-                    textButtonSpec(HudControlIds.BTN_R2, "R", KeyEvent.KEYCODE_BUTTON_R2, "R", 0.89f, 0.54f),
+                    textButtonSpec(HudControlIds.BTN_L2, "L", KeyEvent.KEYCODE_BUTTON_L2, "L", 0.11f, 0.54f, flatShoulderWidthAspect = 1.48f),
+                    textButtonSpec(HudControlIds.BTN_R2, "R", KeyEvent.KEYCODE_BUTTON_R2, "R", 0.89f, 0.54f, flatShoulderWidthAspect = 1.48f),
                     startButtonSpec(),
                     fastForwardButtonSpec(),
                     menuButtonSpec(),
@@ -910,9 +930,9 @@ private fun getBaseHudControlSpecs(
                         defaultYFraction = 0.884f,
                         analogPressId = null,
                     ),
-                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L2, "L", 0.0926f, 0.5628f),
-                    textButtonSpec(HudControlIds.BTN_Z, "Z", KeyEvent.KEYCODE_BUTTON_R1, "Z", 0.7037f, 0.5628f),
-                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R2, "R", 0.9074f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L2, "L", 0.0926f, 0.5628f, flatShoulderWidthAspect = 1.48f),
+                    textButtonSpec(HudControlIds.BTN_Z, "Z", KeyEvent.KEYCODE_BUTTON_R1, "Z", 0.7037f, 0.5628f, flatShoulderWidthAspect = 1.22f),
+                    textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R2, "R", 0.9074f, 0.5628f, flatShoulderWidthAspect = 1.48f),
                     startButtonSpec(defaultX = 0.50f, defaultY = 0.5628f),
                     menuButtonSpec(defaultX = 0.50f, defaultY = 0.6985f),
                     fastForwardButtonSpec(defaultX = 0.50f, defaultY = 0.8703f),
@@ -933,7 +953,7 @@ private fun getBaseHudControlSpecs(
                         ),
                 ) +
                 listOf(
-                    textButtonSpec(HudControlIds.BTN_Z, "Z", KeyEvent.KEYCODE_BUTTON_Y, "Z", 0.0926f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_Z, "Z", KeyEvent.KEYCODE_BUTTON_Y, "Z", 0.0926f, 0.5628f, flatShoulderWidthAspect = 1.28f),
                     textButtonSpec(HudControlIds.BTN_EXTRA_C, "C", KeyEvent.KEYCODE_BUTTON_X, "C", 0.2963f, 0.5628f),
                     textButtonSpec(HudControlIds.BTN_SELECT, "Minus", KeyEvent.KEYCODE_BUTTON_L1, "−", 0.50f, 0.5628f),
                     wiiHomeSpec(defaultX = 0.7037f, defaultY = 0.5628f),
@@ -1002,10 +1022,10 @@ private fun getBaseHudControlSpecs(
                         defaultYFraction = 0.884f,
                         analogPressId = null,
                     ),
-                    textButtonSpec(HudControlIds.BTN_L, "L", lKey, "L", 0.0926f, 0.5628f),
-                    textButtonSpec(HudControlIds.BTN_ZL, "ZL", zlKey, "ZL", 0.2963f, 0.5628f),
-                    textButtonSpec(HudControlIds.BTN_ZR, "ZR", zrKey, "ZR", 0.7037f, 0.5628f),
-                    textButtonSpec(HudControlIds.BTN_R, "R", rKey, "R", 0.9074f, 0.5628f),
+                    textButtonSpec(HudControlIds.BTN_L, "L", lKey, "L", 0.0926f, 0.5628f, flatShoulderWidthAspect = 1.48f),
+                    textButtonSpec(HudControlIds.BTN_ZL, "ZL", zlKey, "ZL", 0.2963f, 0.5628f, flatShoulderWidthAspect = 1.22f),
+                    textButtonSpec(HudControlIds.BTN_ZR, "ZR", zrKey, "ZR", 0.7037f, 0.5628f, flatShoulderWidthAspect = 1.22f),
+                    textButtonSpec(HudControlIds.BTN_R, "R", rKey, "R", 0.9074f, 0.5628f, flatShoulderWidthAspect = 1.48f),
                     textButtonSpec(HudControlIds.BTN_SELECT, "Minus", KeyEvent.KEYCODE_BUTTON_SELECT, "−", 0.2963f, 0.477f),
                     wiiHomeSpec(defaultX = 0.50f, defaultY = 0.477f),
                     textButtonSpec(HudControlIds.BTN_START, "Plus", KeyEvent.KEYCODE_BUTTON_START, "+", 0.7037f, 0.477f),
@@ -1054,11 +1074,11 @@ private fun getBaseHudControlSpecs(
                 ) +
                 analogList +
                 listOf(
-                    textButtonSpec(HudControlIds.BTN_L2, "L", KeyEvent.KEYCODE_BUTTON_L2, "L", 0.09f, 0.475f),
+                    textButtonSpec(HudControlIds.BTN_L2, "L", KeyEvent.KEYCODE_BUTTON_L2, "L", 0.09f, 0.475f, flatShoulderWidthAspect = 1.48f),
                     fastForwardButtonSpec(defaultX = 0.295f, defaultY = 0.475f),
                     startButtonSpec(defaultX = 0.50f, defaultY = 0.475f),
                     menuButtonSpec(defaultX = 0.705f, defaultY = 0.475f),
-                    textButtonSpec(HudControlIds.BTN_R2, "R", KeyEvent.KEYCODE_BUTTON_R2, "R", 0.91f, 0.475f),
+                    textButtonSpec(HudControlIds.BTN_R2, "R", KeyEvent.KEYCODE_BUTTON_R2, "R", 0.91f, 0.475f, flatShoulderWidthAspect = 1.48f),
                 )
         }
 
@@ -1347,6 +1367,7 @@ private fun directionalItemsFor(
             unitOffsetY = -HUD_GROUP_RADIAL_UNIT_OFFSET,
             arrowVector = Icons.Default.KeyboardArrowUp,
             altIconRes = R.drawable.direction_alt_foreground_up,
+            flatArmDirection = FlatCrossArmDirection.UP,
         ),
         DirectionalButtonItem(
             controlId = downId,
@@ -1356,6 +1377,7 @@ private fun directionalItemsFor(
             unitOffsetY = HUD_GROUP_RADIAL_UNIT_OFFSET,
             arrowVector = Icons.Default.KeyboardArrowDown,
             altIconRes = R.drawable.direction_alt_foreground_down,
+            flatArmDirection = FlatCrossArmDirection.DOWN,
         ),
         DirectionalButtonItem(
             controlId = leftId,
@@ -1365,6 +1387,7 @@ private fun directionalItemsFor(
             unitOffsetY = 0f,
             arrowVector = Icons.Default.KeyboardArrowLeft,
             altIconRes = R.drawable.direction_alt_foreground_left,
+            flatArmDirection = FlatCrossArmDirection.LEFT,
         ),
         DirectionalButtonItem(
             controlId = rightId,
@@ -1374,6 +1397,7 @@ private fun directionalItemsFor(
             unitOffsetY = 0f,
             arrowVector = Icons.Default.KeyboardArrowRight,
             altIconRes = R.drawable.direction_alt_foreground_right,
+            flatArmDirection = FlatCrossArmDirection.RIGHT,
         ),
     )
 }
@@ -1477,20 +1501,33 @@ private fun dpadSpecs(
     return directionalItemsFor(motionSource, isSecondary, childLabelPrefix).map { item ->
         val normX = item.unitOffsetX / HUD_GROUP_RADIAL_UNIT_OFFSET
         val normY = item.unitOffsetY / HUD_GROUP_RADIAL_UNIT_OFFSET
+        val isVerticalArm =
+            item.flatArmDirection == FlatCrossArmDirection.UP ||
+                item.flatArmDirection == FlatCrossArmDirection.DOWN
         HudControlSpec(
             id = item.controlId,
             label = item.label,
             baseSizeDp = childSizeDp,
             defaultXFraction = (defaultX + normX * DEFAULT_GROUP_OFFSET_X * scaleRatio).coerceIn(0.04f, 0.96f),
             defaultYFraction = (defaultY + normY * DEFAULT_GROUP_OFFSET_Y * scaleRatio).coerceIn(0.04f, 0.96f),
+            flatAspect = if (isVerticalArm) 0.84f to 1.24f else 1.24f to 0.84f,
         ) {
-            val useTriangleArrows = alternateStyle || LocalLemuroidPadTheme.current.isOutlineOrGlass
-            LemuroidControlButton(
-                modifier = Modifier.fillMaxSize(),
-                id = Id.Key(item.keyCode),
-                icon = if (useTriangleArrows) item.altIconRes else null,
-                imageVector = if (useTriangleArrows) null else item.arrowVector,
-            )
+            val theme = LocalLemuroidPadTheme.current
+            if (theme.isFlat) {
+                FlatCrossArmButton(
+                    modifier = Modifier.fillMaxSize(),
+                    id = Id.Key(item.keyCode),
+                    direction = item.flatArmDirection,
+                )
+            } else {
+                val useTriangleArrows = alternateStyle || theme.isOutlineOrGlass
+                LemuroidControlButton(
+                    modifier = Modifier.fillMaxSize(),
+                    id = Id.Key(item.keyCode),
+                    icon = if (useTriangleArrows) item.altIconRes else null,
+                    imageVector = if (useTriangleArrows) null else item.arrowVector,
+                )
+            }
         }
     }
 }
@@ -1920,26 +1957,30 @@ private fun textButtonSpec(
     buttonText: String?,
     defaultX: Float,
     defaultY: Float,
+    flatShoulderWidthAspect: Float? = null,
 ) = HudControlSpec(
     id = id,
     label = label,
     baseSizeDp = 56f,
     defaultXFraction = defaultX,
     defaultYFraction = defaultY,
+    flatAspect = flatShoulderWidthAspect?.let { it to 0.78f },
 ) {
+    val isFlat = LocalLemuroidPadTheme.current.isFlat
     val isBeanShoulder =
         com.swordfish.touchinput.radial.LocalBeanShoulderButtons.current &&
             (id == HudControlIds.BTN_L || id == HudControlIds.BTN_R) &&
             (buttonText == "L" || buttonText == "R")
+    val isFlatShoulder = isFlat && !isBeanShoulder && flatShoulderWidthAspect != null
     LemuroidControlButton(
         modifier = Modifier.fillMaxSize(),
         id = Id.Key(keyCode),
         label = buttonText,
         shape =
-            if (isBeanShoulder) {
-                com.swordfish.touchinput.radial.ui.GlassSurfaceShape.BEAN
-            } else {
-                com.swordfish.touchinput.radial.ui.GlassSurfaceShape.PILL
+            when {
+                isBeanShoulder -> com.swordfish.touchinput.radial.ui.GlassSurfaceShape.BEAN
+                isFlatShoulder -> com.swordfish.touchinput.radial.ui.GlassSurfaceShape.RECTANGLE
+                else -> com.swordfish.touchinput.radial.ui.GlassSurfaceShape.PILL
             },
         tiltDegrees =
             if (isBeanShoulder) {
@@ -1976,20 +2017,20 @@ private fun iconButtonSpec(
 private fun lButtonSpec(
     defaultX: Float = 0.12f,
     defaultY: Float = 0.54f,
-) = textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", defaultX, defaultY)
+) = textButtonSpec(HudControlIds.BTN_L, "L", KeyEvent.KEYCODE_BUTTON_L1, "L", defaultX, defaultY, flatShoulderWidthAspect = 1.48f)
 
 private fun rButtonSpec(
     defaultX: Float = 0.88f,
     defaultY: Float = 0.54f,
-) = textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", defaultX, defaultY)
+) = textButtonSpec(HudControlIds.BTN_R, "R", KeyEvent.KEYCODE_BUTTON_R1, "R", defaultX, defaultY, flatShoulderWidthAspect = 1.48f)
 
-private fun l1ButtonSpec() = textButtonSpec(HudControlIds.BTN_L1, "L1", KeyEvent.KEYCODE_BUTTON_L1, "L1", 0.20f, 0.52f)
+private fun l1ButtonSpec() = textButtonSpec(HudControlIds.BTN_L1, "L1", KeyEvent.KEYCODE_BUTTON_L1, "L1", 0.20f, 0.52f, flatShoulderWidthAspect = 1.22f)
 
-private fun l2ButtonSpec() = textButtonSpec(HudControlIds.BTN_L2, "L2", KeyEvent.KEYCODE_BUTTON_L2, "L2", 0.11f, 0.54f)
+private fun l2ButtonSpec() = textButtonSpec(HudControlIds.BTN_L2, "L2", KeyEvent.KEYCODE_BUTTON_L2, "L2", 0.11f, 0.54f, flatShoulderWidthAspect = 1.22f)
 
-private fun r1ButtonSpec() = textButtonSpec(HudControlIds.BTN_R1, "R1", KeyEvent.KEYCODE_BUTTON_R1, "R1", 0.80f, 0.52f)
+private fun r1ButtonSpec() = textButtonSpec(HudControlIds.BTN_R1, "R1", KeyEvent.KEYCODE_BUTTON_R1, "R1", 0.80f, 0.52f, flatShoulderWidthAspect = 1.22f)
 
-private fun r2ButtonSpec() = textButtonSpec(HudControlIds.BTN_R2, "R2", KeyEvent.KEYCODE_BUTTON_R2, "R2", 0.89f, 0.54f)
+private fun r2ButtonSpec() = textButtonSpec(HudControlIds.BTN_R2, "R2", KeyEvent.KEYCODE_BUTTON_R2, "R2", 0.89f, 0.54f, flatShoulderWidthAspect = 1.22f)
 
 private fun selectButtonSpec() = iconButtonSpec(HudControlIds.BTN_SELECT, "Select", KeyEvent.KEYCODE_BUTTON_SELECT, R.drawable.button_select, 0.34f, 0.86f)
 

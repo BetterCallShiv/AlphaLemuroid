@@ -70,6 +70,7 @@ data class ExportedGameUserData(
 data class ExportedGameDetails(
     val fileName: String,
     val systemId: String,
+    val baseName: String? = null,
     val synopsis: String? = null,
     val genres: String? = null,
     val publisher: String? = null,
@@ -95,6 +96,7 @@ data class ExportedGameDetails(
 data class ExportedCheat(
     val fileName: String,
     val systemId: String,
+    val baseName: String? = null,
     val title: String,
     val description: String? = null,
     val code: String,

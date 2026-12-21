@@ -1,8 +1,10 @@
 package com.swordfish.lemuroid.app.utils.android
 
 import android.app.Activity
-import androidx.appcompat.app.AlertDialog
-import com.swordfish.lemuroid.app.mobile.shared.compose.ui.showImmersiveIfNeeded
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.showMaterialDialog
 
 // TODO COMPOSE... How do they look in the post compose world?
 fun Activity.displayErrorDialog(
@@ -18,10 +20,23 @@ fun Activity.displayErrorDialog(
     actionLabel: String,
     action: () -> Unit,
 ) {
-    AlertDialog.Builder(this)
-        .setMessage(message)
-        .setPositiveButton(actionLabel) { _, _ -> action() }
-        .setCancelable(false)
-        .create()
-        .showImmersiveIfNeeded(this)
+    showMaterialDialog(
+        cancelable = false,
+        text = {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = { dismiss ->
+            Button(
+                onClick = {
+                    dismiss()
+                    action()
+                },
+            ) {
+                Text(text = actionLabel)
+            }
+        },
+    )
 }

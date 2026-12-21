@@ -18,6 +18,7 @@
     <string name="pref_key_hd_mode_quality" translatable="false">hd_mode_quality</string>
     <string name="pref_key_autosave" translatable="false">autosave</string>
     <string name="pref_key_back_opens_menu" translatable="false">back_opens_menu</string>
+    <string name="pref_key_vita_exit_warning" translatable="false">vita_exit_warning</string>
     <string name="pref_key_reset_settings" translatable="false">reset_settings</string>
     <string name="pref_key_low_latency_audio" translatable="false">low_latency_audio</string>
     <string name="pref_key_low_latency_video" translatable="false">low_latency_video</string>
@@ -216,12 +217,14 @@
         <item>default</item>
         <item>outline</item>
         <item>glass</item>
+        <item>flat</item>
     </string-array>
 
     <string-array translatable="false" name="pref_key_touch_hud_style_display_names">
         <item>@string/touch_hud_style_default</item>
         <item>@string/touch_hud_style_outline</item>
         <item>@string/touch_hud_style_glass</item>
+        <item>@string/touch_hud_style_flat</item>
     </string-array>
 
     <string translatable="false" name="pref_key_handheld_compact_mode">handheld_compact_mode</string>

@@ -38,6 +38,8 @@
     <string name="settings_description_enable_autosave">Save state when exiting via game menu</string>
     <string name="settings_title_back_opens_menu">Back button opens pause menu</string>
     <string name="settings_description_back_opens_menu">Open the pause menu on swipe-back or system Back instead of exiting immediately</string>
+    <string name="settings_title_vita_exit_warning">Warn when leaving PS Vita games</string>
+    <string name="settings_description_vita_exit_warning">PS Vita games have no save states</string>
     <string name="settings_title_enable_touch_feedback">Vibrate on touch</string>
     <string name="settings_title_hide_screenshot_button">Hide screenshot button</string>
     <string name="settings_description_hide_screenshot_button">Hide the on-screen screenshot button on all systems</string>
@@ -49,6 +51,7 @@
     <string name="touch_hud_style_default">Classic</string>
     <string name="touch_hud_style_outline">Outline</string>
     <string name="touch_hud_style_glass">Glass</string>
+    <string name="touch_hud_style_flat">Flat</string>
     <string name="settings_title_tilt_sensitivity">Tilt sensor sensitivity</string>
     <string name="settings_title_hd_quality">HD mode quality</string>
     <string name="settings_title_maximum_cache_usage">Cache size limit</string>
@@ -113,6 +116,8 @@
     <string name="core_settings_renderer_name_angrylion">Angrylion</string>
     <string name="core_settings_renderer_name_parallel">ParaLLEl-RDP</string>
     <string name="vulkan_device_lost_error">Vulkan stopped responding. The game was closed; it will use OpenGL next time.</string>
+    <string name="vulkan_only_device_lost_error">Vulkan stopped responding, so the game was closed and Vulkan was paused. Tap Try Vulkan again to allow it.</string>
+    <string name="vulkan_only_blocked_error">%1$s needs Vulkan, which was paused after a crash. Tap Try Vulkan again to allow it.</string>
     <string name="vulkan_restart_required_title">Restart required</string>
     <string name="vulkan_restart_required_message">With Vulkan, the new resolution is used after the game restarts.</string>
     <string name="vulkan_restart_required_renderer_message">The new renderer is used after the game restarts.</string>
@@ -142,7 +147,7 @@
     <string name="settings_description_display_bios_info">Display detected and supported BIOS files</string>
     <string name="settings_bios_category_actions">Import</string>
     <string name="settings_bios_import_title">Import BIOS file or archive</string>
-    <string name="settings_bios_import_description">Pick .bin, .rom, .img, .zip or .7z files from storage</string>
+    <string name="settings_bios_import_description">Pick .bin, .rom, .img, .pup, .zip or .7z files from storage</string>
     <string name="settings_bios_importing">Importing BIOS files…</string>
     <string name="settings_bios_import_success_single">Imported BIOS: %1$s</string>
     <string name="settings_bios_import_success_multiple">Imported %1$d BIOS files</string>
@@ -151,7 +156,9 @@
     <string name="settings_bios_category_detected">Detected</string>
     <string name="settings_bios_category_not_detected">Supported</string>
     <string name="game_crash_import_bios">Import BIOS</string>
+    <string name="game_crash_vulkan_try_again_done">Vulkan is on again for %1$s. Press Back and launch the game again.</string>
     <string name="game_crash_import_bios_done">BIOS imported (%1$s). Press Back and launch the game again.</string>
+    <string name="game_crash_import_vita_progress">%1$s (%2$d/%3$d)</string>
 
     <string name="settings_title_reset_settings">Factory reset</string>
     <string name="settings_description_reset_settings">Reset AlphaLemuroid to its factory settings</string>
@@ -440,6 +447,30 @@
     </string>
 
     <string name="game_loader_error_missing_bios">It looks like you\'re missing the required BIOS, put them in your ROMs directory and rescan. Required files: %1$s</string>
+    <string name="game_loader_error_missing_vita_firmware">PS Vita firmware is missing (%1$s). Download the system software update (PSVUPDAT.PUP) from https://www.playstation.com/en-us/support/hardware/psvita/system-software/ and the preinstalled and font packages from https://vita3k.org/quickstart.html then tap Import BIOS and pick them.</string>
+    <string name="vita_firmware_part_system">system firmware</string>
+    <string name="vita_firmware_part_preinst">preinstalled package</string>
+    <string name="vita_firmware_part_font">font package</string>
+    <string name="game_loader_error_vita_firmware_space">Not enough free space to install the PS Vita firmware. Needed: %1$s, available: %2$s.</string>
+    <string name="vita_run_mode_question">Run from file or install?</string>
+    <string name="vita_run_mode_install_note">Installing can give better performance, but keeps a second copy of the game (double the space).</string>
+    <string name="vita_run_mode_space">Needs %1$s more · %2$s free</string>
+    <string name="vita_run_mode_no_space">Install needs %1$s, only %2$s free.</string>
+    <string name="vita_run_mode_installed">Installed</string>
+    <string name="vita_access_message">PS Vita games need All files access.</string>
+    <string name="vita_access_copy">A copy instead takes another %1$s (%2$s free).</string>
+    <string name="vita_access_copy_anyway">Copy anyway</string>
+    <string name="vita_delete_while_running">Close the game before deleting it.</string>
+    <string name="vita_closing_slow">Closing the game, this may take a moment.</string>
+    <string name="vita_exit_title">Exit game?</string>
+    <string name="vita_restart_title">Restart game?</string>
+    <string name="vita_exit_message">PS Vita games have no save states. Only what you saved inside the game is kept.</string>
+    <string name="vita_exit_dont_show">Don\'t show again</string>
+    <string name="vita_exit_action">Exit</string>
+    <string name="dialog_delete_vita_message">Permanently delete \"%1$s\" (%2$s) from your device? This frees %3$s, including the installed game data. Your saves stay. This cannot be undone.</string>
+    <string name="dialog_delete_vita_message_no_data">Permanently delete \"%1$s\" (%2$s) from your device? This frees %3$s. Your saves stay. This cannot be undone.</string>
+    <string name="dialog_delete_vita_message_calculating">Permanently delete \"%1$s\" (%2$s) from your device? Calculating space to free… Your saves stay. This cannot be undone.</string>
+    <string name="dialog_delete_vita_message_unknown">Permanently delete \"%1$s\" (%2$s) from your device? Your saves stay. This cannot be undone.</string>
     <string name="game_loader_error_encrypted_3ds">This Nintendo 3DS ROM is encrypted and cannot be booted. Please use a decrypted (.3ds, .cci, or .cxi) ROM.</string>
     <string name="game_loader_error_azahar_required">This Nintendo 3DS format (.zcci, .zcxi, .z3dsx, .bcci, .bcxi) requires the Azahar core. Switch the 3DS core to Azahar in Settings.</string>
 
@@ -497,6 +528,9 @@
 
     <string name="tv_search_results">Games</string>
     <string name="tv_game_message_missing_gamepad">Gamepads are required to play. Please connect one.</string>
+    <string name="tv_game_message_vita_touch">PS Vita games that need the touch screen can\'t be played on TV.</string>
+    <string name="vita_pkg_licence_missing">License missing. Put the game\'s .zrif, .rif or work.bin file next to the PKG.</string>
+    <string name="vita_pkg_licence_invalid">License not valid. Replace the .zrif, .rif or work.bin next to the PKG with the one for this game.</string>
 
     <string name="game_edit_touch_controls_error_not_visible">Disconnect your pad to edit your touch controls</string>
 

@@ -15,11 +15,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -37,15 +40,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.bios.BiosSettingsViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.shared.logging.DiagnosticsExporter
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.lib.bios.BiosManager
+import com.swordfish.lemuroid.lib.bios.VitaFirmware
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -57,6 +68,9 @@ class GameCrashActivity : ComponentActivity() {
         val initialMessage = intent.getStringExtra(EXTRA_MESSAGE)
         val messageDetail = intent.getStringExtra(EXTRA_MESSAGE_DETAIL)
         val isMissingBios = intent.getBooleanExtra(EXTRA_IS_MISSING_BIOS, false)
+        val vulkanBlockedCore =
+            intent.getStringExtra(EXTRA_VULKAN_BLOCKED_CORE)
+                ?.let { name -> runCatching { CoreID.valueOf(name) }.getOrNull() }
         Timber.e("GameCrashActivity displayed (missingBios=%b): %s | %s", isMissingBios, initialMessage, messageDetail)
 
         setContent {
@@ -65,6 +79,7 @@ class GameCrashActivity : ComponentActivity() {
                     initialMessage = initialMessage,
                     messageDetail = messageDetail,
                     isMissingBios = isMissingBios,
+                    vulkanBlockedCore = vulkanBlockedCore,
                 )
             }
         }
@@ -74,23 +89,66 @@ class GameCrashActivity : ComponentActivity() {
         private const val EXTRA_MESSAGE = "EXTRA_MESSAGE"
         private const val EXTRA_MESSAGE_DETAIL = "EXTRA_MESSAGE_DETAIL"
         private const val EXTRA_IS_MISSING_BIOS = "EXTRA_IS_MISSING_BIOS"
+        private const val EXTRA_VULKAN_BLOCKED_CORE = "EXTRA_VULKAN_BLOCKED_CORE"
 
         fun launch(
             activity: Activity,
             message: String,
             messageDetail: String?,
             isMissingBios: Boolean = false,
+            vulkanBlockedCore: String? = null,
         ) {
             val intent =
                 Intent(activity, GameCrashActivity::class.java).apply {
                     putExtra(EXTRA_MESSAGE, message)
                     putExtra(EXTRA_MESSAGE_DETAIL, messageDetail)
                     putExtra(EXTRA_IS_MISSING_BIOS, isMissingBios)
+                    putExtra(EXTRA_VULKAN_BLOCKED_CORE, vulkanBlockedCore)
                 }
             activity.startActivity(intent)
         }
     }
 }
+
+private val LINK_REGEX = Regex("https://\\S+")
+
+@Composable
+private fun LinkedMessage(message: String) {
+    val uriHandler = LocalUriHandler.current
+    val linkStyle =
+        SpanStyle(
+            color = MaterialTheme.colorScheme.primary,
+            textDecoration = TextDecoration.Underline,
+        )
+    val text =
+        buildAnnotatedString {
+            var start = 0
+            LINK_REGEX.findAll(message).forEach { match ->
+                val url = match.value.trimEnd('.', ',', ')', ';')
+                append(message.substring(start, match.range.first))
+                pushStringAnnotation(LINK_TAG, url)
+                withStyle(linkStyle) { append(url) }
+                pop()
+                start = match.range.first + url.length
+            }
+            append(message.substring(start))
+        }
+    ClickableText(
+        text = text,
+        style =
+            MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+            ),
+        onClick = { offset ->
+            text.getStringAnnotations(LINK_TAG, offset, offset).firstOrNull()?.let {
+                runCatching { uriHandler.openUri(it.item) }
+            }
+        },
+    )
+}
+
+private const val LINK_TAG = "link"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -98,11 +156,14 @@ private fun GameCrashScreen(
     initialMessage: String?,
     messageDetail: String?,
     isMissingBios: Boolean,
+    vulkanBlockedCore: CoreID?,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var primaryMessage by remember(initialMessage) { mutableStateOf(initialMessage) }
+    var primaryMessage by rememberSaveable(initialMessage) { mutableStateOf(initialMessage) }
+    var importProgressNote by rememberSaveable(initialMessage) { mutableStateOf<String?>(null) }
     var isImporting by remember { mutableStateOf(false) }
+    var vulkanRetryAllowed by rememberSaveable(vulkanBlockedCore) { mutableStateOf(false) }
     var isExportingLogs by remember { mutableStateOf(false) }
     var pendingLogFileName by rememberSaveable { mutableStateOf(DiagnosticsExporter.defaultZipFileName()) }
 
@@ -147,7 +208,28 @@ private fun GameCrashScreen(
                 Toast.makeText(context, feedback, Toast.LENGTH_LONG).show()
                 if (imported.isNotEmpty()) {
                     val names = imported.joinToString(", ") { it.libretroFileName }
-                    primaryMessage = context.getString(R.string.game_crash_import_bios_done, names)
+                    val importedVita = imported.any { VitaFirmware.isFirmwareFile(it.libretroFileName) }
+                    val isVitaFirmwarePrompt = LINK_REGEX.containsMatchIn(initialMessage.orEmpty())
+                    val remainingVita =
+                        if (importedVita || isVitaFirmwarePrompt) {
+                            val systemDir = DirectoriesManager(context.applicationContext).getSystemDirectory()
+                            VitaFirmware.ALL.filterNot { VitaFirmware.isAvailable(systemDir, it) }
+                        } else {
+                            emptyList()
+                        }
+                    if (remainingVita.isEmpty()) {
+                        importProgressNote = null
+                        primaryMessage = context.getString(R.string.game_crash_import_bios_done, names)
+                    } else {
+                        val readyCount = VitaFirmware.ALL.size - remainingVita.size
+                        importProgressNote =
+                            context.getString(
+                                R.string.game_crash_import_vita_progress,
+                                feedback,
+                                readyCount,
+                                VitaFirmware.ALL.size,
+                            )
+                    }
                 }
             }
         }
@@ -173,7 +255,10 @@ private fun GameCrashScreen(
                 modifier = Modifier.size(64.dp),
             )
 
-            if (!primaryMessage.isNullOrEmpty()) {
+            if (!primaryMessage.isNullOrEmpty() && LINK_REGEX.containsMatchIn(primaryMessage.orEmpty())) {
+                Spacer(modifier = Modifier.height(16.dp))
+                LinkedMessage(primaryMessage.orEmpty())
+            } else if (!primaryMessage.isNullOrEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = primaryMessage.orEmpty(),
@@ -181,6 +266,23 @@ private fun GameCrashScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
                 )
+            }
+
+            if (!importProgressNote.isNullOrEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = importProgressNote.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
             }
 
             if (!messageDetail.isNullOrEmpty()) {
@@ -220,6 +322,24 @@ private fun GameCrashScreen(
                                     },
                             ),
                     )
+                }
+            }
+
+            if (vulkanBlockedCore != null) {
+                Spacer(modifier = Modifier.height(24.dp))
+                Button(
+                    enabled = !vulkanRetryAllowed,
+                    onClick = {
+                        VulkanDeviceState.clearBlock(context.applicationContext, vulkanBlockedCore)
+                        vulkanRetryAllowed = true
+                        primaryMessage =
+                            context.getString(
+                                R.string.game_crash_vulkan_try_again_done,
+                                vulkanBlockedCore.coreDisplayName,
+                            )
+                    },
+                ) {
+                    Text(text = stringResource(id = R.string.settings_graphics_api_try_again))
                 }
             }
 

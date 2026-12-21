@@ -155,6 +155,9 @@ fun activeRendererLabel(
     if (coreId != null && !VulkanCoreRegistry.isEnabled(coreId) && coreId !in OPENGL_ONLY_HW_CORES) {
         return context.getString(R.string.core_settings_renderer_badge_sw)
     }
+    if (coreId != null && VulkanCoreRegistry.isVulkanOnly(coreId)) {
+        return vulkanSessionLabel(context)
+    }
     return if (useVulkan) {
         vulkanSessionLabel(context)
     } else {

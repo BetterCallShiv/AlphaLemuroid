@@ -15,6 +15,7 @@ import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.VitaInstallation
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 
 object CoreOptionsPreferenceHelper {
@@ -29,6 +30,7 @@ object CoreOptionsPreferenceHelper {
         scope: SettingsScope = SettingsScope.GAME,
         onScopeChanged: ((SettingsScope) -> Unit)? = null,
         onClearScope: (() -> Unit)? = null,
+        vitaInstalled: Boolean = false,
     ) {
         if (baseOptions.isEmpty() && advancedOptions.isEmpty()) {
             return
@@ -83,8 +85,8 @@ object CoreOptionsPreferenceHelper {
         val title = context.getString(R.string.core_settings_category_preferences)
         val preferencesCategory = createCategory(preferenceScreen.context, preferenceScreen, title)
 
-        addPreferences(context, preferencesCategory, baseOptions, systemID, gameId, scope, prefs)
-        addPreferences(context, preferencesCategory, advancedOptions, systemID, gameId, scope, prefs)
+        addPreferences(context, preferencesCategory, baseOptions, systemID, gameId, scope, prefs, vitaInstalled)
+        addPreferences(context, preferencesCategory, advancedOptions, systemID, gameId, scope, prefs, vitaInstalled)
     }
 
     fun addControllers(
@@ -124,9 +126,10 @@ object CoreOptionsPreferenceHelper {
         gameId: Int?,
         scope: SettingsScope,
         prefs: SharedPreferences,
+        vitaInstalled: Boolean,
     ) {
         options
-            .map { convertToPreference(context, it, systemID, gameId, scope, prefs) }
+            .map { convertToPreference(context, it, systemID, gameId, scope, prefs, vitaInstalled) }
             .forEach { preferenceGroup.addPreference(it) }
     }
 
@@ -137,11 +140,12 @@ object CoreOptionsPreferenceHelper {
         gameId: Int?,
         scope: SettingsScope,
         prefs: SharedPreferences,
+        vitaInstalled: Boolean,
     ): Preference {
         return if (it.getEntriesValues().toSet() == BOOLEAN_SET) {
             buildSwitchPreference(context, it, systemID, gameId, scope, prefs)
         } else {
-            buildListPreference(context, it, systemID, gameId, scope, prefs)
+            buildListPreference(context, it, systemID, gameId, scope, prefs, vitaInstalled)
         }
     }
 
@@ -162,6 +166,7 @@ object CoreOptionsPreferenceHelper {
         gameId: Int?,
         scope: SettingsScope,
         prefs: SharedPreferences,
+        vitaInstalled: Boolean,
     ): ListPreference {
         val prefKey = CoreVariablesManager.computeSharedPreferenceKey(it.getKey(), systemID, gameId, scope)
         val systemKey = CoreVariablesManager.computeSharedPreferenceKey(it.getKey(), systemID)
@@ -180,7 +185,15 @@ object CoreOptionsPreferenceHelper {
         val preference = ListPreference(context)
         preference.key = prefKey
         preference.title = it.getDisplayName(context)
-        preference.entries = it.getEntries(context).toTypedArray()
+        val showInstalled = vitaInstalled && scope == SettingsScope.GAME && it.getKey() == VitaInstallation.RUN_MODE_KEY
+        preference.entries =
+            it.getEntries(context).mapIndexed { index, label ->
+                if (showInstalled && entryValuesList.getOrNull(index) == VitaInstallation.RUN_MODE_INSTALL) {
+                    context.getString(R.string.vita_run_mode_installed)
+                } else {
+                    label
+                }
+            }.toTypedArray()
         preference.entryValues = entryValuesList.toTypedArray()
         preference.setDefaultValue(resolvedDefault)
         preference.setValueIndex(entryValuesList.indexOf(resolvedDefault).coerceAtLeast(0))

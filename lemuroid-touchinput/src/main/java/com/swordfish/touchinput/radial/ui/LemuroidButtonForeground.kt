@@ -135,7 +135,12 @@ private fun BoxWithConstraintsScope.LemuroidButtonForegroundLabel(
                 maxWidth * 0.72f / (maxLineLen * 0.66f) * scale,
             )
         } else {
-            val heightRatio = if (beanGeom != null) 0.56f else 0.5f
+            val heightRatio =
+                when {
+                    beanGeom != null -> 0.56f
+                    shape == GlassSurfaceShape.RECTANGLE -> 0.58f
+                    else -> 0.5f
+                }
             minOf(
                 effectiveHeight * heightRatio * scale,
                 maxWidth * 0.80f / (maxLineLen * 0.66f) * scale,

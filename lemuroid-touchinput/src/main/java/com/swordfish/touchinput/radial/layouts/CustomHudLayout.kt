@@ -78,16 +78,19 @@ fun resolveHudControlVisibility(
 fun resolveSpecAspect(
     spec: HudControlSpec,
     beanShoulderButtons: Boolean = false,
+    hudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
 ): Pair<Float, Float> {
     val isBeanShoulder =
         beanShoulderButtons &&
             (spec.id == HudControlIds.BTN_L || spec.id == HudControlIds.BTN_R) &&
             (spec.label == "L" || spec.label == "R")
-    return if (isBeanShoulder) {
-        1.48f to 0.84f
-    } else {
-        spec.widthAspect to spec.heightAspect
+    if (isBeanShoulder) {
+        return 1.48f to 0.84f
     }
+    if (hudStyle == HudVisualStyle.FLAT && spec.flatAspect != null) {
+        return spec.flatAspect
+    }
+    return spec.widthAspect to spec.heightAspect
 }
 
 fun resolveHudControlBounds(
@@ -98,6 +101,7 @@ fun resolveHudControlBounds(
     densityScale: Float,
     hideScreenshotGlobally: Boolean = false,
     beanShoulderButtons: Boolean = false,
+    hudStyle: HudVisualStyle = HudVisualStyle.DEFAULT,
 ): HudControlPixelBounds {
     val safeW = canvasWidthPx.coerceAtLeast(1f)
     val safeH = canvasHeightPx.coerceAtLeast(1f)
@@ -106,7 +110,8 @@ fun resolveHudControlBounds(
             TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE,
             TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
         )
-    val (effectiveWidthAspect, effectiveHeightAspect) = resolveSpecAspect(spec, beanShoulderButtons)
+    val (effectiveWidthAspect, effectiveHeightAspect) =
+        resolveSpecAspect(spec, beanShoulderButtons, hudStyle)
     val sizeDpVal = spec.baseSizeDp * scale
     val widthDpVal = sizeDpVal * effectiveWidthAspect
     val heightDpVal = sizeDpVal * effectiveHeightAspect
@@ -200,6 +205,7 @@ fun PadKitScope.CustomHudOverlay(
                         densityScale = density.density,
                         hideScreenshotGlobally = hideScreenshotGlobally,
                         beanShoulderButtons = beanShoulderButtons,
+                        hudStyle = baseTheme.style,
                     )
 
                 val visibleForGameplay =
@@ -230,6 +236,13 @@ fun PadKitScope.CustomHudOverlay(
                                         )
                                     }
                                     .size(resolved.widthDp, resolved.heightDp)
+                                    .then(
+                                        if (!isEditorMode && visibleForGameplay && spec.id != HudControlIds.FPS_COUNTER) {
+                                            Modifier.trackHudBounds(spec.id)
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
                                     .alpha(if (resolved.visible) 1f else 0.28f),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -267,12 +280,14 @@ fun FpsCounterHudBadge(
         when (style) {
             HudVisualStyle.OUTLINE -> Color(0xFF0B0E14).copy(alpha = 0.42f * clampedOpacity)
             HudVisualStyle.GLASS -> Color(0xFF10151F).copy(alpha = 0.56f * clampedOpacity)
+            HudVisualStyle.FLAT -> Color.Black.copy(alpha = 0.28f * clampedOpacity)
             HudVisualStyle.DEFAULT -> Color(0xFF0A0D12).copy(alpha = 0.68f * clampedOpacity)
         }
     val borderColor =
         when (style) {
             HudVisualStyle.OUTLINE -> Color.White.copy(alpha = 0.72f * clampedOpacity)
             HudVisualStyle.GLASS -> Color.White.copy(alpha = 0.42f * clampedOpacity)
+            HudVisualStyle.FLAT -> Color(0xFFE8E8E8).copy(alpha = 0.90f * clampedOpacity)
             HudVisualStyle.DEFAULT -> Color.White.copy(alpha = 0.24f * clampedOpacity)
         }
     val textColor = Color.White.copy(alpha = (0.35f + 0.65f * clampedOpacity).coerceAtMost(1f))

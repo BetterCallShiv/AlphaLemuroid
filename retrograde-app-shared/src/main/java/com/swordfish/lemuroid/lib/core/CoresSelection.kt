@@ -134,9 +134,13 @@ class CoresSelection(
         fun computeSystemPreferenceKey(systemID: SystemID) =
             "${CORE_SELECTION_BINDING_PREFERENCE_BASE_KEY}_${systemID.dbname}"
 
+        @Volatile
+        var deviceSupportCheck: (CoreID) -> Boolean = { true }
+
         fun isCoreConfigSupportedOnDevice(coreConfig: SystemCoreConfig): Boolean {
-            val requiredAbis = coreConfig.supportedOnlyArchitectures ?: return true
-            return Build.SUPPORTED_ABIS.any { it in requiredAbis }
+            val requiredAbis = coreConfig.supportedOnlyArchitectures
+            if (requiredAbis != null && Build.SUPPORTED_ABIS.none { it in requiredAbis }) return false
+            return deviceSupportCheck(coreConfig.coreID)
         }
 
         fun supportedCoreConfigs(system: GameSystem): List<SystemCoreConfig> =

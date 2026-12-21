@@ -33,7 +33,9 @@ object VulkanApiResolver {
         graphicsApi: String,
         coreLibraryPath: String?,
     ): String? {
-        if (graphicsApi != GameProfileConfig.GRAPHICS_API_VULKAN) return "setting is $graphicsApi"
+        if (graphicsApi != GameProfileConfig.GRAPHICS_API_VULKAN && !VulkanCoreRegistry.isVulkanOnly(coreId)) {
+            return "setting is $graphicsApi"
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return "SDK ${Build.VERSION.SDK_INT} is below 28"
         if (!VulkanCoreRegistry.isEnabled(coreId)) return "core not enabled in the Vulkan registry"
         if (VulkanDeviceState.isVulkanDisabled(context)) return "Vulkan disabled on this device"

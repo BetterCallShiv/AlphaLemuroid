@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
+import com.swordfish.lemuroid.lib.core.CoresSelection
+import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
 
 object SettingsSearchIds {
     // Library & Storage
@@ -39,6 +42,7 @@ object SettingsSearchIds {
     const val DIRECT_PLAY_ON_TAP = "direct_play_on_tap"
     const val GRID_QUICK_PLAY = "grid_quick_play"
     const val BACK_OPENS_MENU = "back_opens_menu"
+    const val VITA_EXIT_WARNING = "vita_exit_warning"
     const val FAST_FORWARD_SPEED = "fast_forward_speed"
     const val REWIND_ENABLED = "rewind_enabled"
     const val REWIND_MODE = "rewind_mode"
@@ -118,6 +122,7 @@ data class SettingsSearchEntry(
     val keywords: List<String> = emptyList(),
     val targetRoute: MainRoute,
     val requiresSaveSyncSupport: Boolean = false,
+    val requiresVitaSupport: Boolean = false,
 )
 
 object SettingsSearchRegistry {
@@ -343,6 +348,15 @@ object SettingsSearchRegistry {
                 categoryTitleRes = R.string.settings_category_gameplay,
                 keywords = listOf("back", "swipe", "pause", "menu", "exit", "gesture"),
                 targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.VITA_EXIT_WARNING,
+                titleRes = R.string.settings_title_vita_exit_warning,
+                subtitleRes = R.string.settings_description_vita_exit_warning,
+                categoryTitleRes = R.string.settings_category_gameplay,
+                keywords = listOf("vita", "exit", "quit", "leave", "warning", "save"),
+                targetRoute = MainRoute.SETTINGS_GAMEPLAY,
+                requiresVitaSupport = true,
             ),
             SettingsSearchEntry(
                 id = SettingsSearchIds.FAST_FORWARD_SPEED,
@@ -632,7 +646,7 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_core_settings,
                 subtitleRes = R.string.settings_description_core_settings,
                 categoryTitleRes = R.string.settings_category_system,
-                keywords = listOf("core", "settings", "options", "reset", "override", "vulkan", "opengl", "recovery", "export", "import", "backup", "preset"),
+                keywords = listOf("core", "settings", "options", "reset", "override", "vulkan", "opengl", "recovery", "export", "import", "backup", "preset", "vita", "vita3k"),
                 targetRoute = MainRoute.SETTINGS_CORE_SETTINGS,
             ),
             SettingsSearchEntry(
@@ -640,7 +654,7 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_display_bios_info,
                 subtitleRes = R.string.settings_description_display_bios_info,
                 categoryTitleRes = R.string.settings_category_system,
-                keywords = listOf("bios", "firmware", "psx", "ps1", "dc", "gba", "3ds", "nand", "gamecube", "gc", "ipl"),
+                keywords = listOf("bios", "firmware", "psx", "ps1", "dc", "gba", "3ds", "nand", "gamecube", "gc", "ipl", "vita", "psvita", "pup"),
                 targetRoute = MainRoute.SETTINGS_BIOS,
             ),
             SettingsSearchEntry(
@@ -804,9 +818,13 @@ object SettingsSearchRegistry {
         val query = rawQuery.trim()
         if (query.isEmpty()) return emptyList()
 
+        val isVitaSupported =
+            CoresSelection.supportedCoreConfigs(GameSystem.findById(SystemID.PSVITA.dbname)).isNotEmpty()
+
         return entries
             .asSequence()
             .filter { !it.requiresSaveSyncSupport || isSaveSyncSupported }
+            .filter { !it.requiresVitaSupport || isVitaSupported }
             .mapNotNull { entry ->
                 val score = matchScore(context, entry, query)
                 if (score > 0) entry to score else null

@@ -48,6 +48,7 @@ object IgdbPlatformMapper {
             SystemID.MSX2 -> 53
             SystemID.GAMECUBE -> 21
             SystemID.WII -> 5
+            SystemID.PSVITA -> 46
         }
     }
 

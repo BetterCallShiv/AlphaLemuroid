@@ -50,6 +50,7 @@ object ScreenScraperSystemMapper {
             SystemID.MSX2 -> 116
             SystemID.GAMECUBE -> 13
             SystemID.WII -> 16
+            SystemID.PSVITA -> 62
         }
     }
 

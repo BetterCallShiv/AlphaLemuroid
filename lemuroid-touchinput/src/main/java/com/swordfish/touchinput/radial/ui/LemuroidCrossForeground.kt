@@ -23,6 +23,13 @@ fun LemuroidCrossForeground(
     allowDiagonals: Boolean,
     directionState: State<Offset>,
 ) {
+    if (LocalLemuroidPadTheme.current.isFlat) {
+        FlatCrossForeground(
+            allowDiagonals = allowDiagonals,
+            directionState = directionState,
+        )
+        return
+    }
     DefaultCrossForeground(
         modifier = Modifier.fillMaxSize(),
         directionState = directionState,

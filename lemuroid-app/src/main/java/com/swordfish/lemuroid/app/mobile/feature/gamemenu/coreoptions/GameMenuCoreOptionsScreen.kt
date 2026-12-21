@@ -232,6 +232,8 @@ fun GameMenuCoreOptionsScreen(
             )
         }
 
+        val vitaInstalled = rememberVitaInstalled(gameMenuRequest.game, resetRevision)
+
         CoreOptionsList(
             systemID = systemId,
             gameId = gameId,
@@ -245,6 +247,7 @@ fun GameMenuCoreOptionsScreen(
             rendererLocks = rendererLocks,
             coreKey = gameMenuRequest.coreConfig.coreID.coreName,
             syncRevision = syncRevision,
+            vitaInstalled = vitaInstalled,
         )
         CoreControllersOptions(
             systemID = systemId,
@@ -327,6 +330,7 @@ fun GameMenuCoreOptionsScreen(
                     rendererLocks = rendererLocks,
                     coreKey = gameMenuRequest.coreConfig.coreID.coreName,
                     syncRevision = syncRevision,
+                    vitaInstalled = vitaInstalled,
                 )
             }
         }

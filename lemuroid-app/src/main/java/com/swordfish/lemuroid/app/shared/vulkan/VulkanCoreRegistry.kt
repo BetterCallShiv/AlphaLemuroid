@@ -41,6 +41,7 @@ object VulkanCoreRegistry {
         val restartOnlyKeys: Set<String> = emptySet(),
         val requirement: ((DeviceFeatures) -> Boolean)? = null,
         val defaultVulkan: Boolean = false,
+        val vulkanOnly: Boolean = false,
     )
 
     private val entries: Map<CoreID, Entry> =
@@ -58,6 +59,14 @@ object VulkanCoreRegistry {
                 ),
             CoreID.FLYCAST to Entry(enabled = true, option = null),
             CoreID.DOLPHIN to Entry(enabled = true, option = null),
+            CoreID.VITA3K to
+                Entry(
+                    enabled = true,
+                    option = null,
+                    requirement = { features -> features.effectiveApiVersion >= VULKAN_1_1 },
+                    defaultVulkan = true,
+                    vulkanOnly = true,
+                ),
             CoreID.AZAHAR to
                 Entry(
                     enabled = true,
@@ -93,6 +102,26 @@ object VulkanCoreRegistry {
 
     fun isEnabled(coreId: CoreID): Boolean = entries[coreId]?.enabled == true
 
+    fun isVulkanOnly(coreId: CoreID?): Boolean = coreId != null && entries[coreId]?.vulkanOnly == true
+
+    fun canRunOnDevice(
+        context: Context,
+        coreId: CoreID,
+    ): Boolean {
+        if (!isVulkanOnly(coreId)) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        if (VulkanDeviceState.isVulkanDisabled(context)) return false
+        if (VulkanDeviceState.cachedProbeAvailable(context) == false) return false
+        val requirement = entries[coreId]?.requirement ?: return true
+        val features = VulkanDeviceState.cachedProbeFeatures(context) ?: return true
+        return requirement(features)
+    }
+
+    fun isApiChoiceVisible(
+        context: Context,
+        coreId: CoreID?,
+    ): Boolean = !isVulkanOnly(coreId) && isSettingVisible(context, coreId)
+
     fun restartOnlyKeys(coreId: CoreID): Set<String> = entries[coreId]?.restartOnlyKeys ?: emptySet()
 
     fun defaultGraphicsApi(
@@ -100,6 +129,7 @@ object VulkanCoreRegistry {
         coreId: CoreID?,
     ): String {
         if (coreId == null || entries[coreId]?.defaultVulkan != true) return GameProfileConfig.GRAPHICS_API_OPENGL
+        if (isVulkanOnly(coreId)) return GameProfileConfig.GRAPHICS_API_VULKAN
         if (!isSettingVisible(context, coreId)) return GameProfileConfig.GRAPHICS_API_OPENGL
         if (VulkanDeviceState.cachedProbeAvailable(context) == false) return GameProfileConfig.GRAPHICS_API_OPENGL
         return GameProfileConfig.GRAPHICS_API_VULKAN

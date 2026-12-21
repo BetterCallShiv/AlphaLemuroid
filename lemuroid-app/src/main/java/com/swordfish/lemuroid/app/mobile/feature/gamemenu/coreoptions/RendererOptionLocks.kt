@@ -40,6 +40,7 @@ fun isVulkanSelectedForScope(
     gameId: Int?,
     scope: SettingsScope,
 ): Boolean {
+    if (VulkanCoreRegistry.isVulkanOnly(coreId)) return true
     val graphicsApi =
         GameProfileConfig.resolveDisplay(
             prefs,

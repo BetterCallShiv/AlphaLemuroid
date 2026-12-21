@@ -11,9 +11,12 @@ import com.swordfish.lemuroid.common.kotlin.toStringCRC32
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.StorageFile
+import com.swordfish.lemuroid.lib.storage.scanner.ParamSfo
 import com.swordfish.lemuroid.lib.storage.scanner.SerialScanner
+import com.swordfish.lemuroid.lib.storage.scanner.VitaScanner
 import timber.log.Timber
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -151,8 +154,13 @@ object DocumentFileParser {
     ): StorageFile? {
         val isZip = baseStorageFile.extension.equals("zip", ignoreCase = true)
         val isSevenZip = baseStorageFile.extension.equals("7z", ignoreCase = true)
+        val isVpk = baseStorageFile.extension.equals("vpk", ignoreCase = true)
         if ((isZip || isSevenZip) && isArcadeBiosArchive(baseStorageFile)) {
             Timber.d("Skipping arcade BIOS archive from game indexing: ${baseStorageFile.name}")
+            return null
+        }
+        if (VitaScanner.isLicenceFile(baseStorageFile.name)) {
+            Timber.d("Skipping PS Vita licence file from game indexing: ${baseStorageFile.name}")
             return null
         }
         return when {
@@ -169,11 +177,134 @@ object DocumentFileParser {
                 Timber.d("Detected 7z file. ${baseStorageFile.name}")
                 parseSevenZipFile(context, baseStorageFile)
             }
+            isVpk -> {
+                Timber.d("Detected vpk file. ${baseStorageFile.name}")
+                val detection =
+                    readZipDirectoryEntries(context, baseStorageFile)
+                        ?.let { detectVitaArchive(context, baseStorageFile, it) }
+                        ?: VitaScanner.Detection.NotVita
+                resolveVitaDetection(baseStorageFile, detection) { parseStandardFile(context, baseStorageFile) }
+            }
             else -> {
                 Timber.d("Detected standard file. ${baseStorageFile.name}")
-                parseStandardFile(context, baseStorageFile)
+                resolveVitaDetection(baseStorageFile, detectVitaStandardFile(context, baseStorageFile)) {
+                    parseStandardFile(context, baseStorageFile)
+                }
             }
         }
+    }
+
+    private fun resolveVitaDetection(
+        baseStorageFile: BaseStorageFile,
+        detection: VitaScanner.Detection,
+        fallback: () -> StorageFile?,
+    ): StorageFile? {
+        return when (detection) {
+            is VitaScanner.Detection.Game -> {
+                Timber.d("Detected PS Vita game ${detection.titleId}: ${baseStorageFile.name}")
+                StorageFile(
+                    name = baseStorageFile.name,
+                    size = baseStorageFile.size,
+                    crc = null,
+                    serial = detection.titleId,
+                    uri = baseStorageFile.uri,
+                    path = baseStorageFile.uri.path,
+                    systemID = SystemID.PSVITA,
+                    title = detection.title,
+                )
+            }
+            VitaScanner.Detection.NotAGame -> {
+                Timber.d("Skipping PS Vita update or DLC from game indexing: ${baseStorageFile.name}")
+                null
+            }
+            VitaScanner.Detection.NotVita -> fallback()
+        }
+    }
+
+    private fun detectVitaStandardFile(
+        context: Context,
+        baseStorageFile: BaseStorageFile,
+    ): VitaScanner.Detection {
+        return when {
+            baseStorageFile.extension.equals("pkg", ignoreCase = true) ->
+                runCatching {
+                    context.openUriInputStream(baseStorageFile.uri)?.use { VitaScanner.detectPkg(it) }
+                }.getOrNull() ?: VitaScanner.Detection.NotVita
+            VitaScanner.isEboot(baseStorageFile.name) ->
+                runCatching {
+                    ExternalStorageHelper.resolveUriToFile(baseStorageFile.uri)
+                        ?.takeIf { it.isFile }
+                        ?.let { VitaScanner.detectEboot(it) }
+                }.getOrNull() ?: VitaScanner.Detection.NotVita
+            else -> VitaScanner.Detection.NotVita
+        }
+    }
+
+    private fun detectVitaArchive(
+        context: Context,
+        baseStorageFile: BaseStorageFile,
+        entries: List<ArchiveDirectoryEntry>,
+    ): VitaScanner.Detection {
+        val contentRoots = VitaScanner.findArchiveContentRoots(entries.filterNot { it.isDirectory }.map { it.name })
+        if (contentRoots.isEmpty()) return VitaScanner.Detection.NotVita
+        val localFile = ExternalStorageHelper.resolveUriToFile(baseStorageFile.uri)?.takeIf { it.isFile }
+        return runCatching {
+            if (localFile != null) {
+                detectVitaZip(localFile, contentRoots)
+            } else {
+                context.contentResolver.openFileDescriptor(baseStorageFile.uri, "r")?.use { descriptor ->
+                    detectVitaZip(File("/proc/self/fd/${descriptor.fd}"), contentRoots)
+                }
+            }
+        }.getOrNull() ?: VitaScanner.detectArchive(contentRoots) { null }
+    }
+
+    private fun detectVitaZip(
+        file: File,
+        contentRoots: List<VitaScanner.ContentRoot>,
+    ): VitaScanner.Detection =
+        ZipFile(file).use { zip ->
+            VitaScanner.detectArchive(contentRoots) { entryName ->
+                zip.getEntry(entryName)
+                    ?.takeIf { it.size in 1..ParamSfo.MAX_SIZE.toLong() }
+                    ?.let { entry -> zip.getInputStream(entry).use { readBoundedBytes(it, ParamSfo.MAX_SIZE) } }
+            }
+        }
+
+    private fun readBoundedBytes(
+        input: java.io.InputStream,
+        maxBytes: Int,
+    ): ByteArray? {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(4096)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) return null
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
+    }
+
+    private fun readZipDirectoryEntries(
+        context: Context,
+        baseStorageFile: BaseStorageFile,
+    ): List<ArchiveDirectoryEntry>? {
+        return runCatching {
+            context.contentResolver.openFileDescriptor(baseStorageFile.uri, "r")
+                ?.let { readZipDirectory(it) }
+                ?.map {
+                    ArchiveDirectoryEntry(
+                        name = it.name,
+                        size = it.size,
+                        compressedSize = it.compressedSize,
+                        crc = it.crc,
+                        isDirectory = it.name.endsWith("/") || it.name.endsWith("\\"),
+                    )
+                }
+        }.getOrNull()
     }
 
     private fun parseArcadeFile(baseStorageFile: BaseStorageFile): StorageFile {
@@ -293,23 +424,14 @@ object DocumentFileParser {
     private fun parseZipFile(
         context: Context,
         baseStorageFile: BaseStorageFile,
-    ): StorageFile {
-        val directoryEntries =
-            runCatching {
-                context.contentResolver.openFileDescriptor(baseStorageFile.uri, "r")
-                    ?.let { readZipDirectory(it) }
-                    ?.map {
-                        ArchiveDirectoryEntry(
-                            name = it.name,
-                            size = it.size,
-                            compressedSize = it.compressedSize,
-                            crc = it.crc,
-                            isDirectory = it.name.endsWith("/") || it.name.endsWith("\\"),
-                        )
-                    }
-            }.getOrNull()
+    ): StorageFile? {
+        val directoryEntries = readZipDirectoryEntries(context, baseStorageFile)
 
         if (directoryEntries != null) {
+            val vitaDetection = detectVitaArchive(context, baseStorageFile, directoryEntries)
+            if (vitaDetection != VitaScanner.Detection.NotVita) {
+                return resolveVitaDetection(baseStorageFile, vitaDetection) { null }
+            }
             val selected = selectBestArchiveEntry(directoryEntries, baseStorageFile.size, useCompressedSizeRatio = true)
             return if (selected != null) {
                 Timber.d("Handing zip file as compressed game: ${baseStorageFile.name}")

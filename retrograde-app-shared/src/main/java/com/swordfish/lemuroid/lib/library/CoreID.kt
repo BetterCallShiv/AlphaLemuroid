@@ -213,6 +213,12 @@ enum class CoreID(
         "libdolphin_libretro_android.so",
         remoteRepoZipPath = "downloadable_cores/dolphin",
     ),
+    VITA3K(
+        "vita3k",
+        "Vita3K",
+        "libvita3k_libretro_android.so",
+        remoteRepoZipPath = "downloadable_cores/vita3k",
+    ),
     ;
 
     companion object {

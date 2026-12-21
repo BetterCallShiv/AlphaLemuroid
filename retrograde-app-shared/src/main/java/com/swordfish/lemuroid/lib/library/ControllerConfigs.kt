@@ -705,4 +705,20 @@ object ControllerConfigs {
             displayName = R.string.controller_wii_gamecube,
             libretroId = 1537,
         )
+
+    val PSVITA =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.PSVITA,
+            allowTouchRotation = true,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                    TILT_CONFIGURATION_ANALOG_LEFT,
+                    TILT_CONFIGURATION_ANALOG_RIGHT,
+                    TILT_CONFIGURATION_L1_R1,
+                ),
+        )
 }

@@ -35,6 +35,7 @@ import kotlin.math.sin
 enum class GlassSurfaceShape {
     PILL,
     BEAN,
+    RECTANGLE,
 }
 
 private const val BEAN_SWEEP_HALF_RAD = 0.55850536f
@@ -274,7 +275,11 @@ private fun GlassSurfaceContent(
 
                 val expandedSize = Size(expandedWidth, expandedHeight)
 
-                val cornerRadiusPx = minOf(cornerRadius.toPx(), expandedSize.minDimension / 2f)
+                val cornerRadiusPx =
+                    when (shape) {
+                        GlassSurfaceShape.RECTANGLE -> minOf(cornerRadius.toPx(), expandedSize.minDimension * 0.22f)
+                        else -> minOf(cornerRadius.toPx(), expandedSize.minDimension / 2f)
+                    }
 
                 val shouldDrawShadow = shadowColor.alpha > 0.005f && blurRadiusPx > 0f
                 val shadowPaddingPx = if (shouldDrawShadow) blurRadiusPx else 0f

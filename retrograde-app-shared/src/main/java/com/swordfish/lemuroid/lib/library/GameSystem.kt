@@ -21,6 +21,7 @@ package com.swordfish.lemuroid.lib.library
 
 import androidx.annotation.StringRes
 import com.swordfish.lemuroid.lib.R
+import com.swordfish.lemuroid.lib.bios.VitaFirmware
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import java.util.Locale
@@ -2999,6 +3000,230 @@ data class GameSystem(
                     hasMultiDiskSupport = true,
                     hasTouchScreen = true,
                 ),
+                GameSystem(
+                    SystemID.PSVITA,
+                    "Sony - PlayStation Vita",
+                    R.string.game_system_title_psvita,
+                    R.string.game_system_abbr_psvita,
+                    listOf(vita3kCoreConfig()),
+                    uniqueExtensions = listOf("vpk"),
+                    supportedExtensions = listOf("vpk", "zip", "pkg", "bin"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = true,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = false,
+                        ),
+                    hasTouchScreen = true,
+                ),
+            )
+
+        private fun vita3kCoreConfig(): SystemCoreConfig =
+            SystemCoreConfig(
+                coreID = CoreID.VITA3K,
+                defaultSettings =
+                    listOf(
+                        CoreVariable("vita3k_resolution_multiplier", "1"),
+                        CoreVariable("vita3k_pkg_mode", "run"),
+                        CoreVariable("vita3k_disable_surface_sync", "enabled"),
+                        CoreVariable("vita3k_compile_overlay", "disabled"),
+                    ),
+                fixedSettings =
+                    listOf(
+                        CoreVariable("vita3k_backend_renderer", "Vulkan"),
+                        CoreVariable("vita3k_storage_location", "system"),
+                        CoreVariable("vita3k_remove_user_data", "no"),
+                        CoreVariable("vita3k_storage_limit", "disabled"),
+                    ),
+                hiddenOptionPrefixes = listOf("vita3k_zremove_", "vita3k_zinstall_", "vita3k_account_"),
+                requiredBIOSFiles = VitaFirmware.ALL,
+                exposedSettings = vita3kExposedSettings(),
+                exposedAdvancedSettings = vita3kExposedAdvancedSettings(),
+                controllerConfigs = hashMapOf(0 to arrayListOf(ControllerConfigs.PSVITA)),
+                statesSupported = false,
+                rewindSupported = false,
+                backgroundAutoSaveSupported = false,
+                rumbleSupported = false,
+                supportsLibretroVFS = false,
+                supportedOnlyArchitectures = setOf("arm64-v8a", "x86_64"),
+                coreMessagesSupported = true,
+                motionSensorsSupported = true,
+                multiTouchSupported = true,
+            )
+
+        private fun vita3kExposedSettings(): List<ExposedSetting> =
+            listOf(
+                ExposedSetting(
+                    "vita3k_resolution_multiplier",
+                    R.string.setting_flycast_internal_resolution,
+                    arrayListOf(
+                        ExposedSetting.Value("1", R.string.value_swanstation_res_1x),
+                        ExposedSetting.Value("2", R.string.value_vita3k_res_2x),
+                        ExposedSetting.Value("3", R.string.value_vita3k_res_3x),
+                        ExposedSetting.Value("4", R.string.value_vita3k_res_4x),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_pkg_mode",
+                    R.string.setting_vita3k_pkg_mode,
+                    arrayListOf(
+                        ExposedSetting.Value("run", R.string.value_vita3k_pkg_mode_run),
+                        ExposedSetting.Value("install", R.string.value_vita3k_pkg_mode_install),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_sys_lang",
+                    R.string.setting_dolphin_language,
+                    arrayListOf(
+                        ExposedSetting.Value("1", R.string.value_vita3k_lang_english_us),
+                        ExposedSetting.Value("18", R.string.value_vita3k_lang_english_uk),
+                        ExposedSetting.Value("0", R.string.value_dolphin_language_japanese),
+                        ExposedSetting.Value("2", R.string.value_dolphin_language_french),
+                        ExposedSetting.Value("3", R.string.value_dolphin_language_spanish),
+                        ExposedSetting.Value("4", R.string.value_dolphin_language_german),
+                        ExposedSetting.Value("5", R.string.value_dolphin_language_italian),
+                        ExposedSetting.Value("6", R.string.value_dolphin_language_dutch),
+                        ExposedSetting.Value("7", R.string.value_vita3k_lang_portuguese_pt),
+                        ExposedSetting.Value("17", R.string.value_vita3k_lang_portuguese_br),
+                        ExposedSetting.Value("8", R.string.value_vita3k_lang_russian),
+                        ExposedSetting.Value("9", R.string.value_dolphin_language_korean),
+                        ExposedSetting.Value("10", R.string.value_dolphin_language_chinese_traditional),
+                        ExposedSetting.Value("11", R.string.value_dolphin_language_chinese_simplified),
+                        ExposedSetting.Value("12", R.string.value_vita3k_lang_finnish),
+                        ExposedSetting.Value("13", R.string.value_vita3k_lang_swedish),
+                        ExposedSetting.Value("14", R.string.value_vita3k_lang_danish),
+                        ExposedSetting.Value("15", R.string.value_vita3k_lang_norwegian),
+                        ExposedSetting.Value("16", R.string.value_vita3k_lang_polish),
+                        ExposedSetting.Value("19", R.string.value_vita3k_lang_turkish),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_sys_button",
+                    R.string.setting_vita3k_sys_button,
+                    arrayListOf(
+                        ExposedSetting.Value("1", R.string.value_vita3k_button_cross),
+                        ExposedSetting.Value("0", R.string.value_vita3k_button_circle),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_fps_hack",
+                    R.string.setting_vita3k_fps_hack,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_pstv_mode",
+                    R.string.setting_vita3k_pstv_mode,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_psn_signed_in",
+                    R.string.setting_vita3k_psn_signed_in,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_compile_overlay",
+                    R.string.setting_vita3k_compile_overlay,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+            )
+
+        private fun vita3kExposedAdvancedSettings(): List<ExposedSetting> =
+            listOf(
+                ExposedSetting(
+                    "vita3k_memory_mapping",
+                    R.string.setting_vita3k_memory_mapping,
+                    arrayListOf(
+                        ExposedSetting.Value("double-buffer", R.string.value_vita3k_mapping_double_buffer),
+                        ExposedSetting.Value("external-host", R.string.value_vita3k_mapping_external_host),
+                        ExposedSetting.Value("page-table", R.string.value_vita3k_mapping_page_table),
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_high_accuracy",
+                    R.string.setting_vita3k_high_accuracy,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_disable_surface_sync",
+                    R.string.setting_vita3k_disable_surface_sync,
+                    arrayListOf(
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_async_pipeline",
+                    R.string.setting_vita3k_async_pipeline,
+                    arrayListOf(
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_anisotropic_filtering",
+                    R.string.setting_vita3k_anisotropic_filtering,
+                    arrayListOf(
+                        ExposedSetting.Value("1", R.string.value_vita3k_aniso_off),
+                        ExposedSetting.Value("2", R.string.value_vita3k_aniso_2x),
+                        ExposedSetting.Value("4", R.string.value_vita3k_aniso_4x),
+                        ExposedSetting.Value("8", R.string.value_vita3k_aniso_8x),
+                        ExposedSetting.Value("16", R.string.value_vita3k_aniso_16x),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_file_loading_delay",
+                    R.string.setting_vita3k_file_loading_delay,
+                    arrayListOf(
+                        ExposedSetting.Value("0", R.string.value_vita3k_delay_off),
+                        ExposedSetting.Value("5", R.string.value_vita3k_delay_5),
+                        ExposedSetting.Value("10", R.string.value_vita3k_delay_10),
+                        ExposedSetting.Value("15", R.string.value_vita3k_delay_15),
+                        ExposedSetting.Value("20", R.string.value_vita3k_delay_20),
+                        ExposedSetting.Value("25", R.string.value_vita3k_delay_25),
+                        ExposedSetting.Value("30", R.string.value_vita3k_delay_30),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_ngs_enable",
+                    R.string.setting_vita3k_ngs_enable,
+                    arrayListOf(
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_cpu_opt",
+                    R.string.setting_vita3k_cpu_opt,
+                    arrayListOf(
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "vita3k_content_subdirs",
+                    R.string.setting_vita3k_content_subdirs,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
             )
 
         private fun dolphinCoreConfig(isWii: Boolean): SystemCoreConfig =
@@ -3035,6 +3260,7 @@ data class GameSystem(
                 rewindSupported = false,
                 backgroundAutoSaveSupported = false,
                 rumbleSupported = true,
+                skipDuplicateFrames = false,
                 supportsLibretroVFS = true,
                 supportedOnlyArchitectures = setOf("arm64-v8a", "x86_64"),
             )
@@ -3178,6 +3404,46 @@ data class GameSystem(
                 ExposedSetting(
                     "dolphin_wait_for_shaders",
                     R.string.setting_dolphin_wait_for_shaders,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_vi_skip",
+                    R.string.setting_dolphin_vi_skip,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_efb_to_texture",
+                    R.string.setting_dolphin_efb_to_texture,
+                    arrayListOf(
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_efb_access_enable",
+                    R.string.setting_dolphin_efb_access_enable,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_efb_access_defer_invalidation",
+                    R.string.setting_dolphin_efb_access_defer_invalidation,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),
+                    ),
+                ),
+                ExposedSetting(
+                    "dolphin_override_game_hacks",
+                    R.string.setting_dolphin_override_game_hacks,
                     arrayListOf(
                         ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
                         ExposedSetting.Value("enabled", R.string.value_bluemsx_enabled),

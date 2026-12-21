@@ -31,4 +31,12 @@ data class SystemCoreConfig(
     val autoSaveSupported: Boolean = statesSupported,
     val backgroundAutoSaveSupported: Boolean = autoSaveSupported,
     val rewindSupported: Boolean = statesSupported,
-) : Serializable
+    val fixedSettings: List<CoreVariable> = listOf(),
+    val hiddenOptionPrefixes: List<String> = listOf(),
+    val coreMessagesSupported: Boolean = false,
+    val motionSensorsSupported: Boolean = false,
+    val multiTouchSupported: Boolean = false,
+) : Serializable {
+    fun isOptionHidden(key: String): Boolean =
+        fixedSettings.any { it.key == key } || hiddenOptionPrefixes.any { key.startsWith(it) }
+}

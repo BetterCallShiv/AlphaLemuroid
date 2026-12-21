@@ -53,7 +53,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -557,6 +559,58 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 effectiveSettings != null &&
                     currentControllerConfig != null &&
                     effectiveTouchControlsVisible
+            val isRewindFeatureEnabled = viewModel.isRewindFeatureEnabled.collectAsState().value
+            val isKeypadVisible = viewModel.isKeypadVisible().collectAsState(false).value
+            val customHudControlBounds =
+                remember(
+                    currentControllerConfig?.touchControllerID,
+                    isLandscape,
+                    isCustomHudActive,
+                    effectiveSettings,
+                    hideScreenshotButton,
+                    beanLrButtons,
+                    isRewindFeatureEnabled,
+                    isKeypadVisible,
+                ) {
+                    mutableStateMapOf<String, Rect>()
+                }
+
+            val activeHudBounds =
+                if (!isVisible || showAdvancedHudEditor) {
+                    emptyMap()
+                } else if (isCustomHudActive) {
+                    customHudControlBounds.toMap()
+                } else {
+                    measuredControlBounds.toMap()
+                }
+            val hudExclusionRects =
+                if (fullPos == null || activeHudBounds.isEmpty()) {
+                    emptyList()
+                } else {
+                    activeHudBounds.entries.mapNotNull { (id, rect) ->
+                        when {
+                            id == HudControlIds.FPS_COUNTER -> null
+                            !isCustomHudActive && id == HudControlIds.BTN_SCREENSHOT && hideScreenshotButton -> null
+                            !isCustomHudActive && id == HudControlIds.BTN_REWIND && !isRewindFeatureEnabled -> null
+                            rect.width <= 1f || rect.height <= 1f -> null
+                            else ->
+                                RectF(
+                                    rect.left - fullPos.left,
+                                    rect.top - fullPos.top,
+                                    rect.right - fullPos.left,
+                                    rect.bottom - fullPos.top,
+                                )
+                        }
+                    }
+                }
+            SideEffect {
+                viewModel.setHudTouchExclusionRects(hudExclusionRects)
+            }
+            DisposableEffect(Unit) {
+                onDispose {
+                    viewModel.setHudTouchExclusionRects(emptyList())
+                }
+            }
 
             ConstraintLayout(
                 modifier = Modifier.fillMaxSize(),
@@ -587,9 +641,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
                 if (isVisible) {
                     val isFfEnabled = viewModel.isFastForwardEnabled.collectAsState().value
-                    val isRewindFeatureEnabled = viewModel.isRewindFeatureEnabled.collectAsState().value
                     val isRewindActive = viewModel.isRewindActive.collectAsState().value
-                    val isKeypadVisible = viewModel.isKeypadVisible().collectAsState(false).value
                     val activeComboIds = viewModel.getActiveComboIds().collectAsState(emptySet()).value
                     val comboPressedKeys = viewModel.getComboPressedKeys().collectAsState(emptySet()).value
                     val padOpacity =
@@ -620,6 +672,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             val currentFps by viewModel.getCurrentFpsFlow().collectAsState()
                             CompositionLocalProvider(
                                 LocalCurrentFps provides currentFps,
+                                LocalHudControlBoundsRecorder provides { id, rect ->
+                                    customHudControlBounds[id] = rect
+                                },
                             ) {
                                 CustomHudOverlay(
                                     modifier = Modifier.fillMaxSize(),
@@ -779,6 +834,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                         rightInsetFraction = rightCutoutFraction,
                                         includeFpsCounter = showFpsCounter,
                                         beanShoulderButtons = beanLrButtons,
+                                        hudStyle = effectiveHudStyle,
                                     )
                                 editorInitialSettings = effectiveSettings
                                 editorBaseline = baseline
@@ -910,6 +966,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 includeRewind = viewModel.isRewindSupported(),
                 hideScreenshotGlobally = hideScreenshotButton,
                 beanShoulderButtons = beanLrButtons,
+                hudStyle = activeDraft.hudStyle ?: globalHudStyle,
                 onToggleShowHidden = { showHiddenInEditor = !showHiddenInEditor },
                 onDraftChange = { editorDraft = it },
                 onResetAll = {
@@ -1025,10 +1082,18 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
         val vulkanRestartMessage = viewModel.showVulkanRestartDialog.collectAsState().value
         if (vulkanRestartMessage != null) {
+            val showVitaNote = remember(vulkanRestartMessage) { viewModel.isVitaLeaveWarningEnabled() }
             LemuroidAlertDialog(
                 onDismissRequest = { viewModel.showVulkanRestartDialog.value = null },
                 title = { Text(stringResource(com.swordfish.lemuroid.R.string.vulkan_restart_required_title)) },
-                text = { Text(stringResource(vulkanRestartMessage)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(vulkanRestartMessage))
+                        if (showVitaNote) {
+                            Text(stringResource(com.swordfish.lemuroid.R.string.vita_exit_message))
+                        }
+                    }
+                },
                 confirmButton = {
                     Button(onClick = { viewModel.restartGameForPendingOptions() }) {
                         Text(stringResource(com.swordfish.lemuroid.R.string.game_menu_patches_restart_action))

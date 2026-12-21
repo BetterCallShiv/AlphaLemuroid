@@ -37,6 +37,7 @@ import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.RomFiles
 import com.swordfish.lemuroid.lib.storage.StorageFile
 import com.swordfish.lemuroid.lib.storage.StorageProvider
+import com.swordfish.lemuroid.lib.storage.scanner.VitaScanner
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
@@ -159,8 +160,15 @@ class LocalStorageProvider(
                         ?.filterNot { it.name.startsWith(".") }
                         ?.groupBy { it.isDirectory } ?: mapOf()
 
+                val isVitaContentFolder =
+                    directory != rootDirectory &&
+                        (groups[true] ?: listOf())
+                            .firstOrNull { it.name.equals("sce_sys", ignoreCase = true) }
+                            ?.listFiles()
+                            ?.any { it.isFile && it.name.equals("param.sfo", ignoreCase = true) } == true
                 val newDirectories =
                     (groups[true] ?: listOf())
+                        .filterNot { isVitaContentFolder }
                         .filterNot { subdir ->
                             val subdirCanonical =
                                 runCatching { subdir.canonicalPath }.getOrNull() ?: subdir.absolutePath
@@ -169,6 +177,7 @@ class LocalStorageProvider(
                         }
                 val newFiles =
                     (groups[false] ?: listOf())
+                        .filter { !isVitaContentFolder || VitaScanner.isEboot(it.name) }
                         .filterNot { it.extension.lowercase() in NON_GAME_EXTENSIONS }
                         .filter { file ->
                             val canonical = runCatching { file.canonicalPath }.getOrNull() ?: file.absolutePath
