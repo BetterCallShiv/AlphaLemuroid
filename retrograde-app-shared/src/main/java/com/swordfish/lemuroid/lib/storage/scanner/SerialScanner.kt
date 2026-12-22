@@ -18,6 +18,7 @@ import kotlin.math.roundToInt
 
 object SerialScanner {
     private val READ_BUFFER_SIZE = 64.kiloBytes()
+    private val PLAYSTATION_HEAD_SIZE = 80.kiloBytes()
 
     data class DiskInfo(val serial: String?, val systemID: SystemID?)
 
@@ -94,6 +95,12 @@ object SerialScanner {
     private const val MAX_CDROM_VOLUME_BLOCKS = 450_000L
     private const val PS2_BOOT_MARKER_TEXT = "BOOT2"
     private val ISO9660_MAGIC = "CD001".toByteArray(Charsets.US_ASCII)
+    private val PLAYSTATION_MAGIC = "PLAYSTATION".toByteArray(Charsets.US_ASCII)
+    private val PLAYSTATION_MAGIC_OFFSETS = listOf(0x8008, 0x9318, 0x9320)
+    private val PSP_MAGIC = "PSP GAME".toByteArray(Charsets.US_ASCII)
+    private const val PSP_MAGIC_OFFSET = 0x8008
+    private val PS3_MAGIC = "PlayStation3".toByteArray(Charsets.US_ASCII)
+    private const val PS3_MAGIC_OFFSET = 0x800
     private val PS2_BOOT_MARKER = PS2_BOOT_MARKER_TEXT.toByteArray(Charsets.US_ASCII)
     private val CISO_MAGIC = "CISO".toByteArray(Charsets.US_ASCII)
     private val NCSD_MAGIC = "NCSD".toByteArray(Charsets.US_ASCII)
@@ -182,12 +189,15 @@ object SerialScanner {
         inputStream: InputStream,
     ): DiskInfo {
         Timber.d("Extracting disk info for $fileName")
+        val fileSource = FileDiscSource.from(inputStream)
         inputStream.buffered(READ_BUFFER_SIZE).use {
             return when (FileUtils.extractExtension(fileName)) {
                 "pbp" -> extractInfoForPBP(it)
-                "iso" -> extractInfoForNintendoDisc(it) ?: standardExtractInfo(it)
-                "bin" -> standardExtractInfo(it)
-                "cso" -> extractInfoForCSO(it)
+                "iso" -> extractInfoForNintendoDisc(it) ?: standardExtractInfo(it, fileSource)
+                "bin" -> standardExtractInfo(it, fileSource)
+                "img", "mdf" -> extractInfoForPS2Image(it, fileSource)
+                "cso" -> extractInfoForCSO(it, fileSource)
+                "zso" -> extractInfoForCompressedPS2(fileSource) ?: DiskInfo(null, null)
                 "3ds", "cci", "cxi", "app" -> extractInfoFor3DS(it)
                 "gcm", "tgc", "wbfs", "rvz", "wia", "ciso", "gcz" -> extractInfoForNintendoImage(it)
                 "wad" -> extractInfoForWAD(it)
@@ -196,7 +206,10 @@ object SerialScanner {
         }
     }
 
-    private fun standardExtractInfo(openedStream: InputStream): DiskInfo {
+    private fun standardExtractInfo(
+        openedStream: InputStream,
+        fileSource: DiscSource? = null,
+    ): DiskInfo {
         openedStream.mark(READ_BUFFER_SIZE)
         val header = readByteArray(openedStream, ByteArray(READ_BUFFER_SIZE))
 
@@ -216,21 +229,82 @@ object SerialScanner {
                 runCatching { extractInfoForSegaCD(openedStream) }
                     .getOrDefault(DiskInfo(null, SystemID.SEGACD))
 
-            SystemID.PSX ->
-                if (isPS2DiscImage(header)) {
-                    Timber.d("Ignoring PS2 disc image matched by PLAYSTATION header")
-                    DiskInfo(null, null)
-                } else {
-                    runCatching { extractInfoForPSX(openedStream) }
-                        .getOrDefault(DiskInfo(null, SystemID.PSX))
-                }
+            SystemID.PSX -> {
+                val head = readByteArray(openedStream, ByteArray(PLAYSTATION_HEAD_SIZE))
+                val source = fileSource ?: StreamDiscSource(head, openedStream, head.size.toLong())
+                extractInfoForPS2(header, source)
+                    ?: if (isPS2DiscImage(header)) {
+                        Timber.d("Ignoring unidentified disc image matched by PLAYSTATION header")
+                        DiskInfo(null, null)
+                    } else {
+                        runCatching { extractInfoForPSX(ByteArrayInputStream(head)) }
+                            .getOrDefault(DiskInfo(null, SystemID.PSX))
+                    }
+            }
 
             SystemID.PSP ->
                 runCatching { extractInfoForPSP(openedStream) }
                     .getOrDefault(DiskInfo(null, SystemID.PSP))
 
-            else -> DiskInfo(null, null)
+            else ->
+                extractInfoForPS2(header, fileSource ?: StreamDiscSource(header, openedStream, 0L))
+                    ?: DiskInfo(null, null)
         }
+    }
+
+    internal fun extractPlayStationInfo(
+        head: ByteArray,
+        source: DiscSource,
+    ): DiskInfo? {
+        if (head.matchesMagicAt(PSP_MAGIC_OFFSET, PSP_MAGIC)) {
+            return extractInfoForPSP(ByteArrayInputStream(head))
+        }
+        extractInfoForPS2(head, source)?.let { return it }
+        if (!isPlayStationDisc(head) || isPS2DiscImage(head)) return null
+        val serial = runCatching { PlayStationDisc.readBoot(source) }.getOrNull()?.serial
+        return if (serial != null) {
+            DiskInfo(serial, SystemID.PSX)
+        } else {
+            extractInfoForPSX(ByteArrayInputStream(head))
+        }
+    }
+
+    internal fun extractSegaCDInfo(head: ByteArray): DiskInfo {
+        return runCatching { extractInfoForSegaCD(ByteArrayInputStream(head)) }
+            .getOrDefault(DiskInfo(null, SystemID.SEGACD))
+    }
+
+    private fun extractInfoForPS2Image(
+        openedStream: InputStream,
+        fileSource: DiscSource?,
+    ): DiskInfo {
+        val header = readByteArray(openedStream, ByteArray(READ_BUFFER_SIZE))
+        val source = fileSource ?: StreamDiscSource(header, openedStream, header.size.toLong())
+        return extractInfoForPS2(header, source) ?: DiskInfo(null, null)
+    }
+
+    private fun extractInfoForPS2(
+        header: ByteArray,
+        source: DiscSource,
+    ): DiskInfo? {
+        if (header.matchesMagicAt(PSP_MAGIC_OFFSET, PSP_MAGIC)) return null
+        val boot = runCatching { PlayStationDisc.readBoot(source) }.getOrNull()
+        val isPS2 =
+            when (boot?.kind) {
+                PlayStationDisc.Kind.PS2 -> true
+                PlayStationDisc.Kind.PS1 -> false
+                else ->
+                    isPlayStationDisc(header) &&
+                        isPS2DiscImage(header) &&
+                        !header.matchesMagicAt(PS3_MAGIC_OFFSET, PS3_MAGIC)
+            }
+        if (!isPS2) return null
+        Timber.d("Found PS2 serial: ${boot?.serial}")
+        return DiskInfo(boot?.serial, SystemID.PS2)
+    }
+
+    private fun isPlayStationDisc(header: ByteArray): Boolean {
+        return PLAYSTATION_MAGIC_OFFSETS.any { header.matchesMagicAt(it, PLAYSTATION_MAGIC) }
     }
 
     private fun isPS2DiscImage(header: ByteArray): Boolean {
@@ -403,7 +477,19 @@ object SerialScanner {
         return DiskInfo(serial, systemID)
     }
 
-    private fun extractInfoForCSO(openedStream: InputStream): DiskInfo {
+    private fun extractInfoForCompressedPS2(fileSource: DiscSource?): DiskInfo? {
+        return runCatching {
+            val source = fileSource?.let { CompressedDiscSource.open(it) }
+            val header = source?.read(0L, READ_BUFFER_SIZE)
+            if (source != null && header != null) extractInfoForPS2(header, source) else null
+        }.getOrNull()
+    }
+
+    private fun extractInfoForCSO(
+        openedStream: InputStream,
+        fileSource: DiscSource?,
+    ): DiskInfo {
+        extractInfoForCompressedPS2(fileSource)?.let { return it }
         return runCatching {
             val header = readByteArray(openedStream, ByteArray(24))
             if (header.size < 24 || !header.matchesMagicAt(0, CISO_MAGIC)) {
@@ -488,8 +574,12 @@ object SerialScanner {
 
             val decompressedBytes = decompressed.toByteArray()
             if (decompressedBytes.size >= 0x8010) {
-                if (isPS2DiscImage(decompressedBytes)) {
-                    Timber.d("Ignoring PS2 CSO image matched by PS2 header")
+                val source = StreamDiscSource(decompressedBytes, ByteArrayInputStream(ByteArray(0)), 0L)
+                val ps2Info = extractInfoForPS2(decompressedBytes, source)
+                if (ps2Info != null) {
+                    ps2Info
+                } else if (isPS2DiscImage(decompressedBytes)) {
+                    Timber.d("Ignoring unidentified CSO image matched by PS2 header")
                     DiskInfo(null, null)
                 } else {
                     val info = standardExtractInfo(ByteArrayInputStream(decompressedBytes))

@@ -219,6 +219,7 @@ fun getHudControlSpecs(
             -> screenshotButtonSpec(defaultX = 0.78f, defaultY = 0.56f)
 
             TouchControllerID.PSX_DUALSHOCK,
+            TouchControllerID.PS2,
             TouchControllerID.DOS,
             TouchControllerID.ATARI800,
             TouchControllerID.MSX,
@@ -660,7 +661,9 @@ private fun getBaseHudControlSpecs(
                     menuButtonSpec(),
                 )
 
-        TouchControllerID.PSX_DUALSHOCK ->
+        TouchControllerID.PSX_DUALSHOCK,
+        TouchControllerID.PS2,
+        ->
             primaryDpad +
                 psxFaceSpecs(settings.ungroupFaceButtons) +
                 listOf(

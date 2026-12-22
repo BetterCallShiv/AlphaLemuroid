@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.shared.game.viewmodel
 
+import android.widget.Toast
 import androidx.annotation.StringRes
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
@@ -19,7 +20,10 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
             val tiltConfigurations: List<TiltConfiguration>,
         ) : UiEffect
 
-        data class ShowToast(val message: String) : UiEffect
+        data class ShowToast(
+            val message: String,
+            val length: Int = Toast.LENGTH_SHORT,
+        ) : UiEffect
 
         data class SuccessfulFinish(val exitApp: Boolean = false) : UiEffect
 
@@ -72,10 +76,13 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         return uiEffects.receiveAsFlow()
     }
 
-    fun showToast(message: String) {
+    fun showToast(
+        message: String,
+        length: Int = Toast.LENGTH_SHORT,
+    ) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.send(UiEffect.ShowToast(message))
+                uiEffects.send(UiEffect.ShowToast(message, length))
             }
         }
     }

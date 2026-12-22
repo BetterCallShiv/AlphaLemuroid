@@ -116,6 +116,8 @@
     <string name="core_settings_renderer_name_angrylion">Angrylion</string>
     <string name="core_settings_renderer_name_parallel">ParaLLEl-RDP</string>
     <string name="vulkan_device_lost_error">Vulkan stopped responding. The game was closed; it will use OpenGL next time.</string>
+    <string name="ps2_vulkan_device_lost_error">Vulkan stopped responding and the game was closed. PS2 will use OpenGL next time, which is much slower. Tap Try Vulkan again to keep Vulkan.</string>
+    <string name="ps2_opengl_after_vulkan_crash">Vulkan crashed: PS2 uses slower OpenGL</string>
     <string name="vulkan_only_device_lost_error">Vulkan stopped responding, so the game was closed and Vulkan was paused. Tap Try Vulkan again to allow it.</string>
     <string name="vulkan_only_blocked_error">%1$s needs Vulkan, which was paused after a crash. Tap Try Vulkan again to allow it.</string>
     <string name="vulkan_restart_required_title">Restart required</string>
@@ -172,6 +174,7 @@
     <string name="settings_core_updates_section_available">Updates Available</string>
     <string name="settings_core_updates_section_installed">Installed Cores</string>
     <string name="settings_core_updates_section_downloadable">Downloadable Cores</string>
+    <string name="settings_core_updates_ps2_states_note">Save inside your PS2 games first: old save states may stop loading.</string>
     <string name="settings_core_updates_download_progress">%1$d%%</string>
     <string name="settings_core_action_whats_new">What\'s new</string>
     <string name="settings_core_changelog_title">%1$s — What\'s new</string>
@@ -245,6 +248,7 @@
     <string name="game_context_menu_delete_rom">Delete ROM</string>
     <string name="dialog_delete_rom_title">Delete ROM?</string>
     <string name="dialog_delete_rom_message">Permanently delete \"%1$s\" (%2$s) from your device along with its saves, save states, cheats and scraped media? This cannot be undone.</string>
+    <string name="dialog_delete_ps2_message">Permanently delete \"%1$s\" (%2$s) from your device along with its save states, cheats and scraped media? Saves on the memory card stay. This cannot be undone.</string>
     <string name="dialog_delete_rom_confirm">Delete</string>
     <string name="toast_delete_rom_success">Deleted %1$s</string>
     <string name="toast_delete_rom_partial">Removed %1$s from library (ROM file could not be deleted from storage)</string>
@@ -483,6 +487,13 @@
     </string>
 
     <string name="game_loader_error_missing_bios">It looks like you\'re missing the required BIOS, put them in your ROMs directory and rescan. Required files: %1$s</string>
+    <string name="ps2_error_missing_bios">This game needs a PS2 BIOS. Any region works. Tap Import BIOS to add it.</string>
+    <string name="ps2_bios_not_found">No PS2 BIOS found in the selected file(s).</string>
+    <string name="ps2_bios_refused_ps1">Not imported: PS1 BIOS, not PS2</string>
+    <string name="ps2_bios_refused_ps3">Not imported: BIOS from a PS3</string>
+    <string name="ps2_bios_refused_arcade">Not imported: arcade or test BIOS</string>
+    <string name="ps2_bios_refused_damaged">Not imported: file is damaged</string>
+    <string name="ps2_error_not_started">The PS2 game did not start. Most often the PS2 BIOS is missing or not valid. Check the BIOS first, then the game file.</string>
     <string name="game_loader_error_missing_vita_firmware">PS Vita firmware is missing (%1$s). Download the system software update (PSVUPDAT.PUP) from https://www.playstation.com/en-us/support/hardware/psvita/system-software/ and the preinstalled and font packages from https://vita3k.org/quickstart.html then tap Import BIOS and pick them.</string>
     <string name="vita_firmware_part_system">system firmware</string>
     <string name="vita_firmware_part_preinst">preinstalled package</string>
@@ -502,7 +513,7 @@
     <string name="dialog_vita_uninstall_message_shared">Remove %1$s of installed data for \"%2$s\"? This data is shared with another copy in your library. Your game files and saves will be kept.</string>
     <string name="toast_vita_uninstall_success">Removed installed data for %1$s. Saves were kept.</string>
     <string name="toast_vita_uninstall_failed">Could not remove installed data for %1$s.</string>
-    <string name="vita_closing_slow">Closing the game, this may take a moment.</string>
+    <string name="core_closing_slow">Closing the game, this may take a moment.</string>
     <string name="vita_exit_title">Exit game?</string>
     <string name="vita_restart_title">Restart game?</string>
     <string name="vita_exit_message">PS Vita games have no save states. Only what you saved inside the game is kept.</string>
@@ -599,6 +610,8 @@
         \n\n If none of the above works, it might be possible that this Game/Core is not supported by this device.
     </string>
 
+    <string name="ps2_state_other_core_version_title">Save can\'t be loaded</string>
+    <string name="ps2_state_other_core_version">This save was made with another version of the PS2 core and can\'t be loaded. Your memory card saves still work.</string>
     <string name="error_message_incompatible_state">This save state is not compatible with the current core version. Please load the latest in-game save or use a previous AlphaLemuroid version.</string>
 
     <string name="shader_filter_names_auto">Auto</string>
@@ -1155,6 +1168,7 @@
     <string name="backup_error_failed_prefix">Backup failed: %1$s</string>
     <string name="backup_error_restore_prefix">Restore encountered an error: %1$s</string>
     <string name="backup_error_invalid_archive">The selected file is not a valid AlphaLemuroid backup archive.</string>
+    <string name="backup_error_ps2_cards_game_running">Close the running game before restoring PS2 memory cards</string>
     <string name="backup_restore_summary_header">Restore completed successfully!\n\n</string>
     <string name="backup_restore_summary_saves_singular">• 1 in-game save\n</string>
     <string name="backup_restore_summary_saves_plural">• %1$d in-game saves\n</string>

@@ -120,7 +120,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private val startGameTime = System.currentTimeMillis()
     private var sessionId: Long = 0L
     private var finishTriggered = false
-    private var hasConsumedLoadSave = false
+    private var isRestoredSession = false
+    private var autoSaveValidFrom = 0L
     private var waitingForMicPermission = false
     private var pendingLoadSave = false
     private var gameLoadStarted = false
@@ -151,19 +152,14 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         game = intent.getSerializableExtra(EXTRA_GAME) as Game
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         system = GameSystem.findById(game.systemId)
-        hasConsumedLoadSave = savedInstanceState?.getBoolean(STATE_LOAD_SAVE_CONSUMED, false) == true
         waitingForMicPermission = savedInstanceState?.getBoolean(STATE_WAITING_MIC_PERMISSION, false) == true
         pendingLoadSave = savedInstanceState?.getBoolean(STATE_PENDING_LOAD_SAVE, false) == true
-        val requestLoadSave =
-            if (!hasConsumedLoadSave) {
-                intent.getBooleanExtra(EXTRA_LOAD_SAVE, false).also {
-                    hasConsumedLoadSave = true
-                    intent.removeExtra(EXTRA_LOAD_SAVE)
-                }
-            } else {
-                false
-            }
-        launchedWithLoadSave = requestLoadSave
+        val requestLoadSave = intent.getBooleanExtra(EXTRA_LOAD_SAVE, false)
+        val defaultAutoSaveValidFrom = if (requestLoadSave) 0L else startGameTime
+        isRestoredSession = savedInstanceState != null
+        autoSaveValidFrom =
+            savedInstanceState?.getLong(STATE_AUTO_SAVE_VALID_FROM, defaultAutoSaveValidFrom)
+                ?: defaultAutoSaveValidFrom
 
         val viewModel by viewModels<BaseGameScreenViewModel> {
             BaseGameScreenViewModel.Factory(
@@ -247,14 +243,20 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         if (gameLoadStarted) return
         gameLoadStarted = true
         lifecycleScope.launch {
+            launchedWithLoadSave = if (isRestoredSession) hasValidAutoSave() else requestLoadSave
             baseGameScreenViewModel.loadGame(
                 applicationContext,
                 game,
                 systemCoreConfig,
                 gameLoader,
-                requestLoadSave,
+                launchedWithLoadSave,
             )
         }
+    }
+
+    private suspend fun hasValidAutoSave(): Boolean {
+        val autoSave = statesManager.getAutoSaveInfo(game, systemCoreConfig.coreID)
+        return autoSave.exists && autoSave.date >= autoSaveValidFrom
     }
 
     @Composable
@@ -432,7 +434,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                             it.currentTiltConfiguration,
                             it.tiltConfigurations,
                         )
-                    is GameViewModelSideEffects.UiEffect.ShowToast -> displayToast(it.message)
+                    is GameViewModelSideEffects.UiEffect.ShowToast -> displayToast(it.message, it.length)
                     is GameViewModelSideEffects.UiEffect.SuccessfulFinish ->
                         performSuccessfulActivityFinish(it.exitApp)
                     is GameViewModelSideEffects.UiEffect.RequestQuit ->
@@ -629,8 +631,13 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     }
 
     private fun requestProcessTermination() {
-        if (::systemCoreConfig.isInitialized && systemCoreConfig.coreID == CoreID.VITA3K) {
+        if (::systemCoreConfig.isInitialized &&
+            (systemCoreConfig.coreID == CoreID.VITA3K || systemCoreConfig.coreID == CoreID.ARMSX2)
+        ) {
             GameService.schedule { awaitCoreClose() }
+        }
+        if (::baseGameScreenViewModel.isInitialized && baseGameScreenViewModel.retroGameView.isCoreLeftOpen) {
+            GameService.killProcessOnExit()
         }
         GameService.requestTermination(sessionId)
     }
@@ -652,7 +659,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             if (coreThreads.any { it.isAlive }) {
                 val appContext = applicationContext
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(appContext, R.string.vita_closing_slow, Toast.LENGTH_LONG).show()
+                    Toast.makeText(appContext, R.string.core_closing_slow, Toast.LENGTH_LONG).show()
                 }
             }
             coreThreads.forEach { thread ->
@@ -745,7 +752,10 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(STATE_LOAD_SAVE_CONSUMED, hasConsumedLoadSave)
+        outState.putLong(
+            STATE_AUTO_SAVE_VALID_FROM,
+            maxOf(autoSaveValidFrom, baseGameScreenViewModel.lastResetTime),
+        )
         outState.putBoolean(STATE_WAITING_MIC_PERMISSION, waitingForMicPermission)
         outState.putBoolean(STATE_PENDING_LOAD_SAVE, pendingLoadSave)
     }
@@ -909,7 +919,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         private const val EXTRA_GAME = "GAME"
         private const val EXTRA_LOAD_SAVE = "LOAD_SAVE"
-        private const val STATE_LOAD_SAVE_CONSUMED = "STATE_LOAD_SAVE_CONSUMED"
+        private const val STATE_AUTO_SAVE_VALID_FROM = "STATE_AUTO_SAVE_VALID_FROM"
         private const val STATE_WAITING_MIC_PERMISSION = "STATE_WAITING_MIC_PERMISSION"
         private const val STATE_PENDING_LOAD_SAVE = "STATE_PENDING_LOAD_SAVE"
         private const val PREF_MIC_PERMISSION_PROMPTED = "pref_key_nds_mic_permission_prompted"

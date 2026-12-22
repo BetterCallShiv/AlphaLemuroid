@@ -17,6 +17,7 @@ Supported Systems:
 - Sega Game Gear (GG)
 - Nintendo 64 (N64)
 - PlayStation (PSX)
+- PlayStation 2 (PS2)
 - PlayStation Portable (PSP)
 - FinalBurn Neo (Arcade)
 - Nintendo DS (NDS)
@@ -47,7 +48,9 @@ Features:
 - No ads
 - Local multiplayer (connect multiple gamepads to the same device)
 
-Keep in mind not every device can emulate every console. A very powerful one is required for more recent systems such as PSP, DS, 3DS, GameCube, Wii and PS Vita.
+Keep in mind not every device can emulate every console. A very powerful one is required for more recent systems such as PSP, DS, 3DS, GameCube, Wii, PS2 and PS Vita.
+
+PS2 needs Android 9, a 64-bit ARM device and your own BIOS. Light games can run at full speed on a mid-range phone, heavy 3D games only on a much faster one.
 
 PS Vita needs Vulkan, your own firmware and All files access, and has no save states.
 

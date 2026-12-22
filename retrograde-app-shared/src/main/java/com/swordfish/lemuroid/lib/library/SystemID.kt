@@ -45,4 +45,5 @@ enum class SystemID(val dbname: String) {
     GAMECUBE("gc"),
     WII("wii"),
     PSVITA("psvita"),
+    PS2("ps2"),
 }

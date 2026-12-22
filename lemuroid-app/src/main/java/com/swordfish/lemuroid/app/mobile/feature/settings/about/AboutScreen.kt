@@ -54,6 +54,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
 import de.charlex.compose.material3.HtmlText
 
 @Composable
@@ -137,9 +138,11 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             remember {
                 val systemFolders =
                     GameSystem.all()
-                        .joinToString(separator = "") { system ->
-                            val title = context.getString(system.titleResId)
-                            "<br/>&#8226; <b>$title</b>: <i>${system.id.dbname}</i>"
+                        .map { system -> context.getString(system.titleResId) to system }
+                        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.first })
+                        .joinToString(separator = "") { (title, system) ->
+                            val folder = if (system.id == SystemID.GAMECUBE) "gamecube" else system.id.dbname
+                            "<br/>&#8226; <b>$title</b>: <i>$folder</i>"
                         }
 
                 context.getString(R.string.lemuroid_help_content)

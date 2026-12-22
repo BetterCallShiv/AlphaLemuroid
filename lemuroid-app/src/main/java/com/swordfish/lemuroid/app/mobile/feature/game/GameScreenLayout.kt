@@ -137,6 +137,7 @@ object GameScreenLayout {
 
     private fun hasExtendedSecondaryStick(controllerId: TouchControllerID?): Boolean {
         return controllerId == TouchControllerID.PSX_DUALSHOCK ||
+            controllerId == TouchControllerID.PS2 ||
             controllerId == TouchControllerID.N64 ||
             controllerId == TouchControllerID.PSP ||
             controllerId == TouchControllerID.PSVITA ||

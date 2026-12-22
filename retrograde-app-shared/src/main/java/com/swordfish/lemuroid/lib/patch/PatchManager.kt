@@ -42,6 +42,7 @@ object PatchManager {
         SystemID.GAMECUBE.dbname,
         SystemID.WII.dbname,
         SystemID.PSVITA.dbname,
+        SystemID.PS2.dbname,
     )
 
     fun getEnabledPatchIds(

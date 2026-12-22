@@ -37,6 +37,7 @@ import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsRepo
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -120,6 +121,7 @@ class GameDetailViewModel(
     private val manualErrorFlow = MutableStateFlow<String?>(null)
     private val activeManualFlow = MutableStateFlow<Pair<File, ScreenScraperManualEntry>?>(null)
     private var hasAttemptedInitialScrape = false
+    private val romHashJob: Job
     private val metadataJob: Job
     private var scrapeJob: Job? = null
 
@@ -208,6 +210,7 @@ class GameDetailViewModel(
     )
 
     init {
+        romHashJob = viewModelScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) { hashRom() }
         metadataJob = viewModelScope.launch(Dispatchers.IO) {
             val game = gameWithDetailsFlow.first()?.game ?: return@launch
             runCatching {
@@ -249,32 +252,8 @@ class GameDetailViewModel(
                     fileSizeBytes = diskSizeBytes,
                 )
 
-                LibretroDroidSevenZipBackend.ensureRegistered()
-                val isArcadeZip = game.systemId.equals("fbneo", ignoreCase = true) ||
-                    game.systemId.equals("mame2003plus", ignoreCase = true)
-                val isZip = ExternalStorageHelper.isZippedGameSource(appContext, uri, diskName ?: game.fileName)
-                val hashInfo = runCatching {
-                    appContext.calculateRomHashInfoForUri(
-                        uri = uri,
-                        fileName = diskName ?: game.fileName,
-                        isArcadeZip = isArcadeZip,
-                        isZipArchive = isZip,
-                        targetEntryName = game.fileName,
-                    )
-                }.getOrNull()
-                val computedCrc = hashInfo?.crc32?.uppercase()?.takeIf { it.isNotBlank() && it != "0" }
-                val effectiveRomSize = hashInfo?.uncompressedBytes ?: diskSizeBytes
-                if (computedCrc != null || effectiveRomSize != null) {
-                    fileMetadataFlow.value = fileMetadataFlow.value.copy(
-                        crc32 = computedCrc ?: fileMetadataFlow.value.crc32,
-                        romSizeBytes = effectiveRomSize ?: fileMetadataFlow.value.romSizeBytes,
-                    )
-                    if (computedCrc != null) {
-                        val existing = retrogradeDb.gameDetailsDao().getGameDetailsDirect(game.id)
-                        if (existing != null && existing.crc32 != computedCrc) {
-                            retrogradeDb.gameDetailsDao().updateCrc32(game.id, computedCrc)
-                        }
-                    }
+                if (diskSizeBytes == null || diskSizeBytes <= MAX_HASH_ON_OPEN_BYTES) {
+                    romHashJob.join()
                 }
             }
         }
@@ -296,6 +275,40 @@ class GameDetailViewModel(
         viewModelScope.launch {
             RetroAchievementsManager.unlockEvents.collect {
                 refreshAchievements()
+            }
+        }
+    }
+
+    private suspend fun hashRom() {
+        val game = gameWithDetailsFlow.first()?.game ?: return
+        val uri = runCatching { Uri.parse(game.fileUri) }.getOrNull() ?: return
+        val diskName = fileMetadataFlow.value.actualFileName
+        val diskSizeBytes = fileMetadataFlow.value.fileSizeBytes
+        LibretroDroidSevenZipBackend.ensureRegistered()
+        val isArcadeZip = game.systemId.equals("fbneo", ignoreCase = true) ||
+            game.systemId.equals("mame2003plus", ignoreCase = true)
+        val isZip = ExternalStorageHelper.isZippedGameSource(appContext, uri, diskName ?: game.fileName)
+        val hashInfo = runCatching {
+            appContext.calculateRomHashInfoForUri(
+                uri = uri,
+                fileName = diskName ?: game.fileName,
+                isArcadeZip = isArcadeZip,
+                isZipArchive = isZip,
+                targetEntryName = game.fileName,
+            )
+        }.getOrNull()
+        val computedCrc = hashInfo?.crc32?.uppercase()?.takeIf { it.isNotBlank() && it != "0" }
+        val effectiveRomSize = hashInfo?.uncompressedBytes ?: diskSizeBytes
+        if (computedCrc != null || effectiveRomSize != null) {
+            fileMetadataFlow.value = fileMetadataFlow.value.copy(
+                crc32 = computedCrc ?: fileMetadataFlow.value.crc32,
+                romSizeBytes = effectiveRomSize ?: fileMetadataFlow.value.romSizeBytes,
+            )
+            if (computedCrc != null) {
+                val existing = retrogradeDb.gameDetailsDao().getGameDetailsDirect(game.id)
+                if (existing != null && existing.crc32 != computedCrc) {
+                    retrogradeDb.gameDetailsDao().updateCrc32(game.id, computedCrc)
+                }
             }
         }
     }
@@ -636,6 +649,7 @@ class GameDetailViewModel(
                 ?: emptyList()
 
             metadataJob.join()
+            romHashJob.join()
             val meta = fileMetadataFlow.value
             val crc = meta.crc32
             val fileSize = meta.romSizeBytes ?: meta.fileSizeBytes
@@ -958,5 +972,9 @@ class GameDetailViewModel(
                 appContext = appContext,
             ) as T
         }
+    }
+
+    companion object {
+        private const val MAX_HASH_ON_OPEN_BYTES = 64L * 1024 * 1024
     }
 }

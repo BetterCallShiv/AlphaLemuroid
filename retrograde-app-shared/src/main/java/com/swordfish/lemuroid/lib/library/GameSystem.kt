@@ -21,6 +21,7 @@ package com.swordfish.lemuroid.lib.library
 
 import androidx.annotation.StringRes
 import com.swordfish.lemuroid.lib.R
+import com.swordfish.lemuroid.lib.bios.Ps2Bios
 import com.swordfish.lemuroid.lib.bios.VitaFirmware
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariable
@@ -3016,6 +3017,185 @@ data class GameSystem(
                             scanByPathAndSupportedExtensions = false,
                         ),
                     hasTouchScreen = true,
+                ),
+                GameSystem(
+                    SystemID.PS2,
+                    "Sony - PlayStation 2",
+                    R.string.game_system_title_ps2,
+                    R.string.game_system_abbr_ps2,
+                    listOf(armsx2CoreConfig()),
+                    uniqueExtensions = listOf(),
+                    supportedExtensions = listOf("iso", "chd", "cso", "zso", "cue", "img", "mdf", "m3u", "elf"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = false,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = true,
+                        ),
+                    hasMultiDiskSupport = true,
+                ),
+            )
+
+        private fun armsx2CoreConfig(): SystemCoreConfig =
+            SystemCoreConfig(
+                coreID = CoreID.ARMSX2,
+                defaultSettings =
+                    listOf(
+                        CoreVariable("armsx2_ee_cycle_rate", "100%"),
+                        CoreVariable("armsx2_blending_accuracy", "Basic"),
+                    ),
+                fixedSettings =
+                    listOf(
+                        CoreVariable("armsx2_show_fps", "disabled"),
+                        CoreVariable("armsx2_sw_threads", "2"),
+                        CoreVariable("armsx2_usb1", "none"),
+                        CoreVariable("armsx2_usb2", "none"),
+                        CoreVariable("armsx2_cheats", "disabled"),
+                    ),
+                hiddenOptionPrefixes = listOf("armsx2_bios"),
+                alternativeBIOSFiles = listOf(Ps2Bios.ALL),
+                exposedSettings = armsx2ExposedSettings(),
+                exposedAdvancedSettings = armsx2ExposedAdvancedSettings(),
+                controllerConfigs = multiPortConfigs(ControllerConfigs.PS2),
+                statesSupported = true,
+                rewindSupported = false,
+                backgroundAutoSaveSupported = false,
+                rumbleSupported = true,
+                skipDuplicateFrames = false,
+                supportsLibretroVFS = true,
+                supportedOnlyArchitectures = setOf("arm64-v8a"),
+                coreMessagesSupported = true,
+            )
+
+        private fun armsx2ExposedSettings(): List<ExposedSetting> =
+            listOf(
+                ExposedSetting(
+                    "armsx2_upscale",
+                    R.string.setting_ppsspp_internal_resolution,
+                    arrayListOf(
+                        ExposedSetting.Value("1x", R.string.value_swanstation_res_1x),
+                        ExposedSetting.Value("2x", R.string.value_vita3k_aniso_2x),
+                        ExposedSetting.Value("3x", R.string.value_armsx2_res_3x),
+                        ExposedSetting.Value("4x", R.string.value_vita3k_aniso_4x),
+                    ),
+                ),
+                ExposedSetting(
+                    "armsx2_aspect_ratio",
+                    R.string.setting_gearcoleco_aspect_ratio,
+                    arrayListOf(
+                        ExposedSetting.Value("Auto 4:3/3:2", R.string.value_armsx2_aspect_auto),
+                        ExposedSetting.Value("4:3", R.string.value_swanstation_aspect_4_3),
+                        ExposedSetting.Value("16:9", R.string.value_swanstation_aspect_16_9),
+                        ExposedSetting.Value("Stretch", R.string.value_armsx2_aspect_stretch),
+                    ),
+                ),
+                ExposedSetting(
+                    "armsx2_ee_cycle_rate",
+                    R.string.setting_dolphin_cpu_clock_rate,
+                    arrayListOf(
+                        ExposedSetting.Value("50%", R.string.value_dolphin_clock_50),
+                        ExposedSetting.Value("60%", R.string.value_dolphin_clock_60),
+                        ExposedSetting.Value("75%", R.string.value_armsx2_clock_75),
+                        ExposedSetting.Value("100%", R.string.value_dolphin_clock_100),
+                        ExposedSetting.Value("130%", R.string.value_armsx2_clock_130),
+                        ExposedSetting.Value("180%", R.string.value_armsx2_clock_180),
+                        ExposedSetting.Value("300%", R.string.value_armsx2_clock_300),
+                    ),
+                ),
+                ExposedSetting(
+                    "armsx2_ee_cycle_skip",
+                    R.string.setting_armsx2_ee_cycle_skip,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_vita3k_aniso_off),
+                        ExposedSetting.Value("mild", R.string.value_armsx2_cycle_skip_mild),
+                        ExposedSetting.Value("moderate", R.string.value_armsx2_cycle_skip_moderate),
+                        ExposedSetting.Value("maximum", R.string.value_armsx2_maximum),
+                    ),
+                ),
+                ExposedSetting(
+                    "armsx2_widescreen_patches",
+                    R.string.setting_armsx2_widescreen_patches,
+                ),
+                ExposedSetting(
+                    "armsx2_no_interlacing_patches",
+                    R.string.setting_armsx2_no_interlacing_patches,
+                ),
+                ExposedSetting(
+                    "armsx2_deinterlacing",
+                    R.string.setting_armsx2_deinterlacing,
+                ),
+                ExposedSetting(
+                    "armsx2_fast_boot",
+                    R.string.setting_armsx2_fast_boot,
+                ),
+            )
+
+        private fun armsx2ExposedAdvancedSettings(): List<ExposedSetting> =
+            listOf(
+                ExposedSetting(
+                    "armsx2_blending_accuracy",
+                    R.string.setting_armsx2_blending_accuracy,
+                    arrayListOf(
+                        ExposedSetting.Value("Minimum", R.string.value_armsx2_blending_minimum),
+                        ExposedSetting.Value("Basic", R.string.value_armsx2_blending_basic),
+                        ExposedSetting.Value("Medium", R.string.value_armsx2_blending_medium),
+                        ExposedSetting.Value("High", R.string.value_armsx2_blending_high),
+                        ExposedSetting.Value("Full", R.string.value_armsx2_blending_full),
+                        ExposedSetting.Value("Maximum", R.string.value_armsx2_maximum),
+                    ),
+                ),
+                ExposedSetting(
+                    "armsx2_hw_download_mode",
+                    R.string.setting_armsx2_hw_download_mode,
+                ),
+                ExposedSetting(
+                    "armsx2_vu1_thread",
+                    R.string.setting_armsx2_vu1_thread,
+                ),
+                ExposedSetting(
+                    "armsx2_instant_vu1",
+                    R.string.setting_armsx2_instant_vu1,
+                ),
+                ExposedSetting(
+                    "armsx2_texture_filtering",
+                    R.string.setting_ppsspp_texture_filtering,
+                ),
+                ExposedSetting(
+                    "armsx2_anisotropic_filtering",
+                    R.string.setting_vita3k_anisotropic_filtering,
+                    arrayListOf(
+                        ExposedSetting.Value("0", R.string.value_vita3k_aniso_off),
+                        ExposedSetting.Value("2", R.string.value_vita3k_aniso_2x),
+                        ExposedSetting.Value("4", R.string.value_vita3k_aniso_4x),
+                        ExposedSetting.Value("8", R.string.value_vita3k_aniso_8x),
+                        ExposedSetting.Value("16", R.string.value_vita3k_aniso_16x),
+                    ),
+                ),
+                ExposedSetting(
+                    "armsx2_trilinear_filtering",
+                    R.string.setting_armsx2_trilinear_filtering,
+                ),
+                ExposedSetting(
+                    "armsx2_mipmapping",
+                    R.string.setting_armsx2_mipmapping,
+                ),
+                ExposedSetting(
+                    "armsx2_dithering",
+                    R.string.setting_pcsx_rearmed_dithering,
+                ),
+                ExposedSetting(
+                    "armsx2_fxaa",
+                    R.string.setting_armsx2_fxaa,
+                ),
+                ExposedSetting(
+                    "armsx2_multitap",
+                    R.string.setting_armsx2_multitap,
+                    arrayListOf(
+                        ExposedSetting.Value("disabled", R.string.value_bluemsx_disabled),
+                        ExposedSetting.Value("port1", R.string.value_armsx2_multitap_port1),
+                        ExposedSetting.Value("port2", R.string.value_armsx2_multitap_port2),
+                    ),
                 ),
             )
 

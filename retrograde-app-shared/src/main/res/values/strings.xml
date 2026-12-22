@@ -689,5 +689,35 @@
     <string name="value_vita3k_delay_20">20 ms</string>
     <string name="value_vita3k_delay_25">25 ms</string>
     <string name="value_vita3k_delay_30">30 ms</string>
+    <string name="setting_armsx2_ee_cycle_skip">CPU cycle skip (speed hack)</string>
+    <string name="setting_armsx2_widescreen_patches">Widescreen patches (restart)</string>
+    <string name="setting_armsx2_no_interlacing_patches">No-interlacing patches (restart)</string>
+    <string name="setting_armsx2_deinterlacing">Deinterlacing</string>
+    <string name="setting_armsx2_fast_boot">Fast boot (restart)</string>
+    <string name="setting_armsx2_blending_accuracy">Blending accuracy</string>
+    <string name="setting_armsx2_hw_download_mode">Hardware download mode (GPU readbacks)</string>
+    <string name="setting_armsx2_vu1_thread">VU1 thread (extra CPU core)</string>
+    <string name="setting_armsx2_instant_vu1">Instant VU1</string>
+    <string name="setting_armsx2_trilinear_filtering">Trilinear filtering</string>
+    <string name="setting_armsx2_mipmapping">Mipmapping</string>
+    <string name="setting_armsx2_fxaa">FXAA</string>
+    <string name="setting_armsx2_multitap">Multitap (restart)</string>
+    <string name="value_armsx2_res_3x">3x</string>
+    <string name="value_armsx2_aspect_auto">Auto (4:3 or 3:2)</string>
+    <string name="value_armsx2_aspect_stretch">Stretch</string>
+    <string name="value_armsx2_clock_75" formatted="false">75%</string>
+    <string name="value_armsx2_clock_130" formatted="false">130%</string>
+    <string name="value_armsx2_clock_180" formatted="false">180%</string>
+    <string name="value_armsx2_clock_300" formatted="false">300%</string>
+    <string name="value_armsx2_cycle_skip_mild">Mild</string>
+    <string name="value_armsx2_cycle_skip_moderate">Moderate (for slow phones)</string>
+    <string name="value_armsx2_maximum">Maximum</string>
+    <string name="value_armsx2_blending_minimum">Minimum</string>
+    <string name="value_armsx2_blending_basic">Basic</string>
+    <string name="value_armsx2_blending_medium">Medium</string>
+    <string name="value_armsx2_blending_high">High</string>
+    <string name="value_armsx2_blending_full">Full</string>
+    <string name="value_armsx2_multitap_port1">Port 1 (for players 3 and 4)</string>
+    <string name="value_armsx2_multitap_port2">Port 2</string>
 
 </resources>

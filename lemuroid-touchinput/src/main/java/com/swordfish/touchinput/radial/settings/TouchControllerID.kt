@@ -156,6 +156,7 @@ enum class TouchControllerID {
     WII_CLASSIC,
     WII_CLASSIC_PRO,
     PSVITA,
+    PS2,
     ;
 
     class Config(
@@ -208,7 +209,9 @@ enum class TouchControllerID {
                         { modifier, settings -> PSXRight(modifier, settings) },
                     )
 
-                PSX_DUALSHOCK ->
+                PSX_DUALSHOCK,
+                PS2,
+                ->
                     Config(
                         { modifier, settings -> PSXDualShockLeft(modifier, settings) },
                         { modifier, settings -> PSXDualShockRight(modifier, settings) },

@@ -57,6 +57,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
     internal const val UNSUPPORTED_GAME_ID_OFFSET = 1_100_000_000
     internal const val GAMECUBE_CONSOLE_ID = 16
     internal const val WII_CONSOLE_ID = 19
+    private const val PS2_CONSOLE_ID = 21
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private const val SERVER_CLIENT_ERROR = -1
@@ -108,6 +109,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
 
     private val JAGUAR_CD_EXTENSIONS = setOf("cue", "cdi", "chd")
     private val DOLPHIN_UNHASHABLE_EXTENSIONS = setOf("wia", "tgc", "dol", "elf")
+    private val PS2_UNHASHABLE_EXTENSIONS = setOf("cso", "zso", "elf")
 
     private var appContext: Context? = null
     private var activePreferences: RetroAchievementsPreferences? = null
@@ -352,6 +354,10 @@ object RetroAchievementsManager : RetroAchievementsListener {
         "sms" -> 11
         "gg" -> 15
         "psx" -> 12
+        "ps2" -> {
+            val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
+            if (ext in PS2_UNHASHABLE_EXTENSIONS) 0 else PS2_CONSOLE_ID
+        }
         "psp" -> 41
         "atari2600" -> 25
         "atari5200" -> 0

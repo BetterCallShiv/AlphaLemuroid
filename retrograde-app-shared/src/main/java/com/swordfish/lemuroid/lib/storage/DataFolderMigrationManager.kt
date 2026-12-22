@@ -10,6 +10,7 @@ import androidx.room.withTransaction
 import com.swordfish.lemuroid.lib.R
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.saves.Ps2MemoryCards
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -322,6 +323,8 @@ class DataFolderMigrationManager(
                     checkCancelled(isCancelled)
                     DataFolderCleanupWork.awaitAndCleanOverlapping(appContext, plan.destinationDirectories)
                     checkCancelled(isCancelled)
+                    Ps2MemoryCards.ejectCard(plan.sourceDirectories.systemDir)
+                    Ps2MemoryCards.ejectCard(plan.destinationDirectories.systemDir)
 
                     val destRoot = plan.destinationDirectories.root
                     if (destRoot != null && !mkdirsTracking(destRoot, createdDirs)) {
@@ -373,9 +376,12 @@ class DataFolderMigrationManager(
                             }
                         }
 
+                    val lostPs2Cards = findLostPs2Cards(plan, plannedCopies, conflictResolution)
+                    val bytesRequired = bytesRequiredForCopies + lostPs2Cards.sumOf { it.length() }
+
                     val spaceCheckDir = destRoot ?: plan.destinationDirectories.savesDir
                     val availableBytes = queryAvailableBytes(spaceCheckDir)
-                    if (bytesRequiredForCopies > 0L && availableBytes < bytesRequiredForCopies + SAFETY_BUFFER_BYTES) {
+                    if (bytesRequired > 0L && availableBytes < bytesRequired + SAFETY_BUFFER_BYTES) {
                         rollbackDestinationChanges(
                             tempFilesCreated = tempFilesCreated,
                             newDestFilesCreated = newDestFilesCreated,
@@ -388,6 +394,9 @@ class DataFolderMigrationManager(
                     }
 
                     totalCopyBytes = bytesRequiredForCopies
+
+                    val replacedPs2Cards = Ps2MemoryCards.ReplacedCards(plan.destinationDirectories.systemDir)
+                    lostPs2Cards.forEach { replacedPs2Cards.keepCopy(it, lostPs2CardsDirectory(plan, conflictResolution)) }
 
                     val totalItems = plannedCopies.size
                     val nextCopyIndex = AtomicInteger(0)
@@ -681,6 +690,10 @@ class DataFolderMigrationManager(
         onScanProgress: (Int) -> Unit = {},
     ): PreflightResult {
         DataFolderCleanupWork.awaitAndCleanOverlapping(appContext, destManaged)
+        runCatching {
+            Ps2MemoryCards.ejectCard(sourceManaged.systemDir)
+            Ps2MemoryCards.ejectCard(destManaged.systemDir)
+        }.onFailure { Timber.w(it, "Failed to eject the PS2 memory card") }
         val collection = collectPlannedCopies(sourceManaged, destManaged, onScanProgress)
         val plannedCopies = collection.copies
         lastCachedScan =
@@ -786,7 +799,7 @@ class DataFolderMigrationManager(
                                 destFile = File(destDir, entry.relativePath),
                                 sizeBytes = entry.sizeBytes,
                                 lastModifiedMs = entry.lastModifiedMs,
-                                syncOnWrite = syncOnWrite,
+                                syncOnWrite = syncOnWrite || Ps2MemoryCards.isCardPath(entry.relativePath),
                                 preserveModifiedTime = preserveModified,
                                 existsAtDestination = entry.relativePath in destExistingSet,
                             )
@@ -879,6 +892,32 @@ class DataFolderMigrationManager(
             }
         }
         return result
+    }
+
+    private fun lostPs2CardsDirectory(
+        plan: MigrationPlan,
+        conflictResolution: ConflictResolution,
+    ): File =
+        when (conflictResolution) {
+            ConflictResolution.KEEP_EXISTING -> plan.sourceDirectories.systemDir
+            ConflictResolution.OVERWRITE_FROM_SOURCE -> plan.destinationDirectories.systemDir
+        }
+
+    private fun findLostPs2Cards(
+        plan: MigrationPlan,
+        plannedCopies: List<PlannedCopy>,
+        conflictResolution: ConflictResolution,
+    ): List<File> {
+        val lostDirectory = lostPs2CardsDirectory(plan, conflictResolution)
+        val losesSource = conflictResolution == ConflictResolution.KEEP_EXISTING
+        return plannedCopies
+            .filter { it.existsAtDestination }
+            .mapNotNull { item ->
+                val lostFile = if (losesSource) item.sourceFile else item.destFile
+                Ps2MemoryCards.findCard(lostDirectory, lostFile)
+                    ?.takeUnless { Ps2MemoryCards.hasSameContent(item.sourceFile, item.destFile) }
+            }
+            .distinct()
     }
 
     private fun checkCancelled(isCancelled: () -> Boolean) {

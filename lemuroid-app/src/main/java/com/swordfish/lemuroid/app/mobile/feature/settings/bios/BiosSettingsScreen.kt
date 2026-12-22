@@ -51,8 +51,8 @@ fun BiosScreen(
             contract = ActivityResultContracts.OpenMultipleDocuments(),
         ) { uris ->
             if (uris.isNotEmpty()) {
-                viewModel.importBiosUris(context, uris) { imported ->
-                    val message = BiosSettingsViewModel.formatImportMessage(context, imported)
+                viewModel.importBiosUris(context, uris) { result ->
+                    val message = BiosSettingsViewModel.formatImportMessage(context, result)
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 }
             }

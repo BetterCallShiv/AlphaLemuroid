@@ -40,6 +40,7 @@ import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.VitaInstallation
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -106,7 +107,7 @@ class GameLauncher(
 
                 // Allow a recently closed :game process a brief window to finish flushing and exit
                 // instead of rejecting rapid exits/relaunches immediately.
-                val exitWaitMs = if (VitaInstallation.isVita(game)) VITA_EXIT_WAIT_MS else DEFAULT_EXIT_WAIT_MS
+                val exitWaitMs = if (closesSlowly(game)) CORE_CLOSE_EXIT_WAIT_MS else DEFAULT_EXIT_WAIT_MS
                 if (!GameProcessLock.waitForProcessExit(appContext, exitWaitMs)) {
                     Timber.w("Game launch blocked: previous :game process still active")
                     rejectedInvoked = true
@@ -168,6 +169,9 @@ class GameLauncher(
 
         return true
     }
+
+    private fun closesSlowly(game: Game): Boolean =
+        VitaInstallation.isVita(game) || game.systemId == SystemID.PS2.dbname
 
     private suspend fun prepareVitaLaunch(
         activity: Activity,
@@ -630,6 +634,6 @@ class GameLauncher(
         val launchDialogOpen: StateFlow<Boolean> = launchDialogOpenState
 
         private const val DEFAULT_EXIT_WAIT_MS = 2500L
-        private const val VITA_EXIT_WAIT_MS = BaseGameActivity.CORE_CLOSE_TIMEOUT_MS + DEFAULT_EXIT_WAIT_MS
+        private const val CORE_CLOSE_EXIT_WAIT_MS = BaseGameActivity.CORE_CLOSE_TIMEOUT_MS + DEFAULT_EXIT_WAIT_MS
     }
 }

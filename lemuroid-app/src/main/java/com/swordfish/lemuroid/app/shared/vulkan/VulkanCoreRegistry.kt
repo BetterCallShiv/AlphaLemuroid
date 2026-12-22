@@ -42,6 +42,8 @@ object VulkanCoreRegistry {
         val requirement: ((DeviceFeatures) -> Boolean)? = null,
         val defaultVulkan: Boolean = false,
         val vulkanOnly: Boolean = false,
+        val minSdk: Int = 0,
+        val offersVulkanRetry: Boolean = false,
     )
 
     private val entries: Map<CoreID, Entry> =
@@ -66,6 +68,22 @@ object VulkanCoreRegistry {
                     requirement = { features -> features.effectiveApiVersion >= VULKAN_1_1 },
                     defaultVulkan = true,
                     vulkanOnly = true,
+                ),
+            CoreID.ARMSX2 to
+                Entry(
+                    enabled = true,
+                    option =
+                        ControlledOption(
+                            "armsx2_renderer",
+                            "Vulkan",
+                            "OpenGL",
+                            lockedOnOpenGl = true,
+                            openGlValues = setOf("OpenGL"),
+                        ),
+                    requirement = { features -> features.effectiveApiVersion >= VULKAN_1_1 },
+                    defaultVulkan = true,
+                    minSdk = Build.VERSION_CODES.P,
+                    offersVulkanRetry = true,
                 ),
             CoreID.AZAHAR to
                 Entry(
@@ -104,10 +122,13 @@ object VulkanCoreRegistry {
 
     fun isVulkanOnly(coreId: CoreID?): Boolean = coreId != null && entries[coreId]?.vulkanOnly == true
 
+    fun offersVulkanRetry(coreId: CoreID): Boolean = entries[coreId]?.offersVulkanRetry == true
+
     fun canRunOnDevice(
         context: Context,
         coreId: CoreID,
     ): Boolean {
+        if (Build.VERSION.SDK_INT < (entries[coreId]?.minSdk ?: 0)) return false
         if (!isVulkanOnly(coreId)) return true
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
         if (VulkanDeviceState.isVulkanDisabled(context)) return false

@@ -203,6 +203,11 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
         R.drawable.game_system_psvita,
         listOf(SystemID.PSVITA),
     ),
+    PS2(
+        R.string.game_system_title_ps2,
+        R.drawable.game_system_ps2,
+        listOf(SystemID.PS2),
+    ),
     ;
 
     fun color(): Int {
@@ -256,6 +261,7 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
                 SystemID.GAMECUBE -> GAMECUBE
                 SystemID.WII -> WII
                 SystemID.PSVITA -> PSVITA
+                SystemID.PS2 -> PS2
             }
         }
     }

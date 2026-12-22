@@ -646,7 +646,7 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_core_settings,
                 subtitleRes = R.string.settings_description_core_settings,
                 categoryTitleRes = R.string.settings_category_system,
-                keywords = listOf("core", "settings", "options", "reset", "override", "vulkan", "opengl", "recovery", "export", "import", "backup", "preset", "vita", "vita3k"),
+                keywords = listOf("core", "settings", "options", "reset", "override", "vulkan", "opengl", "recovery", "export", "import", "backup", "preset", "vita", "vita3k", "ps2", "playstation 2", "armsx2", "pcsx2"),
                 targetRoute = MainRoute.SETTINGS_CORE_SETTINGS,
             ),
             SettingsSearchEntry(
@@ -654,7 +654,7 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_display_bios_info,
                 subtitleRes = R.string.settings_description_display_bios_info,
                 categoryTitleRes = R.string.settings_category_system,
-                keywords = listOf("bios", "firmware", "psx", "ps1", "dc", "gba", "3ds", "nand", "gamecube", "gc", "ipl", "vita", "psvita", "pup"),
+                keywords = listOf("bios", "firmware", "psx", "ps1", "dc", "gba", "3ds", "nand", "gamecube", "gc", "ipl", "vita", "psvita", "pup", "ps2", "playstation 2"),
                 targetRoute = MainRoute.SETTINGS_BIOS,
             ),
             SettingsSearchEntry(

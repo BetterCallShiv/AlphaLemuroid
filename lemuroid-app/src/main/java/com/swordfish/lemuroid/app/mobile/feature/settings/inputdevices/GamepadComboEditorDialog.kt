@@ -648,6 +648,7 @@ private fun formatControllerIdLabel(controllerId: TouchControllerID): String =
                 -> part
                 "GAMECUBE" -> "GameCube"
                 "PSVITA" -> "PS Vita"
+                "PS2" -> "PlayStation 2"
                 else -> part.lowercase(Locale.ENGLISH).replaceFirstChar { it.titlecase(Locale.ENGLISH) }
             }
         }

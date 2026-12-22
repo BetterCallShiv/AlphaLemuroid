@@ -168,4 +168,5 @@ data class RestoreResult(
 data class InspectedBackupInfo(
     val manifest: BackupManifest,
     val fileSizeBytes: Long,
+    val hasPs2MemoryCards: Boolean = false,
 )

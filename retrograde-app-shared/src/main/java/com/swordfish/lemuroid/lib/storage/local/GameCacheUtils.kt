@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -290,25 +291,35 @@ object GameCacheUtils {
                 return legacyFile
             }
 
-            val extractedWithZipFile =
-                zipSourceFile?.takeIf { it.exists() && it.isFile }?.let { file ->
-                    runCatching {
-                        ZipFile(file).use { zip ->
-                            val ok = zip.extractEntryToFile(game.fileName, scopedFile)
-                            if (ok && FileUtils.extractExtension(game.fileName) in DISC_COMPANION_SBI_EXTENSIONS) {
-                                findCompanionSbiEntryName(zip.entries().toList().map { it.name }, game.fileName)
-                                    ?.let { sbiEntry ->
-                                        val sbiDest = resolveCompanionSbiFile(scopedFile, game.fileName)
-                                        zip.extractEntryToFile(sbiEntry, sbiDest)
-                                    }
+            val stagingFile = File(scopedFile.parentFile, "${scopedFile.name}.tmp")
+            stagingFile.delete()
+            try {
+                val extractedWithZipFile =
+                    zipSourceFile?.takeIf { it.exists() && it.isFile }?.let { file ->
+                        runCatching {
+                            ZipFile(file).use { zip ->
+                                val ok = zip.extractEntryToFile(game.fileName, stagingFile)
+                                if (ok && FileUtils.extractExtension(game.fileName) in DISC_COMPANION_SBI_EXTENSIONS) {
+                                    findCompanionSbiEntryName(zip.entries().toList().map { it.name }, game.fileName)
+                                        ?.let { sbiEntry ->
+                                            val sbiDest = resolveCompanionSbiFile(scopedFile, game.fileName)
+                                            zip.extractEntryToFile(sbiEntry, sbiDest)
+                                        }
+                                }
+                                ok
                             }
-                            ok
-                        }
-                    }.getOrDefault(false)
-                } ?: false
-            if (!extractedWithZipFile) {
-                openZipStream().extractEntryToFile(game.fileName, scopedFile)
-                extractCompanionSbiFromZipStream(game.fileName, scopedFile, openZipStream)
+                        }.getOrDefault(false)
+                    } ?: false
+                if (!extractedWithZipFile) {
+                    openZipStream().extractEntryToFile(game.fileName, stagingFile)
+                    extractCompanionSbiFromZipStream(game.fileName, scopedFile, openZipStream)
+                }
+                if (scopedFile.exists()) scopedFile.delete()
+                if (!stagingFile.renameTo(scopedFile)) {
+                    throw IOException("Failed to store extracted entry '${game.fileName}'")
+                }
+            } finally {
+                stagingFile.delete()
             }
             return scopedFile
         }

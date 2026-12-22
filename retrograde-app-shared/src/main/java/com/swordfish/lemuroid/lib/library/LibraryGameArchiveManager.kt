@@ -8,6 +8,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollectionCrossRef
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
+import com.swordfish.lemuroid.lib.saves.Ps2MemoryCards
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.MediaUriRemapper
 import com.swordfish.lemuroid.lib.storage.NomediaManager
@@ -237,6 +238,18 @@ class LibraryGameArchiveManager(
         val newPrefix = "${targetGame.fileName}."
         migratePrefixedCoreFiles(directoriesManager.getStatesDirectory(), oldPrefix, newPrefix)
         migratePrefixedCoreFiles(directoriesManager.getStatesPreviewDirectory(), oldPrefix, newPrefix)
+
+        if (oldSystemId == SystemID.PS2.dbname) {
+            runCatching {
+                Ps2MemoryCards.copyCardForRenamedGame(
+                    directoriesManager.getSystemDirectory(),
+                    oldFileName,
+                    targetGame.fileName,
+                )
+            }.onFailure {
+                Timber.w(it, "Failed migrating PS2 memory card $oldFileName -> ${targetGame.fileName}")
+            }
+        }
     }
 
     private fun migratePrefixedCoreFiles(

@@ -721,4 +721,21 @@ object ControllerConfigs {
                     TILT_CONFIGURATION_L1_R1,
                 ),
         )
+
+    val PS2 =
+        ControllerConfig(
+            "default",
+            R.string.controller_default,
+            TouchControllerID.PS2,
+            allowTouchRotation = true,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                    TILT_CONFIGURATION_ANALOG_LEFT,
+                    TILT_CONFIGURATION_ANALOG_RIGHT,
+                    TILT_CONFIGURATION_L1_R1,
+                    TILT_CONFIGURATION_L2_R2,
+                ),
+        )
 }

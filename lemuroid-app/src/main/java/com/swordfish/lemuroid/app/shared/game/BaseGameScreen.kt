@@ -76,6 +76,34 @@ fun BaseGameScreen(
     }
 
     LeaveWarningDialog(viewModel)
+    OtherCoreVersionDialog(viewModel)
+}
+
+@Composable
+private fun OtherCoreVersionDialog(viewModel: BaseGameScreenViewModel) {
+    if (!viewModel.otherCoreVersionWarning.collectAsState().value) return
+    LemuroidAlertDialog(
+        onDismissRequest = { viewModel.dismissOtherCoreVersionWarning() },
+        title = {
+            Text(text = stringResource(R.string.ps2_state_other_core_version_title))
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.ps2_state_other_core_version),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            val confirmFocus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { runCatching { confirmFocus.requestFocus() } }
+            Button(
+                modifier = Modifier.focusRequester(confirmFocus),
+                onClick = { viewModel.dismissOtherCoreVersionWarning() },
+            ) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+    )
 }
 
 @Composable

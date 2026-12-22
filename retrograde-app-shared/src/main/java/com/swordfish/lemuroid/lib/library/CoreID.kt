@@ -219,6 +219,12 @@ enum class CoreID(
         "libvita3k_libretro_android.so",
         remoteRepoZipPath = "downloadable_cores/vita3k",
     ),
+    ARMSX2(
+        "armsx2",
+        "ARMSX2",
+        "libarmsx2_libretro_android.so",
+        remoteRepoZipPath = "downloadable_cores/armsx2",
+    ),
     ;
 
     companion object {

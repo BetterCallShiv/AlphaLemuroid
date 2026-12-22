@@ -204,6 +204,7 @@ fun CoreOptionsList(
     context: Context,
     lockedKey: String?,
     rendererLocks: Map<String, Set<RendererOnlyOptions.Renderer>>,
+    hardcoreLocks: Set<String>,
     coreKey: String = "",
     syncRevision: Int = 0,
     vitaInstalled: Boolean = false,
@@ -236,19 +237,20 @@ fun CoreOptionsList(
                 }
 
             val rendererOnly = rendererLocks[rawKey]
+            val hardcoreLocked = rawKey in hardcoreLocks
             if (coreOption.getEntriesValues().toSet() == CoreOptionsPreferenceHelper.BOOLEAN_SET) {
                 LemuroidSettingsSwitch(
-                    enabled = rendererOnly == null,
+                    enabled = rendererOnly == null && !hardcoreLocked,
                     state = booleanPreferenceState(prefKey, fallbackValue == "enabled"),
                     title = { Text(text = coreOption.getDisplayName(context)) },
-                    subtitle = lockSubtitle(false, rendererOnly),
+                    subtitle = lockSubtitle(false, rendererOnly, hardcoreLocked),
                 )
             } else {
                 val entriesValues = coreOption.getEntriesValues()
                 if (entriesValues.isNotEmpty()) {
                     val defaultValue = fallbackValue.takeIf { it in entriesValues } ?: entriesValues.first()
                     val apiLocked = rawKey == lockedKey
-                    val locked = apiLocked || rendererOnly != null
+                    val locked = apiLocked || rendererOnly != null || hardcoreLocked
                     val entries = coreOption.getEntries(context)
                     val items =
                         if (vitaInstalled && scope == SettingsScope.GAME && rawKey == VitaInstallation.RUN_MODE_KEY) {
@@ -268,7 +270,7 @@ fun CoreOptionsList(
                         items = items,
                         state = indexPreferenceState(prefKey, defaultValue, entriesValues),
                         useSelectedValueAsSubtitle = !locked,
-                        subtitle = lockSubtitle(apiLocked, rendererOnly),
+                        subtitle = lockSubtitle(apiLocked, rendererOnly, hardcoreLocked),
                     )
                 }
             }
@@ -309,6 +311,7 @@ fun RawCoreOptionsList(
     coreOptions: List<CoreOption>,
     lockedKey: String?,
     rendererLocks: Map<String, Set<RendererOnlyOptions.Renderer>>,
+    hardcoreLocks: Set<String>,
     coreKey: String = "",
     syncRevision: Int = 0,
     vitaInstalled: Boolean = false,
@@ -338,12 +341,13 @@ fun RawCoreOptionsList(
                 }
 
             val rendererOnly = rendererLocks[rawKey]
+            val hardcoreLocked = rawKey in hardcoreLocks
             if (entriesValues.toSet() == CoreOptionsPreferenceHelper.BOOLEAN_SET) {
                 LemuroidSettingsSwitch(
-                    enabled = rendererOnly == null,
+                    enabled = rendererOnly == null && !hardcoreLocked,
                     state = booleanPreferenceState(prefKey, fallbackValue == "enabled"),
                     title = { Text(text = coreOption.name) },
-                    subtitle = lockSubtitle(false, rendererOnly),
+                    subtitle = lockSubtitle(false, rendererOnly, hardcoreLocked),
                 )
             } else {
                 val defaultValue = fallbackValue.takeIf { it in entriesValues } ?: entriesValues.first()
@@ -368,14 +372,14 @@ fun RawCoreOptionsList(
                         formattedItems
                     }
                 val apiLocked = rawKey == lockedKey
-                val locked = apiLocked || rendererOnly != null
+                val locked = apiLocked || rendererOnly != null || hardcoreLocked
                 LemuroidSettingsList(
                     enabled = !locked,
                     title = { Text(text = coreOption.name) },
                     items = items,
                     state = indexPreferenceState(prefKey, defaultValue, entriesValues),
                     useSelectedValueAsSubtitle = !locked,
-                    subtitle = lockSubtitle(apiLocked, rendererOnly),
+                    subtitle = lockSubtitle(apiLocked, rendererOnly, hardcoreLocked),
                 )
             }
         }
@@ -467,8 +471,12 @@ fun CoreControllersOptions(
 fun lockSubtitle(
     apiLocked: Boolean,
     rendererOnly: Set<RendererOnlyOptions.Renderer>?,
+    hardcoreLocked: Boolean,
 ): (@Composable () -> Unit)? =
     when {
+        hardcoreLocked -> {
+            { Text(text = stringResource(R.string.game_menu_disabled_in_hardcore)) }
+        }
         apiLocked -> {
             { Text(text = stringResource(R.string.core_settings_controlled_by_graphics_api)) }
         }

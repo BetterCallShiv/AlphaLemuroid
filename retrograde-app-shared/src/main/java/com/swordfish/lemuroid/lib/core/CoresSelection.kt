@@ -1,7 +1,6 @@
 package com.swordfish.lemuroid.lib.core
 
 import android.content.SharedPreferences
-import android.os.Build
 import androidx.core.content.edit
 import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.lib.library.CoreID
@@ -139,7 +138,7 @@ class CoresSelection(
 
         fun isCoreConfigSupportedOnDevice(coreConfig: SystemCoreConfig): Boolean {
             val requiredAbis = coreConfig.supportedOnlyArchitectures
-            if (requiredAbis != null && Build.SUPPORTED_ABIS.none { it in requiredAbis }) return false
+            if (requiredAbis != null && CoreUpdater.resolveProcessAbi() !in requiredAbis) return false
             return deviceSupportCheck(coreConfig.coreID)
         }
 

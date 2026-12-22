@@ -82,6 +82,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.GameInteractor
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.VitaInstallation
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import timber.log.Timber
@@ -582,7 +583,12 @@ private fun ContextActionContent(
                             }
                         } else {
                             stringResource(
-                                id = R.string.dialog_delete_rom_message,
+                                id =
+                                    if (selectedGame.systemId == SystemID.PS2.dbname) {
+                                        R.string.dialog_delete_ps2_message
+                                    } else {
+                                        R.string.dialog_delete_rom_message
+                                    },
                                 selectedGame.displayName(),
                                 actualFileName,
                             )

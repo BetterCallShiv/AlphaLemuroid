@@ -42,6 +42,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.threeds.ThreeDsSystemS
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.coreoptions.HardcoreOptions
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
@@ -152,6 +153,10 @@ fun GameMenuCoreOptionsScreen(
         remember(selectedScope, gameMenuRequest, coreRevision, resetRevision) {
             rendererOptionLocks(context, prefs, gameMenuRequest, selectedScope)
         }
+    val hardcoreLocks =
+        remember(gameMenuRequest) {
+            HardcoreOptions.lockedKeys(context, gameMenuRequest.coreConfig.coreID)
+        }
 
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         ActiveCoreBanner(
@@ -245,6 +250,7 @@ fun GameMenuCoreOptionsScreen(
             context = context,
             lockedKey = graphicsApiLockedKey,
             rendererLocks = rendererLocks,
+            hardcoreLocks = hardcoreLocks,
             coreKey = gameMenuRequest.coreConfig.coreID.coreName,
             syncRevision = syncRevision,
             vitaInstalled = vitaInstalled,
@@ -328,6 +334,7 @@ fun GameMenuCoreOptionsScreen(
                     coreOptions = filteredExtraOptions,
                     lockedKey = graphicsApiLockedKey,
                     rendererLocks = rendererLocks,
+                    hardcoreLocks = hardcoreLocks,
                     coreKey = gameMenuRequest.coreConfig.coreID.coreName,
                     syncRevision = syncRevision,
                     vitaInstalled = vitaInstalled,

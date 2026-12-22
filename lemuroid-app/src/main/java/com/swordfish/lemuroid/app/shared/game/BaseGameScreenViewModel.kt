@@ -448,10 +448,14 @@ class BaseGameScreenViewModel(
             statesPreviewManager,
             sideEffects,
             onSaveStateLoaded = { reapplyCheats(force = true) },
+            onOtherCoreVersionState = { showOtherCoreVersionWarning() },
         )
 
     val loadingState = MutableStateFlow(false)
-    val isWaitingForPicture = MutableStateFlow(systemCoreConfig.coreID == CoreID.DOLPHIN)
+    val isWaitingForPicture =
+        MutableStateFlow(
+            systemCoreConfig.coreID == CoreID.DOLPHIN || systemCoreConfig.coreID == CoreID.ARMSX2,
+        )
 
     private inline fun withLoading(block: () -> Unit) {
         loadingState.value = true
@@ -528,6 +532,10 @@ class BaseGameScreenViewModel(
         val (gameData, result) = retroGameView.createRetroView(context, lifecycle)
         val isHardcore = isHardcoreActive(context)
         viewModelScope.launch {
+            if (!retroGameView.waitForConsoleStart()) {
+                retroGameView.requestConsoleStartFailure()
+                return@launch
+            }
             try {
                 if (!isHardcore && gameData.quickSaveData != null) {
                     if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
@@ -800,6 +808,7 @@ class BaseGameScreenViewModel(
                         }
                     }.onFailure {
                         Timber.e(it, "Error saving snapshot before restart")
+                        sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
                     }
                 }
             }
@@ -1264,6 +1273,10 @@ class BaseGameScreenViewModel(
         resetGame()
     }
 
+    @Volatile
+    var lastResetTime = 0L
+        private set
+
     private suspend fun resetGame() {
         if (loadingState.value) return
         withLoading {
@@ -1272,6 +1285,7 @@ class BaseGameScreenViewModel(
                 delay(appContext.longAnimationDuration().toLong())
                 val view = retroGameView.retroGameViewFlow()
                 withContext(Dispatchers.IO) { view.reset() }
+                lastResetTime = System.currentTimeMillis()
             } catch (e: Throwable) {
                 Timber.e(e, "Error in reset")
             }
@@ -1344,6 +1358,20 @@ class BaseGameScreenViewModel(
 
     fun dismissLeaveWarning() {
         leaveWarning.value = null
+    }
+
+    val otherCoreVersionWarning = MutableStateFlow(false)
+
+    private fun showOtherCoreVersionWarning() {
+        viewModelScope.launch {
+            inputs.clearAllPressedKeys()
+            clearVirtualInputs()
+            otherCoreVersionWarning.value = true
+        }
+    }
+
+    fun dismissOtherCoreVersionWarning() {
+        otherCoreVersionWarning.value = false
     }
 
     fun setHudTouchExclusionRects(rects: List<android.graphics.RectF>) {

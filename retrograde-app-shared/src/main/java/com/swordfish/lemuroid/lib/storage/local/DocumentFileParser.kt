@@ -104,12 +104,12 @@ object DocumentFileParser {
     )
 
     private val SERIAL_SCAN_EXTENSIONS = setOf(
-        "pbp", "iso", "bin", "cso", "3ds", "cci", "cxi", "app",
+        "pbp", "iso", "bin", "cso", "zso", "img", "mdf", "3ds", "cci", "cxi", "app",
         "gcm", "tgc", "wbfs", "rvz", "wia", "ciso", "gcz", "wad",
     )
 
     private val NO_CRC32_EXTENSIONS = setOf(
-        "chd", "cdi", "gdi", "cue", "ccd", "cso", "pbp", "m3u", "sbi",
+        "chd", "cdi", "gdi", "cue", "ccd", "cso", "zso", "pbp", "m3u", "sbi",
         "zip", "7z", "rar", "cci", "cxi", "zcci", "zcxi", "z3dsx", "bcci", "bcxi", "app", "dosz",
         "gcm", "tgc", "wbfs", "rvz", "wia", "ciso", "gcz", "wad",
     )
@@ -140,7 +140,7 @@ object DocumentFileParser {
     private val KNOWN_ROM_EXTENSIONS = setOf(
         "gb", "gbc", "gba", "nes", "sfc", "smc", "fig", "bs", "gen", "smd", "md",
         "sms", "gg", "n64", "z64", "v64", "nds", "a26", "a52", "a78", "lnx",
-        "pce", "ngp", "ngc", "npc", "ws", "wsc", "dosz", "3ds", "cci", "cxi", "zcci", "zcxi", "bcci", "bcxi", "3dsx", "z3dsx", "iso", "cso",
+        "pce", "ngp", "ngc", "npc", "ws", "wsc", "dosz", "3ds", "cci", "cxi", "zcci", "zcxi", "bcci", "bcxi", "3dsx", "z3dsx", "iso", "cso", "zso",
         "chd", "pbp", "32x", "sg", "sgx", "vb", "vboy", "min", "vec", "col", "cv", "cdi", "gdi", "cue",
         "j64", "jag", "abs", "cof", "prg", "rom",
         "atr", "atx", "xfd", "dcm", "xex", "car", "cas",
@@ -580,7 +580,9 @@ object DocumentFileParser {
     ): StorageFile {
         val ext = baseStorageFile.extension.lowercase()
         val diskInfo =
-            if (ext in SERIAL_SCAN_EXTENSIONS) {
+            if (ext == "chd" && !isArcadeArchive(baseStorageFile)) {
+                LibretroDroidChdReader.extractInfo(context, baseStorageFile.uri)
+            } else if (ext in SERIAL_SCAN_EXTENSIONS) {
                 context.openUriInputStream(baseStorageFile.uri)
                     ?.let { inputStream -> SerialScanner.extractInfo(baseStorageFile.name, inputStream) }
             } else {

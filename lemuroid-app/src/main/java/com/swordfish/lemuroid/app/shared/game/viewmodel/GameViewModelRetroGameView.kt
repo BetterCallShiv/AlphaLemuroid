@@ -8,12 +8,14 @@ import android.os.Build
 import android.os.SystemClock
 import android.text.format.Formatter
 import android.view.MotionEvent
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.shared.coreoptions.HardcoreOptions
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.game.ShaderChooser
@@ -29,8 +31,10 @@ import com.swordfish.lemuroid.common.graphics.takeScreenshot
 import com.swordfish.lemuroid.common.view.disableTouchEvents
 import com.swordfish.lemuroid.lib.core.CoreOptionCatalog
 import com.swordfish.lemuroid.lib.core.CoreVariable
+import com.swordfish.lemuroid.lib.bios.Ps2Bios
 import com.swordfish.lemuroid.lib.bios.VitaFirmware
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.core.assetsmanager.Armsx2AssetsManager
 import com.swordfish.lemuroid.lib.core.assetsmanager.DolphinAssetsManager
 import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.game.GameLoaderError
@@ -52,10 +56,12 @@ import com.swordfish.libretrodroid.Variable
 import com.swordfish.libretrodroid.ViewportAlignment
 import com.swordfish.libretrodroid.VirtualFile
 import com.swordfish.libretrodroid.VulkanRetroView
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,8 +124,17 @@ class GameViewModelRetroGameView(
     private var activeScreenFilter: String = "auto"
     private var activeMotionBlur: Boolean = false
     private var activeCasSharpening: Boolean = false
+
+    @Volatile
     private var vulkanErrorHandled: Boolean = false
     private var vulkanLaunchFinished: Boolean = false
+
+    @Volatile
+    private var isResumed: Boolean = false
+
+    var isCoreLeftOpen: Boolean = false
+        private set
+
     private var coreLibraryPath: String? = null
     private var sessionGraphicsApi: String? = null
     private var currentGameId: Int? = null
@@ -324,6 +339,9 @@ class GameViewModelRetroGameView(
                             requestVulkanOnlyFailure()
                             return@collect
                         }
+                        if (!useVulkan) {
+                            showOpenGlAfterVulkanCrash(graphicsApi)
+                        }
                         if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
                             val disablePerfQueries =
                                 useVulkan && VulkanDeviceState.isProprietaryAdreno(applicationContext)
@@ -332,6 +350,14 @@ class GameViewModelRetroGameView(
                                     loadingState.gameData.savesDirectory,
                                     disablePerfQueries,
                                 )
+                            }
+                        }
+                        if (systemCoreConfig.coreID == CoreID.ARMSX2 &&
+                            useVulkan &&
+                            VulkanDeviceState.isOlderProprietaryAdreno(applicationContext)
+                        ) {
+                            withContext(Dispatchers.IO) {
+                                Armsx2AssetsManager.clearPipelineCache(loadingState.gameData.systemDirectory)
                             }
                         }
                         sessionGraphicsApi = graphicsApi
@@ -396,6 +422,10 @@ class GameViewModelRetroGameView(
         }
 
         lifecycle.lifecycle.addObserver(result)
+        if (result is GLRetroView && systemCoreConfig.coreID == CoreID.ARMSX2) {
+            lifecycle.lifecycle.removeObserver(result)
+            isCoreLeftOpen = true
+        }
 
         runCatching {
             printRetroVariables(result)
@@ -421,6 +451,16 @@ class GameViewModelRetroGameView(
             withContext(Dispatchers.IO) { VulkanDeviceState.markLaunchFinished(appContext, coreId) }
             vulkanLaunchFinished = true
         }
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        super.onResume(owner)
+        isResumed = true
+    }
+
+    override fun onPause(owner: LifecycleOwner) {
+        isResumed = false
+        super.onPause(owner)
     }
 
     override fun onStart(owner: LifecycleOwner) {
@@ -618,6 +658,46 @@ class GameViewModelRetroGameView(
         waitGLEvents<T>(1)
     }
 
+    suspend fun waitForConsoleStart(): Boolean {
+        if (systemCoreConfig.coreID != CoreID.ARMSX2) return true
+        val view = retroGameViewFlow()
+        waitForGameLoaded(view)
+        var waitedMs = 0L
+        while (!isConsoleRunning(view)) {
+            if (waitedMs >= CONSOLE_START_TIMEOUT_MS) return false
+            val wasResumed = isResumed
+            val pollStart = SystemClock.elapsedRealtime()
+            delay(CONSOLE_START_POLL_INTERVAL_MS)
+            if (wasResumed && isResumed) {
+                waitedMs += SystemClock.elapsedRealtime() - pollStart
+            }
+        }
+        return true
+    }
+
+    private suspend fun waitForGameLoaded(view: RetroView) {
+        if (view !is VulkanRetroView) {
+            view.getGLRetroEvents().first()
+            return
+        }
+        val gameLoaded = CompletableDeferred<Unit>()
+        if (runCatching { view.queueRenderEvent { gameLoaded.complete(Unit) } }.isFailure) {
+            awaitCancellation()
+        }
+        gameLoaded.await()
+    }
+
+    private suspend fun isConsoleRunning(view: RetroView): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching { view.canSerializeState(useEmulationThread = true) }.getOrDefault(false)
+        }
+
+    fun requestConsoleStartFailure() {
+        if (vulkanErrorHandled) return
+        Timber.w("The console did not start within $CONSOLE_START_TIMEOUT_MS ms, closing the game")
+        sideEffects.requestFailureFinish(appContext.getString(R.string.ps2_error_not_started), isMissingBios = true)
+    }
+
     suspend fun waitForPicture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
         withTimeoutOrNull(PICTURE_TIMEOUT_MS) {
@@ -681,6 +761,7 @@ class GameViewModelRetroGameView(
             savesDirectory = gameData.savesDirectory.absolutePath
             variables =
                 withGraphicsApiOverrides(gameData.coreVariables.map { Variable(it.key, it.value) }, useVulkan)
+                    .let { withHardcoreRules(it) }
                     .toTypedArray()
             saveRAMState = gameData.saveRAMData
             rtcState = gameData.rtcData
@@ -823,6 +904,20 @@ class GameViewModelRetroGameView(
             graphicsApi
         }
 
+    private suspend fun showOpenGlAfterVulkanCrash(graphicsApi: String) {
+        val coreId = systemCoreConfig.coreID
+        if (coreId != CoreID.ARMSX2 || graphicsApi != GameProfileConfig.GRAPHICS_API_VULKAN) return
+        val stopped =
+            withContext(Dispatchers.IO) {
+                VulkanDeviceState.isBlocked(appContext, coreId) ||
+                    VulkanDeviceState.isVulkanDisabled(appContext) ||
+                    VulkanDeviceState.hasProbeCrashed(appContext)
+            }
+        if (stopped) {
+            sideEffects.showToast(appContext.getString(R.string.ps2_opengl_after_vulkan_crash), Toast.LENGTH_LONG)
+        }
+    }
+
     private suspend fun requestVulkanOnlyFailure() {
         val coreId = systemCoreConfig.coreID
         val blocked = withContext(Dispatchers.IO) { VulkanDeviceState.isBlocked(appContext, coreId) }
@@ -919,6 +1014,7 @@ class GameViewModelRetroGameView(
     private fun updateCoreVariables(options: List<CoreVariable>) {
         val updatedVariables =
             withGraphicsApiOverrides(options.map { Variable(it.key, it.value) }, isVulkanSession())
+                .let { withHardcoreRules(it) }
                 .let { holdRestartOnlyValues(it) }
                 .toTypedArray()
 
@@ -958,6 +1054,9 @@ class GameViewModelRetroGameView(
     }
 
     fun isVulkanSession(): Boolean = retroGameView is VulkanRetroView
+
+    fun isVulkanDeviceLost(): Boolean =
+        vulkanErrorHandled || (retroGameView as? VulkanRetroView)?.deviceLostReason != null
 
     private fun recordVulkanSessionValues(
         variables: Array<Variable>,
@@ -1016,6 +1115,20 @@ class GameViewModelRetroGameView(
 
     private fun currentCoreValue(key: String): String? {
         return retroGameView?.getVariables()?.firstOrNull { it.key == key }?.value
+    }
+
+    private fun withHardcoreRules(variables: List<Variable>): List<Variable> {
+        val lockedKeys = HardcoreOptions.lockedKeys(appContext, systemCoreConfig.coreID)
+        if (lockedKeys.isEmpty()) return variables
+        return variables.map { variable ->
+            val key = variable.key
+            val value = variable.value
+            if (key == null || value == null || key !in lockedKeys) {
+                variable
+            } else {
+                variable.copy(value = HardcoreOptions.allowedValue(key, value))
+            }
+        }
     }
 
     private fun withGraphicsApiOverrides(
@@ -1092,8 +1205,15 @@ class GameViewModelRetroGameView(
                         )
                     } else {
                         sideEffects.requestVulkanFailureFinish(
-                            appContext.getString(R.string.vulkan_device_lost_error),
+                            appContext.getString(
+                                if (coreId == CoreID.ARMSX2) {
+                                    R.string.ps2_vulkan_device_lost_error
+                                } else {
+                                    R.string.vulkan_device_lost_error
+                                },
+                            ),
                             killProcess = false,
+                            vulkanBlockedCore = coreId.takeIf { VulkanCoreRegistry.offersVulkanRetry(it) },
                         )
                     }
                 }
@@ -1163,6 +1283,8 @@ class GameViewModelRetroGameView(
                             R.string.game_loader_error_missing_vita_firmware,
                             missingVitaParts.joinToString(", "),
                         )
+                    } else if (gameError.missingFiles.any { Ps2Bios.USA in it }) {
+                        appContext.getString(R.string.ps2_error_missing_bios)
                     } else {
                         appContext.getString(
                             R.string.game_loader_error_missing_bios,
@@ -1186,6 +1308,8 @@ class GameViewModelRetroGameView(
         private const val TOUCH_EVENT_OUTSIDE_X = -10f
         private const val TOUCH_EVENT_OUTSIDE_Y = 10f
         private const val VULKAN_LAUNCH_FRAMES = 300
+        private const val CONSOLE_START_TIMEOUT_MS = 20_000L
+        private const val CONSOLE_START_POLL_INTERVAL_MS = 100L
         private const val PICTURE_TIMEOUT_MS = 20_000L
         private const val PICTURE_SETTLE_FRAMES = 3
         private const val PICTURE_POLL_INTERVAL_MS = 50L

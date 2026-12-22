@@ -62,6 +62,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 "gc" to listOf("gc", "gamecube", "game cube", "nintendo gamecube"),
                 "wii" to listOf("wii", "nintendo wii", "wiiware"),
                 "psvita" to listOf("psvita", "ps vita", "vita", "playstation vita"),
+                "ps2" to listOf("ps2", "playstation 2", "playstation2", "sony playstation 2"),
                 "fbneo" to listOf("fbneo", "finalburn neo", "final burn neo", "fba", "neogeo", "neo geo", "cps1", "cps2", "cps3"),
                 "mame2003plus" to listOf("mame2003plus", "mame2003 plus", "mame 2003 plus", "mame2003", "mame"),
             )
@@ -71,15 +72,13 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
 
         private val UNSUPPORTED_PLAYSTATION_FOLDERS =
             setOf(
-                "ps2",
-                "playstation 2",
-                "playstation2",
-                "sony playstation 2",
                 "ps3",
                 "playstation 3",
                 "playstation3",
                 "sony playstation 3",
             )
+
+        private val DISC_NUMBER_REGEX = Regex("\\((?:Disc|Disk|CD) ?(\\d+)", RegexOption.IGNORE_CASE)
     }
 
     private val sortedSystemIds: List<String> by lazy {
@@ -111,6 +110,10 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
             if (metadata?.system == SystemID.PSX.dbname && isInUnsupportedPlaystationFolder(storageFile.path)) {
                 Timber.d("Ignoring ${storageFile.name} detected as PSX inside unsupported PlayStation folder")
                 null
+            } else if (metadata?.system == SystemID.PSX.dbname && isUnprovenPS1InPS2Folder(storageFile)) {
+                findByPathAndSupportedExtension(storageFile)?.takeIf { it.system == SystemID.PS2.dbname }
+            } else if (metadata?.system == SystemID.PSP.dbname && isUnprovenPSPInPS2Folder(storageFile)) {
+                findByPathAndSupportedExtension(storageFile)?.takeIf { it.system == SystemID.PS2.dbname } ?: metadata
             } else {
                 metadata
             }
@@ -118,6 +121,19 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         resolved?.let { Timber.d("Metadata retrieved for item: $it") }
 
         return resolved
+    }
+
+    private fun isUnprovenPS1InPS2Folder(file: StorageFile): Boolean {
+        val isProven = file.systemID == SystemID.PSX && file.serial != null
+        return !isProven &&
+            matchAliasLength(file.path, SystemID.PS2.dbname) > matchAliasLength(file.path, SystemID.PSX.dbname)
+    }
+
+    private fun isUnprovenPSPInPS2Folder(file: StorageFile): Boolean {
+        return file.extension == "cso" &&
+            file.systemID == SystemID.PSP &&
+            file.serial == null &&
+            matchAliasLength(file.path, SystemID.PS2.dbname) > matchAliasLength(file.path, SystemID.PSP.dbname)
     }
 
     private fun isInUnsupportedPlaystationFolder(path: String?): Boolean {
@@ -328,7 +344,18 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
             } else {
                 candidates.firstOrNull()
             }
-        return matched?.let { convertToGameMetadata(it) }
+        return matched
+            ?.takeUnless { file.extension == "chd" && hasOtherDiscNumber(file.name, it.name) }
+            ?.let { convertToGameMetadata(it) }
+    }
+
+    private fun hasOtherDiscNumber(
+        fileName: String,
+        title: String?,
+    ): Boolean {
+        val fileDisc = DISC_NUMBER_REGEX.find(fileName)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+        val titleDisc = title?.let { DISC_NUMBER_REGEX.find(it) }?.groupValues?.get(1)?.toIntOrNull()
+        return fileDisc != titleDisc
     }
 
     private fun findByKnownSystem(file: StorageFile): GameMetadata? {

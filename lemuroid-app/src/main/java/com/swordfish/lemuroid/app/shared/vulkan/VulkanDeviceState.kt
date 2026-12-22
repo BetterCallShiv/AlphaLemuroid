@@ -31,6 +31,7 @@ object VulkanDeviceState {
     private const val FEATURE_STORAGE16 = "storage16"
     private const val FEATURE_EXTERNAL_MEMORY_HOST = "externalMemoryHost"
     private const val QUALCOMM_VENDOR_ID = 0x5143
+    private const val VULKAN_1_2 = (1 shl 22) or (2 shl 12)
     private const val TIMEOUT_MAX_LAUNCHES = 3
     private const val KILL_SWITCH_BLOCK_COUNT = 3
     private const val GAME_PROCESS_SUFFIX = ":game"
@@ -159,6 +160,11 @@ object VulkanDeviceState {
         val vendorId = fields.getOrNull(5)?.toIntOrNull() ?: return false
         val deviceName = fields.getOrNull(6).orEmpty()
         return vendorId == QUALCOMM_VENDOR_ID && !deviceName.contains("turnip", ignoreCase = true)
+    }
+
+    fun isOlderProprietaryAdreno(context: Context): Boolean {
+        val apiVersion = cachedProbeFeatures(context)?.effectiveApiVersion ?: return false
+        return isProprietaryAdreno(context) && apiVersion < VULKAN_1_2
     }
 
     fun cachedProbeFeatures(context: Context): VulkanCoreRegistry.DeviceFeatures? {

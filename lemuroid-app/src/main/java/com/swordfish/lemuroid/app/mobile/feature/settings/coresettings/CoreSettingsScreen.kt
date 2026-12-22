@@ -87,6 +87,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
+import com.swordfish.lemuroid.app.shared.coreoptions.HardcoreOptions
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
@@ -593,6 +594,11 @@ fun CoreSettingsDetailScreen(
             )
         }
 
+    val hardcoreLocks =
+        remember(prefRevision, selectedCore) {
+            HardcoreOptions.lockedKeys(context, selectedCore.coreID)
+        }
+
     val uncataloguedOverrides =
         remember(
             prefRevision,
@@ -929,6 +935,7 @@ fun CoreSettingsDetailScreen(
             context = context,
             lockedKey = graphicsApiLockedKey,
             rendererLocks = rendererLocks,
+            hardcoreLocks = hardcoreLocks,
             coreKey = selectedCore.coreID.coreName,
             syncRevision = syncRevision,
             vitaInstalled = vitaInstalled,
@@ -1052,6 +1059,7 @@ fun CoreSettingsDetailScreen(
                     coreOptions = filteredExtraOptions,
                     lockedKey = graphicsApiLockedKey,
                     rendererLocks = rendererLocks,
+                    hardcoreLocks = hardcoreLocks,
                     coreKey = selectedCore.coreID.coreName,
                     syncRevision = syncRevision,
                     vitaInstalled = vitaInstalled,

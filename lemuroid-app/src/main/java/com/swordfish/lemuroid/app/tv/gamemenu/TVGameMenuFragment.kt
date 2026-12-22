@@ -11,6 +11,7 @@ import androidx.preference.PreferenceScreen
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
+import com.swordfish.lemuroid.app.shared.coreoptions.HardcoreOptions
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.gamemenu.GameMenuHelper
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
@@ -156,6 +157,7 @@ class TVGameMenuFragment(
                 setupCoreOptions(lastConnectedGamePads)
             },
             vitaInstalled = vitaInstalled,
+            hardcoreLocks = HardcoreOptions.lockedKeys(requireContext(), systemCoreConfig.coreID),
         )
 
         CoreOptionsPreferenceHelper.addControllers(

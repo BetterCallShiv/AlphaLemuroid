@@ -26,6 +26,7 @@ import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.core.assetsmanager.Armsx2AssetsManager
 import com.swordfish.lemuroid.lib.core.assetsmanager.BlueMSXAssetsManager
 import com.swordfish.lemuroid.lib.core.assetsmanager.DolphinAssetsManager
 import com.swordfish.lemuroid.lib.core.assetsmanager.PPSSPPAssetsManager
@@ -36,6 +37,7 @@ import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.migration.DesmumeMigrationHandler
+import com.swordfish.lemuroid.lib.saves.Ps2MemoryCards
 import com.swordfish.lemuroid.lib.saves.SaveState
 import com.swordfish.lemuroid.lib.saves.SavesCoherencyEngine
 import com.swordfish.lemuroid.lib.saves.SavesManager
@@ -118,7 +120,8 @@ class GameLoader(
                     runCatching {
                         val useVFS = systemCoreConfig.supportsLibretroVFS && directLoad
                         val dataFiles = retrogradeDatabase.dataFileDao().selectDataFilesForGame(game.id)
-                        lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
+                        val romFiles = lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
+                        if (systemCoreConfig.coreID == CoreID.ARMSX2) Ps2DiscFiles.resolve(romFiles) else romFiles
                     }.getOrElse { throw it }
 
                 var handedOffToView = false
@@ -156,8 +159,11 @@ class GameLoader(
                             }
                         }.getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
 
+                    val ps2BiosName =
+                        if (systemCoreConfig.coreID == CoreID.ARMSX2) biosManager.findPs2BiosName(game) else null
                     val coreVariables =
                         coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig, gameId = game.id)
+                            .plus(listOfNotNull(ps2BiosName?.let { CoreVariable("armsx2_bios", it) }))
                             .toTypedArray()
 
                     val systemDirectory = directoriesManager.getSystemDirectory()
@@ -173,6 +179,17 @@ class GameLoader(
 
                     if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
                         DolphinAssetsManager.ensureInstalled(appContext, systemDirectory)
+                    }
+
+                    if (systemCoreConfig.coreID == CoreID.ARMSX2) {
+                        Armsx2AssetsManager.ensureInstalled(appContext, systemDirectory)
+                        Armsx2AssetsManager.hideCoreNotices(systemDirectory)
+                        runCatching {
+                            Ps2MemoryCards.insertCard(appContext, systemDirectory, game)
+                        }.getOrElse {
+                            Timber.e(it, "Failed to insert the PS2 memory card")
+                            throw GameLoaderException(GameLoaderError.Saves)
+                        }
                     }
 
                     if (systemCoreConfig.coreID == CoreID.PPSSPP) {

@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.lib.backup.BackupEstimate
 import com.swordfish.lemuroid.lib.backup.BackupManager
 import com.swordfish.lemuroid.lib.backup.BackupOptions
@@ -202,6 +203,14 @@ class BackupRestoreViewModel(
         val uri = _uiState.value.pendingRestoreUri ?: return
         val overwrite = _uiState.value.overwriteSavesOnRestore
         val app = getApplication<Application>()
+
+        if (_uiState.value.inspectedBackup?.hasPs2MemoryCards == true && GameProcessLock.isHeldByAnotherProcess(app)) {
+            dismissConfirmRestoreDialog()
+            _uiState.value = _uiState.value.copy(
+                errorMessage = app.getString(com.swordfish.lemuroid.R.string.backup_error_ps2_cards_game_running),
+            )
+            return
+        }
 
         viewModelScope.launch {
             operationStartTime = System.currentTimeMillis()

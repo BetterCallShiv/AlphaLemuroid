@@ -57,6 +57,7 @@ import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.bios.VitaFirmware
 import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -201,13 +202,26 @@ private fun GameCrashScreen(
             isImporting = true
             scope.launch {
                 val biosManager = BiosManager(DirectoriesManager(context.applicationContext))
-                val imported = biosManager.importBiosFromUris(context.applicationContext, uris)
+                val result = biosManager.importBiosFromUris(context.applicationContext, uris)
+                val imported = result.imported
                 isImporting = false
 
-                val feedback = BiosSettingsViewModel.formatImportMessage(context, imported)
+                val isPs2Prompt =
+                    initialMessage == context.getString(R.string.ps2_error_missing_bios) ||
+                        initialMessage == context.getString(R.string.ps2_error_not_started)
+                val feedback =
+                    BiosSettingsViewModel.formatImportMessage(
+                        context,
+                        if (isPs2Prompt) result else result.copy(ps2Refusal = null),
+                    )
                 Toast.makeText(context, feedback, Toast.LENGTH_LONG).show()
-                if (imported.isNotEmpty()) {
-                    val names = imported.joinToString(", ") { it.libretroFileName }
+                if (isPs2Prompt && imported.none { it.systemID == SystemID.PS2 }) {
+                    importProgressNote = BiosSettingsViewModel.formatPs2ImportProblem(context, result)
+                } else if (imported.isNotEmpty()) {
+                    val names =
+                        imported.joinToString(", ") {
+                            if (it.systemID == SystemID.PS2) it.description else it.libretroFileName
+                        }
                     val importedVita = imported.any { VitaFirmware.isFirmwareFile(it.libretroFileName) }
                     val isVitaFirmwarePrompt = LINK_REGEX.containsMatchIn(initialMessage.orEmpty())
                     val remainingVita =

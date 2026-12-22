@@ -31,6 +31,7 @@ object CoreOptionsPreferenceHelper {
         onScopeChanged: ((SettingsScope) -> Unit)? = null,
         onClearScope: (() -> Unit)? = null,
         vitaInstalled: Boolean = false,
+        hardcoreLocks: Set<String> = emptySet(),
     ) {
         if (baseOptions.isEmpty() && advancedOptions.isEmpty()) {
             return
@@ -85,8 +86,17 @@ object CoreOptionsPreferenceHelper {
         val title = context.getString(R.string.core_settings_category_preferences)
         val preferencesCategory = createCategory(preferenceScreen.context, preferenceScreen, title)
 
-        addPreferences(context, preferencesCategory, baseOptions, systemID, gameId, scope, prefs, vitaInstalled)
-        addPreferences(context, preferencesCategory, advancedOptions, systemID, gameId, scope, prefs, vitaInstalled)
+        addPreferences(
+            context,
+            preferencesCategory,
+            baseOptions + advancedOptions,
+            systemID,
+            gameId,
+            scope,
+            prefs,
+            vitaInstalled,
+            hardcoreLocks,
+        )
     }
 
     fun addControllers(
@@ -127,10 +137,17 @@ object CoreOptionsPreferenceHelper {
         scope: SettingsScope,
         prefs: SharedPreferences,
         vitaInstalled: Boolean,
+        hardcoreLocks: Set<String>,
     ) {
-        options
-            .map { convertToPreference(context, it, systemID, gameId, scope, prefs, vitaInstalled) }
-            .forEach { preferenceGroup.addPreference(it) }
+        options.forEach { option ->
+            val preference = convertToPreference(context, option, systemID, gameId, scope, prefs, vitaInstalled)
+            if (option.getKey() in hardcoreLocks) {
+                preference.isEnabled = false
+                preference.summaryProvider = null
+                preference.summary = context.getString(R.string.game_menu_disabled_in_hardcore)
+            }
+            preferenceGroup.addPreference(preference)
+        }
     }
 
     private fun convertToPreference(

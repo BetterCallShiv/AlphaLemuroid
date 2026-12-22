@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.lib.saves
 
+import android.util.AtomicFile
 import com.swordfish.lemuroid.common.kotlin.readBytesUncompressedAtomic
 import com.swordfish.lemuroid.common.kotlin.readTextAtomic
 import com.swordfish.lemuroid.common.kotlin.runCatchingWithRetry
@@ -13,6 +14,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 
 class StatesManager(private val directoriesManager: DirectoriesManager) {
     suspend fun getSlotSave(
@@ -115,6 +117,35 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         setSaveState(getAutoSaveFileName(game), coreID.coreName, saveState)
     }
 
+    suspend fun copyAutoSaveToFreeSlot(
+        game: Game,
+        coreID: CoreID,
+        title: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatchingWithRetry(FILE_ACCESS_RETRIES) {
+                val autoSaveName = getAutoSaveFileName(game)
+                val autoSaveFile = getStateFile(autoSaveName, coreID.coreName)
+                if (autoSaveFile.length() > 0L) {
+                    val slotIndex = getSavedSlotsInfo(game, coreID).first { !it.exists }.slotIndex
+                    val slotName = getSlotSaveFileName(game, slotIndex)
+                    val slotFile = getStateFile(slotName, coreID.coreName)
+                    val metadata =
+                        runCatching {
+                            Json.Default.decodeFromString(
+                                SaveState.Metadata.serializer(),
+                                getMetadataStateFile(autoSaveName, coreID.coreName).readTextAtomic(),
+                            )
+                        }.getOrNull() ?: SaveState.Metadata()
+                    writeMetadataToDisk(slotName, coreID.coreName, metadata.copy(customTitle = title))
+                    copyFileAtomic(autoSaveFile, slotFile)
+                    slotFile.setLastModified(autoSaveFile.lastModified())
+                }
+            }.onFailure {
+                Timber.e(it, "Failed copying the auto save to a slot for core=%s", coreID.coreName)
+            }.isSuccess
+        }
+
     suspend fun getSavedSlotsInfo(
         game: Game,
         coreID: CoreID,
@@ -211,7 +242,7 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
             writeMetadataToDisk(fileName, coreName, saveState.metadata)
         }.onFailure {
             Timber.e(it, "Failed writing save state %s for core=%s", fileName, coreName)
-        }
+        }.getOrThrow()
     }
 
     private fun writeMetadataToDisk(
@@ -230,6 +261,25 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
     ) {
         val saveFile = getStateFile(fileName, coreName)
         saveFile.writeBytesCompressedAtomic(stateArray)
+    }
+
+    private fun copyFileAtomic(
+        source: File,
+        target: File,
+    ) {
+        val atomicFile = AtomicFile(target)
+        val outputStream = atomicFile.startWrite()
+        try {
+            source.inputStream().use { it.copyTo(outputStream) }
+            atomicFile.finishWrite(outputStream)
+        } catch (e: Throwable) {
+            atomicFile.failWrite(outputStream)
+            throw e
+        }
+        if (target.length() != source.length()) {
+            target.delete()
+            throw IOException("Incomplete copy of ${source.name}")
+        }
     }
 
     private fun getStateFile(

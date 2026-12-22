@@ -73,6 +73,10 @@
 
 * **GameCube & Wii:** Achievements work with `.iso`, `.gcm`, `.rvz`, `.gcz`, `.ciso`, `.wbfs` and `.m3u` files, also inside `.zip` or `.7z`. Wii games need a full disc image: trimmed copies (most `.wbfs` files) usually aren't recognized. `.wia`, `.tgc`, `.dol` and `.elf` can't be identified.
 
+* **PlayStation 2:** Achievements work with `.iso`, `.chd`, `.cue`/`.bin`, `.img` and `.m3u` files, also inside `.zip` or `.7z`. `.cso`, `.zso` and `.elf` can't be identified. In Hardcore Mode the CPU clock can't go below 100% and CPU cycle skip stays off.
+
+* **PSP:** Achievements work with `.iso`, `.pbp` and `.chd` files (made as CD or DVD). `.cso` can't be identified.
+
 ---
 
 ### 🎨 2. Modern UI Revamp & Home Screen
@@ -176,6 +180,7 @@
 * **One-Click Full & Selective Backup:**
   * Create portable .zip backup archives containing any combination of your data:
     * **Game Saves (`.srm` & System Save Data):** In-game battery/memory card saves plus PSP, PS Vita, 3DS, GameCube and Wii system save directories.
+    * **PlayStation 2 Memory Cards:** One per game in `<DataFolder>/system/pcsx2/memcards/games` (compressed as `.ps2.gz`), slot 2 (`Mcd002.ps2`) is shared by all games; replaced cards (last 3 times) in `memcards-previous`.
     * **Save States (`.slot*` & metadata):** Full state dumps, custom titles and screenshot preview thumbnails.
     * **Scraped Offline Media:** Box arts, hero banners, fanarts, logo wheels, screenshots, title screens and gameplay videos.
     * **Overlays & Bezels:** Imported RetroArch `.cfg` overlay packs, animated handheld skins and custom bezel images.
@@ -328,9 +333,10 @@
 ### 🔥 13. Vulkan Renderer
 
 * **Vulkan Graphics Backend:** Switch between OpenGL and Vulkan globally, per system or per game with full support for all shaders, HD Mode, CAS sharpening and automatic OpenGL fallback.
-* **Supported Vulkan Cores:** PPSSPP, SwanStation, Flycast, Mupen64Plus-Next / ParaLLEl-RDP, Azahar, Dolphin and Vita3K.
+* **Supported Vulkan Cores:** PPSSPP, SwanStation, Flycast, Mupen64Plus-Next / ParaLLEl-RDP, Azahar, Dolphin, Vita3K and ARMSX2.
 * **Dolphin GameCube & Wii Core (64-bit):** Downloadable on demand (`arm64-v8a` & `x86_64`) with Vulkan & OpenGL rendering, `1x`–`6x` internal resolution scaling (up to 4K), Ubershaders & async shader compilation modes, CPU clock override, `.m3u` multi-disc support, save states, rumble and 6 Wii controller profiles (**Wiimote + Nunchuk**, **Sideways / Upright Wiimote**, **Classic Controller / Pro**, **GameCube Pad**) with touch & stick **Wiimote IR Pointer** support.
 * **Vita3K PS Vita Core (64-bit):** Downloadable on demand (`arm64-v8a` & `x86_64`), Vulkan 1.1 only (Android 9+). Needs your own PS Vita firmware (system, preinstalled and font `.pup` files, imported from **Settings → System & Cores → BIOS**) and All files access. Runs `.vpk`, NoNpDrm `.zip`, `.pkg` (with its license next to it) and extracted game folders, straight from the file or installed. No save states: save inside the game. Multi-touch, rear touch (hold **Rear**) and motion controls.
+* **ARMSX2 PlayStation 2 Core (ARM64):** Downloadable on demand (`arm64-v8a` only), Android 9+. Vulkan by default (OpenGL is much slower), `1x`–`4x` internal resolution, widescreen and no-interlacing patches, `.m3u` multi-disc support, save states, rumble and up to 4 players with the Multitap. Needs PS2 BIOS imported from **Settings → System & Cores → BIOS**.
 * **Azahar 3DS Core (ARM64):** Downloadable on demand alongside Citra with Vulkan by default, save states (slots, quick save, autosave), microphone support, 1x–18x resolution scaling and automatic in-game save sharing with Citra.
 * **3DS NAND & Sysdata Importer:** Import 3DS `nand` / `sysdata` dumps (`.zip`, `.7z`, standalone `shared_font.bin` or unzipped folders) from **Settings → System & Cores → BIOS**, **Nintendo 3DS Core Settings** or in-game **Pause Menu → Settings** with readiness inspection for Software Keyboard applets and Shared Font.
 * **3DS System Nickname Editor:** Set a custom 3DS nickname (up to 10 characters) directly from in-game **Pause Menu → Settings** or **Settings → System & Cores → Core Settings → Nintendo 3DS** for HLE keyboard prompts when no NAND dump is installed instead of defaulting to `CITRA`.
@@ -339,7 +345,7 @@
 
 ### ⚙️ 14. Core Settings, Export/Import & Per-Core Factory Reset
 
-* **Core Manager & In-App Core Updater:** Switch cores per system and update any of the 38 managed cores directly from **Settings → System & Cores → Core Manager** (**Switch Cores** & **Updates** tabs), backed by `AlphaLemuroidCores` with SHA-256 verification, **What's new** upstream changelogs, **Update all**, **Revert** to bundled, **Delete** for downloadable cores and automatic stale-override cleanup on app upgrades.
+* **Core Manager & In-App Core Updater:** Switch cores per system and update any of the 39 managed cores directly from **Settings → System & Cores → Core Manager** (**Switch Cores** & **Updates** tabs), backed by `AlphaLemuroidCores` with SHA-256 verification, **What's new** upstream changelogs, **Update all**, **Revert** to bundled, **Delete** for downloadable cores and automatic stale-override cleanup on app upgrades.
 * **Core Settings:** Inspect and edit options for any installed core directly from **Settings → System & Cores → Core Settings** without launching a game.
 * **Core Settings Export & Import:** Export per-core or all-core configurations (core variables, controller layouts, renderer presets, per-game overrides and 3DS nickname) to `.json` files and restore them with **Replace** or **Merge** modes.
 * **Per-Core Factory Reset:** Reset any core (or all cores) back to factory defaults—clearing core options, controller configs and renderer overrides—without losing saves or app data.
@@ -354,11 +360,11 @@
 
 ---
 
-## 🕹️ Supported Systems (44)
+## 🕹️ Supported Systems (45)
 
 If you organize ROMs by folder, name each folder using the Folder column below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
 
-> **Tip:** For faster loading of big size ROMS like GameCube, Wii, Dreamcast, Saturn, PSX, PSP and Sega CD games, keep ROMs in uncompressed or native disc formats (.rvz, .wbfs, .gcz, .chd, .iso, .pbp, .cue/.bin, .gdi) rather than .zip or .7z archives to skip extraction and also save cache space.
+> **Tip:** For faster loading of big size ROMS like GameCube, Wii, PS2, Dreamcast, Saturn, PSX, PSP and Sega CD games, keep ROMs in uncompressed or native disc formats (.rvz, .wbfs, .gcz, .chd, .iso, .pbp, .cue/.bin, .gdi) rather than .zip or .7z archives to skip extraction and also save cache space.
 
 
 | System | Folder | Extensions | Core | Rewind |
@@ -371,7 +377,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Nintendo 64 (N64)** | `n64` | `.n64`, `.z64`, `.zip`, `.7z` | [mupen64plus](https://docs.libretro.com/library/mupen64plus/) | ❌ |
 | **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip`, `.7z` | [desmume](https://docs.libretro.com/library/desmume/) / [melonDS](https://docs.libretro.com/library/melonds/) | ❌ |
 | **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.cci`, `.cxi`, `.zip`, `.7z` | [Citra](https://docs.libretro.com/library/citra/) / [Azahar](https://github.com/azahar-emu/azahar) | ❌ |
-| **Nintendo GameCube (GC)** | `gc` | `.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, `.ciso`, `.tgc`, `.dol`, `.elf`, `.m3u`, `.zip`, `.7z` | [Dolphin](https://docs.libretro.com/library/dolphin/) (64-bit only) | ❌ |
+| **Nintendo GameCube (GC)** | `gamecube` / `gc` | `.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, `.ciso`, `.tgc`, `.dol`, `.elf`, `.m3u`, `.zip`, `.7z` | [Dolphin](https://docs.libretro.com/library/dolphin/) (64-bit only) | ❌ |
 | **Nintendo Wii** | `wii` | `.iso`, `.wbfs`, `.rvz`, `.wia`, `.gcz`, `.ciso`, `.wad`, `.dol`, `.elf`, `.m3u`, `.zip`, `.7z` | [Dolphin](https://docs.libretro.com/library/dolphin/) (64-bit only) | ❌ |
 | **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip`, `.7z` | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ |
 | **Sega 32X** | `32x` | `.32x`, `.bin`, `.md`, `.zip`, `.7z` | [picodrive](https://docs.libretro.com/library/picodrive/) | ✅ |
@@ -382,6 +388,7 @@ If you organize ROMs by folder, name each folder using the Folder column below. 
 | **Sega Saturn** | `saturn` | `.chd`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [yabasanshiro](https://docs.libretro.com/library/yabasanshiro/) | ✅ |
 | **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u`, `.zip`, `.7z` | [flycast](https://docs.libretro.com/library/flycast/) | ❌ |
 | **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) / [SwanStation](https://docs.libretro.com/library/swanstation/) | ✅ (PCSX-ReARMed) |
+| **Sony PlayStation 2 (PS2)** | `ps2` | `.iso`, `.chd`, `.cso`, `.zso`, `.cue`/`.bin`, `.img`, `.mdf`, `.m3u`, `.elf`, `.zip`, `.7z` | [ARMSX2](https://github.com/BetterCallShiv/ARMSX2) (arm64-v8a only) | ❌ |
 | **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.chd`, `.zip`, `.7z` | [ppsspp](https://docs.libretro.com/library/ppsspp/) | ❌ |
 | **Sony PlayStation Vita** | `psvita` | `.vpk`, `.zip`, `.pkg`, game folder (`eboot.bin`) | [Vita3K](https://github.com/WizzardSK/vita3k-libretro) (64-bit only) | ❌ |
 | **Arcade (FBNeo)** | `fbneo` | `.zip` | [fbneo](https://github.com/libretro/FBNeo/) | ✅ |
@@ -442,6 +449,7 @@ You can check which BIOS files are active anytime under **Settings → BIOS**. Y
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph5502.bin` | `D786F0B9` | `32736F17079D0B2B7024407C39BD3050` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `scph1001.bin` | `37157331` | `924E392ED05558FFDB115408C263DCCF` |
 | **Sony PlayStation (PSX)** | Optional (Recommended) | `psxonpsp660.bin` | `5660F34F` | `C53CA5908936D412331790F4426C6C33` |
+| **Sony PlayStation 2 (PS2)** | Required (any 1 region, the BIOS of the game's region is preferred; matched by file content, any file name or version) | `ps2-usa.bin`, `ps2-europe.bin`, `ps2-japan.bin`, `ps2-asia.bin` (names after the import) | varies | varies |
 | **Sony PlayStation Vita** | Required (matched by file header, any file name or version; hashes vary by version) | `firmware.pup` (System Firmware, Sony's `PSVUPDAT.PUP`) | `39075D41` | `F2C7B12FE85496EC88A0391B514D6E3B` |
 | **Sony PlayStation Vita** | Required (matched by file header, any file name or version; hashes vary by version) | `preinst.pup` (Preinstalled Package, Sony's `PSP2UPDAT.PUP`) | `90A23107` | `EFD1EF6C1CC2FE92E72E9E783E421237` |
 | **Sony PlayStation Vita** | Required (matched by file header, any file name or version; hashes vary by version) | `font.pup` (Font Package) | `C0C3A1FE` | `8B5F60B56C3DA8365B973DBA570C53A5` |

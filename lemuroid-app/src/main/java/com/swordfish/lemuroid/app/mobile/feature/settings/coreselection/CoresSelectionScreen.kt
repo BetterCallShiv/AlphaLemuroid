@@ -70,6 +70,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGro
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
 import com.swordfish.lemuroid.lib.core.CoresSelection
+import com.swordfish.lemuroid.lib.library.CoreID
 import kotlin.math.roundToInt
 
 private const val TAB_SWITCH_CORES = 0
@@ -80,8 +81,15 @@ fun CoresSelectionScreen(
     modifier: Modifier = Modifier,
     viewModel: CoresSelectionViewModel,
 ) {
-    val applicationContext = LocalContext.current.applicationContext
-    val cores by viewModel.getSelectedCores().collectAsState(emptyList())
+    val context = LocalContext.current
+    val applicationContext = context.applicationContext
+    val selectedCores by viewModel.getSelectedCores().collectAsState(emptyList())
+    val cores =
+        remember(selectedCores, context) {
+            selectedCores.sortedWith(
+                compareBy(String.CASE_INSENSITIVE_ORDER) { context.getString(it.system.titleResId) },
+            )
+        }
     val remoteCoreStates by viewModel.remoteCoreStates.collectAsState()
     val updatesState by viewModel.updatesState.collectAsState()
     val indexingInProgress by viewModel.indexingInProgress.collectAsState(false)
@@ -647,6 +655,14 @@ private fun CoreUpdateRow(
                             },
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (item.coreID == CoreID.ARMSX2 && item.status is CoreStatus.UpdateAvailable) {
+                    Text(
+                        text = stringResource(R.string.settings_core_updates_ps2_states_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 

@@ -337,7 +337,9 @@ fun getBindableButtonsForController(controllerId: TouchControllerID): List<HudBi
                     startSystemButton(),
                 ) + standardDpadButtons()
 
-        TouchControllerID.PSX_DUALSHOCK ->
+        TouchControllerID.PSX_DUALSHOCK,
+        TouchControllerID.PS2,
+        ->
             psxFacePrimary() +
                 listOf(
                     bindable(KeyEvent.KEYCODE_BUTTON_L1, "L1"),

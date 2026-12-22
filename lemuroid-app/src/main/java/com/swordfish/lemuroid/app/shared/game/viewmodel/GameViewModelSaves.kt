@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game.viewmodel
 
 import android.content.Context
+import android.os.SystemClock
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
@@ -29,6 +30,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
 import java.util.zip.CRC32
 import kotlin.math.roundToInt
 
@@ -44,6 +46,7 @@ class GameViewModelSaves(
     private val statesPreviewManager: StatesPreviewManager,
     private val sideEffects: GameViewModelSideEffects,
     private val onSaveStateLoaded: () -> Unit = {},
+    private val onOtherCoreVersionState: () -> Unit = {},
 ) {
     private var currentQuickSave: SaveState? = null
     private val saveMutex = Mutex()
@@ -72,6 +75,12 @@ class GameViewModelSaves(
     @Volatile
     private var runtimeStatesSupported: Boolean = systemCoreConfig.statesSupported
 
+    @Volatile
+    private var isPreviousAutoSaveUnread: Boolean = false
+
+    @Volatile
+    private var autoSaveLoadedAtMs: Long? = null
+
     data class SaveSnapshot(
         val sram: ByteArray,
         val autoSave: SaveState?,
@@ -85,6 +94,10 @@ class GameViewModelSaves(
 
     suspend fun saveSlot(index: Int) {
         if (!runtimeStatesSupported) {
+            sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
+            return
+        }
+        if (isConsoleStarting()) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
             return
         }
@@ -111,16 +124,28 @@ class GameViewModelSaves(
             sideEffects.showToast(appContext.getString(R.string.game_menu_disabled_in_hardcore))
             return
         }
+        if (isConsoleStarting()) {
+            sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
+            return
+        }
         try {
             statesManager.getSlotSave(game, systemCoreConfig.coreID, index)?.let {
                 cancelPendingAutoSaveRestore()
                 val loaded = loadSaveStateLocked(it)
 
                 if (!loaded) {
-                    sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
+                    if (isOtherCoreVersionLikely()) {
+                        onOtherCoreVersionState()
+                    } else {
+                        sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
+                    }
                 }
             }
         } catch (e: Throwable) {
+            if (e is IncompatibleStateException && isOtherCoreVersionLikely()) {
+                onOtherCoreVersionState()
+                return
+            }
             val errorMessageId =
                 when (e) {
                     is IncompatibleStateException -> R.string.error_message_incompatible_state
@@ -137,6 +162,19 @@ class GameViewModelSaves(
     }
 
     fun areSaveStatesSupported(): Boolean = runtimeStatesSupported
+
+    private fun isConsoleStarting(): Boolean = systemCoreConfig.coreID == CoreID.ARMSX2 && !isGameInitializedForSaving
+
+    private fun isVulkanDeviceLost(): Boolean =
+        systemCoreConfig.coreID == CoreID.ARMSX2 && retroGameView.isVulkanDeviceLost()
+
+    private fun isAutoSaveJustLoaded(): Boolean {
+        if (systemCoreConfig.coreID != CoreID.ARMSX2 || !retroGameView.isVulkanSession()) return false
+        val loadedAtMs = autoSaveLoadedAtMs ?: return false
+        return SystemClock.elapsedRealtime() - loadedAtMs < ARMSX2_VULKAN_SETTLE_MS
+    }
+
+    private fun isOtherCoreVersionLikely(): Boolean = systemCoreConfig.coreID == CoreID.ARMSX2 && !isVulkanDeviceLost()
 
     private suspend fun resolveRuntimeStatesSupported(): Boolean {
         return when (systemCoreConfig.saveStateSupportMode) {
@@ -197,7 +235,11 @@ class GameViewModelSaves(
             runCatching { retroGameView.serializeRTC(useEmulationThread) }
                 .getOrNull()
                 ?.takeIf { it.isNotEmpty() }
-        val includeAutoSave = cachedAutoSaveEnabled && systemCoreConfig.autoSaveSupported && !isHardcoreActive()
+        val includeAutoSave =
+            cachedAutoSaveEnabled &&
+                systemCoreConfig.autoSaveSupported &&
+                !isHardcoreActive() &&
+                !isAutoSaveJustLoaded()
         val autoSaveState =
             if (includeAutoSave) {
                 runCatching { getCurrentSaveState(useEmulationThread) }
@@ -306,6 +348,13 @@ class GameViewModelSaves(
             hasUnsavedGameplaySession = false
             return
         }
+        if (isPreviousAutoSaveUnread) {
+            val title = appContext.getString(R.string.settings_title_enable_autosave)
+            if (!statesManager.copyAutoSaveToFreeSlot(game, systemCoreConfig.coreID, title)) {
+                throw IOException("The previous auto save could not be kept")
+            }
+            isPreviousAutoSaveUnread = false
+        }
         statesManager.setAutoSave(game, systemCoreConfig.coreID, autoSave)
         lastPersistedAutoSaveCrc = crc
         hasUnsavedGameplaySession = false
@@ -370,6 +419,9 @@ class GameViewModelSaves(
     suspend fun restoreAutoSaveAsync(saveState: SaveState) {
         // PPSSPP and Mupen64 initialize some state while rendering the first frame, so we have to wait before restoring
         // the autosave. Do not change thread here. Stick to the GL one to avoid issues with PPSSPP.
+        if (!hasRestoredInitialAutoSave && systemCoreConfig.coreID == CoreID.ARMSX2) {
+            isPreviousAutoSaveUnread = true
+        }
         if (hasRestoredInitialAutoSave || cancelAutoSaveRestore || !isAutoSaveEnabled()) return
         hasRestoredInitialAutoSave = true
 
@@ -387,7 +439,10 @@ class GameViewModelSaves(
                             )
                             if (cancelAutoSaveRestore) return@launch
                         }
-                        restoreQuickSave(saveState)
+                        if (restoreQuickSave(saveState)) {
+                            isPreviousAutoSaveUnread = false
+                            autoSaveLoadedAtMs = SystemClock.elapsedRealtime()
+                        }
                     }
                 autoSaveRestoreJob = job
                 if (!cancelAutoSaveRestore) {
@@ -403,12 +458,17 @@ class GameViewModelSaves(
         } finally {
             autoSaveRestoreJob = null
         }
+        if (isPreviousAutoSaveUnread && !cancelAutoSaveRestore && isOtherCoreVersionLikely()) {
+            Timber.w("The auto save could not be loaded, it will be kept in a slot")
+            onOtherCoreVersionState()
+        }
     }
 
     private fun getCurrentSaveState(
         useEmulationThread: Boolean = true,
         preferGlThreadIfReady: Boolean = false,
     ): SaveState? {
+        if (isVulkanDeviceLost()) return null
         val retroGameView = retroGameView.retroGameView ?: return null
         val state =
             when {
@@ -416,7 +476,7 @@ class GameViewModelSaves(
                 preferGlThreadIfReady -> retroGameView.serializeStateIfReady()
                 else -> retroGameView.serializeState(false)
             }
-        if (state.isEmpty()) return null
+        if (state.isEmpty() || isVulkanDeviceLost()) return null
         val currentDisk =
             if (system.hasMultiDiskSupport) {
                 retroGameView.getCurrentDisk(useEmulationThread)
@@ -451,13 +511,16 @@ class GameViewModelSaves(
         }
     }
 
-    private suspend fun restoreQuickSave(saveState: SaveState) {
+    private suspend fun restoreQuickSave(saveState: SaveState): Boolean {
         var times = 10
 
-        while (!cancelAutoSaveRestore && !loadSaveStateLocked(saveState) && times > 0) {
+        while (!cancelAutoSaveRestore) {
+            if (loadSaveStateLocked(saveState)) return true
+            if (times <= 0) return false
             delay(200)
             times--
         }
+        return false
     }
 
     private fun loadSaveState(saveState: SaveState): Boolean {
@@ -501,6 +564,10 @@ class GameViewModelSaves(
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
             return
         }
+        if (isConsoleStarting()) {
+            sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
+            return
+        }
         cancelPendingAutoSaveRestore()
         currentQuickSave = null
         val state = captureSaveStateLocked()
@@ -521,6 +588,7 @@ class GameViewModelSaves(
             sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
             return
         }
+        if (isConsoleStarting()) return
         cancelPendingAutoSaveRestore()
         val state = currentQuickSave ?: return
         val loaded = try {
@@ -539,5 +607,6 @@ class GameViewModelSaves(
     companion object {
         private const val PPSSPP_VULKAN_WARMUP_DELAY_MS = 350L
         private const val PPSSPP_VULKAN_WARMUP_FRAMES = 30
+        private const val ARMSX2_VULKAN_SETTLE_MS = 4_000L
     }
 }

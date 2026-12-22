@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.StatFs
+import com.swordfish.lemuroid.lib.bios.Ps2Bios
 import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
@@ -17,6 +18,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
 import com.swordfish.lemuroid.lib.overlay.BezelCutoutDetector
 import com.swordfish.lemuroid.lib.overlay.OverlayPreferences
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.saves.Ps2MemoryCards
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.MediaUriRemapper
@@ -268,8 +270,11 @@ class BackupManager(
                     }
                     val systemDir = directoriesManager.getSystemDirectory()
                     collectSystemSaveFiles(systemDir).forEach { file ->
-                        val rel = file.relativeTo(systemDir).path.replace('\\', '/')
-                        val bytesWritten = addFileToZip(file, "system-saves/$rel", zipOut)
+                        val rel = Ps2MemoryCards.backupPathOf(systemDir, file)
+                        val bytesWritten =
+                            Ps2MemoryCards.withBackupContent(systemDir, file) {
+                                addFileToZip(it, "system-saves/$rel", zipOut)
+                            }
                         saveCount++
                         reportProgress(stepSavesAndData, bytesWritten)
                     }
@@ -534,12 +539,16 @@ class BackupManager(
 
             val inputStream = appContext.contentResolver.openInputStream(inputUri) ?: return@runCatching null
             ZipInputStream(BufferedInputStream(inputStream)).use { zipIn ->
+                var hasPs2MemoryCards = false
                 var entry = zipIn.nextEntry
                 while (entry != null) {
+                    if (Ps2MemoryCards.isCardPath(entry.name.replace('\\', '/').removePrefix("system-saves/"))) {
+                        hasPs2MemoryCards = true
+                    }
                     if (entry.name == BackupManifest.MANIFEST_FILE_NAME) {
                         val text = zipIn.bufferedReader().readText()
                         val manifest = json.decodeFromString(BackupManifest.serializer(), text)
-                        return@runCatching InspectedBackupInfo(manifest, fileSizeBytes)
+                        return@runCatching InspectedBackupInfo(manifest, fileSizeBytes, hasPs2MemoryCards)
                     }
                     zipIn.closeEntry()
                     entry = zipIn.nextEntry
@@ -582,6 +591,8 @@ class BackupManager(
             val previewsDir = directoriesManager.getStatesPreviewDirectory()
             val mediaDir = mediaStorageManager.rootMediaDir
             val overlaysDir = directoriesManager.getOverlaysDirectory()
+            val replacedPs2Cards = Ps2MemoryCards.ReplacedCards(systemDir)
+            var ps2CardEjected = false
 
             var userDataJson: String? = null
             var gameDetailsJson: String? = null
@@ -647,8 +658,17 @@ class BackupManager(
                         name.startsWith("system-saves/") -> {
                             val rel = name.removePrefix("system-saves/")
                             val dest = resolveSafeZipTarget(systemDir, rel)
+                            val isPs2Card = Ps2MemoryCards.isCardPath(rel)
+                            if (isPs2Card && !ps2CardEjected) {
+                                Ps2MemoryCards.ejectCard(systemDir)
+                                ps2CardEjected = true
+                            }
                             if (dest != null && (overwriteSaves || !dest.exists())) {
-                                extractEntryToFile(zipIn, dest)
+                                if (isPs2Card) {
+                                    replacedPs2Cards.replaceFile(dest) { zipIn.copyTo(it) }
+                                } else {
+                                    extractEntryToFile(zipIn, dest)
+                                }
                                 savesRestored++
                             }
                         }
@@ -1129,6 +1149,13 @@ class BackupManager(
                 if (userDir.isDirectory && saveDataDir.isDirectory) {
                     saveDataDir.walkTopDown().filter { it.isFile && !NomediaManager.isNomediaFile(it) }.forEach { result.add(it) }
                 }
+            }
+        }
+
+        result.addAll(Ps2MemoryCards.collectBackupFiles(systemDir))
+        File(systemDir, "pcsx2/bios").listFiles()?.forEach { file ->
+            if (file.isFile && file.extension.lowercase() == "nvm" && file.length() !in Ps2Bios.SIZE_RANGE) {
+                result.add(file)
             }
         }
 
