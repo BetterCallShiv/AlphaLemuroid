@@ -1,7 +1,9 @@
 package com.swordfish.lemuroid.app.shared.retroachievements
 
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.common.kotlin.hasSevenZipMagicHeader
 import com.swordfish.lemuroid.common.kotlin.openUriInputStream
@@ -25,6 +27,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import timber.log.Timber
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 
@@ -54,9 +57,11 @@ data class AchievementProgressNotification(
 
 object RetroAchievementsManager : RetroAchievementsListener {
     internal const val WARNING_ACHIEVEMENT_ID = 101_000_001
-    internal const val UNSUPPORTED_GAME_ID_OFFSET = 1_100_000_000
+    internal const val UNSUPPORTED_GAME_ID_OFFSET = 1_000_000_000
     internal const val GAMECUBE_CONSOLE_ID = 16
     internal const val WII_CONSOLE_ID = 19
+    private const val DOS_CONSOLE_ID = 26
+    private const val NINTENDO_3DS_CONSOLE_ID = 62
     private const val PS2_CONSOLE_ID = 21
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -110,6 +115,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
     private val JAGUAR_CD_EXTENSIONS = setOf("cue", "cdi", "chd")
     private val DOLPHIN_UNHASHABLE_EXTENSIONS = setOf("wia", "tgc", "dol", "elf")
     private val PS2_UNHASHABLE_EXTENSIONS = setOf("cso", "zso", "elf")
+    private val CONSOLE_IDS_WITHOUT_SETS = setOf(DOS_CONSOLE_ID, NINTENDO_3DS_CONSOLE_ID)
 
     private var appContext: Context? = null
     private var activePreferences: RetroAchievementsPreferences? = null
@@ -118,6 +124,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
     private var currentGameKeys = listOf<String>()
     private var currentGameHashKeys = listOf<String>()
     private var currentGameHash: String = ""
+    private var currentGameFileStamp: String? = null
     private var cachedBannerShown: Boolean = false
     private var cachedSummary: CachedGameSummary? = null
 
@@ -211,9 +218,10 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 return@launch
             }
 
+            val fileStamp = getFileStamp(context, gameUri.ifEmpty { gamePath })
             var resolvedHash =
                 currentGameHashKeys.firstNotNullOfOrNull { key ->
-                    prefs.getCachedGameHash(key)
+                    prefs.getCachedGameHash(key, fileStamp)
                 } ?: ""
 
             val isArcade = systemId.equals("fbneo", ignoreCase = true) ||
@@ -270,6 +278,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
             }
 
             currentGameHash = resolvedHash
+            currentGameFileStamp = fileStamp
 
             Timber.i("Initializing RetroAchievements for user: ${latestPrefs.username}, hardcore: ${latestPrefs.hardcore}, consoleId: $consoleId")
             LibretroDroid.initRetroAchievements(
@@ -342,6 +351,29 @@ object RetroAchievementsManager : RetroAchievementsListener {
         }
     }
 
+    internal fun getFileStamp(
+        context: Context,
+        source: String,
+    ): String? {
+        if (source.isEmpty() || source.startsWith("/virtual/")) return null
+        return runCatching {
+            val uri = Uri.parse(source)
+            val (size, modifiedAt) =
+                if (uri.scheme.equals(ContentResolver.SCHEME_CONTENT, ignoreCase = true)) {
+                    val document = DocumentFile.fromSingleUri(context, uri) ?: return null
+                    document.length() to document.lastModified()
+                } else {
+                    val file = File(if (source.startsWith("/")) source else uri.path.orEmpty())
+                    file.length() to file.lastModified()
+                }
+            "$size:$modifiedAt".takeIf { size > 0L }
+        }.getOrNull()
+    }
+
+    fun isSystemSupported(systemId: String): Boolean = getConsoleId(systemId) > 0
+
+    fun hasAchievementSets(systemId: String): Boolean = getConsoleId(systemId) !in CONSOLE_IDS_WITHOUT_SETS
+
     fun getConsoleId(systemId: String, fileName: String? = null): Int = when (systemId.lowercase()) {
         "nes" -> 7
         "snes" -> 3
@@ -368,11 +400,11 @@ object RetroAchievementsManager : RetroAchievementsListener {
         "pcecd" -> 76
         "fbneo", "mame2003plus", "arcade" -> 27
         "scd", "segacd" -> 9
-        "ngp", "ngpc" -> 14
+        "ngp", "ngpc", "ngc" -> 14
         "ws", "wsc" -> 53
-        "dos" -> 26
+        "dos" -> DOS_CONSOLE_ID
         "msx", "msx2" -> 29
-        "3ds" -> 62
+        "3ds" -> NINTENDO_3DS_CONSOLE_ID
         "32x" -> 10
         "sg1000" -> 33
         "sgx" -> 8
@@ -442,10 +474,6 @@ object RetroAchievementsManager : RetroAchievementsListener {
         _statusMessages.tryEmit("$title ($totalAchievements achievements)")
 
         if (currentGameKeys.isNotEmpty() && gameId > 0 && gameId < UNSUPPORTED_GAME_ID_OFFSET) {
-            activePreferences?.setCachedGameId(
-                keys = currentGameKeys,
-                gameId = gameId,
-            )
             activePreferences?.setCachedGameSummary(
                 keys = currentGameKeys,
                 title = title,
@@ -457,8 +485,9 @@ object RetroAchievementsManager : RetroAchievementsListener {
             )
         }
         if (gameId > 0 && gameId < UNSUPPORTED_GAME_ID_OFFSET && currentGameHash.isNotEmpty()) {
+            activePreferences?.setCachedGameId(keys = listOf(currentGameHash), gameId = gameId)
             currentGameHashKeys.forEach { key ->
-                activePreferences?.setCachedGameHash(key, currentGameHash)
+                activePreferences?.setCachedGameHash(key, currentGameHash, currentGameFileStamp)
             }
         }
 

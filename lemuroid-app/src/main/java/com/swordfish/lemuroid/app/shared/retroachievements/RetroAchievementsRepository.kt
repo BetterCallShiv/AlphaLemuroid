@@ -33,6 +33,7 @@ import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.PushbackInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -83,14 +84,32 @@ data class GameAchievementsData(
 sealed interface AchievementsUiState {
     object Disabled : AchievementsUiState
     object Loading : AchievementsUiState
-    object NoAchievements : AchievementsUiState
+    object SystemNotSupported : AchievementsUiState
+    object UnknownGame : AchievementsUiState
+    object LoginRejected : AchievementsUiState
+    data class FileNotCheckable(val unsupportedExtension: String?) : AchievementsUiState
+    data class NoAchievements(
+        val gameId: Int,
+        val gameTitle: String,
+    ) : AchievementsUiState
     data class UnsupportedVersion(
         val gameId: Int?,
         val gameTitle: String,
+        val reason: UnsupportedVersionReason,
+    ) : AchievementsUiState
+    data class ServerNotice(
+        val gameId: Int?,
+        val title: String?,
         val message: String,
     ) : AchievementsUiState
     data class Success(val data: GameAchievementsData) : AchievementsUiState
-    data class Error(val message: String) : AchievementsUiState
+    data class Error(val isOffline: Boolean) : AchievementsUiState
+}
+
+enum class UnsupportedVersionReason {
+    INCOMPATIBLE,
+    UNTESTED,
+    PATCH_REQUIRED,
 }
 
 private sealed interface HashResolutionOutcome {
@@ -101,8 +120,7 @@ private sealed interface HashResolutionOutcome {
         val hardcoreSet: Set<Int>,
         val needsStatsRefresh: Boolean,
     ) : HashResolutionOutcome
-    data class Unsupported(val state: AchievementsUiState.UnsupportedVersion) : HashResolutionOutcome
-    object NotFound : HashResolutionOutcome
+    data class NotSupported(val state: AchievementsUiState) : HashResolutionOutcome
 }
 
 class RetroAchievementsRepository(
@@ -119,6 +137,7 @@ class RetroAchievementsRepository(
             )
         private const val KEY_CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000
         private const val STATS_CACHE_TTL_MS = 24L * 60 * 60 * 1000
+        private const val UNSUPPORTED_GAME_ID_STEP = 100_000_000
         private val ZIP_ROM_EXTENSIONS =
             setOf(
                 "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "smd",
@@ -155,20 +174,11 @@ class RetroAchievementsRepository(
             .build()
     }
 
-    fun getAchievementsFlow(game: Game, crc32: String? = null): Flow<AchievementsUiState> = flow {
+    fun getAchievementsFlow(game: Game): Flow<AchievementsUiState> = flow {
         if (!prefs.enabled) {
             emit(AchievementsUiState.Disabled)
             return@flow
         }
-
-        emit(AchievementsUiState.Loading)
-
-        val keys = listOfNotNull(
-            game.fileName.takeIf { it.isNotBlank() },
-            game.title.takeIf { it.isNotBlank() },
-            game.fileUri.takeIf { it.isNotBlank() },
-            crc32?.takeIf { it.isNotBlank() },
-        )
 
         val username = prefs.username
         val token = prefs.token
@@ -176,11 +186,27 @@ class RetroAchievementsRepository(
 
         if (!hasCredentials) {
             Timber.w("RetroAchievements: User is not logged in")
-            emit(AchievementsUiState.NoAchievements)
+            emit(AchievementsUiState.Disabled)
             return@flow
         }
 
-        val rawCachedGameId = prefs.getCachedGameId(*keys.toTypedArray())
+        if (!RetroAchievementsManager.isSystemSupported(game.systemId)) {
+            emit(AchievementsUiState.SystemNotSupported)
+            return@flow
+        }
+
+        if (RetroAchievementsManager.getConsoleId(game.systemId, game.fileName) <= 0) {
+            emit(AchievementsUiState.FileNotCheckable(game.fileName.substringAfterLast('.').lowercase()))
+            return@flow
+        }
+
+        emit(AchievementsUiState.Loading)
+
+        val fileStamp = RetroAchievementsManager.getFileStamp(context, game.fileUri)
+        val scopedHashKey = "${game.systemId}|${game.fileUri}"
+        val cachedHash = prefs.getCachedGameHash(scopedHashKey, fileStamp)
+            ?: prefs.getCachedGameHash(game.fileUri, fileStamp)
+        val rawCachedGameId = prefs.getCachedGameId(cachedHash.orEmpty())
         val gameId = rawCachedGameId?.takeIf { it in 1 until RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET }
 
         if (gameId != null) {
@@ -190,53 +216,58 @@ class RetroAchievementsRepository(
             }
         }
 
-        val scopedHashKey = "${game.systemId}|${game.fileUri}"
-        val cachedHash = prefs.getCachedGameHash(scopedHashKey)
-            ?: prefs.getCachedGameHash(game.fileUri)
-        var unsupportedOutcome: AchievementsUiState.UnsupportedVersion? = null
+        var cachedHashState: AchievementsUiState? = null
         if (!cachedHash.isNullOrEmpty()) {
-            when (val outcome = tryResolveAchievementsWithHash(cachedHash, game, keys, username, token)) {
+            when (val outcome = tryResolveAchievementsWithHash(cachedHash, game, fileStamp, username, token)) {
                 is HashResolutionOutcome.Supported -> {
                     emitSupportedWithDeferredStats(outcome)
                     return@flow
                 }
-                is HashResolutionOutcome.Unsupported -> unsupportedOutcome = outcome.state
-                HashResolutionOutcome.NotFound -> Unit
+                is HashResolutionOutcome.NotSupported -> cachedHashState = outcome.state
             }
         }
 
-        val uri = android.net.Uri.parse(game.fileUri)
-        val distinctHashes = computeRomMd5Hashes(game, uri)
-            .filterNot { it == cachedHash }
-            .distinct()
-        Timber.d("RetroAchievements: Candidate hashes for '${game.title}': $distinctHashes")
+        val fileStates = mutableListOf<AchievementsUiState>()
+        if (cachedHashState !is AchievementsUiState.Error && cachedHashState !is AchievementsUiState.LoginRejected) {
+            val uri = android.net.Uri.parse(game.fileUri)
+            val distinctHashes = computeRomMd5Hashes(game, uri).distinct()
+            Timber.d("RetroAchievements: Candidate hashes for '${game.title}': $distinctHashes")
 
-        for (hash in distinctHashes) {
-            when (val outcome = tryResolveAchievementsWithHash(hash, game, keys, username, token)) {
-                is HashResolutionOutcome.Supported -> {
-                    emitSupportedWithDeferredStats(outcome)
-                    return@flow
+            for (hash in distinctHashes) {
+                val knownState = cachedHashState?.takeIf { hash == cachedHash }
+                if (knownState != null) {
+                    fileStates.add(knownState)
+                    continue
                 }
-                is HashResolutionOutcome.Unsupported -> {
-                    if (unsupportedOutcome == null) {
-                        unsupportedOutcome = outcome.state
+                when (val outcome = tryResolveAchievementsWithHash(hash, game, fileStamp, username, token)) {
+                    is HashResolutionOutcome.Supported -> {
+                        emitSupportedWithDeferredStats(outcome)
+                        return@flow
                     }
+                    is HashResolutionOutcome.NotSupported -> fileStates.add(outcome.state)
                 }
-                HashResolutionOutcome.NotFound -> Unit
             }
         }
 
-        unsupportedOutcome?.let {
-            emit(it)
-            return@flow
-        }
-
-        Timber.w("RetroAchievements: No achievements resolved for ${game.title}")
-        val fallback = if (gameId != null) loadFromDiskCache(gameId) else null
+        val fileState =
+            fileStates.minByOrNull { statePriority(it) }
+                ?: cachedHashState
+                ?: AchievementsUiState.FileNotCheckable(null)
+        val isUnidentified =
+            fileState is AchievementsUiState.UnknownGame || fileState is AchievementsUiState.FileNotCheckable
+        val state =
+            if (isUnidentified && !RetroAchievementsManager.hasAchievementSets(game.systemId)) {
+                AchievementsUiState.SystemNotSupported
+            } else {
+                fileState
+            }
+        Timber.w("RetroAchievements: No achievements resolved for ${game.title}: $state")
+        val fallback =
+            if (state is AchievementsUiState.Error && gameId != null) loadFromDiskCache(gameId) else null
         if (fallback != null && fallback.totalCount > 0) {
             emit(AchievementsUiState.Success(fallback))
         } else {
-            emit(AchievementsUiState.NoAchievements)
+            emit(state)
         }
     }.flowOn(Dispatchers.IO)
 
@@ -271,7 +302,7 @@ class RetroAchievementsRepository(
     private fun tryResolveAchievementsWithHash(
         hash: String,
         game: Game,
-        keys: List<String>,
+        fileStamp: String?,
         username: String,
         token: String,
     ): HashResolutionOutcome {
@@ -289,63 +320,102 @@ class RetroAchievementsRepository(
                 .post(form)
                 .build()
 
-            val body = client.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) resp.body?.string() else null
+            val body = client.newCall(req).execute().use { resp -> resp.body?.string() }
+            val root = JSONObject(body.orEmpty())
+            if (!root.optBoolean("Success", false)) {
+                return HashResolutionOutcome.NotSupported(buildRejectedState(root))
             }
 
-            if (!body.isNullOrEmpty()) {
-                val root = JSONObject(body)
-                if (root.optBoolean("Success", false)) {
-                    val resolvedId = root.optInt(
-                        "GameId",
-                        root.optInt("GameID", root.optJSONObject("Game")?.optInt("ID", 0) ?: 0),
-                    )
-                    if (resolvedId > 0) {
-                        val rawTitle = extractGameTitle(root, resolvedId)
-                        val isUnsupportedId = resolvedId >= RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET
-                        val isUnsupportedTitle = rawTitle.startsWith("Unsupported Game Version", ignoreCase = true)
-                        if (isUnsupportedId || isUnsupportedTitle) {
-                            return HashResolutionOutcome.Unsupported(
-                                buildUnsupportedState(resolvedId, rawTitle, game.title, root),
-                            )
-                        }
-
-                        Timber.i("RetroAchievements: Resolved game ID $resolvedId using achievementsets and hash $hash")
-                        val unlockedMap = mutableMapOf<Int, Long>()
-                        val hardcoreSet = mutableSetOf<Int>()
-                        fetchUserUnlocks(resolvedId, username, token, unlockedMap, hardcoreSet)
-
-                        val cachedStats = readCachedStatsFromDisk(resolvedId)
-                        val now = System.currentTimeMillis()
-                        val statsFresh = cachedStats != null && (now - cachedStats.fetchedAt) < STATS_CACHE_TTL_MS
-
-                        val parsed = parseAchievementsJson(resolvedId, body, unlockedMap, hardcoreSet, cachedStats)
-                        if (parsed != null && parsed.totalCount > 0) {
-                            prefs.setCachedGameId(keys, resolvedId)
-                            prefs.setCachedGameHash("${game.systemId}|${game.fileUri}", hash)
-                            prefs.setCachedGameHash(game.fileUri, hash)
-                            saveToDiskCache(resolvedId, body, unlockedMap, hardcoreSet, cachedStats)
-                            return HashResolutionOutcome.Supported(
-                                data = parsed,
-                                rawPatchBody = body,
-                                unlockedMap = unlockedMap,
-                                hardcoreSet = hardcoreSet,
-                                needsStatsRefresh = !statsFresh,
-                            )
-                        }
-
-                        if (hasWarningAchievement(root)) {
-                            return HashResolutionOutcome.Unsupported(
-                                buildUnsupportedState(resolvedId, rawTitle, game.title, root),
-                            )
-                        }
-                    }
-                }
+            val resolvedId = root.optInt(
+                "GameId",
+                root.optInt("GameID", root.optJSONObject("Game")?.optInt("ID", 0) ?: 0),
+            )
+            if (resolvedId <= 0) {
+                return HashResolutionOutcome.NotSupported(AchievementsUiState.Error(isOffline = false))
             }
-        } catch (e: Exception) {
+
+            val rawTitle = extractGameTitle(root, resolvedId)
+            val isUnsupportedId = resolvedId >= RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET
+            val isUnsupportedTitle = rawTitle.startsWith("Unsupported Game Version", ignoreCase = true)
+            if (isUnsupportedId || isUnsupportedTitle) {
+                return HashResolutionOutcome.NotSupported(buildUnsupportedState(resolvedId, rawTitle, game.title))
+            }
+
+            Timber.i("RetroAchievements: Resolved game ID $resolvedId using achievementsets and hash $hash")
+            val unlockedMap = mutableMapOf<Int, Long>()
+            val hardcoreSet = mutableSetOf<Int>()
+            fetchUserUnlocks(resolvedId, username, token, unlockedMap, hardcoreSet)
+
+            val cachedStats = readCachedStatsFromDisk(resolvedId)
+            val now = System.currentTimeMillis()
+            val statsFresh = cachedStats != null && (now - cachedStats.fetchedAt) < STATS_CACHE_TTL_MS
+
+            val parsed = parseAchievementsJson(resolvedId, body.orEmpty(), unlockedMap, hardcoreSet, cachedStats)
+            if (parsed != null && parsed.totalCount > 0) {
+                prefs.setCachedGameId(listOf(hash), resolvedId)
+                prefs.setCachedGameHash("${game.systemId}|${game.fileUri}", hash, fileStamp)
+                prefs.setCachedGameHash(game.fileUri, hash, fileStamp)
+                saveToDiskCache(resolvedId, body.orEmpty(), unlockedMap, hardcoreSet, cachedStats)
+                return HashResolutionOutcome.Supported(
+                    data = parsed,
+                    rawPatchBody = body.orEmpty(),
+                    unlockedMap = unlockedMap,
+                    hardcoreSet = hardcoreSet,
+                    needsStatsRefresh = !statsFresh,
+                )
+            }
+
+            return HashResolutionOutcome.NotSupported(buildEmptySetState(resolvedId, rawTitle, root))
+        } catch (e: IOException) {
             Timber.w(e, "RetroAchievements: achievementsets request failed for hash $hash")
+            return HashResolutionOutcome.NotSupported(AchievementsUiState.Error(isOffline = true))
+        } catch (e: Exception) {
+            Timber.w(e, "RetroAchievements: unexpected achievementsets answer for hash $hash")
+            return HashResolutionOutcome.NotSupported(AchievementsUiState.Error(isOffline = false))
         }
-        return HashResolutionOutcome.NotFound
+    }
+
+    private fun statePriority(state: AchievementsUiState): Int = when (state) {
+        is AchievementsUiState.UnsupportedVersion -> 0
+        is AchievementsUiState.ServerNotice -> 1
+        is AchievementsUiState.NoAchievements -> 2
+        is AchievementsUiState.LoginRejected -> 3
+        is AchievementsUiState.Error -> 4
+        else -> 5
+    }
+
+    private fun buildRejectedState(root: JSONObject): AchievementsUiState {
+        val message = root.optString("Error").trim()
+        return when (root.optString("Code")) {
+            "not_found" -> AchievementsUiState.UnknownGame
+            "invalid_credentials", "expired_token" -> AchievementsUiState.LoginRejected
+            "access_denied", "unsupported_client" ->
+                if (message.isNotEmpty()) {
+                    AchievementsUiState.ServerNotice(gameId = null, title = null, message = message)
+                } else {
+                    AchievementsUiState.Error(isOffline = false)
+                }
+            else -> AchievementsUiState.Error(isOffline = false)
+        }
+    }
+
+    private fun buildEmptySetState(
+        gameId: Int,
+        gameTitle: String,
+        root: JSONObject,
+    ): AchievementsUiState {
+        val warning = findWarningAchievement(root)
+        return when {
+            warning != null ->
+                AchievementsUiState.ServerNotice(
+                    gameId = gameId,
+                    title = warning.optString("Title").takeIf { it.isNotBlank() },
+                    message = warning.optString("Description"),
+                )
+            root.optJSONArray("Sets") == null || collectRawAchievementItems(root).any { isOfficialAchievement(it) } ->
+                AchievementsUiState.Error(isOffline = false)
+            else -> AchievementsUiState.NoAchievements(gameId = gameId, gameTitle = gameTitle)
+        }
     }
 
     private fun extractGameTitle(root: JSONObject, gameId: Int): String {
@@ -371,9 +441,10 @@ class RetroAchievementsRepository(
                 it.optString("Type").equals("core", ignoreCase = true) ||
                     it.optString("type").equals("core", ignoreCase = true)
             }
-            val targetSets = coreSets.ifEmpty { allSets }
-            for (setObj in targetSets) {
-                extractAchievementItemsFromContainer(setObj.optJSONObject("Achievements"), setObj.optJSONArray("Achievements"), items)
+            collectSetItems(coreSets, items)
+            if (items.none { isOfficialAchievement(it) || isWarningAchievement(it) }) {
+                items.clear()
+                collectSetItems(allSets, items)
             }
         }
 
@@ -383,6 +454,15 @@ class RetroAchievementsRepository(
             extractAchievementItemsFromContainer(achievementsObj, achievementsArr, items)
         }
         return items
+    }
+
+    private fun collectSetItems(
+        sets: List<JSONObject>,
+        out: MutableList<JSONObject>,
+    ) {
+        for (setObj in sets) {
+            extractAchievementItemsFromContainer(setObj.optJSONObject("Achievements"), setObj.optJSONArray("Achievements"), out)
+        }
     }
 
     private fun extractAchievementItemsFromContainer(
@@ -402,41 +482,42 @@ class RetroAchievementsRepository(
         }
     }
 
-    private fun hasWarningAchievement(root: JSONObject): Boolean {
-        return collectRawAchievementItems(root).any { item ->
-            val id = item.optInt("ID", item.optInt("Id", item.optString("ID", "0").toIntOrNull() ?: 0))
-            id >= RetroAchievementsManager.WARNING_ACHIEVEMENT_ID
-        }
+    private fun achievementId(item: JSONObject): Int =
+        item.optInt("ID", item.optInt("Id", item.optString("ID", "0").toIntOrNull() ?: 0))
+
+    private fun isWarningAchievement(item: JSONObject): Boolean =
+        achievementId(item) >= RetroAchievementsManager.WARNING_ACHIEVEMENT_ID
+
+    private fun isOfficialAchievement(item: JSONObject): Boolean {
+        val flags = item.optInt("Flags", 3)
+        return (flags == 3 || flags == 0) && achievementId(item) > 0 && !isWarningAchievement(item)
     }
+
+    private fun findWarningAchievement(root: JSONObject): JSONObject? =
+        collectRawAchievementItems(root).firstOrNull { isWarningAchievement(it) }
 
     private fun buildUnsupportedState(
         resolvedId: Int,
         rawTitle: String,
         fallbackGameTitle: String,
-        root: JSONObject,
     ): AchievementsUiState.UnsupportedVersion {
-        val canonicalId = if (resolvedId >= RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET) {
-            (resolvedId - RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET).takeIf { it in 1 until 100_000_000 }
-        } else {
-            resolvedId.takeIf { it in 1 until 100_000_000 }
-        }
+        val canonicalId = (resolvedId % UNSUPPORTED_GAME_ID_STEP).takeIf { it > 0 }
+        val reason =
+            when ((resolvedId - RetroAchievementsManager.UNSUPPORTED_GAME_ID_OFFSET) / UNSUPPORTED_GAME_ID_STEP) {
+                1 -> UnsupportedVersionReason.UNTESTED
+                2 -> UnsupportedVersionReason.PATCH_REQUIRED
+                else -> UnsupportedVersionReason.INCOMPATIBLE
+            }
         val cleanTitle = rawTitle
             .replace(Regex("^Unsupported Game Version\\s*", RegexOption.IGNORE_CASE), "")
             .trim()
             .removeSurrounding("(", ")")
             .ifBlank { fallbackGameTitle }
-        val warningDesc = collectRawAchievementItems(root)
-            .firstOrNull { item ->
-                val id = item.optInt("ID", item.optInt("Id", item.optString("ID", "0").toIntOrNull() ?: 0))
-                id >= RetroAchievementsManager.WARNING_ACHIEVEMENT_ID
-            }
-            ?.optString("Description")
-            .orEmpty()
         Timber.i("RetroAchievements: Unsupported ROM version for '$cleanTitle' (canonicalGameId=$canonicalId, rawId=$resolvedId)")
         return AchievementsUiState.UnsupportedVersion(
             gameId = canonicalId,
             gameTitle = cleanTitle,
-            message = warningDesc,
+            reason = reason,
         )
     }
 

@@ -102,12 +102,27 @@ class RetroAchievementsPreferences(context: Context) {
         editor.apply()
     }
 
-    fun getCachedGameHash(gamePath: String): String? {
-        return prefs.getString(KEY_CACHE_HASH_PREFIX + gamePath, null)
+    fun getCachedGameHash(
+        gamePath: String,
+        fileStamp: String?,
+    ): String? {
+        val hash = prefs.getString(KEY_CACHE_HASH_PREFIX + gamePath, null) ?: return null
+        if (fileStamp == null) return hash
+        return hash.takeIf { prefs.getString(KEY_CACHE_FILE_STAMP_PREFIX + gamePath, null) == fileStamp }
     }
 
-    fun setCachedGameHash(gamePath: String, hash: String) {
-        prefs.edit().putString(KEY_CACHE_HASH_PREFIX + gamePath, hash).apply()
+    fun setCachedGameHash(
+        gamePath: String,
+        hash: String,
+        fileStamp: String?,
+    ) {
+        val editor = prefs.edit().putString(KEY_CACHE_HASH_PREFIX + gamePath, hash)
+        if (fileStamp != null) {
+            editor.putString(KEY_CACHE_FILE_STAMP_PREFIX + gamePath, fileStamp)
+        } else {
+            editor.remove(KEY_CACHE_FILE_STAMP_PREFIX + gamePath)
+        }
+        editor.apply()
     }
 
     var cachedSyncValue: String
@@ -155,6 +170,7 @@ class RetroAchievementsPreferences(context: Context) {
         private const val KEY_CACHE_SUMMARY_PREFIX = "ra_cache_summary_"
         private const val KEY_CACHE_GAME_ID_PREFIX = "ra_cache_game_id_"
         private const val KEY_CACHE_HASH_PREFIX = "ra_cache_hash_"
+        private const val KEY_CACHE_FILE_STAMP_PREFIX = "ra_cache_file_stamp_"
         private const val KEY_SYNC_VALUE = "cfg_x9k4m2_v1"
         private const val KEY_SYNC_STAMP = "cfg_p7r3q8_ts"
     }

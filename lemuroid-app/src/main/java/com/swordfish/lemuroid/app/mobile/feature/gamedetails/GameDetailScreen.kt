@@ -179,7 +179,7 @@ fun GameDetailScreen(
                     isHardcore = RetroAchievementsPreferences(context).hardcore
                     if (hasPaused) {
                         hasPaused = false
-                        viewModel.refreshAchievements()
+                        viewModel.refreshAchievements(showProgress = false)
                     }
                 }
                 else -> Unit
@@ -617,11 +617,7 @@ fun GameDetailScreen(
             isHardcore = isHardcore,
             onRefresh = { viewModel.refreshAchievements() },
         )
-        if (achievementsState is AchievementsUiState.Success ||
-            achievementsState is AchievementsUiState.Loading ||
-            achievementsState is AchievementsUiState.Error ||
-            achievementsState is AchievementsUiState.UnsupportedVersion
-        ) {
+        if (achievementsState !is AchievementsUiState.Disabled) {
             Spacer(modifier = Modifier.height(16.dp))
         }
 
@@ -677,6 +673,8 @@ fun GameDetailScreen(
                 val raGameId = when (val currentAchState = achievementsState) {
                     is AchievementsUiState.Success -> currentAchState.data.gameId
                     is AchievementsUiState.UnsupportedVersion -> currentAchState.gameId
+                    is AchievementsUiState.NoAchievements -> currentAchState.gameId
+                    is AchievementsUiState.ServerNotice -> currentAchState.gameId
                     else -> null
                 }
                 if (raGameId != null && raGameId > 0) {

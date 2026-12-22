@@ -274,7 +274,7 @@ class GameDetailViewModel(
         refreshAchievements()
         viewModelScope.launch {
             RetroAchievementsManager.unlockEvents.collect {
-                refreshAchievements()
+                refreshAchievements(showProgress = false)
             }
         }
     }
@@ -318,14 +318,16 @@ class GameDetailViewModel(
         super.onCleared()
     }
 
-    fun refreshAchievements() {
+    fun refreshAchievements(showProgress: Boolean = true) {
         achievementsJob?.cancel()
         achievementsJob = viewModelScope.launch(Dispatchers.IO) {
             val game = gameWithDetailsFlow.first()?.game ?: return@launch
-            metadataJob.join()
-            val crc = fileMetadataFlow.value.crc32
-            retroAchievementsRepository.getAchievementsFlow(game, crc).collect { state ->
-                if (state is AchievementsUiState.Loading && _achievementsState.value is AchievementsUiState.Success) {
+            retroAchievementsRepository.getAchievementsFlow(game).collect { state ->
+                val currentState = _achievementsState.value
+                val keepsCurrentState =
+                    currentState is AchievementsUiState.Success ||
+                        (!showProgress && currentState !is AchievementsUiState.Disabled)
+                if (state is AchievementsUiState.Loading && keepsCurrentState) {
                     return@collect
                 }
                 _achievementsState.value = state

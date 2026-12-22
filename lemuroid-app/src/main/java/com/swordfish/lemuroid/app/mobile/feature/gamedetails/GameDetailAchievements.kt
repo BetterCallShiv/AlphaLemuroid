@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -100,6 +101,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.retroachievements.AchievementDetail
 import com.swordfish.lemuroid.app.shared.retroachievements.AchievementsUiState
 import com.swordfish.lemuroid.app.shared.retroachievements.GameAchievementsData
+import com.swordfish.lemuroid.app.shared.retroachievements.UnsupportedVersionReason
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -204,64 +206,87 @@ fun GameDetailAchievementsSection(
                 }
             }
         }
-        is AchievementsUiState.NoAchievements -> {
-        
+        is AchievementsUiState.SystemNotSupported -> {
+            AchievementsNoticeCard(
+                title = stringResource(R.string.ra_game_details_system_title),
+                description = stringResource(R.string.ra_game_details_system_desc),
+                modifier = modifier,
+            )
         }
-        is AchievementsUiState.UnsupportedVersion -> {
-            UnsupportedVersionAchievementsCard(
-                state = achievementsState,
+        is AchievementsUiState.FileNotCheckable -> {
+            val extension = achievementsState.unsupportedExtension
+            AchievementsNoticeCard(
+                title = stringResource(R.string.ra_game_details_file_title),
+                description =
+                    if (extension != null) {
+                        stringResource(R.string.ra_game_details_file_extension_desc, extension)
+                    } else {
+                        stringResource(R.string.ra_game_details_file_desc)
+                    },
+                onRefresh = onRefresh.takeIf { extension == null },
+                modifier = modifier,
+            )
+        }
+        is AchievementsUiState.UnknownGame -> {
+            AchievementsNoticeCard(
+                title = stringResource(R.string.ra_game_details_unknown_title),
+                description = stringResource(R.string.ra_game_details_unknown_desc),
                 onRefresh = onRefresh,
                 modifier = modifier,
             )
         }
-        is AchievementsUiState.Error -> {
-            Card(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                ),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.EmojiEvents,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = achievementsState.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    IconButton(
-                        onClick = onRefresh,
-                        modifier =
-                            Modifier.lemuroidFocusPopOut(
-                                focusedScale = 1.12f,
-                                focusedElevation = 4.dp,
-                                borderWidth = 1.5.dp,
-                                shape = CircleShape,
-                                useHasFocus = false,
-                            ),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.retry),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+        is AchievementsUiState.NoAchievements -> {
+            AchievementsNoticeCard(
+                title = stringResource(R.string.ra_game_details_empty_title),
+                description = stringResource(R.string.ra_game_details_empty_desc, achievementsState.gameTitle),
+                onRefresh = onRefresh,
+                modifier = modifier,
+            )
+        }
+        is AchievementsUiState.UnsupportedVersion -> {
+            val descriptionResId =
+                when (achievementsState.reason) {
+                    UnsupportedVersionReason.INCOMPATIBLE -> R.string.ra_game_details_unsupported_desc
+                    UnsupportedVersionReason.UNTESTED -> R.string.ra_game_details_untested_desc
+                    UnsupportedVersionReason.PATCH_REQUIRED -> R.string.ra_game_details_patch_desc
                 }
-            }
+            AchievementsNoticeCard(
+                title = stringResource(R.string.ra_game_details_unsupported_title),
+                description = stringResource(descriptionResId, achievementsState.gameTitle),
+                hashesGameId = achievementsState.gameId,
+                onRefresh = onRefresh,
+                modifier = modifier,
+            )
+        }
+        is AchievementsUiState.ServerNotice -> {
+            AchievementsNoticeCard(
+                title = achievementsState.title ?: stringResource(R.string.ra_game_details_error_title),
+                description = achievementsState.message,
+                onRefresh = onRefresh,
+                modifier = modifier,
+            )
+        }
+        is AchievementsUiState.LoginRejected -> {
+            AchievementsNoticeCard(
+                title = stringResource(R.string.ra_game_details_login_title),
+                description = stringResource(R.string.ra_game_details_login_desc),
+                modifier = modifier,
+            )
+        }
+        is AchievementsUiState.Error -> {
+            AchievementsNoticeCard(
+                title = stringResource(R.string.ra_game_details_error_title),
+                description =
+                    stringResource(
+                        if (achievementsState.isOffline) {
+                            R.string.ra_game_details_error_offline_desc
+                        } else {
+                            R.string.ra_game_details_error_server_desc
+                        },
+                    ),
+                onRefresh = onRefresh,
+                modifier = modifier,
+            )
         }
         is AchievementsUiState.Success -> {
             GameDetailAchievementsCard(
@@ -274,10 +299,12 @@ fun GameDetailAchievementsSection(
 }
 
 @Composable
-private fun UnsupportedVersionAchievementsCard(
-    state: AchievementsUiState.UnsupportedVersion,
-    onRefresh: () -> Unit,
+private fun AchievementsNoticeCard(
+    title: String,
+    description: String,
     modifier: Modifier = Modifier,
+    hashesGameId: Int? = null,
+    onRefresh: (() -> Unit)? = null,
 ) {
     val uriHandler = LocalUriHandler.current
     Card(
@@ -295,7 +322,9 @@ private fun UnsupportedVersionAchievementsCard(
                 .padding(16.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 32.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -306,37 +335,40 @@ private fun UnsupportedVersionAchievementsCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.ra_game_details_unsupported_title),
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(
-                    onClick = onRefresh,
-                    modifier =
-                        Modifier.lemuroidFocusPopOut(
-                            focusedScale = 1.12f,
-                            focusedElevation = 4.dp,
-                            borderWidth = 1.5.dp,
-                            shape = CircleShape,
-                            useHasFocus = false,
-                        ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = stringResource(R.string.retry),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+                if (onRefresh != null) {
+                    IconButton(
+                        onClick = onRefresh,
+                        modifier =
+                            Modifier
+                                .size(32.dp)
+                                .lemuroidFocusPopOut(
+                                    focusedScale = 1.12f,
+                                    focusedElevation = 4.dp,
+                                    borderWidth = 1.5.dp,
+                                    shape = CircleShape,
+                                    useHasFocus = false,
+                                ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = stringResource(R.string.retry),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = stringResource(R.string.ra_game_details_unsupported_desc, state.gameTitle),
+                text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            val gameId = state.gameId
-            if (gameId != null && gameId > 0) {
+            if (hashesGameId != null && hashesGameId > 0) {
                 Spacer(modifier = Modifier.height(10.dp))
                 val inputModeManager = LocalInputModeManager.current
                 var isHashesFocused by remember { mutableStateOf(false) }
@@ -344,7 +376,7 @@ private fun UnsupportedVersionAchievementsCard(
                 OutlinedButton(
                     onClick = {
                         runCatching {
-                            uriHandler.openUri("https://retroachievements.org/game/$gameId/hashes")
+                            uriHandler.openUri("https://retroachievements.org/game/$hashesGameId/hashes")
                         }
                     },
                     border =
