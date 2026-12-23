@@ -615,13 +615,15 @@ fun GameMenuHomeScreen(
                 3 to stringResource(R.string.fast_forward_speed_3x),
                 4 to stringResource(R.string.fast_forward_speed_4x),
                 5 to stringResource(R.string.fast_forward_speed_5x),
+                8 to stringResource(R.string.fast_forward_speed_8x),
+                10 to stringResource(R.string.fast_forward_speed_10x),
             )
 
         LemuroidAlertDialog(
             onDismissRequest = { showSpeedDialog = false },
             title = { Text(text = stringResource(R.string.settings_title_fast_forward_speed)) },
             text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     SettingsScopeSelector(
                         selectedScope = ffScope,
                         systemLabel = systemLabel,

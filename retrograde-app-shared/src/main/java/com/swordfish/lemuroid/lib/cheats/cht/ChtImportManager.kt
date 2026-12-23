@@ -178,7 +178,7 @@ class ChtImportManager(
                     )
                 }
 
-                val validation = CheatValidator.validate(detectedType, formattedCode)
+                val validation = CheatValidator.validate(detectedType, formattedCode, game.systemId)
                 if (validation is ValidationResult.Invalid) {
                     return@map ImportCandidate(
                         entry = entry,

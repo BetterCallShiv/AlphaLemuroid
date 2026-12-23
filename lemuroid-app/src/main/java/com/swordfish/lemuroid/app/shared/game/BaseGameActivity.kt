@@ -360,7 +360,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 )
                 this.putExtra(
                     GameMenuContract.EXTRA_REWIND_SUPPORTED,
-                    baseGameScreenViewModel.isRewindSupported(),
+                    baseGameScreenViewModel.isRewindAvailable(),
                 )
                 this.putExtra(
                     GameMenuContract.EXTRA_REWIND_ENABLED,

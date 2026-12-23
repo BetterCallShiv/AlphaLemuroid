@@ -8,6 +8,8 @@ object CheatFormatter {
     private val PSX_TOKEN_SPLIT_REGEX = Regex("[\\r\\n+\\s:]+")
     private val SEMICOLON_PAIRED_SPLIT_REGEX = Regex("[\\r\\n+;\\s:]+")
     private val PSP_TOKEN_SPLIT_REGEX = Regex("[\\r\\n+;\\s]+")
+    private val PC_ENGINE_VALUE_SEPARATOR_REGEX = Regex("[ \\t]*[:=][ \\t]*")
+    private val PC_ENGINE_TOKEN_SPLIT_REGEX = Regex("[\\r\\n+;,\\s]+")
     private val WHITESPACE_REGEX = Regex("\\s+")
     private val GBC_9X_REGEX = Regex("^9[0-7][0-9A-F]{6}$")
 
@@ -33,6 +35,10 @@ object CheatFormatter {
                 normalizeNdsLines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
             systemId.equals(SystemID.PSP.dbname, ignoreCase = true) ->
                 normalizePspLines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
+            systemId.equals(SystemID.SATURN.dbname, ignoreCase = true) ->
+                normalizeSaturnLines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
+            systemId.equals(SystemID.SUPERGRAFX.dbname, ignoreCase = true) ->
+                normalizePcEngineLines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
             else -> newlineNormalized
         }
     }
@@ -81,6 +87,56 @@ object CheatFormatter {
         }
 
         return rawLines
+    }
+
+    internal fun normalizeSaturnLines(rawCode: String): List<String> {
+        val tokens = rawCode.trim().split(SEMICOLON_PAIRED_SPLIT_REGEX).map { it.uppercase() }.filter { it.isNotEmpty() }
+        val result = mutableListOf<String>()
+        var index = 0
+        while (index < tokens.size) {
+            val token = tokens[index]
+            val next = tokens.getOrNull(index + 1)
+            if (token.length == 12) {
+                result.add("${token.substring(0, 8)} ${token.substring(8)}")
+                index += 1
+            } else if (token.length == 8 && next?.length == 4) {
+                result.add("$token $next")
+                index += 2
+            } else {
+                return normalizeSaturnRawLines(rawCode)
+            }
+        }
+        return result
+    }
+
+    private fun normalizeSaturnRawLines(rawCode: String): List<String> {
+        return rawCode.trim().split(LINE_SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
+            val cleaned = line.replace(WHITESPACE_REGEX, "").replace("-", "").replace(":", "").replace(";", "").uppercase()
+            if (cleaned.length == 12) "${cleaned.substring(0, 8)} ${cleaned.substring(8)}" else line
+        }
+    }
+
+    internal fun normalizePcEngineLines(rawCode: String): List<String> {
+        val tokens =
+            rawCode.trim()
+                .replace(PC_ENGINE_VALUE_SEPARATOR_REGEX, ":")
+                .split(PC_ENGINE_TOKEN_SPLIT_REGEX)
+                .map { it.uppercase() }
+                .filter { it.isNotEmpty() }
+        val result = mutableListOf<String>()
+        var index = 0
+        while (index < tokens.size) {
+            val token = tokens[index]
+            val next = tokens.getOrNull(index + 1)
+            if (token.length == 6 && next?.length == 2) {
+                result.add("$token:$next")
+                index += 2
+            } else {
+                result.add(if (token.length == 8 && !token.contains(":")) "${token.substring(0, 6)}:${token.substring(6)}" else token)
+                index += 1
+            }
+        }
+        return result
     }
 
     private fun normalizePairedLines(
@@ -136,6 +192,12 @@ object CheatFormatter {
         }
         if (type == CheatType.PSP_CWCHEAT) {
             return normalizePspLines(rawCode)
+        }
+        if (type == CheatType.SATURN_ACTION_REPLAY) {
+            return normalizeSaturnLines(rawCode)
+        }
+        if (type == CheatType.PC_ENGINE_RAW) {
+            return normalizePcEngineLines(rawCode)
         }
         val rawLines = rawCode.trim().split(LINE_SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
         if (rawLines.isEmpty()) return emptyList()
@@ -243,6 +305,8 @@ object CheatFormatter {
                 CheatType.N64_GAMESHARK,
                 CheatType.NDS_ACTION_REPLAY,
                 CheatType.PSP_CWCHEAT,
+                CheatType.SATURN_ACTION_REPLAY,
+                CheatType.PC_ENGINE_RAW,
                 -> Unit
             }
         }
@@ -263,7 +327,17 @@ object CheatFormatter {
         val lines = splitCodeLines(type, rawCode)
         if (lines.isEmpty()) return emptyList()
 
-        return lines.map { formatSingleLine(type, it) }
+        val formatted = lines.map { formatSingleLine(type, it) }
+        if (type == CheatType.SMS_ACTION_REPLAY && systemId.equals(SystemID.SG1000.dbname, ignoreCase = true)) {
+            return formatted.map { formatSg1000ActionReplay(it) }
+        }
+        return formatted
+    }
+
+    private fun formatSg1000ActionReplay(line: String): String {
+        val parts = line.split(":")
+        if (parts.size != 2 || parts[0].length != 4 || parts[1].length != 2) return line
+        return "00${parts[0].substring(0, 2)}-${parts[0].substring(2)}${parts[1]}"
     }
 
     fun formatForCore(
@@ -322,6 +396,7 @@ object CheatFormatter {
             }
             CheatType.SNES_PRO_ACTION_REPLAY,
             CheatType.SNES_RAW,
+            CheatType.PC_ENGINE_RAW,
             -> {
                 line.replace(" ", "").uppercase()
             }
@@ -378,6 +453,7 @@ object CheatFormatter {
             CheatType.GBA_CODEBREAKER,
             CheatType.PSX_GAMESHARK,
             CheatType.N64_GAMESHARK,
+            CheatType.SATURN_ACTION_REPLAY,
             -> {
                 val tokens = line.trim().split(WHITESPACE_REGEX)
                 if (tokens.size == 2) {

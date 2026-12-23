@@ -211,7 +211,7 @@ object GameProfileConfig {
         val rewindMdKeys = tiers.map { scopedGameplayKey(it, gameId, systemId, FIELD_REWIND_MODE, globalKeys.rewindModeKey) }
 
         return GameplayProfileValues(
-            fastForwardSpeed = readIntOrStringIntChain(prefs, ffKeys, 2).coerceIn(2, 5),
+            fastForwardSpeed = readIntOrStringIntChain(prefs, ffKeys, 2).coerceIn(2, 10),
             rewindEnabled = readBooleanChain(prefs, rewindEnKeys, false),
             rewindSpeed = readIntOrStringIntChain(prefs, rewindSpKeys, 1).coerceIn(1, 3),
             rewindMode = readStringChain(prefs, rewindMdKeys, "hold"),
@@ -306,7 +306,7 @@ object GameProfileConfig {
         speed: Int,
     ) {
         prefs.edit()
-            .putInt(scopedGameplayKey(scope, gameId, systemId, FIELD_FF_SPEED, globalKey), speed.coerceIn(2, 5))
+            .putInt(scopedGameplayKey(scope, gameId, systemId, FIELD_FF_SPEED, globalKey), speed.coerceIn(2, 10))
             .apply()
     }
 
@@ -377,7 +377,7 @@ object GameProfileConfig {
     ) {
         val rewindSpeedKey = scopedGameplayKey(targetScope, null, systemId, FIELD_REWIND_SPEED, globalKeys.rewindSpeedKey)
         prefs.edit().apply {
-            putInt(scopedGameplayKey(targetScope, null, systemId, FIELD_FF_SPEED, globalKeys.fastForwardSpeedKey), values.fastForwardSpeed.coerceIn(2, 5))
+            putInt(scopedGameplayKey(targetScope, null, systemId, FIELD_FF_SPEED, globalKeys.fastForwardSpeedKey), values.fastForwardSpeed.coerceIn(2, 10))
             putBoolean(scopedGameplayKey(targetScope, null, systemId, FIELD_REWIND_ENABLED, globalKeys.rewindEnabledKey), values.rewindEnabled)
             if (targetScope == SettingsScope.GLOBAL) {
                 putString(rewindSpeedKey, values.rewindSpeed.coerceIn(1, 3).toString())

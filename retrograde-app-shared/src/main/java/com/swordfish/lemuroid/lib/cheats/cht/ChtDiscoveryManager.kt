@@ -275,7 +275,7 @@ object ChtDiscoveryManager {
                 }
 
                 val detectedType = CheatValidator.detectType(game.systemId, formattedCode) ?: continue
-                val validation = CheatValidator.validate(detectedType, formattedCode)
+                val validation = CheatValidator.validate(detectedType, formattedCode, game.systemId)
                 if (validation !is ValidationResult.Valid) continue
 
                 val title = entry.description.trim().ifEmpty { "Cheat ${entry.index}" }

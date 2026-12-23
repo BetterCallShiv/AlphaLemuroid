@@ -206,8 +206,8 @@ fun SettingsHubScreen(
     val autosaveEnabled = booleanPreferenceState(R.string.pref_key_autosave, true).value
     val rewindEnabled = booleanPreferenceState(R.string.pref_key_rewind_enabled, false).value
     val fastForwardSpeedIndex =
-        intIndexPreferenceState(R.string.pref_key_fast_forward_speed, 2, listOf(2, 3, 4, 5)).value
-    val fastForwardValues = listOf(2, 3, 4, 5)
+        intIndexPreferenceState(R.string.pref_key_fast_forward_speed, 2, listOf(2, 3, 4, 5, 8, 10)).value
+    val fastForwardValues = listOf(2, 3, 4, 5, 8, 10)
     val fastForwardMultiplier = fastForwardValues.getOrElse(fastForwardSpeedIndex) { 2 }
     val gameplaySubtitle =
         buildString {

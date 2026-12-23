@@ -6,17 +6,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.settings.threeds.formatThreeDsImportMessage
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.lib.bios.Bios
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.bios.Ps2Bios
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.threeds.ThreeDsNandManager
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 class BiosSettingsViewModel(
@@ -67,28 +70,45 @@ class BiosSettingsViewModel(
     fun importBiosUris(
         context: Context,
         uris: List<Uri>,
-        onComplete: (BiosManager.ImportResult) -> Unit,
+        onComplete: (BiosManager.ImportResult, List<ThreeDsNandManager.ImportResult>) -> Unit,
     ) {
-        if (uris.isEmpty() || _uiState.value.isImporting) return
+        if (uris.isEmpty() || _uiState.value.isImporting || _uiState.value.isImportingThreeDs) return
+        val appCtx = context.applicationContext
         viewModelScope.launch {
-            _uiState.update { it.copy(isImporting = true) }
-            val importResult =
-                try {
-                    val result = biosManager.importBiosFromUris(context.applicationContext, uris)
-                    val info = biosManager.getBiosInfoAsync()
-                    _uiState.update {
-                        it.copy(
-                            detected = info.detected,
-                            notDetected = info.notDetected,
-                            isImporting = false,
-                        )
+            withContext(NonCancellable) {
+                _uiState.update { it.copy(isImporting = true) }
+                val threeDsResults = mutableListOf<ThreeDsNandManager.ImportResult>()
+                val importResult =
+                    try {
+                        val result =
+                            biosManager.importBiosFromUris(appCtx, uris) { nestedArchive ->
+                                val isBlocked = GameProcessLock.isHeldByAnotherProcess(appCtx)
+                                if (!isBlocked || threeDsNandManager.containsSystemFiles(appCtx, nestedArchive)) {
+                                    threeDsResults +=
+                                        threeDsNandManager.importFromUris(
+                                            context = appCtx,
+                                            uris = listOf(nestedArchive),
+                                            isBlockedByActiveGame = isBlocked,
+                                        )
+                                }
+                            }
+                        val info = biosManager.getBiosInfoAsync()
+                        val threeDsStatus = threeDsNandManager.inspectStatusAsync()
+                        _uiState.update {
+                            it.copy(
+                                detected = info.detected,
+                                notDetected = info.notDetected,
+                                threeDsNandStatus = threeDsStatus,
+                                isImporting = false,
+                            )
+                        }
+                        result
+                    } catch (t: Throwable) {
+                        _uiState.update { it.copy(isImporting = false) }
+                        BiosManager.ImportResult(emptyList(), null)
                     }
-                    result
-                } catch (t: Throwable) {
-                    _uiState.update { it.copy(isImporting = false) }
-                    BiosManager.ImportResult(emptyList(), null)
-                }
-            onComplete(importResult)
+                onComplete(importResult, threeDsResults)
+            }
         }
     }
 
@@ -148,7 +168,7 @@ class BiosSettingsViewModel(
         crossinline action: suspend () -> T,
         crossinline onComplete: (T) -> Unit,
     ) {
-        if (_uiState.value.isImportingThreeDs) return
+        if (_uiState.value.isImportingThreeDs || _uiState.value.isImporting) return
         viewModelScope.launch {
             _uiState.update { it.copy(isImportingThreeDs = true) }
             try {
@@ -169,6 +189,34 @@ class BiosSettingsViewModel(
 
     companion object {
         fun formatImportMessage(
+            context: Context,
+            result: BiosManager.ImportResult,
+            threeDsResults: List<ThreeDsNandManager.ImportResult> = emptyList(),
+        ): String {
+            val threeDsMessages = mergeThreeDsResults(threeDsResults).map { formatThreeDsImportMessage(context, it) }
+            val hasBiosMessage =
+                threeDsMessages.isEmpty() || result.imported.isNotEmpty() || result.ps2Refusal != null
+            val biosMessage = if (hasBiosMessage) formatBiosImportMessage(context, result) else null
+            return (listOfNotNull(biosMessage) + threeDsMessages).joinToString("\n")
+        }
+
+        private fun mergeThreeDsResults(
+            results: List<ThreeDsNandManager.ImportResult>,
+        ): List<ThreeDsNandManager.ImportResult> {
+            val successes = results.filterIsInstance<ThreeDsNandManager.ImportResult.Success>()
+            val success =
+                successes.lastOrNull()?.copy(
+                    importedFileCount = successes.sumOf { it.importedFileCount },
+                    skippedExistingSaveFiles = successes.sumOf { it.skippedExistingSaveFiles },
+                )
+            val problems =
+                results.filter {
+                    it !is ThreeDsNandManager.ImportResult.Success && it != ThreeDsNandManager.ImportResult.NoValidFiles
+                }
+            return listOfNotNull(success) + problems.distinct()
+        }
+
+        private fun formatBiosImportMessage(
             context: Context,
             result: BiosManager.ImportResult,
         ): String {

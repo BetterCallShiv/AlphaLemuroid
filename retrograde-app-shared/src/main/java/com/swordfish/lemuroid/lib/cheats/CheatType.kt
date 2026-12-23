@@ -87,14 +87,14 @@ enum class CheatType(
         id = "GENESIS_GAME_GENIE",
         displayName = "Game Genie",
         formatHint = "e.g. ATBT-AA32 (XXXX-XXXX)",
-        systemIds = setOf(SystemID.GENESIS.dbname),
+        systemIds = setOf(SystemID.GENESIS.dbname, SystemID.SEGA_32X.dbname),
         isMultiLineSupported = true,
     ),
     GENESIS_ACTION_REPLAY(
         id = "GENESIS_ACTION_REPLAY",
         displayName = "Pro Action Replay",
         formatHint = "e.g. FFE4A2:0020 or FF0000:FFFF",
-        systemIds = setOf(SystemID.GENESIS.dbname, SystemID.SEGACD.dbname),
+        systemIds = setOf(SystemID.GENESIS.dbname, SystemID.SEGACD.dbname, SystemID.SEGA_32X.dbname),
         isMultiLineSupported = true,
     ),
 
@@ -102,14 +102,14 @@ enum class CheatType(
         id = "SMS_GAME_GENIE",
         displayName = "Game Genie",
         formatHint = "e.g. 187-456-4CA or XXX-XXX",
-        systemIds = setOf(SystemID.SMS.dbname, SystemID.GG.dbname),
+        systemIds = setOf(SystemID.SMS.dbname, SystemID.GG.dbname, SystemID.SG1000.dbname),
         isMultiLineSupported = true,
     ),
     SMS_ACTION_REPLAY(
         id = "SMS_ACTION_REPLAY",
         displayName = "Pro Action Replay",
         formatHint = "e.g. 00DF-CE99 or XXXX:YY",
-        systemIds = setOf(SystemID.SMS.dbname, SystemID.GG.dbname),
+        systemIds = setOf(SystemID.SMS.dbname, SystemID.GG.dbname, SystemID.SG1000.dbname),
         isMultiLineSupported = true,
     ),
 
@@ -142,6 +142,22 @@ enum class CheatType(
         displayName = "CWCheat",
         formatHint = "e.g. _L 0x20123456 0x00000001",
         systemIds = setOf(SystemID.PSP.dbname),
+        isMultiLineSupported = true,
+    ),
+
+    SATURN_ACTION_REPLAY(
+        id = "SATURN_ACTION_REPLAY",
+        displayName = "Action Replay",
+        formatHint = "e.g. 16079DF4 0009 (8+4 hex digits)",
+        systemIds = setOf(SystemID.SATURN.dbname),
+        isMultiLineSupported = true,
+    ),
+
+    PC_ENGINE_RAW(
+        id = "PC_ENGINE_RAW",
+        displayName = "Raw",
+        formatHint = "e.g. 1F0820:03 (XXXXXX:YY)",
+        systemIds = setOf(SystemID.SUPERGRAFX.dbname),
         isMultiLineSupported = true,
     ),
     ;

@@ -200,11 +200,13 @@
         <item>32</item>
         <item>64</item>
         <item>128</item>
+        <item>256</item>
     </string-array>
     <string-array translatable="false" name="pref_key_rewind_buffer_display_names">
         <item>@string/rewind_buffer_32mb</item>
         <item>@string/rewind_buffer_64mb</item>
         <item>@string/rewind_buffer_128mb</item>
+        <item>@string/rewind_buffer_256mb</item>
     </string-array>
     <string translatable="false" name="pref_key_recent_searches">pref_key_recent_searches</string>
     <string translatable="false" name="pref_key_hud_editor_show_grid">hud_editor_show_grid</string>

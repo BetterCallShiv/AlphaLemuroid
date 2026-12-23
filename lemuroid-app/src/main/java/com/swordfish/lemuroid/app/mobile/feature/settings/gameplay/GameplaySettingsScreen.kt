@@ -71,7 +71,7 @@ fun GameplaySettingsScreen(
                     intIndexPreferenceState(
                         R.string.pref_key_fast_forward_speed,
                         2,
-                        listOf(2, 3, 4, 5),
+                        listOf(2, 3, 4, 5, 8, 10),
                     ),
                 title = { Text(text = stringResource(id = R.string.settings_title_fast_forward_speed)) },
                 items =
@@ -80,6 +80,8 @@ fun GameplaySettingsScreen(
                         stringResource(R.string.fast_forward_speed_3x),
                         stringResource(R.string.fast_forward_speed_4x),
                         stringResource(R.string.fast_forward_speed_5x),
+                        stringResource(R.string.fast_forward_speed_8x),
+                        stringResource(R.string.fast_forward_speed_10x),
                     ),
             )
         }

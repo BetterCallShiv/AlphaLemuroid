@@ -58,6 +58,10 @@ class OnlineCheatRepository internal constructor(
             SystemID.N64.dbname to "Nintendo - Nintendo 64",
             SystemID.NDS.dbname to "Nintendo - Nintendo DS",
             SystemID.PSP.dbname to "Sony - PlayStation Portable",
+            SystemID.SATURN.dbname to "Sega - Saturn",
+            SystemID.SEGA_32X.dbname to "Sega - 32X",
+            SystemID.SG1000.dbname to "Sega - SG-1000",
+            SystemID.SUPERGRAFX.dbname to "NEC - PC Engine SuperGrafx",
         )
 
         private val memoryIndexCache = ConcurrentHashMap<String, List<String>>()

@@ -379,7 +379,7 @@ class GameMenuCheatsViewModel(
             return ValidationResult.Invalid("Cheat name cannot be empty")
         }
 
-        val validation = CheatValidator.validate(cheatType, code)
+        val validation = CheatValidator.validate(cheatType, code, game.systemId)
         if (validation is ValidationResult.Invalid) {
             return validation
         }

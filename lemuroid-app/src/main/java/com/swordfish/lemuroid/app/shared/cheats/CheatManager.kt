@@ -14,6 +14,7 @@ import java.lang.ref.WeakReference
 object CheatManager {
     private const val PREF_PSP_INAPP_CHEATS_MANAGED_PREFIX = "pref_key_psp_inapp_cheats_managed_"
     private val PSP_LINE_PREFIX_REGEX = Regex("^_L\\s+", RegexOption.IGNORE_CASE)
+    private val SATURN_LINE_REGEX = Regex("^[13D][0-9A-F]{7} [0-9A-F]{4}$")
     private val stateLock = Any()
 
     private var lastAppliedView: WeakReference<RetroView>? = null
@@ -86,6 +87,24 @@ object CheatManager {
         }
     }
 
+    private fun collectSaturnLines(
+        systemId: String,
+        applicable: List<Cheat>,
+    ): List<Pair<Cheat, String>> {
+        val always = mutableListOf<Pair<Cheat, String>>()
+        val conditional = mutableListOf<Pair<Cheat, String>>()
+        for (cheat in applicable) {
+            val lines =
+                CheatFormatter.formatLinesForCore(systemId, cheat.cheatType, cheat.code)
+                    .filter { SATURN_LINE_REGEX.matches(it) }
+            val firstCondition = lines.indexOfFirst { it.startsWith("D") }
+            val alwaysCount = if (firstCondition == -1) lines.size else firstCondition
+            lines.take(alwaysCount).mapTo(always) { cheat to it }
+            lines.drop(alwaysCount).mapTo(conditional) { cheat to it }
+        }
+        return always + conditional
+    }
+
     internal fun collectLinesForCore(
         systemId: String,
         applicable: List<Cheat>,
@@ -108,6 +127,9 @@ object CheatManager {
                 compactLength = 16,
                 separator = " ",
             )
+        }
+        if (systemId.equals(SystemID.SATURN.dbname, ignoreCase = true)) {
+            return collectSaturnLines(systemId, applicable)
         }
         if (isPspSystem(systemId)) {
             return applicable.mapNotNull { cheat ->

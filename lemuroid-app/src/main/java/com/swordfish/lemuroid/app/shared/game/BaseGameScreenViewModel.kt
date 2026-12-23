@@ -43,6 +43,7 @@ import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SaveStateSupportMode
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
@@ -547,6 +548,7 @@ class BaseGameScreenViewModel(
                 }
             } finally {
                 saves.markGameReadyForSaving()
+                if (isRewindProbed()) refreshRewindConfiguration()
             }
             if (isWaitingForPicture.value) {
                 try {
@@ -860,6 +862,11 @@ class BaseGameScreenViewModel(
 
     fun isRewindSupported(): Boolean = systemCoreConfig.rewindSupported
 
+    fun isRewindAvailable(): Boolean = isRewindSupported() && (!isRewindProbed() || areSaveStatesSupported())
+
+    private fun isRewindProbed(): Boolean =
+        isRewindSupported() && systemCoreConfig.saveStateSupportMode == SaveStateSupportMode.RUNTIME_PROBED
+
     fun getRewindMode(): String = cachedRewindMode
 
     fun getRewindSpeed(): Int = rewindSpeedState.value
@@ -884,7 +891,7 @@ class BaseGameScreenViewModel(
             cachedRewindMode = resolvedGameplay.rewindMode
             rewindSpeedState.value = speed
 
-            val effectiveEnabled = systemCoreConfig.rewindSupported && prefEnabled && !hardcore
+            val effectiveEnabled = isRewindAvailable() && prefEnabled && !hardcore
             isRewindFeatureEnabled.value = effectiveEnabled
             if (!effectiveEnabled) {
                 isRewindActive.value = false
@@ -961,7 +968,7 @@ class BaseGameScreenViewModel(
 
     fun onRewindInput(pressed: Boolean) {
         if (loadingState.value) return
-        if (!systemCoreConfig.rewindSupported) return
+        if (!isRewindAvailable()) return
         if (isHardcoreActive()) {
             if (pressed) {
                 sideEffects.showToast(appContext.getString(R.string.game_menu_disabled_in_hardcore))

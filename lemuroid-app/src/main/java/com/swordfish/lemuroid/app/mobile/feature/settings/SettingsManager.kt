@@ -134,9 +134,9 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
         withContext(Dispatchers.IO) {
             val key = getString(R.string.pref_key_fast_forward_speed)
             val asInt = runCatching { sharedPreferences.getInt(key, 2).get() }.getOrNull()
-            if (asInt != null) return@withContext asInt.coerceIn(2, 5)
+            if (asInt != null) return@withContext asInt.coerceIn(2, 10)
             val asStr = runCatching { sharedPreferences.getString(key, "2").get() }.getOrNull()
-            (asStr?.toIntOrNull() ?: 2).coerceIn(2, 5)
+            (asStr?.toIntOrNull() ?: 2).coerceIn(2, 10)
         }
 
     suspend fun rewindEnabled(): Boolean = booleanPreference(R.string.pref_key_rewind_enabled, false)
@@ -174,9 +174,9 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
             val key = getString(R.string.pref_key_rewind_buffer_mb)
             val asStr = runCatching { sharedPreferences.getString(key, "64").get() }.getOrNull()
             val strVal = asStr?.toIntOrNull()
-            if (strVal != null) return@withContext strVal.coerceIn(32, 128)
+            if (strVal != null) return@withContext strVal.coerceIn(32, 256)
             val asInt = runCatching { sharedPreferences.getInt(key, 64).get() }.getOrNull()
-            (asInt ?: 64).coerceIn(32, 128)
+            (asInt ?: 64).coerceIn(32, 256)
         }
 
     suspend fun hdModeQuality() = HDModeQuality.parse(intPreference(R.string.pref_key_hd_mode_quality, 2))

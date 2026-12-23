@@ -160,6 +160,32 @@ class ThreeDsNandManager internal constructor(
         )
     }
 
+    suspend fun containsSystemFiles(
+        context: Context,
+        archiveUri: Uri,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                when (ExternalStorageHelper.getArchiveFormat(context, archiveUri, "")) {
+                    ArchiveFormat.ZIP ->
+                        context.openUriInputStream(archiveUri)?.toBufferedZipInputStream()?.use { zip ->
+                            generateSequence { zip.nextEntry }.any { isSystemFileEntry(it.name, it.isDirectory) }
+                        } ?: false
+                    ArchiveFormat.SEVEN_ZIP -> {
+                        LibretroDroidSevenZipBackend.ensureRegistered()
+                        LibretroDroidSevenZipBackend.listEntriesForUri(context, archiveUri).orEmpty()
+                            .any { isSystemFileEntry(it.name, it.isDirectory) }
+                    }
+                    null -> false
+                }
+            }.getOrDefault(false)
+        }
+
+    private fun isSystemFileEntry(
+        entryName: String,
+        isDirectory: Boolean,
+    ): Boolean = !isDirectory && ThreeDsNandPathNormalizer.normalizeRelativePath(entryName) != null
+
     suspend fun importFromUris(
         context: Context,
         uris: List<Uri>,

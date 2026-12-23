@@ -7,6 +7,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.swordfish.lemuroid.common.files.safeDelete
 import com.swordfish.lemuroid.common.kotlin.ArchiveFormat
 import com.swordfish.lemuroid.common.kotlin.associateByNotNull
+import com.swordfish.lemuroid.common.kotlin.detectArchiveFormat
 import com.swordfish.lemuroid.common.kotlin.extractEntryForUri
 import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
 import com.swordfish.lemuroid.common.kotlin.listEntriesForUri
@@ -26,12 +27,15 @@ import com.swordfish.lemuroid.lib.storage.StorageFile
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.PushbackInputStream
 import java.util.zip.CRC32
+import java.util.zip.ZipInputStream
 
 class BiosManager(private val directoriesManager: DirectoriesManager) {
     private val crcLookup =
@@ -360,19 +364,18 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     suspend fun importBiosFromUris(
         context: Context,
         uris: List<Uri>,
+        importNestedArchive: suspend (Uri) -> Unit = {},
     ): ImportResult =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.IO + NonCancellable) {
             if (uris.isEmpty()) return@withContext ImportResult(emptyList(), null)
             val ps2Import = Ps2Import()
             val imported = linkedMapOf<String, Bios>()
             val timestampMs = System.currentTimeMillis()
             uris.forEach { uri ->
                 runCatching {
-                    importBiosFromUri(context, uri, timestampMs, ps2Import)
+                    importBiosFromUri(context, uri, timestampMs, ps2Import, imported, importNestedArchive)
                 }.onFailure {
                     Timber.e(it, "Failed to import BIOS from URI: $uri")
-                }.getOrDefault(emptyList()).forEach { bios ->
-                    imported.putIfAbsent(bios.libretroFileName, bios)
                 }
             }
             ps2Import.installed.keys.forEach { imported.putIfAbsent(it, fileNameLookup.getValue(it)) }
@@ -426,24 +429,92 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         }
     }
 
-    private fun importBiosFromUri(
+    private suspend fun importBiosFromUri(
         context: Context,
         uri: Uri,
         timestampMs: Long,
         ps2Import: Ps2Import,
-    ): List<Bios> {
+        imported: MutableMap<String, Bios>,
+        importNestedArchive: suspend (Uri) -> Unit,
+    ) {
         val displayName =
             runCatching { DocumentFile.fromSingleUri(context, uri)?.name }.getOrNull()
                 ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast('\\')
                 ?: "bios.bin"
 
         val archiveFormat = ExternalStorageHelper.getArchiveFormat(context, uri, displayName)
-        return when (archiveFormat) {
-            ArchiveFormat.ZIP -> importBiosFromZipUri(context, uri, timestampMs, ps2Import)
-            ArchiveFormat.SEVEN_ZIP -> importBiosFromSevenZipUri(context, uri, timestampMs, ps2Import)
-            null -> importRawBiosUri(context, uri, displayName, timestampMs, ps2Import)
+        if (archiveFormat != null) {
+            importBiosFromArchive(context, uri, archiveFormat, timestampMs, ps2Import, imported, importNestedArchive, 0)
+        } else {
+            importRawBiosUri(context, uri, displayName, timestampMs, ps2Import)
+                .forEach { imported.putIfAbsent(it.libretroFileName, it) }
         }
     }
+
+    private suspend fun importBiosFromArchive(
+        context: Context,
+        uri: Uri,
+        format: ArchiveFormat,
+        timestampMs: Long,
+        ps2Import: Ps2Import,
+        imported: MutableMap<String, Bios>,
+        importNestedArchive: suspend (Uri) -> Unit,
+        depth: Int,
+    ) {
+        val importEntry: suspend (File, String, String?) -> Unit = { tempFile, entryName, crcHex ->
+            runCatching {
+                val nestedFormat = detectArchiveFormat(fileName = entryName)
+                if (nestedFormat != null) {
+                    val nestedUri = Uri.fromFile(tempFile)
+                    importBiosFromArchive(
+                        context,
+                        nestedUri,
+                        nestedFormat,
+                        timestampMs,
+                        ps2Import,
+                        imported,
+                        importNestedArchive,
+                        depth + 1,
+                    )
+                    importNestedArchive(nestedUri)
+                } else {
+                    installArchiveEntry(tempFile, entryName, crcHex, timestampMs, ps2Import)
+                        ?.let { imported.putIfAbsent(it.libretroFileName, it) }
+                }
+            }.onFailure {
+                Timber.e(it, "Failed to import BIOS archive entry: $entryName")
+            }
+        }
+        when (format) {
+            ArchiveFormat.ZIP -> importBiosFromZipUri(context, uri, depth, importEntry)
+            ArchiveFormat.SEVEN_ZIP -> importBiosFromSevenZipUri(context, uri, depth, importEntry)
+        }
+    }
+
+    private fun installArchiveEntry(
+        tempFile: File,
+        entryName: String,
+        crcHex: String?,
+        timestampMs: Long,
+        ps2Import: Ps2Import,
+    ): Bios? {
+        if (!VitaFirmware.isPupName(entryName)) {
+            return installImportedFile(tempFile, entryName, crcHex, timestampMs, ps2Import)
+        }
+        val bios = findVitaFirmware(entryName) { tempFile.inputStream() } ?: return null
+        return bios.takeIf { installTempBiosFile(tempFile, it, timestampMs) }
+    }
+
+    private fun maxImportEntryBytes(
+        entryName: String,
+        depth: Int,
+    ): Long =
+        when {
+            VitaFirmware.isPupName(entryName) -> VitaFirmware.MAX_PUP_BYTES
+            detectArchiveFormat(fileName = entryName) != null ->
+                if (depth < MAX_NESTED_ARCHIVE_DEPTH) MAX_NESTED_ARCHIVE_BYTES else 0L
+            else -> MAX_IMPORT_ENTRY_BYTES
+        }
 
     private fun importRawBiosUri(
         context: Context,
@@ -501,25 +572,24 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         return fileNameLookup[detected]
     }
 
-    private fun importBiosFromZipUri(
+    private suspend fun importBiosFromZipUri(
         context: Context,
         uri: Uri,
-        timestampMs: Long,
-        ps2Import: Ps2Import,
-    ): List<Bios> {
-        val imported = mutableListOf<Bios>()
-        context.openUriInputStream(uri)?.toBufferedZipInputStream()?.use { zipStream ->
+        depth: Int,
+        importEntry: suspend (File, String, String?) -> Unit,
+    ) {
+        context.openUriInputStream(uri)?.let { LargeBufferZipInputStream(it) }?.use { zipStream ->
             while (true) {
                 val entry = zipStream.nextEntry ?: break
                 try {
                     if (entry.isDirectory) continue
-                    if (entry.size > MAX_IMPORT_ENTRY_BYTES) continue
+                    val maxBytes = maxImportEntryBytes(entry.name, depth)
+                    if (entry.size > maxBytes) continue
                     val tempFile = createTempBiosFile()
                     try {
-                        val copied = copyStreamWithCrc32(zipStream, tempFile, MAX_IMPORT_ENTRY_BYTES) ?: continue
+                        val copied = copyStreamWithCrc32(zipStream, tempFile, maxBytes) ?: continue
                         val (_, crcHex) = copied
-                        installImportedFile(tempFile, entry.name, crcHex, timestampMs, ps2Import)
-                            ?.let { imported.add(it) }
+                        importEntry(tempFile, entry.name, crcHex)
                     } finally {
                         tempFile.safeDelete()
                     }
@@ -528,22 +598,25 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                 }
             }
         }
-        return imported
     }
 
-    private fun importBiosFromSevenZipUri(
+    private suspend fun importBiosFromSevenZipUri(
         context: Context,
         uri: Uri,
-        timestampMs: Long,
-        ps2Import: Ps2Import,
-    ): List<Bios> {
+        depth: Int,
+        importEntry: suspend (File, String, String?) -> Unit,
+    ) {
         LibretroDroidSevenZipBackend.ensureRegistered()
         val entries = LibretroDroidSevenZipBackend.listEntriesForUri(context, uri).orEmpty()
-        val imported = mutableListOf<Bios>()
         entries.forEach { entry ->
-            if (entry.isDirectory || entry.size <= 0L || entry.size > MAX_IMPORT_ENTRY_BYTES) return@forEach
+            if (entry.isDirectory || entry.size <= 0L || entry.size > maxImportEntryBytes(entry.name, depth)) return@forEach
             val crcHex = entry.crc?.takeIf { it >= 0L }?.toStringCRC32()?.uppercase()
-            if (findBiosMatch(entry.name, crcHex) == null && entry.size !in Ps2Bios.INSPECTED_SIZE_RANGE) return@forEach
+            val isCandidate =
+                findBiosMatch(entry.name, crcHex) != null ||
+                    entry.size in Ps2Bios.INSPECTED_SIZE_RANGE ||
+                    VitaFirmware.isPupName(entry.name) ||
+                    detectArchiveFormat(fileName = entry.name) != null
+            if (!isCandidate) return@forEach
             val tempFile = createTempBiosFile()
             try {
                 val extracted =
@@ -554,13 +627,12 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                         destFile = tempFile,
                     )
                 if (extracted) {
-                    installImportedFile(tempFile, entry.name, crcHex, timestampMs, ps2Import)?.let { imported.add(it) }
+                    importEntry(tempFile, entry.name, crcHex)
                 }
             } finally {
                 tempFile.safeDelete()
             }
         }
-        return imported
     }
 
     private fun refreshExistingBiosFile(
@@ -613,7 +685,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         destFile: File,
         maxBytes: Long,
     ): Boolean {
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        val buffer = ByteArray(IMPORT_BUFFER_BYTES)
         var totalBytes = 0L
         FileOutputStream(destFile).use { output ->
             while (true) {
@@ -635,7 +707,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         maxBytes: Long,
     ): Pair<Long, String>? {
         val crc = CRC32()
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        val buffer = ByteArray(IMPORT_BUFFER_BYTES)
         var totalBytes = 0L
         FileOutputStream(destFile).use { output ->
             while (true) {
@@ -695,13 +767,24 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
     data class ImportResult(val imported: List<Bios>, val ps2Refusal: Ps2Bios.Refusal?)
 
+    private class LargeBufferZipInputStream(input: InputStream) :
+        ZipInputStream(input.buffered(IMPORT_BUFFER_BYTES)) {
+        init {
+            buf = ByteArray(IMPORT_BUFFER_BYTES)
+            `in` = PushbackInputStream(`in`, IMPORT_BUFFER_BYTES)
+        }
+    }
+
     private class Ps2Import {
         val installed = linkedMapOf<String, Ps2Bios.Inspection.Valid>()
         var refusal: Ps2Bios.Refusal? = null
     }
 
     companion object {
+        private const val IMPORT_BUFFER_BYTES = 64 * 1024
         private const val MAX_IMPORT_ENTRY_BYTES = 16L * 1024L * 1024L
+        private const val MAX_NESTED_ARCHIVE_BYTES = 512L * 1024L * 1024L
+        private const val MAX_NESTED_ARCHIVE_DEPTH = 2
         private const val IMPORTED_BIOS_LIST_FILE_NAME = ".imported_bios"
         private val REGION_BRACKET_REGEX = Regex("[\\(\\[]([^\\)\\]]+)[\\)\\]]")
 

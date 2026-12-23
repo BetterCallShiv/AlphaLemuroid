@@ -18,6 +18,10 @@ object CheatSupport {
             SystemID.N64.dbname,
             SystemID.NDS.dbname,
             SystemID.PSP.dbname,
+            SystemID.SATURN.dbname,
+            SystemID.SEGA_32X.dbname,
+            SystemID.SG1000.dbname,
+            SystemID.SUPERGRAFX.dbname,
         )
 
     fun isSystemSupported(systemId: String): Boolean {

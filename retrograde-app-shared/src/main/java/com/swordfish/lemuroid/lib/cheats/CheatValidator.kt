@@ -23,6 +23,14 @@ object CheatValidator {
             '2', '3', '4', '5', '6', '7', '8', '9',
         )
 
+    private const val GENESIS_GG_ORDER = "ABCDEFGHJKLMNPRSTVWXYZ0123456789"
+    private val CORE_CHECKED_SYSTEMS =
+        setOf(
+            SystemID.SATURN.dbname,
+            SystemID.SEGA_32X.dbname,
+            SystemID.SG1000.dbname,
+            SystemID.SUPERGRAFX.dbname,
+        )
     private val HEX_CHARS = "0123456789ABCDEFabcdef"
     private val LINE_SPLIT_REGEX = Regex("[\\r\\n+]+")
     private val WHITESPACE_REGEX = Regex("\\s+")
@@ -122,8 +130,8 @@ object CheatValidator {
                     null
                 }
             }
-            SystemID.GENESIS.dbname, SystemID.SEGACD.dbname -> {
-                val allowGameGenie = systemId.equals(SystemID.GENESIS.dbname, ignoreCase = true)
+            SystemID.GENESIS.dbname, SystemID.SEGACD.dbname, SystemID.SEGA_32X.dbname -> {
+                val allowGameGenie = !systemId.equals(SystemID.SEGACD.dbname, ignoreCase = true)
                 val tokens = firstLine.trim().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
                 val cleaned = firstLine.replace(" ", "").replace("-", "").replace(":", "").replace("=", "")
                 val isSplitPar =
@@ -145,7 +153,7 @@ object CheatValidator {
                     null
                 }
             }
-            SystemID.SMS.dbname, SystemID.GG.dbname -> {
+            SystemID.SMS.dbname, SystemID.GG.dbname, SystemID.SG1000.dbname -> {
                 val tokens = firstLine.trim().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
                 val cleaned = firstLine.replace(" ", "").replace("-", "")
                 val isMultiPar =
@@ -206,6 +214,8 @@ object CheatValidator {
                     null
                 }
             }
+            SystemID.SATURN.dbname -> CheatType.SATURN_ACTION_REPLAY
+            SystemID.SUPERGRAFX.dbname -> CheatType.PC_ENGINE_RAW
             else -> null
         }
     }
@@ -213,6 +223,7 @@ object CheatValidator {
     fun validate(
         type: CheatType,
         code: String,
+        systemId: String? = null,
     ): ValidationResult {
         val trimmed = code.trim()
         if (trimmed.isEmpty()) {
@@ -230,7 +241,7 @@ object CheatValidator {
 
         for ((index, line) in lines.withIndex()) {
             val lineNumber = index + 1
-            val result = validateSingleLine(type, line)
+            val result = validateLineForSystem(systemId, type, line)
             if (result is ValidationResult.Invalid) {
                 return if (lines.size > 1) {
                     ValidationResult.Invalid("Line $lineNumber: ${result.message}")
@@ -240,7 +251,112 @@ object CheatValidator {
             }
         }
 
+        if (type == CheatType.SATURN_ACTION_REPLAY) {
+            return validateSaturnConditions(lines)
+        }
+
         return ValidationResult.Valid
+    }
+
+    private fun validateLineForSystem(
+        systemId: String?,
+        type: CheatType,
+        line: String,
+    ): ValidationResult {
+        val checkedSystem = systemId?.lowercase()?.takeIf { it in CORE_CHECKED_SYSTEMS } ?: return validateSingleLine(type, line)
+        if (line.contains('?')) {
+            return ValidationResult.Invalid("This code needs your own value. Replace every ? with a hex digit")
+        }
+        val result = validateSingleLine(type, line)
+        if (result is ValidationResult.Invalid) return result
+        return when (checkedSystem) {
+            SystemID.SATURN.dbname -> validateSaturnLine(line)
+            SystemID.SEGA_32X.dbname -> validate32xLine(type, line)
+            SystemID.SG1000.dbname -> validateSg1000Line(type, line)
+            else -> validatePcEngineAddress(line)
+        }
+    }
+
+    private fun validateSaturnLine(line: String): ValidationResult {
+        val prefix = line.first()
+        if (prefix == 'F' || prefix == 'B') {
+            return ValidationResult.Invalid("Codes starting with F or B are for a real Action Replay. The Saturn core does not need them")
+        }
+        if (prefix != '1' && prefix != '3' && prefix != 'D') {
+            return ValidationResult.Invalid("The Saturn core only supports codes starting with 1, 3 or D")
+        }
+        if (prefix != '3' && line.substring(0, 8).toLong(16) % 2 != 0L) {
+            return ValidationResult.Invalid("Codes starting with 1 or D need an even address")
+        }
+        return ValidationResult.Valid
+    }
+
+    private fun validateSaturnConditions(lines: List<String>): ValidationResult {
+        val prefixes = lines.map { it.first() }
+        if (prefixes.last() == 'D') {
+            return ValidationResult.Invalid("A condition (code starting with D) must stand before the code it belongs to")
+        }
+        val firstCondition = prefixes.indexOf('D')
+        if (firstCondition != -1) {
+            val afterCondition = prefixes.drop(firstCondition).dropWhile { it == 'D' }
+            if (afterCondition.contains('D')) {
+                return ValidationResult.Invalid("The Saturn core only supports one condition (code starting with D) per cheat")
+            }
+        }
+        return ValidationResult.Valid
+    }
+
+    private fun validate32xLine(
+        type: CheatType,
+        line: String,
+    ): ValidationResult {
+        if (type == CheatType.GENESIS_GAME_GENIE) {
+            val digits = line.uppercase().filter { it in GENESIS_GG_ORDER }.map { GENESIS_GG_ORDER.indexOf(it) }
+            val writesFfff =
+                digits[0] == 31 && digits[1] shr 2 == 7 && digits[4] and 1 == 1 &&
+                    digits[5] == 31 && digits[6] shr 3 == 3
+            return if (writesFfff) invalid32xValue() else ValidationResult.Valid
+        }
+        val digits = line.filter { it in HEX_CHARS }.uppercase()
+        if (digits.length != 10) {
+            return ValidationResult.Invalid("The 32X core needs 4 digits after the address (e.g. FF8D67:0065)")
+        }
+        if (digits.endsWith("FFFF")) return invalid32xValue()
+        val address = digits.substring(0, 6).toInt(16)
+        if (address < 0x400000 && address % 2 != 0) {
+            return ValidationResult.Invalid("A ROM address must be even")
+        }
+        if (address in 0x880000..0x9FFFFF) {
+            return ValidationResult.Invalid("The 32X core cannot change addresses from 880000 to 9FFFFF. Use the ROM address (000000 to 3FFFFF)")
+        }
+        return ValidationResult.Valid
+    }
+
+    private fun invalid32xValue(): ValidationResult = ValidationResult.Invalid("The 32X core ignores codes with the value FFFF")
+
+    private fun validateSg1000Line(
+        type: CheatType,
+        line: String,
+    ): ValidationResult {
+        if (type != CheatType.SMS_ACTION_REPLAY) return ValidationResult.Valid
+        val digits = line.filter { it in HEX_CHARS }
+        val isRaw = line.contains(":") || line.contains("=")
+        if (isRaw && digits.length != 6) {
+            return ValidationResult.Invalid("The SG-1000 core only supports XXXX:YY or 00XX-XXYY")
+        }
+        val address = (if (isRaw) digits.substring(0, 4) else digits.substring(2, 6)).toInt(16)
+        if (address < 0x2000 || address in 0x4000..0x7FFF) {
+            return ValidationResult.Invalid("This address is in the ROM. The code needs a RAM address (C000 to FFFF)")
+        }
+        return ValidationResult.Valid
+    }
+
+    private fun validatePcEngineAddress(line: String): ValidationResult {
+        val address = line.substringBefore(":").toInt(16)
+        if (address in 0x1F0000..0x1F1FFF || address in 0xF82000..0xF83FFF) {
+            return ValidationResult.Valid
+        }
+        return ValidationResult.Invalid("The SuperGrafx core only supports addresses from 1F0000 to 1F1FFF or F82000 to F83FFF")
     }
 
     private fun validateSingleLine(
@@ -266,7 +382,20 @@ object CheatValidator {
             CheatType.N64_GAMESHARK -> validateN64GameShark(line)
             CheatType.NDS_ACTION_REPLAY -> validateNdsActionReplay(line)
             CheatType.PSP_CWCHEAT -> validatePspCwCheat(line)
+            CheatType.SATURN_ACTION_REPLAY -> validate8Plus4Hex(line, "Saturn code must be 12 hex characters (XXXXXXXX YYYY)")
+            CheatType.PC_ENGINE_RAW -> validatePcEngineRaw(line)
         }
+    }
+
+    private fun validatePcEngineRaw(line: String): ValidationResult {
+        val parts = line.split(":")
+        if (parts.size == 2 &&
+            parts[0].length == 6 && parts[0].all { it in HEX_CHARS } &&
+            parts[1].length == 2 && parts[1].all { it in HEX_CHARS }
+        ) {
+            return ValidationResult.Valid
+        }
+        return ValidationResult.Invalid("SuperGrafx code must be XXXXXX:YY (e.g. 1F0820:03)")
     }
 
     private fun validateNesGameGenie(line: String): ValidationResult {

@@ -51,8 +51,8 @@ fun BiosScreen(
             contract = ActivityResultContracts.OpenMultipleDocuments(),
         ) { uris ->
             if (uris.isNotEmpty()) {
-                viewModel.importBiosUris(context, uris) { result ->
-                    val message = BiosSettingsViewModel.formatImportMessage(context, result)
+                viewModel.importBiosUris(context, uris) { result, threeDsResults ->
+                    val message = BiosSettingsViewModel.formatImportMessage(context, result, threeDsResults)
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 }
             }
@@ -97,7 +97,7 @@ fun BiosScreen(
                         }
                     Text(text = stringResource(id = subtitleRes))
                 },
-                enabled = !uiState.isImporting,
+                enabled = !uiState.isImporting && !uiState.isImportingThreeDs,
                 onClick = {
                     runCatching {
                         importBiosLauncher.launch(arrayOf("*/*"))
@@ -127,7 +127,7 @@ fun BiosScreen(
                             }
                         Text(text = subtitleText)
                     },
-                    enabled = !uiState.isImportingThreeDs,
+                    enabled = !uiState.isImportingThreeDs && !uiState.isImporting,
                     onClick = { showThreeDsDialog = true },
                 )
             }

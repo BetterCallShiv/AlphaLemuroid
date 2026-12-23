@@ -1262,6 +1262,7 @@ data class GameSystem(
                             statesSupported = false,
                             saveStateSupportMode = SaveStateSupportMode.RUNTIME_PROBED,
                             autoSaveSupported = false,
+                            rewindSupported = true,
                             controllerConfigs =
                                 multiPortConfigs(
                                     ControllerConfigs.MAME_2003_4,
@@ -1725,7 +1726,6 @@ data class GameSystem(
                             statesSupported = false,
                         ),
                     ),
-                    fastForwardSupport = false,
                     uniqueExtensions = listOf("dosz"),
                     scanOptions =
                         ScanOptions(

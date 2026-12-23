@@ -1070,7 +1070,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             val currentSpeed = remember(selectedScope, showSpeedDialog) { viewModel.getFastForwardSpeed(selectedScope) }
             SpeedSelectorDialog(
                 title = stringResource(com.swordfish.lemuroid.R.string.settings_title_fast_forward_speed),
-                speeds = listOf(2, 3, 4, 5),
+                speeds = listOf(2, 3, 4, 5, 8, 10),
                 selectedSpeed = currentSpeed,
                 selectedScope = selectedScope,
                 systemLabel = systemLabel,
