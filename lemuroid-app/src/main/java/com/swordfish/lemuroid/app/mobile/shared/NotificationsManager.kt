@@ -14,6 +14,7 @@ import com.swordfish.lemuroid.app.mobile.feature.main.MainActivity
 import com.swordfish.lemuroid.app.shared.library.CoreUpdateBroadcastReceiver
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexBroadcastReceiver
 import com.swordfish.lemuroid.app.shared.scraper.BatchScraperBroadcastReceiver
+import com.swordfish.lemuroid.lib.core.CoreDownload
 
 class NotificationsManager(private val applicationContext: Context) {
     fun gameRunningNotification(gameIntent: Intent): Notification {
@@ -63,7 +64,7 @@ class NotificationsManager(private val applicationContext: Context) {
             NotificationCompat.Builder(applicationContext, DEFAULT_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_lemuroid_tiny)
                 .setContentTitle(applicationContext.getString(R.string.library_index_notification_title))
-                .setContentText(applicationContext.getString(R.string.library_index_notification_message))
+                .setStyle(expandedMessage(R.string.library_index_notification_message))
                 .setProgress(100, 0, true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .addAction(
@@ -77,7 +78,7 @@ class NotificationsManager(private val applicationContext: Context) {
         return builder.build()
     }
 
-    fun installingCoresNotification(): Notification {
+    fun installingCoresNotification(download: CoreDownload? = null): Notification {
         createDefaultNotificationChannel()
 
         val broadcastIntent = Intent(applicationContext, CoreUpdateBroadcastReceiver::class.java)
@@ -89,20 +90,25 @@ class NotificationsManager(private val applicationContext: Context) {
                 PendingIntent.FLAG_IMMUTABLE,
             )
 
+        val title =
+            if (download != null) {
+                applicationContext.getString(
+                    R.string.core_download_progress,
+                    download.coreName,
+                    download.position,
+                    download.total,
+                )
+            } else {
+                applicationContext.getString(com.swordfish.lemuroid.ext.R.string.installing_core_notification_title)
+            }
+        val downloadedCores = download?.let { it.position - 1 } ?: 0
+
         val builder =
             NotificationCompat.Builder(applicationContext, DEFAULT_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_lemuroid_tiny)
-                .setContentTitle(
-                    applicationContext.getString(
-                        com.swordfish.lemuroid.ext.R.string.installing_core_notification_title,
-                    ),
-                )
-                .setContentText(
-                    applicationContext.getString(
-                        com.swordfish.lemuroid.ext.R.string.installing_core_notification_message,
-                    ),
-                )
-                .setProgress(100, 0, true)
+                .setContentTitle(title)
+                .setStyle(expandedMessage(com.swordfish.lemuroid.ext.R.string.installing_core_notification_message))
+                .setProgress(download?.total ?: 100, downloadedCores, downloadedCores == 0)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .addAction(
                     NotificationCompat.Action(
@@ -122,7 +128,7 @@ class NotificationsManager(private val applicationContext: Context) {
             NotificationCompat.Builder(applicationContext, DEFAULT_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_lemuroid_tiny)
                 .setContentTitle(applicationContext.getString(R.string.save_sync_notification_title))
-                .setContentText(applicationContext.getString(R.string.save_sync_notification_message))
+                .setStyle(expandedMessage(R.string.save_sync_notification_message))
                 .setProgress(100, 0, true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
 
@@ -337,6 +343,9 @@ class NotificationsManager(private val applicationContext: Context) {
             .setContentIntent(contentIntent)
             .build()
     }
+
+    private fun expandedMessage(messageRes: Int): NotificationCompat.Style =
+        NotificationCompat.BigTextStyle().bigText(applicationContext.getString(messageRes))
 
     private fun formatDuration(durationMs: Long): String {
         val totalSeconds = (durationMs.coerceAtLeast(0L) / 1000L)

@@ -20,6 +20,7 @@
 package com.swordfish.lemuroid.lib.library
 
 import android.content.Context
+import android.net.Uri
 import androidx.room.withTransaction
 import com.swordfish.lemuroid.common.coroutines.batchWithSizeAndTime
 import com.swordfish.lemuroid.lib.bios.BiosManager
@@ -516,9 +517,41 @@ class LemuroidLibrary(
             Timber.e(it, "Failed removing deleted games")
         }
         kotlin.runCatching {
+            labelJavaGameCopies()
+        }.onFailure {
+            Timber.e(it, "Failed labeling Java games with several screen sizes")
+        }
+        kotlin.runCatching {
             removeDeletedDataFiles(startedAtMs)
         }.onFailure {
             Timber.e(it, "Failed deleting stale data files")
+        }
+    }
+
+    private suspend fun labelJavaGameCopies() {
+        val gameDao = retrogradedb.gameDao()
+        val (copies, singleGames) =
+            gameDao.selectAllBySystems(listOf(SystemID.J2ME.dbname))
+                .groupBy { JavaGameTitles.withoutSize(it.title).lowercase() }
+                .values
+                .partition { it.size > 1 }
+
+        singleGames.flatten()
+            .filter { JavaGameTitles.hasSize(it.title) }
+            .forEach { gameDao.updateTitle(it.id, JavaGameTitles.withoutSize(it.title)) }
+
+        val scanSemaphore = Semaphore(SCAN_CONCURRENCY)
+        withContext(Dispatchers.IO) {
+            copies.flatten()
+                .filterNot { JavaGameTitles.hasSize(it.title) }
+                .map { game ->
+                    async {
+                        scanSemaphore.withPermit {
+                            DocumentFileParser.detectJavaScreenSize(appContext, Uri.parse(game.fileUri), game.fileName)
+                                ?.let { gameDao.updateTitle(game.id, JavaGameTitles.withSize(game.title, it)) }
+                        }
+                    }
+                }.awaitAll()
         }
     }
 
@@ -589,7 +622,7 @@ class LemuroidLibrary(
 
         for (deletedGame in games) {
             val snapshot = archiveManager.captureSnapshot(deletedGame)
-            val replacement = LibraryGameArchiveManager.findReplacementCandidate(deletedGame, remainingNewCandidates)
+            val replacement = archiveManager.findReplacement(deletedGame, remainingNewCandidates)
             if (replacement != null) {
                 remainingNewCandidates.remove(replacement)
                 if (snapshot.isWorthPreserving() || archiveManager.hasSaveOrStateFiles(deletedGame)) {

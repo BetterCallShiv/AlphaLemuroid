@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.lib.scraper
 import android.content.Context
 import com.swordfish.lemuroid.common.kotlin.cleanDescriptionText
 import com.swordfish.lemuroid.common.kotlin.decodeHtmlEntities
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -288,18 +289,8 @@ class ScreenScraperClient(
             var bestScore = 0
 
             for (jeu in list) {
-                val candidateTitles = mutableListOf<String>()
-                val noms = jeu.optJSONArray("noms")
-                if (noms != null) {
-                    for (i in 0 until noms.length()) {
-                        val text = noms.optJSONObject(i)?.optString("text")?.takeIf { it.isNotBlank() }
-                        if (text != null) candidateTitles.add(text)
-                    }
-                }
-                jeu.optString("nom").takeIf { it.isNotBlank() }?.let { candidateTitles.add(it) }
-
                 var jeuScore = 0
-                for (cand in candidateTitles) {
+                for (cand in titlesOf(jeu)) {
                     jeuScore = maxOf(jeuScore, scoreTitleMatch(searchTitle, cand))
                 }
 
@@ -310,6 +301,32 @@ class ScreenScraperClient(
             }
 
             return if (bestScore >= 85) best else null
+        }
+
+        private fun titlesOf(jeu: JSONObject): List<String> {
+            val titles = mutableListOf<String>()
+            val noms = jeu.optJSONArray("noms")
+            if (noms != null) {
+                for (i in 0 until noms.length()) {
+                    val text = noms.optJSONObject(i)?.optString("text")?.takeIf { it.isNotBlank() }
+                    if (text != null) titles.add(text)
+                }
+            }
+            jeu.optString("nom").takeIf { it.isNotBlank() }?.let { titles.add(it) }
+            return titles
+        }
+
+        private fun isWrongJavaGame(
+            jeu: JSONObject,
+            ownTitles: List<String>,
+            cleanCrc: String?,
+        ): Boolean {
+            val rom = jeu.optJSONObject("rom")
+            val knownFileName =
+                rom?.optString("romfilename")
+                    ?.takeIf { cleanCrc != null && rom.optString("romcrc").equals(cleanCrc, ignoreCase = true) }
+                    ?.let { JavaGameMatcher.titleFromFileName(it) }
+            return !JavaGameMatcher.isSameGame(ownTitles + listOfNotNull(knownFileName), titlesOf(jeu))
         }
 
         private fun rewriteLegacyProxyMedia(url: HttpUrl): HttpUrl? {
@@ -721,6 +738,9 @@ class ScreenScraperClient(
             .substringAfterLast('\\')
         val romExt = cleanRomName.substringAfterLast('.', "").lowercase(Locale.ROOT)
         val romType = if (romExt in ISO_ROM_EXTENSIONS) "iso" else "rom"
+        val isJavaGame = systemId.equals(SystemID.J2ME.dbname, ignoreCase = true)
+        val cleanRomTitle =
+            if (isJavaGame) JavaGameMatcher.titleFromFileName(cleanRomName) else cleanSearchTitle(cleanRomName)
         val cleanFallback = cleanSearchTitle(fallbackTitle ?: cleanRomName)
 
         if (cleanRomName.isNotEmpty()) {
@@ -737,10 +757,21 @@ class ScreenScraperClient(
             if (infoCode in QUOTA_STOP_HTTP_CODES) return@withContext null
             val infoJson = parseJsonObjectSafe(infoBody)
             val hashJeu = infoJson?.optJSONObject("response")?.optJSONObject("jeu")
-            if (hashJeu != null) return@withContext hashJeu
+            if (hashJeu != null) {
+                if (!isJavaGame || !isWrongJavaGame(hashJeu, listOf(cleanFallback, cleanRomTitle), cleanCrc)) {
+                    return@withContext hashJeu
+                }
+                Timber.tag("ScreenScraperClient").i(
+                    "Ignoring match %s for %s",
+                    titlesOf(hashJeu).firstOrNull(),
+                    cleanRomName,
+                )
+            }
         }
 
-        val searchCandidates = listOf(cleanFallback, cleanSearchTitle(cleanRomName))
+        val alternativeTitle =
+            if (isJavaGame) JavaGameMatcher.alternativeTitle(cleanFallback, cleanRomName) else cleanRomTitle
+        val searchCandidates = listOf(cleanFallback, cleanRomTitle, alternativeTitle)
             .map { it.trim() }
             .filter { it.length >= 2 }
             .distinctBy { it.lowercase(Locale.ROOT) }

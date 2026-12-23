@@ -1,22 +1,30 @@
 package com.swordfish.lemuroid.lib.storage.local
 
 import android.content.Context
+import android.net.Uri
 import com.swordfish.lemuroid.common.kotlin.ArchiveDirectoryEntry
 import com.swordfish.lemuroid.common.kotlin.calculateCrc32
+import com.swordfish.lemuroid.common.kotlin.extractEntryForUri
+import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
 import com.swordfish.lemuroid.common.kotlin.listEntriesForUri
 import com.swordfish.lemuroid.common.kotlin.openUriInputStream
 import com.swordfish.lemuroid.common.kotlin.readEntryHeadForUri
 import com.swordfish.lemuroid.common.kotlin.readZipDirectory
+import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.common.kotlin.toStringCRC32
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.StorageFile
+import com.swordfish.lemuroid.lib.storage.scanner.JavaScanner
+import com.swordfish.lemuroid.lib.storage.scanner.JavaScreenSize
 import com.swordfish.lemuroid.lib.storage.scanner.ParamSfo
 import com.swordfish.lemuroid.lib.storage.scanner.SerialScanner
 import com.swordfish.lemuroid.lib.storage.scanner.VitaScanner
 import timber.log.Timber
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileInputStream
+import java.nio.channels.FileChannel
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -155,6 +163,7 @@ object DocumentFileParser {
         val isZip = baseStorageFile.extension.equals("zip", ignoreCase = true)
         val isSevenZip = baseStorageFile.extension.equals("7z", ignoreCase = true)
         val isVpk = baseStorageFile.extension.equals("vpk", ignoreCase = true)
+        val isJar = baseStorageFile.extension.equals(JavaScanner.JAR_EXTENSION, ignoreCase = true)
         if ((isZip || isSevenZip) && isArcadeBiosArchive(baseStorageFile)) {
             Timber.d("Skipping arcade BIOS archive from game indexing: ${baseStorageFile.name}")
             return null
@@ -185,12 +194,168 @@ object DocumentFileParser {
                         ?: VitaScanner.Detection.NotVita
                 resolveVitaDetection(baseStorageFile, detection) { parseStandardFile(context, baseStorageFile) }
             }
+            isJar -> {
+                Timber.d("Detected jar file. ${baseStorageFile.name}")
+                parseJavaGame(baseStorageFile, baseStorageFile.name, baseStorageFile.size) { detect ->
+                    withJarChannel(context, baseStorageFile.uri, detect)
+                }
+            }
             else -> {
                 Timber.d("Detected standard file. ${baseStorageFile.name}")
                 resolveVitaDetection(baseStorageFile, detectVitaStandardFile(context, baseStorageFile)) {
                     parseStandardFile(context, baseStorageFile)
                 }
             }
+        }
+    }
+
+    private fun parseJavaGame(
+        baseStorageFile: BaseStorageFile,
+        jarName: String,
+        jarSize: Long,
+        openJar: ((FileChannel) -> JavaScanner.Info?) -> JavaScanner.Info?,
+    ): StorageFile? {
+        if (jarSize > JavaScanner.MAX_JAR_SIZE) {
+            Timber.i("Skipping jar file %s: too large (%d bytes)", jarName, jarSize)
+            return null
+        }
+        var rejection = "not readable"
+        val info =
+            runCatching {
+                openJar { channel ->
+                    JavaScanner.detect(channel).also {
+                        if (it == null) rejection = JavaScanner.describeRejection(channel)
+                    }
+                }
+            }
+                .onFailure { Timber.w(it, "Failed reading jar file: %s", jarName) }
+                .getOrNull()
+        if (info == null) {
+            Timber.i("Skipping jar file which is not a Java phone game: %s (%s)", jarName, rejection)
+            return null
+        }
+        return StorageFile(
+            name = jarName,
+            size = jarSize,
+            crc = null,
+            serial = null,
+            uri = baseStorageFile.uri,
+            path = baseStorageFile.uri.path,
+            systemID = SystemID.J2ME,
+            title = info.title,
+            developer = info.developer,
+        )
+    }
+
+    private fun parseArchivedJavaGame(
+        context: Context,
+        baseStorageFile: BaseStorageFile,
+        entries: List<ArchiveDirectoryEntry>,
+        selected: ArchiveDirectoryEntry?,
+    ): StorageFile? {
+        if (selected != null && !isJarEntry(selected)) return null
+        val entry = selected ?: entries.firstOrNull { isJarEntry(it) } ?: return null
+        return parseJavaGame(baseStorageFile, entry.name, entry.size) { detect ->
+            withArchivedJarChannel(context, baseStorageFile.uri, baseStorageFile.name, entry.name, detect)
+        }
+    }
+
+    private fun isJarEntry(entry: ArchiveDirectoryEntry): Boolean =
+        !entry.isDirectory && !isIgnoredEntryName(entry.name) && entryExt(entry.name) == JavaScanner.JAR_EXTENSION
+
+    fun isPlainJavaGame(
+        context: Context,
+        fileUri: Uri,
+        systemId: String,
+    ): Boolean =
+        systemId == SystemID.J2ME.dbname &&
+            runCatching { withJarChannel(context, fileUri, JavaScanner::detect) != null }.getOrDefault(false)
+
+    fun detectJavaScreenSize(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): String? {
+        val path = javaGamePath(fileUri, fileName)
+        val detect = { channel: FileChannel -> JavaScreenSize.detect(channel, path) }
+        return runCatching {
+            withJarChannel(context, fileUri, detect)
+                ?: withArchivedJarChannel(context, fileUri, Uri.decode(fileUri.toString()), fileName, detect)
+        }.onFailure {
+            Timber.w(it, "Failed detecting the screen size of %s", fileName)
+        }.getOrNull()
+    }
+
+    fun readJavaMidlets(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): List<JavaScanner.Midlet> {
+        val read = { channel: FileChannel -> JavaScanner.readMidlets(channel) }
+        return runCatching {
+            withJarChannel(context, fileUri, read)
+                ?: withArchivedJarChannel(context, fileUri, Uri.decode(fileUri.toString()), fileName, read)
+        }.onFailure {
+            Timber.w(it, "Failed reading the games of %s", fileName)
+        }.getOrNull().orEmpty()
+    }
+
+    fun readJavaTitle(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): String? =
+        runCatching {
+            withJarChannel(context, fileUri, JavaScanner::detect)
+                ?: withArchivedJarChannel(
+                    context,
+                    fileUri,
+                    Uri.decode(fileUri.toString()),
+                    fileName,
+                    JavaScanner::detect,
+                )
+        }.onFailure {
+            Timber.w(it, "Failed reading the title of %s", fileName)
+        }.getOrNull()?.title
+
+    fun javaGamePath(
+        fileUri: Uri,
+        fileName: String,
+    ): String {
+        val path = Uri.decode(fileUri.toString())
+        return if (path.endsWith(fileName)) path else "$path/$fileName"
+    }
+
+    private fun <T> withJarChannel(
+        context: Context,
+        uri: Uri,
+        block: (FileChannel) -> T?,
+    ): T? =
+        context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+            FileInputStream(descriptor.fileDescriptor).use { block(it.channel) }
+        }
+
+    private fun <T> withArchivedJarChannel(
+        context: Context,
+        archiveUri: Uri,
+        archiveName: String,
+        entryName: String,
+        block: (FileChannel) -> T?,
+    ): T? {
+        val jarFile = File.createTempFile("j2me", ".jar", context.cacheDir)
+        return try {
+            val extracted =
+                if (archiveName.endsWith(".7z", ignoreCase = true)) {
+                    LibretroDroidSevenZipBackend.extractEntryForUri(context, archiveUri, entryName, jarFile)
+                } else {
+                    context.openUriInputStream(archiveUri)!!
+                        .toBufferedZipInputStream()
+                        .extractEntryToFile(entryName, jarFile)
+                    true
+                }
+            if (extracted) FileInputStream(jarFile).use { block(it.channel) } else null
+        } finally {
+            jarFile.delete()
         }
     }
 
@@ -371,6 +536,10 @@ object DocumentFileParser {
                 selectBestArchiveEntry(entries, baseStorageFile.size, useCompressedSizeRatio = false)
             }
 
+        directoryEntries
+            ?.let { parseArchivedJavaGame(context, baseStorageFile, it, selected) }
+            ?.let { return it }
+
         if (selected != null) {
             Timber.d("Handling 7z file as compressed game: ${baseStorageFile.name} -> ${selected.name}")
             val ext = entryExt(selected.name)
@@ -433,6 +602,7 @@ object DocumentFileParser {
                 return resolveVitaDetection(baseStorageFile, vitaDetection) { null }
             }
             val selected = selectBestArchiveEntry(directoryEntries, baseStorageFile.size, useCompressedSizeRatio = true)
+            parseArchivedJavaGame(context, baseStorageFile, directoryEntries, selected)?.let { return it }
             return if (selected != null) {
                 Timber.d("Handing zip file as compressed game: ${baseStorageFile.name}")
                 parseCompressedDirectoryEntry(context, baseStorageFile, selected)

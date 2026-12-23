@@ -722,6 +722,34 @@ object ControllerConfigs {
                 ),
         )
 
+    val J2ME =
+        ControllerConfig(
+            "default",
+            R.string.controller_j2me_phone,
+            TouchControllerID.J2ME_PHONE,
+            allowTouchRotation = true,
+            mergeDPADAndLeftStickEvents = true,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                ),
+        )
+
+    val J2ME_KEYPAD =
+        ControllerConfig(
+            "keypad",
+            R.string.controller_j2me_keypad,
+            TouchControllerID.J2ME_KEYPAD,
+            allowTouchRotation = true,
+            mergeDPADAndLeftStickEvents = true,
+            tiltConfigurations =
+                listOf(
+                    TILT_CONFIGURATION_DISABLED,
+                    TILT_CONFIGURATION_CROSS,
+                ),
+        )
+
     val PS2 =
         ControllerConfig(
             "default",

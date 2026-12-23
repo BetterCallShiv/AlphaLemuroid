@@ -30,10 +30,17 @@ import java.nio.channels.FileLock
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipInputStream
 
+data class CoreDownload(
+    val coreName: String,
+    val position: Int,
+    val total: Int,
+)
+
 interface CoreUpdater {
     suspend fun downloadCores(
         context: Context,
         coreIDs: List<CoreID>,
+        onCoreDownload: suspend (CoreDownload) -> Unit = {},
     )
 
     fun supportsInAppUpdates(): Boolean = false
@@ -155,6 +162,29 @@ interface CoreUpdater {
                     .walkBottomUp()
                     .firstOrNull { it.name == coreID.libretroFileName && isValidCoreLibraryFile(it) }
             }
+
+        suspend fun findMissingCores(
+            context: Context,
+            directoriesManager: DirectoriesManager,
+            coreIDs: List<CoreID>,
+        ): List<CoreID> =
+            withContext(Dispatchers.IO) {
+                val coresDirectory = File(directoriesManager.getCoresDirectory(), CORES_CACHE_VERSION)
+                coreIDs.filter {
+                    findBundledLibrary(context, it) == null &&
+                        !isValidCoreLibraryFile(File(coresDirectory, it.libretroFileName))
+                }
+            }
+
+        suspend fun reportCoreDownload(
+            coreID: CoreID,
+            missingCores: List<CoreID>,
+            onCoreDownload: suspend (CoreDownload) -> Unit,
+        ) {
+            val index = missingCores.indexOf(coreID)
+            if (index < 0) return
+            onCoreDownload(CoreDownload(coreID.coreDisplayName, index + 1, missingCores.size))
+        }
 
         suspend fun findDownloadedLibrary(
             directoriesManager: DirectoriesManager,

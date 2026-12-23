@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,6 +78,22 @@ fun BaseGameScreen(
 
     LeaveWarningDialog(viewModel)
     OtherCoreVersionDialog(viewModel)
+    TextRequestDialog(viewModel)
+}
+
+@Composable
+private fun TextRequestDialog(viewModel: BaseGameScreenViewModel) {
+    val request = viewModel.retroGameView.textRequest.collectAsState().value ?: return
+    key(request.id) {
+        LaunchedEffect(Unit) {
+            viewModel.clearAllPhysicalPressedKeys()
+            viewModel.clearVirtualInputs()
+        }
+        JavaTextDialog(
+            request = request,
+            onClose = { viewModel.retroGameView.closeTextRequest(request.id, it) },
+        )
+    }
 }
 
 @Composable
@@ -89,7 +106,7 @@ private fun OtherCoreVersionDialog(viewModel: BaseGameScreenViewModel) {
         },
         text = {
             Text(
-                text = stringResource(R.string.ps2_state_other_core_version),
+                text = stringResource(viewModel.otherCoreVersionText),
                 style = MaterialTheme.typography.bodyMedium,
             )
         },

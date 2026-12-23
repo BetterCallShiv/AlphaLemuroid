@@ -968,6 +968,7 @@ fun AdvancedHudEditorOverlay(
         ) {
             HudInspectorBar(
                 controllerId = controllerId,
+                orientation = activeOrientation,
                 selection = activeSelection,
                 draft = draft,
                 baseline = baseline,
@@ -1320,6 +1321,7 @@ fun AdvancedHudEditorOverlay(
 @Composable
 private fun HudInspectorBar(
     controllerId: TouchControllerID,
+    orientation: TouchControllerSettingsManager.Orientation,
     selection: HudSelection?,
     draft: TouchControllerSettingsManager.Settings,
     baseline: TouchControllerSettingsManager.Settings,
@@ -2104,7 +2106,8 @@ private fun HudInspectorBar(
                     )
                     IconButton(
                         onClick = {
-                            onDraftChange(draft.copy(customViewport = null))
+                            val preset = TouchControllerSettingsManager.defaultPresetFor(controllerId, orientation)
+                            onDraftChange(draft.copy(customViewport = preset?.customViewport))
                         },
                         modifier = Modifier.size(32.dp),
                     ) {

@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.AppShortcut
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
@@ -109,6 +110,8 @@ fun MainGameContextActions(
     vitaInstallInfo: suspend (Game) -> GameInteractor.VitaInstallInfo? = { null },
     onInstallVitaGame: (Game) -> Unit = {},
     onUninstallVitaData: (Game) -> Unit = {},
+    canChooseJavaGame: (Game) -> Boolean = { false },
+    onChooseJavaGame: (Game) -> Unit = {},
 ) {
     val modalSheetState = rememberModalBottomSheetState(true)
     val selectedGame = selectedGameState.value
@@ -147,6 +150,8 @@ fun MainGameContextActions(
                 vitaInstallInfo = vitaInstallInfo,
                 onInstallVitaGame = onInstallVitaGame,
                 onUninstallVitaData = onUninstallVitaData,
+                canChooseJavaGame = canChooseJavaGame,
+                onChooseJavaGame = onChooseJavaGame,
             )
         }
     }
@@ -174,6 +179,8 @@ private fun ContextActionContent(
     vitaInstallInfo: suspend (Game) -> GameInteractor.VitaInstallInfo?,
     onInstallVitaGame: (Game) -> Unit,
     onUninstallVitaData: (Game) -> Unit,
+    canChooseJavaGame: (Game) -> Boolean,
+    onChooseJavaGame: (Game) -> Unit,
 ) {
     val context = LocalContext.current
     var showCustomizeDialog by remember { mutableStateOf(false) }
@@ -241,6 +248,16 @@ private fun ContextActionContent(
                 selectedGameState.value = null
             },
         )
+        if (remember(selectedGame.id) { canChooseJavaGame(selectedGame) }) {
+            ContextActionEntry(
+                label = stringResource(id = R.string.game_context_menu_choose_game),
+                icon = Icons.Default.Checklist,
+                onClick = {
+                    onChooseJavaGame(selectedGame)
+                    selectedGameState.value = null
+                },
+            )
+        }
         ContextActionEntry(
             label = stringResource(id = R.string.game_context_menu_game_info),
             icon = Icons.Default.Info,
@@ -584,10 +601,10 @@ private fun ContextActionContent(
                         } else {
                             stringResource(
                                 id =
-                                    if (selectedGame.systemId == SystemID.PS2.dbname) {
-                                        R.string.dialog_delete_ps2_message
-                                    } else {
-                                        R.string.dialog_delete_rom_message
+                                    when (selectedGame.systemId) {
+                                        SystemID.PS2.dbname -> R.string.dialog_delete_ps2_message
+                                        SystemID.J2ME.dbname -> R.string.dialog_delete_java_message
+                                        else -> R.string.dialog_delete_rom_message
                                     },
                                 selectedGame.displayName(),
                                 actualFileName,

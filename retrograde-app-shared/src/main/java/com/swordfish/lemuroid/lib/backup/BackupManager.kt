@@ -7,7 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.StatFs
 import com.swordfish.lemuroid.lib.bios.Ps2Bios
+import com.swordfish.lemuroid.lib.game.JavaGameChoice
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
@@ -18,6 +21,8 @@ import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
 import com.swordfish.lemuroid.lib.overlay.BezelCutoutDetector
 import com.swordfish.lemuroid.lib.overlay.OverlayPreferences
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.saves.JavaGameSaveOwners
+import com.swordfish.lemuroid.lib.saves.JavaGameSaves
 import com.swordfish.lemuroid.lib.saves.Ps2MemoryCards
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -409,6 +414,7 @@ class BackupManager(
                             crc32 = details.crc32,
                             scraperSource = details.scraperSource,
                             lastScrapedAt = details.lastScrapedAt,
+                            title = javaCopyTitle(game),
                         )
                     }
                     gameDetailsCount = exportedDetails.size
@@ -431,6 +437,7 @@ class BackupManager(
                                 systemId = game.systemId,
                                 baseName = LibraryGameArchiveManager.identityBase(game),
                                 addedAt = ref.addedAt,
+                                title = javaCopyTitle(game),
                             )
                         }
                         ExportedCollection(
@@ -540,15 +547,19 @@ class BackupManager(
             val inputStream = appContext.contentResolver.openInputStream(inputUri) ?: return@runCatching null
             ZipInputStream(BufferedInputStream(inputStream)).use { zipIn ->
                 var hasPs2MemoryCards = false
+                var hasJavaSaves = false
                 var entry = zipIn.nextEntry
                 while (entry != null) {
                     if (Ps2MemoryCards.isCardPath(entry.name.replace('\\', '/').removePrefix("system-saves/"))) {
                         hasPs2MemoryCards = true
                     }
+                    if (JavaGameSaves.isSavePath(entry.name.replace('\\', '/').removePrefix("saves/"))) {
+                        hasJavaSaves = true
+                    }
                     if (entry.name == BackupManifest.MANIFEST_FILE_NAME) {
                         val text = zipIn.bufferedReader().readText()
                         val manifest = json.decodeFromString(BackupManifest.serializer(), text)
-                        return@runCatching InspectedBackupInfo(manifest, fileSizeBytes, hasPs2MemoryCards)
+                        return@runCatching InspectedBackupInfo(manifest, fileSizeBytes, hasPs2MemoryCards, hasJavaSaves)
                     }
                     zipIn.closeEntry()
                     entry = zipIn.nextEntry
@@ -578,6 +589,7 @@ class BackupManager(
         var settingsRestored = false
 
         val stagingCoversDir = File(appContext.cacheDir, "restore-custom-covers-${System.currentTimeMillis()}")
+        var stagedJavaSaves: File? = null
         activeOperationsCount.incrementAndGet()
 
         try {
@@ -591,6 +603,9 @@ class BackupManager(
             val previewsDir = directoriesManager.getStatesPreviewDirectory()
             val mediaDir = mediaStorageManager.rootMediaDir
             val overlaysDir = directoriesManager.getOverlaysDirectory()
+            val stagingJavaSavesDir = File(savesDir, JavaGameSaves.RESTORED_SAVES_TEMP_FOLDER)
+            stagedJavaSaves = stagingJavaSavesDir
+            stagingJavaSavesDir.deleteRecursively()
             val replacedPs2Cards = Ps2MemoryCards.ReplacedCards(systemDir)
             var ps2CardEjected = false
 
@@ -649,8 +664,12 @@ class BackupManager(
                         }
                         name.startsWith("saves/") -> {
                             val rel = name.removePrefix("saves/")
-                            val dest = resolveSafeZipTarget(savesDir, rel)
-                            if (dest != null && (overwriteSaves || !dest.exists())) {
+                            val isJavaSave = JavaGameSaves.isSavePath(rel)
+                            val dest = resolveSafeZipTarget(if (isJavaSave) stagingJavaSavesDir else savesDir, rel)
+                            if (dest != null && isJavaSave) {
+                                extractEntryToFile(zipIn, dest)
+                                if (entry.time > 0L) dest.setLastModified(entry.time)
+                            } else if (dest != null && (overwriteSaves || !dest.exists())) {
                                 extractEntryToFile(zipIn, dest)
                                 savesRestored++
                             }
@@ -677,6 +696,9 @@ class BackupManager(
                             val dest = resolveSafeZipTarget(statesDir, rel)
                             if (dest != null && (overwriteSaves || !dest.exists())) {
                                 extractEntryToFile(zipIn, dest)
+                                if (rel.startsWith("${CoreID.NANO_J2ME.coreName}/") && entry.time > 0L) {
+                                    dest.setLastModified(entry.time)
+                                }
                                 statesRestored++
                             }
                         }
@@ -716,6 +738,7 @@ class BackupManager(
                     entry = zipIn.nextEntry
                 }
             }
+            savesRestored += JavaGameSaves.restoreFolders(savesDir, overwriteSaves)
 
             onProgress(stepRestoringData, 0.85f, fileSizeBytes, fileSizeBytes)
 
@@ -810,6 +833,7 @@ class BackupManager(
                             fileName = item.fileName,
                             systemId = item.systemId,
                             baseName = item.baseName ?: item.fileName.substringBeforeLast('.'),
+                            title = item.title,
                             allowNormalized = true,
                         )
                         if (match != null) {
@@ -921,6 +945,7 @@ class BackupManager(
                                 fileName = ref.fileName,
                                 systemId = ref.systemId,
                                 baseName = ref.baseName,
+                                title = ref.title,
                                 allowNormalized = true,
                             )
                             if (match != null) {
@@ -1064,11 +1089,16 @@ class BackupManager(
         } finally {
             activeOperationsCount.decrementAndGet()
             stagingCoversDir.deleteRecursively()
+            stagedJavaSaves?.deleteRecursively()
         }
     }
 
+    private fun javaCopyTitle(game: Game): String? = game.title.takeIf { game.systemId == SystemID.J2ME.dbname }
+
     internal class GameLookupIndex(games: List<Game>) {
         private val bySystemAndFileName = games.associateBy { "${it.systemId}::${LibraryGameArchiveManager.identityName(it)}" }
+        private val javaByFileNameAndTitle =
+            games.filter { it.systemId == SystemID.J2ME.dbname }.associateBy { it.fileName to it.title }
         private val bySystemAndBase = games.associateBy { "${it.systemId}::${LibraryGameArchiveManager.identityBase(it)}" }
         private val bySystemAndTitle = games.associateBy { "${it.systemId}::${it.title.lowercase().trim()}" }
         private val bySystemAndNormalized = games
@@ -1085,7 +1115,9 @@ class BackupManager(
             title: String? = null,
             allowNormalized: Boolean = false,
         ): Game? {
-            return bySystemAndFileName["$systemId::$fileName"]
+            val javaCopy = if (systemId == SystemID.J2ME.dbname) javaByFileNameAndTitle[fileName to title] else null
+            return javaCopy
+                ?: bySystemAndFileName["$systemId::$fileName"]
                 ?: bySystemAndBase["$systemId::$baseName"]
                 ?: title?.let { bySystemAndTitle["$systemId::${it.lowercase().trim()}"] }
                 ?: if (allowNormalized) {
@@ -1099,7 +1131,7 @@ class BackupManager(
 
     internal fun collectSaveFiles(savesDir: File): List<File> {
         if (!savesDir.exists()) return emptyList()
-        val skippedDirs = DOLPHIN_CACHE_DIRS.map { File(savesDir, it) }
+        val skippedDirs = (DOLPHIN_CACHE_DIRS + JAVA_SAVES_WORK_DIRS).map { File(savesDir, it) }
 
         return savesDir.walkTopDown()
             .onEnter { it !in skippedDirs }
@@ -1418,6 +1450,11 @@ class BackupManager(
             "User/Logs",
             "User/ScreenShots",
         )
+        private val JAVA_SAVES_WORK_DIRS = listOf(
+            JavaGameSaves.REPLACED_SAVES_FOLDER,
+            JavaGameSaves.COPIED_SAVE_TEMP_FOLDER,
+            JavaGameSaves.RESTORED_SAVES_TEMP_FOLDER,
+        )
         private val GAME_ID_MIDFIX_PREFIXES = listOf(
             "profile_display_game_",
             "profile_gameplay_game_",
@@ -1432,6 +1469,8 @@ class BackupManager(
             "pref_overlay_effect_game_",
             "pref_key_game_patches_",
             "pref_key_game_auto_cht_hash_",
+            JavaGameSaveOwners.PREF_KEY_PREFIX,
+            JavaGameChoice.PREF_KEY_PREFIX,
         )
 
         private fun isDigitsOnlyId(raw: String): Boolean =

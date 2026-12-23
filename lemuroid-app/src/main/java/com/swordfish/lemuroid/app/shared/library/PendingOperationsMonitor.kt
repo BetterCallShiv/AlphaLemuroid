@@ -5,10 +5,12 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.swordfish.lemuroid.app.shared.savesync.SaveSyncWork
 import com.swordfish.lemuroid.app.shared.scraper.BatchScraperScheduler
+import com.swordfish.lemuroid.lib.core.CoreDownload
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -19,6 +21,31 @@ class PendingOperationsMonitor(private val appContext: Context) {
         SAVES_SYNC_PERIODIC(SaveSyncWork.UNIQUE_PERIODIC_WORK_ID, true),
         SAVES_SYNC_ONE_SHOT(SaveSyncWork.UNIQUE_WORK_ID, false),
         BATCH_SCRAPER(BatchScraperScheduler.BATCH_SCRAPER_WORK_ID, false),
+    }
+
+    sealed interface LibraryStep {
+        object ScanningRoms : LibraryStep
+
+        data class DownloadingCore(val download: CoreDownload) : LibraryStep
+    }
+
+    @OptIn(FlowPreview::class)
+    fun currentLibraryStep(): Flow<LibraryStep?> {
+        val workManager = WorkManager.getInstance(appContext)
+        return combine(
+            workManager.getWorkInfosForUniqueWorkFlow(Operation.LIBRARY_INDEX.uniqueId),
+            workManager.getWorkInfosForUniqueWorkFlow(Operation.CORE_UPDATE.uniqueId),
+        ) { indexInfos, coreInfos ->
+            if (isJobRunning(indexInfos)) {
+                LibraryStep.ScanningRoms
+            } else {
+                coreInfos.firstOrNull { it.state == WorkInfo.State.RUNNING }
+                    ?.let { CoreUpdateWork.readDownload(it) }
+                    ?.let { LibraryStep.DownloadingCore(it) }
+            }
+        }
+            .debounce(100)
+            .distinctUntilChanged()
     }
 
     fun anyOperationInProgress(): Flow<Boolean> {

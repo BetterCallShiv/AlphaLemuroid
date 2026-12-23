@@ -29,6 +29,7 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStick
 import com.swordfish.lemuroid.app.shared.input.GamepadComboMapping
 import com.swordfish.lemuroid.app.shared.input.InputBindingUpdater
 import com.swordfish.lemuroid.app.shared.input.InputKey
+import com.swordfish.lemuroid.app.shared.input.JavaPhoneKeys
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
 import com.swordfish.lemuroid.app.shared.input.hasGamePadSignal
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
@@ -71,6 +72,11 @@ fun InputDevicesSettingsScreen(
                 device = device,
                 bindings = bindings,
             )
+        }
+        state.bindings.forEach { (device, bindings) ->
+            if (ControllerInputMath.isGamepadOrJoystick(device.sources) || device.hasGamePadSignal()) {
+                JavaPhoneKeysCategory(device, bindings)
+            }
         }
         state.bindings.forEach { (device, bindings) ->
             if (ControllerInputMath.isGamepadOrJoystick(device.sources) || device.hasGamePadSignal()) {
@@ -161,6 +167,37 @@ private fun DeviceBindingCategory(
                     },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun JavaPhoneKeysCategory(
+    device: InputDevice,
+    bindings: InputDevicesSettingsViewModel.BindingsView,
+) {
+    val context = LocalContext.current
+    LemuroidCardSettingsGroup(
+        title = {
+            Text(text = "${stringResource(R.string.section_java_phone_keys)} — ${device.name}")
+        },
+    ) {
+        JavaPhoneKeys.ALL.forEach { phoneKey ->
+            val inputKey = bindings.javaPhoneKeys[phoneKey] ?: InputKey(KeyEvent.KEYCODE_UNKNOWN)
+
+            LemuroidSettingsMenuLink(
+                title = { Text(text = JavaPhoneKeys.displayName(context, phoneKey)) },
+                subtitle = { Text(text = inputKey.displayName()) },
+                onClick = {
+                    val intent =
+                        Intent(context, GamePadBindingActivity::class.java).apply {
+                            putExtra(InputBindingUpdater.REQUEST_DEVICE, device)
+                            putExtra(InputBindingUpdater.REQUEST_RETRO_KEY, phoneKey.keyCode)
+                            putExtra(InputBindingUpdater.REQUEST_JAVA_PHONE_KEY, true)
+                        }
+                    context.startActivity(intent)
+                },
+            )
         }
     }
 }

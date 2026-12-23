@@ -30,6 +30,7 @@ Supported Systems:
 - Nintendo GameCube (GC)
 - Nintendo Wii (Wii)
 - PlayStation Vita (PS Vita, experimental)
+- J2ME (Java phones)
 
 
 Features:

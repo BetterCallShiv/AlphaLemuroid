@@ -9,10 +9,14 @@ import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreference
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.JavaCustomScreenSize
+import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.showJavaScreenSizeDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.findActivity
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.game.JavaGameFiles
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.VitaInstallation
@@ -20,6 +24,7 @@ import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 
 object CoreOptionsPreferenceHelper {
     val BOOLEAN_SET = setOf("enabled", "disabled")
+    private const val CUSTOM_SIZE_ENTRY = "custom"
 
     fun addPreferences(
         preferenceScreen: PreferenceScreen,
@@ -197,6 +202,9 @@ object CoreOptionsPreferenceHelper {
                 ?: (if (scope == SettingsScope.GAME) readPrefCoreValue(prefs, systemKey) else null)
                 ?: (if (!hasGameKeyOverride) it.getCurrentValue().takeIf { v -> v.isNotEmpty() } else null)
                 ?: entryValuesList.first()
+        if (it.getKey() == JavaGameFiles.SCREEN_KEY) {
+            return buildJavaScreenSizePreference(context, it, prefKey, fallbackValue)
+        }
         val resolvedDefault = fallbackValue.takeIf { v -> v in entryValuesList } ?: entryValuesList.first()
 
         val preference = ListPreference(context)
@@ -216,6 +224,39 @@ object CoreOptionsPreferenceHelper {
         preference.setValueIndex(entryValuesList.indexOf(resolvedDefault).coerceAtLeast(0))
         preference.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
         preference.isIconSpaceReserved = false
+        return preference
+    }
+
+    private fun buildJavaScreenSizePreference(
+        context: Context,
+        option: LemuroidCoreOption,
+        prefKey: String,
+        currentValue: String,
+    ): ListPreference {
+        val listedValues = option.getEntriesValues()
+        val listedEntries = option.getEntries(context)
+        val preference = ListPreference(context)
+
+        fun showValue(value: String) {
+            val customValue = JavaCustomScreenSize.customValueOf(value, listedValues)
+            val customEntry = context.getString(R.string.java_screen_size_custom)
+            preference.entries = (listedEntries + listOfNotNull(customValue) + customEntry).toTypedArray()
+            preference.entryValues = (listedValues + listOfNotNull(customValue) + CUSTOM_SIZE_ENTRY).toTypedArray()
+            preference.value = value.takeIf { it in preference.entryValues } ?: listedValues.first()
+        }
+
+        preference.key = prefKey
+        preference.title = option.getDisplayName(context)
+        showValue(currentValue)
+        preference.setDefaultValue(preference.value)
+        preference.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
+        preference.isIconSpaceReserved = false
+        preference.setOnPreferenceChangeListener { _, newValue ->
+            if (newValue == CUSTOM_SIZE_ENTRY) {
+                context.findActivity()?.showJavaScreenSizeDialog(preference.value, ::showValue)
+            }
+            newValue != CUSTOM_SIZE_ENTRY
+        }
         return preference
     }
 

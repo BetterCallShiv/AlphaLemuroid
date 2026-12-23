@@ -3035,6 +3035,194 @@ data class GameSystem(
                         ),
                     hasMultiDiskSupport = true,
                 ),
+                GameSystem(
+                    SystemID.J2ME,
+                    "Mobile - J2ME",
+                    R.string.game_system_title_j2me,
+                    R.string.game_system_abbr_j2me,
+                    listOf(nanoJ2meCoreConfig()),
+                    uniqueExtensions = listOf("jar"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = false,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = false,
+                        ),
+                    hasTouchScreen = true,
+                ),
+            )
+
+        private fun nanoJ2meCoreConfig(): SystemCoreConfig =
+            SystemCoreConfig(
+                coreID = CoreID.NANO_J2ME,
+                defaultSettings =
+                    listOf(
+                        CoreVariable("nano_j2me_screen", "auto"),
+                        CoreVariable("nano_j2me_scale", "1"),
+                        CoreVariable("nano_j2me_filter", "pixel-art"),
+                        CoreVariable("nano_j2me_fps", "30"),
+                        CoreVariable("nano_j2me_heap", "32"),
+                    ),
+                fixedSettings =
+                    listOf(
+                        CoreVariable("nano_j2me_midlet", "1"),
+                        CoreVariable("nano_j2me_deterministic", "disabled"),
+                        CoreVariable("nano_j2me_pointer", "enabled"),
+                        CoreVariable("nano_j2me_sound", "enabled"),
+                        CoreVariable("nano_j2me_sensors", "disabled"),
+                        CoreVariable("nano_j2me_btn_a", "SOFT_RIGHT"),
+                        CoreVariable("nano_j2me_btn_b", "FIRE"),
+                        CoreVariable("nano_j2me_btn_x", "CLEAR"),
+                        CoreVariable("nano_j2me_btn_y", "SOFT_LEFT"),
+                        CoreVariable("nano_j2me_btn_l", "1"),
+                        CoreVariable("nano_j2me_btn_r", "3"),
+                        CoreVariable("nano_j2me_btn_select", "0"),
+                        CoreVariable("nano_j2me_btn_start", "5"),
+                    ),
+                hiddenOptionPrefixes = listOf("nano_j2me_btn_"),
+                exposedSettings = nanoJ2meExposedSettings(),
+                exposedAdvancedSettings = nanoJ2meExposedAdvancedSettings(),
+                controllerConfigs = hashMapOf(0 to arrayListOf(ControllerConfigs.J2ME, ControllerConfigs.J2ME_KEYPAD)),
+                statesSupported = true,
+                rewindSupported = false,
+                backgroundAutoSaveSupported = false,
+                rumbleSupported = true,
+                supportsLibretroVFS = false,
+                coreMessagesSupported = true,
+                multiTouchSupported = true,
+            )
+
+        private fun nanoJ2meExposedSettings(): List<ExposedSetting> =
+            listOf(
+                ExposedSetting(
+                    "nano_j2me_screen",
+                    R.string.setting_nano_j2me_screen,
+                    arrayListOf(
+                        ExposedSetting.Value("auto", R.string.value_nano_j2me_auto),
+                        ExposedSetting.Value("128x128", R.string.value_nano_j2me_screen_128x128),
+                        ExposedSetting.Value("128x160", R.string.value_nano_j2me_screen_128x160),
+                        ExposedSetting.Value("132x176", R.string.value_nano_j2me_screen_132x176),
+                        ExposedSetting.Value("176x208", R.string.value_nano_j2me_screen_176x208),
+                        ExposedSetting.Value("176x220", R.string.value_nano_j2me_screen_176x220),
+                        ExposedSetting.Value("208x208", R.string.value_nano_j2me_screen_208x208),
+                        ExposedSetting.Value("240x320", R.string.value_nano_j2me_screen_240x320),
+                        ExposedSetting.Value("240x400", R.string.value_nano_j2me_screen_240x400),
+                        ExposedSetting.Value("320x240", R.string.value_nano_j2me_screen_320x240),
+                        ExposedSetting.Value("320x480", R.string.value_nano_j2me_screen_320x480),
+                        ExposedSetting.Value("360x640", R.string.value_nano_j2me_screen_360x640),
+                        ExposedSetting.Value("480x800", R.string.value_nano_j2me_screen_480x800),
+                        ExposedSetting.Value("640x360", R.string.value_nano_j2me_screen_640x360),
+                    ),
+                ),
+                ExposedSetting(
+                    "nano_j2me_scale",
+                    R.string.setting_nano_j2me_scale,
+                    arrayListOf(
+                        ExposedSetting.Value("1", R.string.value_nano_j2me_scale_1),
+                        ExposedSetting.Value("2", R.string.value_nano_j2me_scale_2),
+                        ExposedSetting.Value("3", R.string.value_nano_j2me_scale_3),
+                        ExposedSetting.Value("4", R.string.value_nano_j2me_scale_4),
+                    ),
+                ),
+                ExposedSetting(
+                    "nano_j2me_filter",
+                    R.string.setting_nano_j2me_filter,
+                    arrayListOf(
+                        ExposedSetting.Value("nearest", R.string.value_nano_j2me_filter_nearest),
+                        ExposedSetting.Value("smooth", R.string.value_nano_j2me_filter_smooth),
+                        ExposedSetting.Value("pixel-art", R.string.value_nano_j2me_filter_pixel_art),
+                        ExposedSetting.Value("fsr1", R.string.value_nano_j2me_filter_fsr1),
+                    ),
+                ),
+                ExposedSetting(
+                    "nano_j2me_device",
+                    R.string.setting_nano_j2me_device,
+                    arrayListOf(
+                        ExposedSetting.Value("generic", R.string.value_nano_j2me_device_generic),
+                        ExposedSetting.Value("nokia3650", R.string.value_nano_j2me_device_nokia3650),
+                        ExposedSetting.Value("nokia5800", R.string.value_nano_j2me_device_nokia5800),
+                        ExposedSetting.Value("nokia6230", R.string.value_nano_j2me_device_nokia6230),
+                        ExposedSetting.Value("nokia6600", R.string.value_nano_j2me_device_nokia6600),
+                        ExposedSetting.Value("nokia-ngage", R.string.value_nano_j2me_device_ngage),
+                        ExposedSetting.Value("sonyericsson-k750", R.string.value_nano_j2me_device_k750),
+                        ExposedSetting.Value("sonyericsson-k800", R.string.value_nano_j2me_device_k800),
+                        ExposedSetting.Value("sonyericsson-k850", R.string.value_nano_j2me_device_k850),
+                        ExposedSetting.Value("motorola-e398", R.string.value_nano_j2me_device_e398),
+                        ExposedSetting.Value("samsung-sgh-e700", R.string.value_nano_j2me_device_e700),
+                        ExposedSetting.Value("siemens-s65", R.string.value_nano_j2me_device_s65),
+                    ),
+                ),
+                ExposedSetting(
+                    "nano_j2me_fps",
+                    R.string.setting_nano_j2me_fps,
+                    arrayListOf(
+                        ExposedSetting.Value("15", R.string.value_nano_j2me_fps_15),
+                        ExposedSetting.Value("20", R.string.value_nano_j2me_fps_20),
+                        ExposedSetting.Value("30", R.string.value_nano_j2me_fps_30),
+                        ExposedSetting.Value("60", R.string.value_nano_j2me_fps_60),
+                        ExposedSetting.Value("0", R.string.value_nano_j2me_fps_unlimited),
+                    ),
+                ),
+                ExposedSetting(
+                    "nano_j2me_rotation",
+                    R.string.setting_nano_j2me_rotation,
+                    arrayListOf(
+                        ExposedSetting.Value("0", R.string.value_nano_j2me_rotation_0),
+                        ExposedSetting.Value("90", R.string.value_nano_j2me_rotation_90),
+                        ExposedSetting.Value("180", R.string.value_nano_j2me_rotation_180),
+                        ExposedSetting.Value("270", R.string.value_nano_j2me_rotation_270),
+                    ),
+                ),
+            )
+
+        private fun nanoJ2meExposedAdvancedSettings(): List<ExposedSetting> =
+            listOf(
+                ExposedSetting(
+                    "nano_j2me_heap",
+                    R.string.setting_nano_j2me_heap,
+                    arrayListOf(
+                        ExposedSetting.Value("auto", R.string.value_nano_j2me_auto),
+                        ExposedSetting.Value("16", R.string.value_nano_j2me_heap_16),
+                        ExposedSetting.Value("32", R.string.value_nano_j2me_heap_32),
+                        ExposedSetting.Value("64", R.string.value_nano_j2me_heap_64),
+                        ExposedSetting.Value("128", R.string.value_nano_j2me_heap_128),
+                    ),
+                ),
+                ExposedSetting(
+                    "nano_j2me_font",
+                    R.string.setting_nano_j2me_font,
+                    arrayListOf(
+                        ExposedSetting.Value("auto", R.string.value_nano_j2me_auto),
+                        ExposedSetting.Value("system", R.string.value_nano_j2me_font_system),
+                        ExposedSetting.Value("builtin", R.string.value_nano_j2me_font_builtin),
+                    ),
+                ),
+                ExposedSetting(
+                    "nano_j2me_locale",
+                    R.string.setting_dolphin_language,
+                    arrayListOf(
+                        ExposedSetting.Value("auto", R.string.value_dolphin_language_english),
+                        ExposedSetting.Value("de-DE", R.string.value_dolphin_language_german),
+                        ExposedSetting.Value("fr-FR", R.string.value_dolphin_language_french),
+                        ExposedSetting.Value("es-ES", R.string.value_dolphin_language_spanish),
+                        ExposedSetting.Value("ru-RU", R.string.value_vita3k_lang_russian),
+                        ExposedSetting.Value("zh-CN", R.string.value_dolphin_language_chinese_simplified),
+                        ExposedSetting.Value("zh-TW", R.string.value_dolphin_language_chinese_traditional),
+                        ExposedSetting.Value("ja-JP", R.string.value_dolphin_language_japanese),
+                        ExposedSetting.Value("ko-KR", R.string.value_dolphin_language_korean),
+                    ),
+                ),
+                ExposedSetting(
+                    "nano_j2me_rumble",
+                    R.string.setting_nano_j2me_rumble,
+                    arrayListOf(
+                        ExposedSetting.Value("auto", R.string.value_nano_j2me_auto),
+                        ExposedSetting.Value("half", R.string.value_nano_j2me_rumble_half),
+                        ExposedSetting.Value("strong", R.string.value_nano_j2me_rumble_strong),
+                        ExposedSetting.Value("disabled", R.string.value_vita3k_aniso_off),
+                    ),
+                ),
             )
 
         private fun armsx2CoreConfig(): SystemCoreConfig =

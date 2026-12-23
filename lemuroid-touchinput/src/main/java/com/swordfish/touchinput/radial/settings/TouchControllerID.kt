@@ -43,6 +43,9 @@ import com.swordfish.touchinput.radial.layouts.Genesis3Right
 import com.swordfish.touchinput.radial.layouts.Genesis6Left
 import com.swordfish.touchinput.radial.layouts.Genesis6Right
 import com.swordfish.touchinput.radial.layouts.LynxCenter
+import com.swordfish.touchinput.radial.layouts.J2meCenter
+import com.swordfish.touchinput.radial.layouts.J2meLeft
+import com.swordfish.touchinput.radial.layouts.J2meRight
 import com.swordfish.touchinput.radial.layouts.LynxLeft
 import com.swordfish.touchinput.radial.layouts.LynxRight
 import com.swordfish.touchinput.radial.layouts.MSXCenter
@@ -157,6 +160,8 @@ enum class TouchControllerID {
     WII_CLASSIC_PRO,
     PSVITA,
     PS2,
+    J2ME_PHONE,
+    J2ME_KEYPAD,
     ;
 
     class Config(
@@ -479,6 +484,15 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> PSVitaLeft(modifier, settings) },
                         { modifier, settings -> PSVitaRight(modifier, settings) },
+                    )
+
+                J2ME_PHONE,
+                J2ME_KEYPAD,
+                ->
+                    Config(
+                        { modifier, settings -> J2meLeft(modifier, settings) },
+                        { modifier, settings -> J2meRight(modifier, settings) },
+                        { modifier, settings -> J2meCenter(modifier, settings) },
                     )
             }
         }

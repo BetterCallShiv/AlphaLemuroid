@@ -117,6 +117,18 @@ data class GamepadComboMapping(
                     ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
                     ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
                     ComposeTouchLayouts.VIRTUAL_KEY_ARCADE_DPAD_RIGHT -> KeyEvent.KEYCODE_DPAD_RIGHT
+                    KeyEvent.KEYCODE_0 -> KeyEvent.KEYCODE_BUTTON_SELECT
+                    KeyEvent.KEYCODE_1 -> KeyEvent.KEYCODE_BUTTON_L1
+                    KeyEvent.KEYCODE_2 -> ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_UP
+                    KeyEvent.KEYCODE_3 -> KeyEvent.KEYCODE_BUTTON_R1
+                    KeyEvent.KEYCODE_4 -> ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_LEFT
+                    KeyEvent.KEYCODE_5 -> KeyEvent.KEYCODE_BUTTON_START
+                    KeyEvent.KEYCODE_6 -> ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_RIGHT
+                    KeyEvent.KEYCODE_7 -> KeyEvent.KEYCODE_BUTTON_L2
+                    KeyEvent.KEYCODE_8 -> ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_DOWN
+                    KeyEvent.KEYCODE_9 -> KeyEvent.KEYCODE_BUTTON_R2
+                    KeyEvent.KEYCODE_STAR -> KeyEvent.KEYCODE_BUTTON_THUMBL
+                    KeyEvent.KEYCODE_POUND -> KeyEvent.KEYCODE_BUTTON_THUMBR
                     else -> rawKeyCode
                 }
             return mapped.takeIf { it in SUPPORTED_OUTPUT_KEY_CODES }

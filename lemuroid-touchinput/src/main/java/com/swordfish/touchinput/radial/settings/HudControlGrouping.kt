@@ -15,9 +15,13 @@ fun supportsControlGroup(
     when (kind) {
         HudControlGroupKind.DPAD ->
             controllerId != TouchControllerID.VECTREX &&
-                controllerId != TouchControllerID.ATARI5200_ANALOG
+                controllerId != TouchControllerID.ATARI5200_ANALOG &&
+                controllerId != TouchControllerID.J2ME_PHONE
         HudControlGroupKind.FACE_BUTTONS ->
-            controllerId != TouchControllerID.ATARI2600 && controllerId != TouchControllerID.VB
+            controllerId != TouchControllerID.ATARI2600 &&
+                controllerId != TouchControllerID.VB &&
+                controllerId != TouchControllerID.J2ME_PHONE &&
+                controllerId != TouchControllerID.J2ME_KEYPAD
         HudControlGroupKind.SECONDARY_DPAD ->
             controllerId == TouchControllerID.VB || controllerId == TouchControllerID.N64
     }

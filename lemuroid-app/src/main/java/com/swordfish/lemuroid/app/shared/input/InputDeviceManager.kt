@@ -43,12 +43,73 @@ class InputDeviceManager(
     private val flowSharedPreferences by lazy { FlowSharedPreferences(sharedPreferences) }
 
     fun getInputBindingsObservable(): Flow<(InputDevice?) -> Map<InputKey, RetroKey>> {
+        return observeBindings(::getBindingsFlow)
+    }
+
+    fun getJavaPhoneKeysObservable(): Flow<(InputDevice?) -> Map<InputKey, RetroKey>> {
+        return observeBindings { getJavaPhoneKeysFlow(it) }
+    }
+
+    fun getJavaGameBindingsObservable(): Flow<(InputDevice?) -> Map<InputKey, RetroKey>> {
+        return observeBindings {
+            combine(getBindingsFlow(it), getJavaPhoneKeysFlow(it), JavaPhoneKeys::gameBindings)
+        }
+    }
+
+    private fun getJavaPhoneKeysFlow(inputDevice: InputDevice): Flow<Map<InputKey, RetroKey>> {
+        if (!inputDevice.hasGamePadSignal()) {
+            return getBindingsFlow(inputDevice).map(JavaPhoneKeys::defaultKeys)
+        }
+        return flowSharedPreferences.getString(computeJavaPhoneKeysPreference(inputDevice))
+            .asFlow()
+            .map { parseJavaPhoneKeysPreference(it, inputDevice) }
+            .flowOn(Dispatchers.IO)
+    }
+
+    private fun parseJavaPhoneKeysPreference(
+        preference: String?,
+        inputDevice: InputDevice,
+    ): Map<InputKey, RetroKey> {
+        val customKeys =
+            preference
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { content ->
+                    runCatching { Json.decodeFromString(bindingsMapSerializer, content) }
+                        .onFailure { Timber.w(it, "Failed parsing Java phone keys for %s", inputDevice.name) }
+                        .getOrNull()
+                }
+        return customKeys ?: JavaPhoneKeys.defaultKeys(getDefaultBinding(inputDevice))
+    }
+
+    suspend fun updateJavaPhoneKey(
+        inputDevice: InputDevice,
+        phoneKey: RetroKey,
+        inputKey: InputKey,
+        clearConflictingCombos: Boolean = false,
+    ) = withContext(Dispatchers.IO) {
+        val preferenceKey = computeJavaPhoneKeysPreference(inputDevice)
+        val currentKeys = parseJavaPhoneKeysPreference(sharedPreferences.getString(preferenceKey, ""), inputDevice)
+        val updatedKeys = JavaPhoneKeys.assign(currentKeys, phoneKey, inputKey)
+        Timber.i("Java phone key %d is now on %s of %s", phoneKey.keyCode, inputKey.displayName(), inputDevice.name)
+        val currentCombos = if (clearConflictingCombos) getCurrentComboMappings(inputDevice) else emptyList()
+
+        sharedPreferences.edit(commit = true) {
+            putString(preferenceKey, Json.encodeToString(bindingsMapSerializer, updatedKeys))
+            if (clearConflictingCombos) {
+                clearConflictingCombosLocked(this, inputDevice, currentCombos, setOf(inputKey.keyCode))
+            }
+        }
+    }
+
+    private fun observeBindings(
+        bindingsFlow: (InputDevice) -> Flow<Map<InputKey, RetroKey>>,
+    ): Flow<(InputDevice?) -> Map<InputKey, RetroKey>> {
         return getEnabledInputsObservable()
             .flatMapLatest { devices ->
                 if (devices.isEmpty()) {
                     return@flatMapLatest flowOf(emptyMap())
                 }
-                val allDeviceBindingsFlows = devices.map { device -> getBindingsFlow(device).map { device.id to it } }
+                val allDeviceBindingsFlows = devices.map { device -> bindingsFlow(device).map { device.id to it } }
                 combine(allDeviceBindingsFlows) { it.toMap() }
             }
             .map { bindingsById -> { bindingsById[it?.id] ?: mapOf() } }
@@ -746,6 +807,9 @@ class InputDeviceManager(
 
         fun computeComboMappingsPreference(inputDevice: InputDevice) =
             "${GAME_PAD_BINDING_PREFERENCE_BASE_KEY}_${getSharedPreferencesId(inputDevice)}_combos"
+
+        fun computeJavaPhoneKeysPreference(inputDevice: InputDevice) =
+            "${GAME_PAD_BINDING_PREFERENCE_BASE_KEY}_${getSharedPreferencesId(inputDevice)}_java"
 
         fun computeKeyBindingRetroKeyPreference(
             inputDevice: InputDevice,

@@ -85,7 +85,7 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         val stateFile = getStateFile(getSlotSaveFileName(game, index), coreID.coreName)
         val metadataFile = getMetadataStateFile(getSlotSaveFileName(game, index), coreID.coreName)
         val previewDir = File(directoriesManager.getStatesPreviewDirectory(), coreID.coreName)
-        val previewFile = File(previewDir, "${game.fileName}.slot${index + 1}.jpg")
+        val previewFile = File(previewDir, "${game.stateFileName()}.slot${index + 1}.jpg")
 
         if (stateFile.exists()) stateFile.delete()
         if (metadataFile.exists()) metadataFile.delete()
@@ -152,7 +152,7 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
     ): List<SaveInfo> =
         withContext(Dispatchers.IO) {
             val statesDir = File(directoriesManager.getStatesDirectory(), coreID.coreName)
-            val slotPattern = Regex("""^${Regex.escape(game.fileName)}\.slot(\d+)$""")
+            val slotPattern = Regex("""^${Regex.escape(game.stateFileName())}\.slot(\d+)$""")
             val existingIndices = mutableSetOf<Int>()
 
             if (statesDir.exists()) {
@@ -300,12 +300,12 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         return File(statesDirectories, "$stateFileName.metadata")
     }
 
-    private fun getAutoSaveFileName(game: Game) = "${game.fileName}.state"
+    private fun getAutoSaveFileName(game: Game) = "${game.stateFileName()}.state"
 
     private fun getSlotSaveFileName(
         game: Game,
         index: Int,
-    ) = "${game.fileName}.slot${index + 1}"
+    ) = "${game.stateFileName()}.slot${index + 1}"
 
     companion object {
         const val MAX_STATES = 4

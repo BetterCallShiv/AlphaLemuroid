@@ -172,8 +172,7 @@ fun GameMenuHomeScreen(
     val patchesChanged = enabledPatchIds != initialPatchIds
 
     val isHardcore = remember {
-        val prefs = RetroAchievementsPreferences(context)
-        prefs.enabled && prefs.hardcore
+        RetroAchievementsPreferences(context).isHardcoreActiveFor(gameMenuRequest.game.systemId)
     }
 
     val statesSupported = gameMenuRequest.statesSupported

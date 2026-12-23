@@ -21,6 +21,7 @@ package com.swordfish.lemuroid.lib.library.db.entity
 
 import androidx.recyclerview.widget.DiffUtil
 import androidx.room.Entity
+import androidx.room.Ignore
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.io.Serializable
@@ -54,7 +55,12 @@ data class Game(
     val customCoverUri: String? = null,
 ) : Serializable {
 
+    @Ignore
+    var javaGameNumber: Int = 0
+
     fun displayName(): String = customName ?: title
+
+    fun stateFileName(): String = if (javaGameNumber > 1) "$fileName.game$javaGameNumber" else fileName
 
     // Ignore old Libretro thumbnail URLs still sitting in existing DBs so ScreenScraper/IGDB or custom art is used instead.
     fun resolvedCoverFrontUrl(): String? = coverFrontUrl?.takeUnless { isLibretroThumbnailUrl(it) }

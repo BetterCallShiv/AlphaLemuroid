@@ -4,6 +4,9 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import com.swordfish.lemuroid.app.shared.input.GamepadComboMapping
 import com.swordfish.lemuroid.app.shared.input.GamepadComboTriggerMode
+import com.swordfish.lemuroid.app.shared.input.InputKey
+import com.swordfish.lemuroid.app.shared.input.JavaPhoneKeys
+import com.swordfish.lemuroid.app.shared.input.RetroKey
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.touchinput.radial.layouts.shared.VirtualDirectionPadTracker
 import com.swordfish.touchinput.radial.settings.turboHalfPeriodMillis
@@ -18,6 +21,7 @@ import kotlin.math.abs
 internal class GamepadComboExecutor(
     private val retroGameView: GameViewModelRetroGameView,
     private val scope: CoroutineScope,
+    private val phoneKeys: PhoneKeyTranslator? = null,
 ) {
     private sealed interface SourceId {
         data class NormalKey(val rawKeyCode: Int) : SourceId
@@ -60,13 +64,30 @@ internal class GamepadComboExecutor(
             mergeRightAxesLocked(port)
         }
 
+    fun sendRightStick(
+        port: Int,
+        xAxis: Float,
+        yAxis: Float,
+        bindings: Map<InputKey, RetroKey> = emptyMap(),
+    ) {
+        val gameView = retroGameView.retroGameView ?: return
+        if (phoneKeys == null || port != 0) {
+            gameView.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, xAxis, yAxis, port)
+            return
+        }
+        phoneKeys.updateStick(xAxis, yAxis, bindings).forEach { (keyCode, pressed) ->
+            val action = if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
+            gameView.sendKeyEvent(action, keyCode, port)
+        }
+    }
+
     fun onNormalKey(
         port: Int,
         rawKeyCode: Int,
         boundKeyCode: Int,
         down: Boolean,
     ) {
-        if (boundKeyCode == KeyEvent.KEYCODE_UNKNOWN) return
+        if (boundKeyCode == KeyEvent.KEYCODE_UNKNOWN || boundKeyCode == JavaPhoneKeys.NO_KEY) return
         val emissions =
             synchronized(lock) {
                 val sourceId = SourceId.NormalKey(rawKeyCode)
@@ -197,7 +218,7 @@ internal class GamepadComboExecutor(
             val heldKeys = activeSourcesByLeafKey.keys.toList()
             activeSourcesByLeafKey.clear()
             for (portKey in heldKeys) {
-                if (GamepadComboMapping.isRightDpadVirtualKey(portKey.keyCode)) {
+                if (isRightStickKey(portKey.port, portKey.keyCode)) {
                     val tracker = rightDirectionTrackersByPort.getOrPut(portKey.port) { VirtualDirectionPadTracker() }
                     tracker.onKeyEvent(portKey.keyCode, false)?.let { update ->
                         emissions += rightAnalogEmissionLocked(portKey.port, update.xAxis, update.yAxis)
@@ -212,9 +233,15 @@ internal class GamepadComboExecutor(
                 }
             }
             comboRightAxesByPort.clear()
+            if (phoneKeys != null) {
+                physicalRightAxesByPort.clear()
+            }
         }
         jobsToCancel.forEach { it.cancel() }
         emitAll(emissions)
+        if (phoneKeys != null) {
+            sendRightStick(0, 0f, 0f)
+        }
     }
 
     private fun startTurboJob(
@@ -315,7 +342,7 @@ internal class GamepadComboExecutor(
         targetKey: Int,
         down: Boolean,
     ): PendingEmission {
-        if (GamepadComboMapping.isRightDpadVirtualKey(targetKey)) {
+        if (isRightStickKey(port, targetKey)) {
             val tracker = rightDirectionTrackersByPort.getOrPut(port) { VirtualDirectionPadTracker() }
             val update = tracker.onKeyEvent(targetKey, down)
             if (update != null) {
@@ -324,6 +351,11 @@ internal class GamepadComboExecutor(
         }
         return PendingEmission.Key(port, targetKey, down)
     }
+
+    private fun isRightStickKey(
+        port: Int,
+        keyCode: Int,
+    ): Boolean = (phoneKeys == null || port != 0) && GamepadComboMapping.isRightDpadVirtualKey(keyCode)
 
     private fun rightAnalogEmissionLocked(
         port: Int,
@@ -350,16 +382,15 @@ internal class GamepadComboExecutor(
             when (emission) {
                 is PendingEmission.Key -> {
                     val action = if (emission.down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
-                    gameView.sendKeyEvent(action, emission.keyCode, emission.port)
+                    val keyCode =
+                        if (emission.port == 0) {
+                            phoneKeys?.translateButton(emission.keyCode) ?: emission.keyCode
+                        } else {
+                            emission.keyCode
+                        }
+                    gameView.sendKeyEvent(action, keyCode, emission.port)
                 }
-                is PendingEmission.RightAnalog -> {
-                    gameView.sendMotionEvent(
-                        GLRetroView.MOTION_SOURCE_ANALOG_RIGHT,
-                        emission.xAxis,
-                        emission.yAxis,
-                        emission.port,
-                    )
-                }
+                is PendingEmission.RightAnalog -> sendRightStick(emission.port, emission.xAxis, emission.yAxis)
             }
         }
     }

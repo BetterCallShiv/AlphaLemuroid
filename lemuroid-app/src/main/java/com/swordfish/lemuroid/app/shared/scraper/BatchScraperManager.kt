@@ -13,6 +13,7 @@ import coil.imageLoader
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
 import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfoForUri
+import com.swordfish.lemuroid.lib.library.JavaGameTitles
 import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
 import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
@@ -23,6 +24,7 @@ import com.swordfish.lemuroid.lib.scraper.MediaQualityTarget
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperSystemMapper
+import com.swordfish.lemuroid.lib.storage.local.DocumentFileParser
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import com.swordfish.lemuroid.metadata.libretrodb.db.LibretroDBManager
@@ -542,7 +544,8 @@ class BatchScraperManager(
                     appContext.calculateRomHashInfoForUri(
                         uri = uri,
                         fileName = game.fileName,
-                        isArcadeZip = isArcadeZip,
+                        isArcadeZip =
+                            isArcadeZip || DocumentFileParser.isPlainJavaGame(appContext, uri, game.systemId),
                         isZipArchive = isZip,
                         targetEntryName = game.fileName,
                     )?.let { hashInfo ->
@@ -578,7 +581,7 @@ class BatchScraperManager(
             val downloadedUrlMap = ConcurrentHashMap<String, java.io.File>()
 
             val canonicalTitle = libretroRom?.name?.takeIf { it.isNotBlank() }
-                ?: alphaLemuroidClient.cleanGameTitle(game.displayName())
+                ?: alphaLemuroidClient.cleanGameTitle(JavaGameTitles.scraperTitle(appContext, game))
 
             val systemEid = ScreenScraperSystemMapper.getSystemEid(game.systemId)
             val storedCreds = ScreenScraperClient.getUserCredentials(appContext)
@@ -641,7 +644,14 @@ class BatchScraperManager(
                             canonicalTitle = canonicalTitle,
                             fileName = game.fileName,
                             crc32 = crc,
-                        )
+                        ) ?: JavaGameTitles.secondScraperTitle(game, canonicalTitle, ssDeferred.await()?.title)?.let {
+                            alphaLemuroidClient.scrapeIgdb(
+                                systemId = game.systemId,
+                                canonicalTitle = it,
+                                fileName = game.fileName,
+                                crc32 = null,
+                            )
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {
@@ -666,6 +676,7 @@ class BatchScraperManager(
                 .replace(Regex("\\s*\\[[^]]*\\]"), "")
                 .trim()
                 .ifBlank { rawAccurateTitle }
+                .let { JavaGameTitles.keepSize(game, it) }
 
             val distinctScreenshots = screenScraperClient.selectScreenshotUrls(
                 igdbScreenshots = alphaLemuroidData?.screenshots,

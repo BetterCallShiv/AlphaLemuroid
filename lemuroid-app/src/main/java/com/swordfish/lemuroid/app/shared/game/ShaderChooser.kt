@@ -89,6 +89,7 @@ object ShaderChooser {
             SystemID.WII -> ShaderConfig.Default
             SystemID.PSVITA -> ShaderConfig.Default
             SystemID.PS2 -> ShaderConfig.Default
+            SystemID.J2ME -> ShaderConfig.LCD
         }
     }
 
@@ -336,6 +337,7 @@ object ShaderChooser {
             SystemID.WII -> modern
             SystemID.PSVITA -> modern
             SystemID.PS2 -> upscale32Bits
+            SystemID.J2ME -> upscale16BitsMobile
         }
     }
 }

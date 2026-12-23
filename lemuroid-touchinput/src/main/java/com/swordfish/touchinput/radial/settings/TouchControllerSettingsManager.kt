@@ -392,6 +392,98 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         private val ATARI_JAGUAR_LANDSCAPE_DEFAULT_SETTINGS =
             keypadLandscapePreset(HudControlIds.LEFT_DPAD, HudControlIds.JAGUAR_KEYPAD)
 
+        private val J2ME_LANDSCAPE_VIEWPORT =
+            HudViewportRect(
+                xFraction = 0.0f,
+                yFraction = 0.0f,
+                widthFraction = 1.0f,
+                heightFraction = 1.0f,
+            )
+
+        private val J2ME_PHONE_PORTRAIT_DEFAULT_SETTINGS =
+            colecoDefaultPreset(
+                marginX = DEFAULT_MARGIN_X,
+                viewport =
+                    HudViewportRect(
+                        xFraction = 0.0f,
+                        yFraction = 0.0458f,
+                        widthFraction = 1.0f,
+                        heightFraction = 0.4536f,
+                    ),
+                controls =
+                    mapOf(
+                        HudControlIds.LEFT_DPAD to HudControlOverride(0.50f, 0.6025f, scale = 1.0f),
+                        HudControlIds.BTN_SOFT_LEFT to HudControlOverride(0.1600f, 0.5441f, scale = 1.0f),
+                        HudControlIds.BTN_SOFT_RIGHT to HudControlOverride(0.8400f, 0.5441f, scale = 1.0f),
+                        HudControlIds.BTN_MENU to HudControlOverride(0.9150f, 0.6334f, scale = 0.9f),
+                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.2230f, 0.6334f, scale = 0.9f),
+                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.7770f, 0.6334f, scale = 0.9f),
+                        HudControlIds.BTN_CLEAR to HudControlOverride(0.0850f, 0.6334f, scale = 0.9f),
+                        HudControlIds.PHONE_KEYPAD to HudControlOverride(0.50f, 0.8465f, scale = 1.0f),
+                    ),
+            )
+
+        private val J2ME_PHONE_LANDSCAPE_DEFAULT_SETTINGS =
+            colecoDefaultPreset(
+                marginX = DEFAULT_MARGIN_X,
+                viewport = J2ME_LANDSCAPE_VIEWPORT,
+                controls =
+                    mapOf(
+                        HudControlIds.LEFT_DPAD to HudControlOverride(0.1649f, 0.6361f, scale = 1.2f),
+                        HudControlIds.BTN_SOFT_LEFT to HudControlOverride(0.0859f, 0.1247f, scale = 1.0f),
+                        HudControlIds.BTN_SOFT_RIGHT to HudControlOverride(0.9141f, 0.1247f, scale = 1.0f),
+                        HudControlIds.BTN_MENU to HudControlOverride(0.8064f, 0.1247f, scale = 0.9f),
+                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.2657f, 0.1247f, scale = 0.9f),
+                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.7331f, 0.1247f, scale = 0.9f),
+                        HudControlIds.BTN_CLEAR to HudControlOverride(0.1924f, 0.1247f, scale = 0.9f),
+                        HudControlIds.PHONE_KEYPAD to HudControlOverride(0.8340f, 0.6361f, scale = 0.8f),
+                    ),
+            )
+
+        private val J2ME_KEYPAD_PORTRAIT_DEFAULT_SETTINGS =
+            colecoDefaultPreset(
+                marginX = DEFAULT_MARGIN_X,
+                viewport =
+                    HudViewportRect(
+                        xFraction = 0.0f,
+                        yFraction = 0.0515f,
+                        widthFraction = 1.0f,
+                        heightFraction = 0.5097f,
+                    ),
+                controls =
+                    mapOf(
+                        HudControlIds.LEFT_DPAD to HudControlOverride(0.2188f, 0.8763f, scale = 1.0f),
+                        HudControlIds.BTN_OK to HudControlOverride(0.1272f, 0.7194f, scale = 1.2f),
+                        HudControlIds.BTN_CLEAR to HudControlOverride(0.3257f, 0.7194f, scale = 1.0f),
+                        HudControlIds.BTN_SOFT_LEFT to HudControlOverride(0.0916f, 0.6094f, scale = 1.0f),
+                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.2952f, 0.6094f, scale = 1.0f),
+                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.50f, 0.6094f, scale = 1.0f),
+                        HudControlIds.BTN_MENU to HudControlOverride(0.7048f, 0.6094f, scale = 1.0f),
+                        HudControlIds.BTN_SOFT_RIGHT to HudControlOverride(0.9084f, 0.6094f, scale = 1.0f),
+                        HudControlIds.BTN_KEYPAD_TOGGLE to HudControlOverride(0.5522f, 0.7194f, scale = 1.0f, visible = false),
+                        HudControlIds.J2ME_KEYPAD to HudControlOverride(0.7303f, 0.8190f, scale = 1.4f),
+                    ),
+            )
+
+        private val J2ME_KEYPAD_LANDSCAPE_DEFAULT_SETTINGS =
+            colecoDefaultPreset(
+                marginX = DEFAULT_MARGIN_X,
+                viewport = J2ME_LANDSCAPE_VIEWPORT,
+                controls =
+                    mapOf(
+                        HudControlIds.LEFT_DPAD to HudControlOverride(0.1100f, 0.7888f, scale = 1.0f),
+                        HudControlIds.BTN_SOFT_LEFT to HudControlOverride(0.0687f, 0.3817f, scale = 1.0f),
+                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.0687f, 0.1145f, scale = 1.0f),
+                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.1432f, 0.1145f, scale = 1.0f),
+                        HudControlIds.BTN_MENU to HudControlOverride(0.9507f, 0.1145f, scale = 1.0f),
+                        HudControlIds.BTN_CLEAR to HudControlOverride(0.7110f, 0.4071f, scale = 1.0f),
+                        HudControlIds.BTN_SOFT_RIGHT to HudControlOverride(0.7110f, 0.6107f, scale = 1.0f),
+                        HudControlIds.BTN_OK to HudControlOverride(0.7110f, 0.8397f, scale = 1.2f),
+                        HudControlIds.BTN_KEYPAD_TOGGLE to HudControlOverride(0.2176f, 0.1145f, scale = 1.0f, visible = false),
+                        HudControlIds.J2ME_KEYPAD to HudControlOverride(0.8763f, 0.6361f, scale = 1.4f),
+                    ),
+            )
+
         fun defaultPresetFor(
             controllerId: TouchControllerID,
             orientation: Orientation,
@@ -416,6 +508,16 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                     when (orientation) {
                         Orientation.PORTRAIT -> ATARI_JAGUAR_PORTRAIT_DEFAULT_SETTINGS
                         Orientation.LANDSCAPE -> ATARI_JAGUAR_LANDSCAPE_DEFAULT_SETTINGS
+                    }
+                TouchControllerID.J2ME_PHONE ->
+                    when (orientation) {
+                        Orientation.PORTRAIT -> J2ME_PHONE_PORTRAIT_DEFAULT_SETTINGS
+                        Orientation.LANDSCAPE -> J2ME_PHONE_LANDSCAPE_DEFAULT_SETTINGS
+                    }
+                TouchControllerID.J2ME_KEYPAD ->
+                    when (orientation) {
+                        Orientation.PORTRAIT -> J2ME_KEYPAD_PORTRAIT_DEFAULT_SETTINGS
+                        Orientation.LANDSCAPE -> J2ME_KEYPAD_LANDSCAPE_DEFAULT_SETTINGS
                     }
                 else -> null
             }

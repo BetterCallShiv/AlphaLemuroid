@@ -4,6 +4,8 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import com.swordfish.lemuroid.app.shared.input.inputclass.getInputClass
+import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
+import kotlin.math.abs
 
 internal const val AXIS_PRESS_THRESHOLD = 0.5f
 
@@ -23,6 +25,25 @@ internal fun MotionEvent.resolvePressedMotionKeys(): Set<Int> {
         val hatY = getAxisValue(MotionEvent.AXIS_HAT_Y)
         if (hatY < -AXIS_PRESS_THRESHOLD) add(KeyEvent.KEYCODE_DPAD_UP)
         if (hatY > AXIS_PRESS_THRESHOLD) add(KeyEvent.KEYCODE_DPAD_DOWN)
+    }
+}
+
+internal fun MotionEvent.resolveRightStickKey(): Int? {
+    val xAxis = getAxisValue(MotionEvent.AXIS_Z)
+    val yAxis = getAxisValue(MotionEvent.AXIS_RZ)
+    if (maxOf(abs(xAxis), abs(yAxis)) <= AXIS_PRESS_THRESHOLD) return null
+    return if (abs(yAxis) >= abs(xAxis)) {
+        if (yAxis < 0f) {
+            ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_UP
+        } else {
+            ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_DOWN
+        }
+    } else {
+        if (xAxis < 0f) {
+            ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_LEFT
+        } else {
+            ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_RIGHT
+        }
     }
 }
 

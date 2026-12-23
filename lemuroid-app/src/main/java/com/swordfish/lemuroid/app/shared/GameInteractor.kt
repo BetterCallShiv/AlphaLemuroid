@@ -18,8 +18,10 @@ import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.game.JavaGameChoice
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.VitaInstallation
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
@@ -111,6 +113,32 @@ class GameInteractor(
             forceVitaRunMode = VitaInstallation.RUN_MODE_INSTALL,
         )
     }
+
+    fun onChooseJavaGame(
+        game: Game,
+        minTransitionBeatMs: Long = 0L,
+        onLaunchRejected: (() -> Unit)? = null,
+    ): Boolean {
+        if (!ensureNotBusy()) {
+            return false
+        }
+        if (!ensureNotificationsPermissionAvailable()) {
+            return false
+        }
+        return gameLauncher.launchGameAsync(
+            activity = activity.activity(),
+            game = game,
+            loadSave = true,
+            leanback = useLeanback,
+            onLaunchRejected = onLaunchRejected,
+            minLaunchBeatMs = minTransitionBeatMs,
+            chooseJavaGame = true,
+        )
+    }
+
+    fun canChooseJavaGame(game: Game): Boolean =
+        game.systemId == SystemID.J2ME.dbname &&
+            JavaGameChoice(activity.activity().applicationContext, game).isRemembered
 
     fun onFavoriteToggle(
         game: Game,
@@ -548,6 +576,7 @@ class GameInteractor(
         exactNames.forEach { name ->
             File(dir, name).takeIf { it.isFile }?.delete()
         }
+        deleteNumberedGameFiles(dir, fileName)
     }
 
     private fun deleteGamePreviewFiles(
@@ -558,6 +587,15 @@ class GameInteractor(
         for (index in 1..StatesManager.MAX_STATES) {
             File(dir, "$fileName.slot$index.jpg").takeIf { it.isFile }?.delete()
         }
+        deleteNumberedGameFiles(dir, fileName)
+    }
+
+    private fun deleteNumberedGameFiles(
+        dir: File,
+        fileName: String,
+    ) {
+        val stateFile = Regex("""${Regex.escape(fileName)}\.game\d+\.(?:state|slot\d+)(?:\.metadata|\.jpg)?""")
+        dir.listFiles()?.filter { it.isFile && stateFile.matches(it.name) }?.forEach { it.delete() }
     }
 
     private fun ensureNotificationsPermissionAvailable(): Boolean {

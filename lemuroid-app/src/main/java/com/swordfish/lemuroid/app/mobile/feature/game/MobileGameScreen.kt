@@ -136,6 +136,7 @@ import gg.padkit.config.HapticFeedbackType
 import gg.padkit.inputstate.InputState
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
+import timber.log.Timber
 
 @Composable
 fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
@@ -512,7 +513,11 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         (effectiveViewPos.right - fullPos.left) / fullPos.width,
                         (effectiveViewPos.bottom - fullPos.top) / fullPos.height,
                     )
-                gameView.viewport = viewport
+                try {
+                    gameView.viewport = viewport
+                } catch (e: IllegalStateException) {
+                    Timber.w(e, "Game view closed before the viewport was set")
+                }
             }
 
             val localOverlayViewportRect =

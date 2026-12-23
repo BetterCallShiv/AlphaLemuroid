@@ -25,6 +25,7 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSaves
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSideEffects
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTilt
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchControls
+import com.swordfish.lemuroid.app.shared.game.viewmodel.PhoneKeyTranslator
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
@@ -45,6 +46,7 @@ import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SaveStateSupportMode
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -248,13 +250,16 @@ class BaseGameScreenViewModel(
             )
     }
 
+    private val overlayPhoneKeys = if (system.id == SystemID.J2ME) PhoneKeyTranslator() else null
+
     val overlayActionHandler: RetroArchOverlayActionHandler =
         object : RetroArchOverlayActionHandler {
             override fun sendOverlayKeyEvent(
                 action: Int,
                 keyCode: Int,
             ) {
-                retroGameView.retroGameView?.sendKeyEvent(action, keyCode)
+                val targetKeyCode = overlayPhoneKeys?.translateButton(keyCode) ?: keyCode
+                retroGameView.retroGameView?.sendKeyEvent(action, targetKeyCode)
             }
 
             override fun sendOverlayMotionEvent(
@@ -412,10 +417,8 @@ class BaseGameScreenViewModel(
         }
     }
 
-    private fun isHardcoreActive(context: Context = appContext): Boolean {
-        val raPrefs = RetroAchievementsPreferences(context)
-        return raPrefs.enabled && raPrefs.hardcore
-    }
+    private fun isHardcoreActive(context: Context = appContext): Boolean =
+        RetroAchievementsPreferences(context).isHardcoreActiveFor(game.systemId)
 
     private fun applyCheatsIfAllowed(
         view: RetroView?,
@@ -787,7 +790,18 @@ class BaseGameScreenViewModel(
     fun restartGameForPendingOptions() {
         showVulkanRestartDialog.value = null
         if (leaveInProgress) return
+        if (systemCoreConfig.coreID == CoreID.NANO_J2ME) {
+            viewModelScope.launch { restartJavaGame() }
+            return
+        }
         reloadGame(loadSave = true)
+    }
+
+    private suspend fun restartJavaGame() {
+        val state = if (retroGameView.canKeepJavaStateOnRestart()) saves.captureStateForRestart() else null
+        Timber.i("Restarting the Java game for new settings, state kept=%b", state != null)
+        resetGame()
+        if (state != null) saves.restoreStateAfterRestart(state)
     }
 
     fun restartGame(loadSave: Boolean) {
@@ -1284,17 +1298,26 @@ class BaseGameScreenViewModel(
     var lastResetTime = 0L
         private set
 
+    @Volatile
+    var isJavaGameRestarting = false
+        private set
+
     private suspend fun resetGame() {
         if (loadingState.value) return
+        isJavaGameRestarting = systemCoreConfig.coreID == CoreID.NANO_J2ME
         withLoading {
             try {
                 saves.cancelPendingAutoSaveRestore()
                 delay(appContext.longAnimationDuration().toLong())
                 val view = retroGameView.retroGameViewFlow()
                 withContext(Dispatchers.IO) { view.reset() }
+                retroGameView.markJavaSettingsApplied()
+                if (isJavaGameRestarting) showVulkanRestartDialog.value = null
                 lastResetTime = System.currentTimeMillis()
             } catch (e: Throwable) {
                 Timber.e(e, "Error in reset")
+            } finally {
+                isJavaGameRestarting = false
             }
         }
     }
@@ -1368,6 +1391,12 @@ class BaseGameScreenViewModel(
     }
 
     val otherCoreVersionWarning = MutableStateFlow(false)
+    val otherCoreVersionText =
+        if (systemCoreConfig.coreID == CoreID.NANO_J2ME) {
+            R.string.java_state_not_loaded
+        } else {
+            R.string.ps2_state_other_core_version
+        }
 
     private fun showOtherCoreVersionWarning() {
         viewModelScope.launch {

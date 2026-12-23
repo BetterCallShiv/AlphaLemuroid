@@ -78,7 +78,7 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModa
 
 val LocalImmersiveUi = compositionLocalOf { false }
 
-private tailrec fun Context.findActivity(): Activity? =
+internal tailrec fun Context.findActivity(): Activity? =
     when (this) {
         is Activity -> this
         is ContextWrapper -> baseContext.findActivity()

@@ -2,6 +2,7 @@ package com.swordfish.touchinput.radial.settings
 
 import android.view.KeyEvent
 import com.swordfish.touchinput.controller.R
+import com.swordfish.touchinput.radial.layouts.J2ME_KEYPAD_ROWS
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import java.util.Locale
 
@@ -75,6 +76,18 @@ private val PORTABLE_KEY_NAMES =
         ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_DOWN to "RIGHT_DPAD_DOWN",
         ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_LEFT to "RIGHT_DPAD_LEFT",
         ComposeTouchLayouts.VIRTUAL_KEY_RIGHT_DPAD_RIGHT to "RIGHT_DPAD_RIGHT",
+        KeyEvent.KEYCODE_0 to "PHONE_0",
+        KeyEvent.KEYCODE_1 to "PHONE_1",
+        KeyEvent.KEYCODE_2 to "PHONE_2",
+        KeyEvent.KEYCODE_3 to "PHONE_3",
+        KeyEvent.KEYCODE_4 to "PHONE_4",
+        KeyEvent.KEYCODE_5 to "PHONE_5",
+        KeyEvent.KEYCODE_6 to "PHONE_6",
+        KeyEvent.KEYCODE_7 to "PHONE_7",
+        KeyEvent.KEYCODE_8 to "PHONE_8",
+        KeyEvent.KEYCODE_9 to "PHONE_9",
+        KeyEvent.KEYCODE_STAR to "PHONE_STAR",
+        KeyEvent.KEYCODE_POUND to "PHONE_POUND",
     )
 
 private val PORTABLE_KEY_CODES: Map<String, Int> =
@@ -547,6 +560,17 @@ fun getBindableButtonsForController(controllerId: TouchControllerID): List<HudBi
                 bindable(KeyEvent.KEYCODE_BUTTON_X, "Ctrl", "CTL"),
                 bindable(KeyEvent.KEYCODE_BUTTON_SELECT, "Keyboard", "KBD", category = HudBindableCategory.DIRECTIONAL_AND_SYSTEM),
             ) + standardDpadButtons()
+
+        TouchControllerID.J2ME_PHONE,
+        TouchControllerID.J2ME_KEYPAD,
+        ->
+            J2ME_KEYPAD_ROWS.flatten().map { (label, keyCode) -> bindable(keyCode, label) } +
+                listOf(
+                    bindable(KeyEvent.KEYCODE_BUTTON_B, "OK"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_Y, "Left soft key", "L"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_A, "Right soft key", "R"),
+                    bindable(KeyEvent.KEYCODE_BUTTON_X, "Clear", "C"),
+                ) + standardDpadButtons()
 
         TouchControllerID.GAMECUBE ->
             abxyPrimary() +

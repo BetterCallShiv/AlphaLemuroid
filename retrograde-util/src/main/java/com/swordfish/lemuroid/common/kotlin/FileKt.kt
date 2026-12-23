@@ -483,6 +483,9 @@ data class ZipDirectoryEntry(
     val size: Long,
     val compressedSize: Long,
     val crc: Long,
+    val method: Int,
+    val year: Int,
+    val headerOffset: Long,
 )
 
 fun readZipDirectory(pfd: ParcelFileDescriptor): List<ZipDirectoryEntry>? {
@@ -609,7 +612,7 @@ private fun applyZip64EntrySizes(
     return size to compressedSize
 }
 
-private fun readZipDirectory(channel: FileChannel): List<ZipDirectoryEntry>? {
+fun readZipDirectory(channel: FileChannel): List<ZipDirectoryEntry>? {
     val fileSize = channel.size()
     if (fileSize < 22L) return null
 
@@ -653,6 +656,9 @@ private fun readZipDirectory(channel: FileChannel): List<ZipDirectoryEntry>? {
         if (cd.getInt() != 0x02014b50) break
 
         val flags = cd.getShort(headerStart + 8).toInt() and 0xFFFF
+        val method = cd.getShort(headerStart + 10).toInt() and 0xFFFF
+        val year = 1980 + ((cd.getShort(headerStart + 14).toInt() and 0xFFFF) shr 9)
+        val headerOffset = cd.getInt(headerStart + 42).toLong() and 0xFFFFFFFFL
         val crc = cd.getInt(headerStart + 16).toLong() and 0xFFFFFFFFL
         val rawCompressedSize = cd.getInt(headerStart + 20).toLong() and 0xFFFFFFFFL
         val rawSize = cd.getInt(headerStart + 24).toLong() and 0xFFFFFFFFL
@@ -680,7 +686,7 @@ private fun readZipDirectory(channel: FileChannel): List<ZipDirectoryEntry>? {
         cd.position(headerStart + 46)
         cd.get(nameBytes)
         val charset = if ((flags and 0x0800) != 0) Charsets.UTF_8 else Charsets.ISO_8859_1
-        entries.add(ZipDirectoryEntry(String(nameBytes, charset), size, compressedSize, crc))
+        entries.add(ZipDirectoryEntry(String(nameBytes, charset), size, compressedSize, crc, method, year, headerOffset))
         cd.position(nextPos)
     }
 

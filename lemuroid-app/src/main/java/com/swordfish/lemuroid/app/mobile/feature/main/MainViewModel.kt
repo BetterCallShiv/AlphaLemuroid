@@ -46,6 +46,7 @@ class MainViewModel(
 
     data class UiState(
         val operationInProgress: Boolean = false,
+        val libraryStep: PendingOperationsMonitor.LibraryStep? = null,
         val saveSyncEnabled: Boolean = false,
         val displaySearch: Boolean = false,
         val searchQuery: String = "",
@@ -54,6 +55,7 @@ class MainViewModel(
     private val currentRouteFlow = MutableStateFlow(MainRoute.HOME)
     private val saveSyncEnabledFlow = MutableStateFlow(false)
     private val operationInProgressFlow = PendingOperationsMonitor(appContext).anyOperationInProgress()
+    private val libraryStepFlow = PendingOperationsMonitor(appContext).currentLibraryStep()
     private val searchQueryFlow = MutableStateFlow("")
     private val _availableUpdate = MutableStateFlow<AvailableAppUpdate?>(null)
     val availableUpdate: StateFlow<AvailableAppUpdate?> = _availableUpdate.asStateFlow()
@@ -72,9 +74,11 @@ class MainViewModel(
                 saveSyncEnabledFlow,
                 operationInProgressFlow,
                 searchQueryFlow,
-            ) { currentRoute, saveSyncEnabled, operationInProgress, searchQuery ->
+                libraryStepFlow,
+            ) { currentRoute, saveSyncEnabled, operationInProgress, searchQuery, libraryStep ->
                 UiState(
                     operationInProgress = operationInProgress,
+                    libraryStep = libraryStep,
                     saveSyncEnabled = saveSyncEnabled,
                     displaySearch = currentRoute == MainRoute.SEARCH,
                     searchQuery = searchQuery,

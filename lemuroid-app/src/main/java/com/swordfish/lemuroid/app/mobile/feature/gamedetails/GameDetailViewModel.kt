@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
+import com.swordfish.lemuroid.lib.library.JavaGameTitles
 import com.swordfish.lemuroid.lib.library.LibraryGameArchiveManager
 import java.io.File
 import androidx.lifecycle.ViewModelProvider
@@ -17,6 +18,7 @@ import com.swordfish.lemuroid.app.shared.scraper.MixedMetadataPicker
 import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfoForUri
 import com.swordfish.lemuroid.lib.cheats.cht.ChtDiscoveryManager
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
+import com.swordfish.lemuroid.lib.storage.local.DocumentFileParser
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
@@ -292,7 +294,7 @@ class GameDetailViewModel(
             appContext.calculateRomHashInfoForUri(
                 uri = uri,
                 fileName = diskName ?: game.fileName,
-                isArcadeZip = isArcadeZip,
+                isArcadeZip = isArcadeZip || DocumentFileParser.isPlainJavaGame(appContext, uri, game.systemId),
                 isZipArchive = isZip,
                 targetEntryName = game.fileName,
             )
@@ -667,7 +669,7 @@ class GameDetailViewModel(
             val downloadedUrlMap = ConcurrentHashMap<String, java.io.File>()
 
             val canonicalTitle = libretroRom?.name?.takeIf { it.isNotBlank() }
-                ?: alphaLemuroidClient.cleanGameTitle(game.displayName())
+                ?: alphaLemuroidClient.cleanGameTitle(JavaGameTitles.scraperTitle(appContext, game))
 
             val systemEid = ScreenScraperSystemMapper.getSystemEid(game.systemId)
             val storedCreds = ScreenScraperClient.getUserCredentials(appContext)
@@ -729,7 +731,14 @@ class GameDetailViewModel(
                             canonicalTitle = canonicalTitle,
                             fileName = game.fileName,
                             crc32 = crc,
-                        )
+                        ) ?: JavaGameTitles.secondScraperTitle(game, canonicalTitle, ssDeferred.await()?.title)?.let {
+                            alphaLemuroidClient.scrapeIgdb(
+                                systemId = game.systemId,
+                                canonicalTitle = it,
+                                fileName = game.fileName,
+                                crc32 = null,
+                            )
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Throwable) {
@@ -753,6 +762,7 @@ class GameDetailViewModel(
                 .replace(Regex("\\s*\\[[^]]*\\]"), "")
                 .trim()
                 .ifBlank { rawAccurateTitle }
+                .let { JavaGameTitles.keepSize(game, it) }
 
             val distinctScreenshots = screenScraperClient.selectScreenshotUrls(
                 igdbScreenshots = alphaLemuroidData?.screenshots,

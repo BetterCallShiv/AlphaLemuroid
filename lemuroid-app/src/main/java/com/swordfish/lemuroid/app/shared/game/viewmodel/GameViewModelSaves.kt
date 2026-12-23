@@ -48,6 +48,8 @@ class GameViewModelSaves(
     private val onSaveStateLoaded: () -> Unit = {},
     private val onOtherCoreVersionState: () -> Unit = {},
 ) {
+    private val keepsRefusedAutoSave =
+        systemCoreConfig.coreID == CoreID.ARMSX2 || systemCoreConfig.coreID == CoreID.NANO_J2ME
     private var currentQuickSave: SaveState? = null
     private val saveMutex = Mutex()
     private var lastPersistedSramCrc: Long? = null
@@ -87,10 +89,8 @@ class GameViewModelSaves(
         val rtc: ByteArray? = null,
     )
 
-    private fun isHardcoreActive(): Boolean {
-        val raPrefs = RetroAchievementsPreferences(appContext)
-        return raPrefs.enabled && raPrefs.hardcore
-    }
+    private fun isHardcoreActive(): Boolean =
+        RetroAchievementsPreferences(appContext).isHardcoreActiveFor(game.systemId)
 
     suspend fun saveSlot(index: Int) {
         if (!runtimeStatesSupported) {
@@ -174,7 +174,7 @@ class GameViewModelSaves(
         return SystemClock.elapsedRealtime() - loadedAtMs < ARMSX2_VULKAN_SETTLE_MS
     }
 
-    private fun isOtherCoreVersionLikely(): Boolean = systemCoreConfig.coreID == CoreID.ARMSX2 && !isVulkanDeviceLost()
+    private fun isOtherCoreVersionLikely(): Boolean = keepsRefusedAutoSave && !isVulkanDeviceLost()
 
     private suspend fun resolveRuntimeStatesSupported(): Boolean {
         return when (systemCoreConfig.saveStateSupportMode) {
@@ -419,7 +419,7 @@ class GameViewModelSaves(
     suspend fun restoreAutoSaveAsync(saveState: SaveState) {
         // PPSSPP and Mupen64 initialize some state while rendering the first frame, so we have to wait before restoring
         // the autosave. Do not change thread here. Stick to the GL one to avoid issues with PPSSPP.
-        if (!hasRestoredInitialAutoSave && systemCoreConfig.coreID == CoreID.ARMSX2) {
+        if (!hasRestoredInitialAutoSave && keepsRefusedAutoSave) {
             isPreviousAutoSaveUnread = true
         }
         if (hasRestoredInitialAutoSave || cancelAutoSaveRestore || !isAutoSaveEnabled()) return
@@ -523,6 +523,20 @@ class GameViewModelSaves(
         return false
     }
 
+    suspend fun captureStateForRestart(): SaveState? {
+        cancelPendingAutoSaveRestore()
+        return captureSaveStateLocked()
+    }
+
+    suspend fun restoreStateAfterRestart(saveState: SaveState) {
+        repeat(RESTART_RESTORE_TRIES) {
+            if (runCatching { loadSaveStateLocked(saveState) }.getOrDefault(false)) return
+            delay(RESTART_RESTORE_DELAY_MS)
+        }
+        Timber.w("The state from before the restart could not be loaded")
+        sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
+    }
+
     private fun loadSaveState(saveState: SaveState): Boolean {
         val retroGameView = retroGameView.retroGameView ?: return false
         if (saveState.state.isEmpty()) return false
@@ -606,6 +620,8 @@ class GameViewModelSaves(
 
     companion object {
         private const val PPSSPP_VULKAN_WARMUP_DELAY_MS = 350L
+        private const val RESTART_RESTORE_TRIES = 10
+        private const val RESTART_RESTORE_DELAY_MS = 200L
         private const val PPSSPP_VULKAN_WARMUP_FRAMES = 30
         private const val ARMSX2_VULKAN_SETTLE_MS = 4_000L
     }

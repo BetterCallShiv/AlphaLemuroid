@@ -530,7 +530,7 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_gamepad_settings,
                 subtitleRes = R.string.settings_description_gamepad_settings,
                 categoryTitleRes = R.string.settings_category_controls,
-                keywords = listOf("gamepad", "controller", "bindings", "remap", "bluetooth", "keys"),
+                keywords = listOf("gamepad", "controller", "bindings", "remap", "bluetooth", "keys", "java", "j2me"),
                 targetRoute = MainRoute.SETTINGS_INPUT_DEVICES,
             ),
             // Media Scraper
@@ -646,7 +646,7 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_core_settings,
                 subtitleRes = R.string.settings_description_core_settings,
                 categoryTitleRes = R.string.settings_category_system,
-                keywords = listOf("core", "settings", "options", "reset", "override", "vulkan", "opengl", "recovery", "export", "import", "backup", "preset", "vita", "vita3k", "ps2", "playstation 2", "armsx2", "pcsx2"),
+                keywords = listOf("core", "settings", "options", "reset", "override", "vulkan", "opengl", "recovery", "export", "import", "backup", "preset", "vita", "vita3k", "ps2", "playstation 2", "armsx2", "pcsx2", "java", "j2me", "nano_j2me", "screen size"),
                 targetRoute = MainRoute.SETTINGS_CORE_SETTINGS,
             ),
             SettingsSearchEntry(

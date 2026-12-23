@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.lib.saves
 
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import timber.log.Timber
 
 /*
    Why does this class exist? Because shit happens and we want to make sure we are prepared.
@@ -22,11 +23,17 @@ class SavesCoherencyEngine(val savesManager: SavesManager, val statesManager: St
         val autoSRAM =
             if (sramTimestampOverride != null) {
                 SaveInfo(true, sramTimestampOverride)
+            } else if (coreID == CoreID.NANO_J2ME) {
+                savesManager.getJavaGameSaveInfo(game)
             } else {
                 savesManager.getSaveRAMInfo(game)
             }
         val autoSave = statesManager.getAutoSaveInfo(game, coreID)
-        return autoSRAM.exists && autoSave.exists && autoSRAM.date > autoSave.date + TOLERANCE
+        val isOutdated = autoSRAM.exists && autoSave.exists && autoSRAM.date > autoSave.date + TOLERANCE
+        if (isOutdated && coreID == CoreID.NANO_J2ME) {
+            Timber.i("Auto save of %s is older than the saves of the game (%d < %d)", game.fileName, autoSave.date, autoSRAM.date)
+        }
+        return isOutdated
     }
 
     companion object {

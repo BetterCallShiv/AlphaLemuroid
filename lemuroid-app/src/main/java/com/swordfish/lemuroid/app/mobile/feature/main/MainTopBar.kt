@@ -85,6 +85,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.skipControllerFocus
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
+import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.savesync.SaveSyncWork
 import kotlin.math.roundToInt
 
@@ -179,9 +180,39 @@ fun MainTopBar(
         )
 
         AnimatedVisibility(mainUIState.operationInProgress) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Column {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                mainUIState.libraryStep?.let { LibraryStepText(it) }
+            }
         }
     }
+}
+
+@Composable
+private fun LibraryStepText(step: PendingOperationsMonitor.LibraryStep) {
+    val text =
+        when (step) {
+            is PendingOperationsMonitor.LibraryStep.ScanningRoms ->
+                stringResource(R.string.library_index_notification_title)
+            is PendingOperationsMonitor.LibraryStep.DownloadingCore ->
+                stringResource(
+                    R.string.core_download_progress,
+                    step.download.coreName,
+                    step.download.position,
+                    step.download.total,
+                )
+        }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

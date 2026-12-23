@@ -368,6 +368,8 @@ object ComposeTouchLayouts {
     const val VIRTUAL_KEY_JAGUAR_HASH = -1034
     const val VIRTUAL_KEY_JAGUAR_KEYPAD_TOGGLE = -1035
 
+    const val VIRTUAL_KEY_J2ME_KEYPAD_TOGGLE = -1036
+
     const val VIRTUAL_KEY_COMBO_BASE = -1100
     const val MAX_COMBO_BUTTONS = 8
 

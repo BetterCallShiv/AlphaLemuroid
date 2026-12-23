@@ -49,6 +49,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.game.JavaGameFiles
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.VitaInstallation
@@ -264,14 +265,27 @@ fun CoreOptionsList(
                         } else {
                             entries
                         }
-                    LemuroidSettingsList(
-                        enabled = !locked,
-                        title = { Text(text = coreOption.getDisplayName(context)) },
-                        items = items,
-                        state = indexPreferenceState(prefKey, defaultValue, entriesValues),
-                        useSelectedValueAsSubtitle = !locked,
-                        subtitle = lockSubtitle(apiLocked, rendererOnly, hardcoreLocked),
-                    )
+                    if (rawKey == JavaGameFiles.SCREEN_KEY) {
+                        JavaScreenSizeOption(
+                            prefs = prefs,
+                            prefKey = prefKey,
+                            fallbackValue = fallbackValue,
+                            listedValues = entriesValues,
+                            listedItems = items,
+                            enabled = !locked,
+                            title = { Text(text = coreOption.getDisplayName(context)) },
+                            subtitle = lockSubtitle(apiLocked, rendererOnly, hardcoreLocked),
+                        )
+                    } else {
+                        LemuroidSettingsList(
+                            enabled = !locked,
+                            title = { Text(text = coreOption.getDisplayName(context)) },
+                            items = items,
+                            state = indexPreferenceState(prefKey, defaultValue, entriesValues),
+                            useSelectedValueAsSubtitle = !locked,
+                            subtitle = lockSubtitle(apiLocked, rendererOnly, hardcoreLocked),
+                        )
+                    }
                 }
             }
         }

@@ -29,6 +29,7 @@ import com.swordfish.lemuroid.lib.core.CoreAbiArtifact
 import com.swordfish.lemuroid.lib.core.CoreManifestEntry
 import com.swordfish.lemuroid.lib.core.CoreUpdateManifest
 import com.swordfish.lemuroid.lib.core.CoreUpdateStorage
+import com.swordfish.lemuroid.lib.core.CoreDownload
 import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -83,9 +84,12 @@ class CoreUpdaterImpl(
     override suspend fun downloadCores(
         context: Context,
         coreIDs: List<CoreID>,
+        onCoreDownload: suspend (CoreDownload) -> Unit,
     ) {
         val sharedPreferences = SharedPreferencesHelper.getSharedPreferences(context.applicationContext)
+        val missingCores = CoreUpdater.findMissingCores(context, directoriesManager, coreIDs)
         coreIDs.asFlow()
+            .onEach { CoreUpdater.reportCoreDownload(it, missingCores, onCoreDownload) }
             .onEach { retrieveAssets(it, sharedPreferences) }
             .onEach { retrieveFile(context, it) }
             .collect()

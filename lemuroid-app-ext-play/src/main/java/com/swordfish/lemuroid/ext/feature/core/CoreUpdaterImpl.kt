@@ -11,6 +11,7 @@ import com.google.android.play.core.ktx.sessionId
 import com.google.android.play.core.splitinstall.SplitInstallManager
 import com.google.android.play.core.splitinstall.SplitInstallManagerFactory
 import com.swordfish.lemuroid.common.coroutines.retry
+import com.swordfish.lemuroid.lib.core.CoreDownload
 import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -35,19 +36,24 @@ class CoreUpdaterImpl(
     override suspend fun downloadCores(
         context: Context,
         coreIDs: List<CoreID>,
+        onCoreDownload: suspend (CoreDownload) -> Unit,
     ) {
         val remoteRepoCores = coreIDs.filter { it.remoteRepoZipPath != null }
         val buildbotCores = coreIDs.filter { it.remoteRepoZipPath == null && it.buildbotZipName != null }
         val playCores = coreIDs.filter { it.remoteRepoZipPath == null && it.buildbotZipName == null }
+        val missingCores =
+            CoreUpdater.findMissingCores(context, directoriesManager, remoteRepoCores + buildbotCores)
 
         remoteRepoCores.forEach { coreID ->
             if (CoreUpdater.findBundledLibrary(context, coreID) == null) {
+                CoreUpdater.reportCoreDownload(coreID, missingCores, onCoreDownload)
                 CoreUpdater.downloadCoreFromRemoteRepo(api, directoriesManager, coreID)
             }
         }
 
         buildbotCores.forEach { coreID ->
             if (CoreUpdater.findBundledLibrary(context, coreID) == null) {
+                CoreUpdater.reportCoreDownload(coreID, missingCores, onCoreDownload)
                 CoreUpdater.downloadCoreFromBuildbot(api, directoriesManager, coreID)
             }
         }

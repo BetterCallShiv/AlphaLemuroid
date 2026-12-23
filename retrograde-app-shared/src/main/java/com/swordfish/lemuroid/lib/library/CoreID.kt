@@ -225,6 +225,12 @@ enum class CoreID(
         "libarmsx2_libretro_android.so",
         remoteRepoZipPath = "downloadable_cores/armsx2",
     ),
+    NANO_J2ME(
+        "nano_j2me",
+        "nano_j2me",
+        "libnano_j2me_libretro_android.so",
+        remoteRepoZipPath = "downloadable_cores/nano_j2me",
+    ),
     ;
 
     companion object {

@@ -39,6 +39,7 @@ import com.swordfish.lemuroid.lib.core.assetsmanager.DolphinAssetsManager
 import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.game.GameLoaderError
 import com.swordfish.lemuroid.lib.game.GameLoaderException
+import com.swordfish.lemuroid.lib.game.JavaGameFiles
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
@@ -138,8 +139,16 @@ class GameViewModelRetroGameView(
     private var coreLibraryPath: String? = null
     private var sessionGraphicsApi: String? = null
     private var currentGameId: Int? = null
+    private var javaScreenSize: String? = null
+    private var javaGameNumber = 0
+    private var javaAppliedValues: Map<String, String> = emptyMap()
+    private var javaChosenValues: Map<String, String> = emptyMap()
+    private var closedTextRequestId = 0
+    private val textRequestFlow = MutableStateFlow<CoreEvent.TextRequest?>(null)
+    val textRequest: StateFlow<CoreEvent.TextRequest?> = textRequestFlow.asStateFlow()
     private var lastCoreMessage: String? = null
     private var lastCoreMessageAtMs = 0L
+    private var gameStartedAtMs = 0L
     private val pendingCoreMessageJobs = mutableListOf<Job>()
     private val aspectRatioModeFlow = MutableStateFlow("original")
     private val overscanCropFlow = MutableStateFlow(OverscanCropConfig())
@@ -261,6 +270,7 @@ class GameViewModelRetroGameView(
         val currentState = gameState.value
         if (currentState != GameState.Uninitialized) return
         currentGameId = game.id
+        javaGameNumber = game.javaGameNumber
 
         val autoSaveEnabled = settingsManager.autoSave()
         val resolvedDisplay = settingsManager.resolveDisplay(
@@ -382,6 +392,8 @@ class GameViewModelRetroGameView(
                                 useVulkan,
                             )
                         recordVulkanSessionValues(retroViewData.variables, useVulkan)
+                        javaChosenValues = javaSettingValues(retroViewData.variables)
+                        markJavaSettingsApplied()
                         GameState.Loaded(
                             gameData = loadingState.gameData,
                             retroViewData = retroViewData,
@@ -746,6 +758,7 @@ class GameViewModelRetroGameView(
     ): GLRetroViewData {
         return GLRetroViewData(appContext).apply {
             coreFilePath = gameData.coreLibrary
+            javaScreenSize = gameData.javaScreenSize
 
             when (val gameFiles = gameData.gameFiles) {
                 is RomFiles.Standard -> {
@@ -958,7 +971,9 @@ class GameViewModelRetroGameView(
 
     private suspend fun initializeCoreEventsFlow() {
         if (!systemCoreConfig.coreMessagesSupported) return
-        retroGameViewFlow().getCoreEvents()
+        val view = retroGameViewFlow()
+        gameStartedAtMs = SystemClock.elapsedRealtime()
+        view.getCoreEvents()
             .catch { Timber.e(it, "Exception in core events") }
             .collect { handleCoreEvent(it) }
     }
@@ -988,8 +1003,23 @@ class GameViewModelRetroGameView(
                 pendingCoreMessageJobs.add(job)
             }
 
+            is CoreEvent.TextRequest -> {
+                if (event.id != closedTextRequestId && textRequestFlow.value?.id != event.id) {
+                    Timber.i("Java text field %d: constraints=%d, max=%d", event.id, event.constraints, event.maxLength)
+                }
+                if (event.id != closedTextRequestId) textRequestFlow.value = event
+            }
+
+            is CoreEvent.TextRequestEnded -> textRequestFlow.value = null
+
             is CoreEvent.Shutdown -> {
                 Timber.w("Core asked to close the game")
+                val playedMs = SystemClock.elapsedRealtime() - gameStartedAtMs
+                if (systemCoreConfig.coreID == CoreID.NANO_J2ME && playedMs > JAVA_GAME_START_WINDOW_MS) {
+                    Timber.i("Java game closed itself after %d ms", playedMs)
+                    sideEffects.requestSuccessfulFinish()
+                    return
+                }
                 pendingCoreMessageJobs.forEach { it.cancel() }
                 pendingCoreMessageJobs.clear()
                 val recentMessage =
@@ -1003,6 +1033,16 @@ class GameViewModelRetroGameView(
         }
     }
 
+    fun closeTextRequest(
+        requestId: Int,
+        text: String?,
+    ) {
+        Timber.i("Java text field %d closed, confirmed=%b", requestId, text != null)
+        closedTextRequestId = requestId
+        if (textRequestFlow.value?.id == requestId) textRequestFlow.value = null
+        if (text != null) retroGameView?.sendCoreText(requestId, text)
+    }
+
     private fun isCoreMessageShown(
         event: CoreEvent.Message,
         text: String,
@@ -1013,7 +1053,10 @@ class GameViewModelRetroGameView(
 
     private fun updateCoreVariables(options: List<CoreVariable>) {
         val updatedVariables =
-            withGraphicsApiOverrides(options.map { Variable(it.key, it.value) }, isVulkanSession())
+            withGraphicsApiOverrides(
+                JavaGameFiles.withSessionValues(options, javaScreenSize, javaGameNumber).map { Variable(it.key, it.value) },
+                isVulkanSession(),
+            )
                 .let { withHardcoreRules(it) }
                 .let { holdRestartOnlyValues(it) }
                 .toTypedArray()
@@ -1023,6 +1066,38 @@ class GameViewModelRetroGameView(
         }
 
         retroGameView?.updateVariables(*updatedVariables)
+        promptRestartIfJavaSettingsChanged(updatedVariables)
+    }
+
+    private fun javaSettingValues(variables: Array<Variable>): Map<String, String> {
+        if (systemCoreConfig.coreID != CoreID.NANO_J2ME) return emptyMap()
+        val values = variables.associate { it.key to it.value }
+        return (systemCoreConfig.exposedSettings + systemCoreConfig.exposedAdvancedSettings)
+            .associate { it.key to (values[it.key] ?: it.values.firstOrNull()?.key.orEmpty()) }
+    }
+
+    private fun changedJavaSettings(): Set<String> =
+        javaChosenValues.filter { (key, value) -> javaAppliedValues[key] != value }.keys
+
+    private fun promptRestartIfJavaSettingsChanged(variables: Array<Variable>) {
+        val values = javaSettingValues(variables)
+        if (values == javaChosenValues) return
+        javaChosenValues = values
+        if (changedJavaSettings().isEmpty()) return
+        Timber.i("Java settings wait for a restart: %s, keeps place=%b", changedJavaSettings(), canKeepJavaStateOnRestart())
+        sideEffects.requestVulkanRestartPrompt(
+            if (canKeepJavaStateOnRestart()) {
+                R.string.java_restart_required_message
+            } else {
+                R.string.java_restart_required_progress_message
+            },
+        )
+    }
+
+    fun canKeepJavaStateOnRestart(): Boolean = JAVA_STATE_SAFE_SETTINGS.containsAll(changedJavaSettings())
+
+    fun markJavaSettingsApplied() {
+        javaAppliedValues = javaChosenValues
     }
 
     fun resetCoreVariablesToDefaults() {
@@ -1305,6 +1380,8 @@ class GameViewModelRetroGameView(
     }
 
     companion object {
+        private val JAVA_STATE_SAFE_SETTINGS =
+            setOf("nano_j2me_scale", "nano_j2me_filter", "nano_j2me_fps", "nano_j2me_rumble")
         private const val TOUCH_EVENT_OUTSIDE_X = -10f
         private const val TOUCH_EVENT_OUTSIDE_Y = 10f
         private const val VULKAN_LAUNCH_FRAMES = 300
@@ -1318,6 +1395,7 @@ class GameViewModelRetroGameView(
         private const val MAX_TOUCH_POINTS = 8
         private const val CORE_MESSAGE_DELAY_MS = 300L
         private const val CORE_MESSAGE_SHUTDOWN_WINDOW_MS = 5_000L
+        private const val JAVA_GAME_START_WINDOW_MS = 5_000L
         private val HIDDEN_CORE_MESSAGE_MARKERS =
             listOf(
                 "RetroArch",

@@ -41,6 +41,9 @@ class RetroAchievementsPreferences(context: Context) {
             prefs.edit().putBoolean(KEY_HARDCORE, value).commit()
         }
 
+    fun isHardcoreActiveFor(systemId: String): Boolean =
+        enabled && hardcore && RetroAchievementsManager.isSystemSupported(systemId)
+
     fun getCachedGameId(vararg keys: String): Int? {
         for (k in keys) {
             if (k.isEmpty()) continue

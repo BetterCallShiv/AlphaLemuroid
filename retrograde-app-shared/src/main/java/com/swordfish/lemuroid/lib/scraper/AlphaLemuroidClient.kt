@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.lib.scraper
 
 import com.swordfish.lemuroid.common.kotlin.cleanDescriptionText
 import com.swordfish.lemuroid.common.kotlin.decodeHtmlEntities
+import com.swordfish.lemuroid.lib.library.SystemID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -202,7 +203,13 @@ class AlphaLemuroidClient(
     ): AlphaLemuroidMetadata? = withContext(Dispatchers.IO) {
         val cleanCrc = crc32?.trim()?.uppercase()?.takeIf { it.isNotBlank() && it != "0" }
         val cleanTitle = cleanGameTitle(canonicalTitle)
-        val cleanFallback = cleanGameTitle(fileName).ifBlank { cleanTitle }
+        val fallbackTitle =
+            if (systemId.equals(SystemID.J2ME.dbname, ignoreCase = true)) {
+                JavaGameMatcher.alternativeTitle(cleanTitle, fileName)
+            } else {
+                cleanGameTitle(fileName)
+            }
+        val cleanFallback = fallbackTitle.ifBlank { cleanTitle }
         val platformId = IgdbPlatformMapper.getPlatformId(systemId)
 
         if (cleanCrc == null && cleanTitle.isBlank() && cleanFallback.isBlank()) {
@@ -228,7 +235,9 @@ class AlphaLemuroidClient(
         val jsonString = executePostWithRetry(jsonBody.toString().toRequestBody(JSON_MEDIA_TYPE))
             ?: return@withContext null
 
-        parseResponse(jsonString)
+        parseResponse(jsonString).also {
+            if (it == null) Timber.i("AlphaLemuroid has no IGDB data for %s", cleanTitle.ifBlank { cleanFallback })
+        }
     }
 
     suspend fun scrapeMetadata(

@@ -29,24 +29,27 @@ class InputBindingUpdater(
         private set
 
     fun getTitle(context: Context): String {
+        if (extras.isJavaPhoneKey) {
+            val phoneKeyName = JavaPhoneKeys.displayName(context, RetroKey(extras.retroKey))
+            return context.getString(R.string.java_phone_key_update_title, phoneKeyName)
+        }
         val keyName = InputKey(extras.retroKey).displayName()
         return context.getString(R.string.gamepad_binding_update_title, keyName)
     }
 
     fun getMessage(context: Context): String {
-        return context.getString(R.string.gamepad_binding_update_description, extras.device.name)
+        val descriptionRes =
+            if (extras.isJavaPhoneKey) {
+                R.string.java_phone_key_update_description
+            } else {
+                R.string.gamepad_binding_update_description
+            }
+        return context.getString(descriptionRes, extras.device.name)
     }
 
     fun confirmConflictOverride() {
         val conflict = pendingConflict ?: return
-        runBlocking {
-            inputDeviceManager.updateBinding(
-                conflict.device,
-                RetroKey(extras.retroKey),
-                conflict.inputKey,
-                clearConflictingCombos = true,
-            )
-        }
+        storeBinding(conflict.device, conflict.inputKey, clearConflictingCombos = true)
         pendingConflict = null
         isCompleted = true
     }
@@ -75,7 +78,8 @@ class InputBindingUpdater(
             return false
         }
 
-        val currentKeys = event.resolvePressedMotionKeys()
+        val stickKey = if (extras.isJavaPhoneKey) event.resolveRightStickKey() else null
+        val currentKeys = event.resolvePressedMotionKeys() + setOfNotNull(stickKey)
         val releasedKey = (activeMotionKeys - currentKeys).firstOrNull()
         activeMotionKeys = currentKeys
         if (releasedKey == null) {
@@ -112,11 +116,15 @@ class InputBindingUpdater(
             val (conflictingRetroKey, conflictingCombos) =
                 runBlocking {
                     val retroConflict =
-                        inputDeviceManager.findConflictingRetroKey(
-                            inputDevice = device,
-                            targetRetroKey = RetroKey(extras.retroKey),
-                            inputKey = inputKey,
-                        )
+                        if (extras.isJavaPhoneKey) {
+                            null
+                        } else {
+                            inputDeviceManager.findConflictingRetroKey(
+                                inputDevice = device,
+                                targetRetroKey = RetroKey(extras.retroKey),
+                                inputKey = inputKey,
+                            )
+                        }
                     val comboConflicts =
                         inputDeviceManager.findConflictingCombosForKey(
                             inputDevice = device,
@@ -136,10 +144,23 @@ class InputBindingUpdater(
                 return
             }
         }
-        runBlocking {
-            inputDeviceManager.updateBinding(device, RetroKey(extras.retroKey), inputKey)
-        }
+        storeBinding(device, inputKey, clearConflictingCombos = false)
         isCompleted = true
+    }
+
+    private fun storeBinding(
+        device: InputDevice,
+        inputKey: InputKey,
+        clearConflictingCombos: Boolean,
+    ) {
+        val targetKey = RetroKey(extras.retroKey)
+        runBlocking {
+            if (extras.isJavaPhoneKey) {
+                inputDeviceManager.updateJavaPhoneKey(device, targetKey, inputKey, clearConflictingCombos)
+            } else {
+                inputDeviceManager.updateBinding(device, targetKey, inputKey, clearConflictingCombos)
+            }
+        }
     }
 
     private fun isTargetedDevice(device: InputDevice?): Boolean {
@@ -155,10 +176,16 @@ class InputBindingUpdater(
             intent.extras?.getInt(REQUEST_RETRO_KEY)
                 ?: throw IllegalArgumentException("REQUEST_RETRO_KEY has not been passed")
 
-        return IntentExtras(device, retroKey)
+        val isJavaPhoneKey = intent.getBooleanExtra(REQUEST_JAVA_PHONE_KEY, false)
+
+        return IntentExtras(device, retroKey, isJavaPhoneKey)
     }
 
-    data class IntentExtras(val device: InputDevice, val retroKey: Int)
+    data class IntentExtras(
+        val device: InputDevice,
+        val retroKey: Int,
+        val isJavaPhoneKey: Boolean = false,
+    )
 
     @Immutable
     data class PendingKeyConflict(
@@ -179,5 +206,6 @@ class InputBindingUpdater(
     companion object {
         const val REQUEST_DEVICE = "REQUEST_DEVICE"
         const val REQUEST_RETRO_KEY = "REQUEST_RETRO_KEY"
+        const val REQUEST_JAVA_PHONE_KEY = "REQUEST_JAVA_PHONE_KEY"
     }
 }

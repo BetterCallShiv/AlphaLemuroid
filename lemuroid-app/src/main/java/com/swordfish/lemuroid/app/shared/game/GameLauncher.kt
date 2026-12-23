@@ -23,7 +23,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -38,6 +41,7 @@ import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.bios.VitaFirmware
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.core.CoresSelection
+import com.swordfish.lemuroid.lib.game.JavaGameChoice
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
@@ -45,9 +49,11 @@ import com.swordfish.lemuroid.lib.library.VitaInstallation
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.local.DocumentFileParser
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.lib.storage.local.GameCacheUtils
 import com.swordfish.lemuroid.lib.storage.local.StorageAccessFrameworkProvider
+import com.swordfish.lemuroid.lib.storage.scanner.JavaScanner
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -78,6 +84,7 @@ class GameLauncher(
         onLaunchRejected: (() -> Unit)? = null,
         minLaunchBeatMs: Long = 0L,
         forceVitaRunMode: String? = null,
+        chooseJavaGame: Boolean = false,
     ): Boolean {
         if (!launchInProgress.compareAndSet(false, true)) {
             return false
@@ -125,6 +132,8 @@ class GameLauncher(
                 val launchedGame =
                     if (VitaInstallation.isVita(game)) {
                         prepareVitaLaunch(activity, game, coreConfig, forceVitaRunMode)
+                    } else if (system.id == SystemID.J2ME) {
+                        prepareJavaLaunch(activity, game, chooseJavaGame)
                     } else {
                         game
                     }
@@ -172,6 +181,66 @@ class GameLauncher(
 
     private fun closesSlowly(game: Game): Boolean =
         VitaInstallation.isVita(game) || game.systemId == SystemID.PS2.dbname
+
+    private suspend fun prepareJavaLaunch(
+        activity: Activity,
+        game: Game,
+        chooseGame: Boolean,
+    ): Game? {
+        if (game.javaGameNumber > 0) return game
+        val appContext = activity.applicationContext
+        val games = DocumentFileParser.readJavaMidlets(appContext, Uri.parse(game.fileUri), game.fileName)
+        if (games.size < 2) return game
+
+        val choice = JavaGameChoice(appContext, game)
+        val lastNumber = choice.lastNumber
+        val isRemembered = choice.isRemembered && games.any { it.number == lastNumber }
+        val number =
+            if (isRemembered && !chooseGame) {
+                lastNumber
+            } else {
+                val (answer, remember) = askJavaGame(activity, games, lastNumber, isRemembered) ?: return null
+                choice.store(answer, remember)
+                answer
+            }
+        Timber.i("Starting game %d of %d in %s (remembered=%b)", number, games.size, game.fileName, choice.isRemembered)
+        return game.copy().also { it.javaGameNumber = number }
+    }
+
+    private suspend fun askJavaGame(
+        activity: Activity,
+        games: List<JavaScanner.Midlet>,
+        lastNumber: Int,
+        isRemembered: Boolean,
+    ): Pair<Int, Boolean>? =
+        showLaunchDialog(activity) { resume ->
+            var answer: Pair<Int, Boolean>? = null
+            var rememberChoice by mutableStateOf(isRemembered)
+            var dismissDialog = {}
+            val dialog =
+                activity.showMaterialDialog(
+                    onDismiss = { resume(answer) },
+                    title = { Text(text = stringResource(R.string.java_choose_game_title)) },
+                    text = {
+                        JavaGameList(
+                            games = games,
+                            lastNumber = lastNumber,
+                            rememberChoice = rememberChoice,
+                            onRememberChoiceChange = { rememberChoice = it },
+                            onGameClick = { number ->
+                                answer = number to rememberChoice
+                                dismissDialog()
+                            },
+                        )
+                    },
+                    dismissButton = { dismiss ->
+                        TextButton(onClick = dismiss) {
+                            Text(text = stringResource(R.string.cancel))
+                        }
+                    },
+                )
+            dismissDialog = { dialog.dismiss() }
+        }
 
     private suspend fun prepareVitaLaunch(
         activity: Activity,
@@ -328,7 +397,7 @@ class GameLauncher(
             }
         val preferInstall = canInstall && preselected == VitaInstallation.RUN_MODE_INSTALL
 
-        return showVitaDialog(activity) { resume ->
+        return showLaunchDialog(activity) { resume ->
             var answer: String? = null
             activity.showMaterialDialog(
                 onDismiss = { resume(answer) },
@@ -451,7 +520,7 @@ class GameLauncher(
                 null
             }
 
-        return showVitaDialog(activity) { resume ->
+        return showLaunchDialog(activity) { resume ->
             var copy = false
             activity.showMaterialDialog(
                 onDismiss = { resume(copy) },
@@ -549,7 +618,7 @@ class GameLauncher(
             Os.stat(first.path).st_dev == Os.stat(existing.path).st_dev
         }.getOrDefault(false)
 
-    private suspend fun <T> showVitaDialog(
+    private suspend fun <T> showLaunchDialog(
         activity: Activity,
         show: (resume: (T) -> Unit) -> Unit,
     ): T? =

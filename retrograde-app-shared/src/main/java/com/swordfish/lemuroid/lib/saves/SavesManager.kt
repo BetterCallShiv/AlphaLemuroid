@@ -59,6 +59,13 @@ class SavesManager(private val directoriesManager: DirectoriesManager) {
         }
     }
 
+    suspend fun getJavaGameSaveInfo(game: Game): SaveInfo {
+        return withContext(Dispatchers.IO) {
+            val lastModified = JavaGameSaves.lastModified(directoriesManager.getSavesDirectory(), game.fileName)
+            SaveInfo(lastModified != null, lastModified ?: 0L)
+        }
+    }
+
     suspend fun getRTC(game: Game): ByteArray? {
         return withContext(Dispatchers.IO) {
             val result =

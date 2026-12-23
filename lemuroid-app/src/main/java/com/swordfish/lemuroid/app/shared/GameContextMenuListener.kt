@@ -24,6 +24,13 @@ class GameContextMenuListener(
             true
         }
 
+        if (gameInteractor.canChooseJavaGame(game)) {
+            menu.add(R.string.game_context_menu_choose_game).setOnMenuItemClickListener {
+                gameInteractor.onChooseJavaGame(game)
+                true
+            }
+        }
+
         if (game.isFavorite) {
             menu.add(R.string.game_context_menu_remove_from_favorites).setOnMenuItemClickListener {
                 gameInteractor.onFavoriteToggle(game, false)

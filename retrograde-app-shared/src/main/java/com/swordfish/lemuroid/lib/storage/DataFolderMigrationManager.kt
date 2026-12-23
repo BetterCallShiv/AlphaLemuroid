@@ -10,6 +10,7 @@ import androidx.room.withTransaction
 import com.swordfish.lemuroid.lib.R
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.saves.JavaGameSaves
 import com.swordfish.lemuroid.lib.saves.Ps2MemoryCards
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import kotlinx.coroutines.Dispatchers
@@ -358,7 +359,7 @@ class DataFolderMigrationManager(
                     lastCachedScan = null
                     val srcPaths = plan.sourceDirectories.allDirs.map { it.path }
                     val dstPaths = plan.destinationDirectories.allDirs.map { it.path }
-                    val plannedCopies =
+                    val allPlannedCopies =
                         if (cached != null && cached.sourcePaths == srcPaths && cached.destPaths == dstPaths) {
                             cached.copies
                         } else {
@@ -366,6 +367,26 @@ class DataFolderMigrationManager(
                         }
 
                     checkCancelled(isCancelled)
+
+                    val javaConflicts = findJavaSaveConflicts(plan, allPlannedCopies)
+                    val plannedCopies =
+                        if (conflictResolution == ConflictResolution.KEEP_EXISTING) {
+                            val keptFolders = javaConflicts.mapTo(hashSetOf()) { it.destFolder }
+                            allPlannedCopies.filter {
+                                it.existsAtDestination ||
+                                    keptFolders.isEmpty() ||
+                                    javaSaveFolderOf(plan.destinationDirectories, it.destFile) !in keptFolders
+                            }
+                        } else {
+                            allPlannedCopies
+                        }
+                    val lostJavaSaves =
+                        javaConflicts.map {
+                            when (conflictResolution) {
+                                ConflictResolution.KEEP_EXISTING -> it.sourceFolder
+                                ConflictResolution.OVERWRITE_FROM_SOURCE -> it.destFolder
+                            }
+                        }
 
                     val bytesRequiredForCopies =
                         plannedCopies.sumOf { item ->
@@ -377,7 +398,10 @@ class DataFolderMigrationManager(
                         }
 
                     val lostPs2Cards = findLostPs2Cards(plan, plannedCopies, conflictResolution)
-                    val bytesRequired = bytesRequiredForCopies + lostPs2Cards.sumOf { it.length() }
+                    val bytesRequired =
+                        bytesRequiredForCopies +
+                            lostPs2Cards.sumOf { it.length() } +
+                            lostJavaSaves.sumOf { folder -> JavaGameSaves.filesOf(folder).sumOf { it.length() } }
 
                     val spaceCheckDir = destRoot ?: plan.destinationDirectories.savesDir
                     val availableBytes = queryAvailableBytes(spaceCheckDir)
@@ -397,6 +421,9 @@ class DataFolderMigrationManager(
 
                     val replacedPs2Cards = Ps2MemoryCards.ReplacedCards(plan.destinationDirectories.systemDir)
                     lostPs2Cards.forEach { replacedPs2Cards.keepCopy(it, lostPs2CardsDirectory(plan, conflictResolution)) }
+
+                    val replacedJavaSaves = JavaGameSaves.ReplacedSaves(plan.destinationDirectories.savesDir)
+                    lostJavaSaves.forEach { replacedJavaSaves.keepCopy(it) }
 
                     val totalItems = plannedCopies.size
                     val nextCopyIndex = AtomicInteger(0)
@@ -530,6 +557,10 @@ class DataFolderMigrationManager(
                     }
 
                     checkCancelled(isCancelled)
+
+                    if (conflictResolution == ConflictResolution.OVERWRITE_FROM_SOURCE) {
+                        javaConflicts.forEach { it.deleteLeftoverFiles() }
+                    }
 
                     onProgress(
                         MigrationProgress(
@@ -919,6 +950,38 @@ class DataFolderMigrationManager(
             }
             .distinct()
     }
+
+    private class JavaSaveConflict(
+        val sourceFolder: File,
+        val destFolder: File,
+    ) {
+        fun deleteLeftoverFiles() {
+            JavaGameSaves.filesOf(destFolder)
+                .filterNot { File(sourceFolder, it.relativeTo(destFolder).path).isFile }
+                .forEach { it.delete() }
+        }
+    }
+
+    private fun javaSaveFolderOf(
+        directories: DirectoriesManager.ManagedDataDirectories,
+        file: File,
+    ): File? = JavaGameSaves.findFolder(directories.savesDir, file)
+
+    private fun findJavaSaveConflicts(
+        plan: MigrationPlan,
+        plannedCopies: List<PlannedCopy>,
+    ): List<JavaSaveConflict> =
+        plannedCopies
+            .mapNotNull { item ->
+                val destFolder = javaSaveFolderOf(plan.destinationDirectories, item.destFile)
+                val sourceFolder = javaSaveFolderOf(plan.sourceDirectories, item.sourceFile)
+                if (sourceFolder != null && destFolder != null) sourceFolder to destFolder else null
+            }
+            .distinct()
+            .filter { (sourceFolder, destFolder) ->
+                JavaGameSaves.filesOf(destFolder).isNotEmpty() && !JavaGameSaves.hasSameFiles(sourceFolder, destFolder)
+            }
+            .map { (sourceFolder, destFolder) -> JavaSaveConflict(sourceFolder, destFolder) }
 
     private fun checkCancelled(isCancelled: () -> Boolean) {
         if (isCancelled()) {

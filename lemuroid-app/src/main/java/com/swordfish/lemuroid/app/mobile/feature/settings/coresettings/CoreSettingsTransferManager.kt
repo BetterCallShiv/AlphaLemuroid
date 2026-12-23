@@ -1132,6 +1132,8 @@ class CoreSettingsTransferManager internal constructor(
         }.getOrDefault("")
 
     internal class GameLookup(games: List<Game>) {
+        private val javaByFileNameAndTitle =
+            games.filter { it.systemId == SystemID.J2ME.dbname }.associateBy { it.fileName to it.title }
         private val byFileName = games.filter { it.fileName.isNotBlank() }.associateBy { LibraryGameArchiveManager.identityName(it) }
         private val byBaseName =
             games.mapNotNull { game ->
@@ -1154,7 +1156,8 @@ class CoreSettingsTransferManager internal constructor(
             baseName: String,
             title: String,
         ): Game? =
-            fileName.takeIf { it.isNotBlank() }?.let { byFileName[it] }
+            javaByFileNameAndTitle[fileName to title]
+                ?: fileName.takeIf { it.isNotBlank() }?.let { byFileName[it] }
                 ?: baseName.takeIf { it.isNotBlank() }?.let { byBaseName[it] }
                 ?: title.lowercase(Locale.ROOT).trim().takeIf { it.isNotEmpty() }?.let { byTitle[it] }
                 ?: normalizeName(baseName).takeIf { it.isNotEmpty() }?.let { byNormalized[it] }

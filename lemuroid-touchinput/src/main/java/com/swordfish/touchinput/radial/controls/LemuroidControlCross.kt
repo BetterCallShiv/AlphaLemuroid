@@ -37,6 +37,7 @@ fun LemuroidControlCross(
     modifier: Modifier = Modifier,
     id: Id.DiscreteDirection,
     allowDiagonals: Boolean = true,
+    useFlatCross: Boolean = true,
     background: @Composable () -> Unit = {
         if (!LocalLemuroidPadTheme.current.isFlat) {
             LemuroidControlBackground()
@@ -97,7 +98,7 @@ fun LemuroidControlCross(
                     }
                 }
             val (upKey, downKey, leftKey, rightKey) = dirKeys
-            if (theme.isFlat) {
+            if (theme.isFlat && useFlatCross) {
                 FlatCrossForeground(
                     allowDiagonals = allowDiagonals,
                     directionState = combinedDirection,

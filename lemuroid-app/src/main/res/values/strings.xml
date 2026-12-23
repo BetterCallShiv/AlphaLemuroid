@@ -10,7 +10,7 @@
     <string name="rescan">Rescan</string>
     <string name="stop">Stop</string>
     <string name="none">None</string>
-    <string name="directory">Directory</string>F
+    <string name="directory">Directory</string>
     <string name="rom_folders">ROM folders</string>
     <string name="rom_folders_count">ROM folders (%1$d)</string>
     <string name="add_rom_folder">Add folder</string>
@@ -241,6 +241,7 @@
     <string name="game_context_menu_game_info">Game info</string>
     <string name="game_context_menu_create_shortcut">Pin to launcher</string>
 
+    <string name="game_context_menu_choose_game">Choose game</string>
     <string name="game_context_menu_add_custom_name">Add custom name</string>
     <string name="game_context_menu_remove_custom_name">Remove custom name</string>
     <string name="game_context_menu_add_custom_artwork">Add custom artwork</string>
@@ -249,6 +250,7 @@
     <string name="dialog_delete_rom_title">Delete ROM?</string>
     <string name="dialog_delete_rom_message">Permanently delete \"%1$s\" (%2$s) from your device along with its saves, save states, cheats and scraped media? This cannot be undone.</string>
     <string name="dialog_delete_ps2_message">Permanently delete \"%1$s\" (%2$s) from your device along with its save states, cheats and scraped media? Saves on the memory card stay. This cannot be undone.</string>
+    <string name="dialog_delete_java_message">Permanently delete \"%1$s\" (%2$s) from your device along with its save states and scraped media? Saves made inside the game stay. This cannot be undone.</string>
     <string name="dialog_delete_rom_confirm">Delete</string>
     <string name="toast_delete_rom_success">Deleted %1$s</string>
     <string name="toast_delete_rom_partial">Removed %1$s from library (ROM file could not be deleted from storage)</string>
@@ -466,10 +468,11 @@
     <string name="game_menu_title">Game menu</string>
 
     <string name="notification_channel_name">All notifications</string>
-    <string name="library_index_notification_title">ROMs scanning in progress</string>
+    <string name="library_index_notification_title">Scanning ROMs</string>
     <string name="library_index_notification_message">This can take up to a few minutes</string>
+    <string name="core_download_progress">Downloading %1$s (%2$d/%3$d)</string>
 
-    <string name="save_sync_notification_title">Cloud save Sync in progress</string>
+    <string name="save_sync_notification_title">Syncing cloud saves</string>
     <string name="save_sync_notification_message">This can take up to a few minutes</string>
     <string name="game_running_notification_title_alternative">Game is running</string>
     <string name="game_running_notification_message">Make sure to save your progress</string>
@@ -548,6 +551,8 @@
 
     <string name="gamepad_binding_update_title">Associate \"RetroPad %1$s\"</string>
     <string name="gamepad_binding_update_description">Press a button on your \"%1$s\"</string>
+    <string name="java_phone_key_update_title">Bind \"%1$s\"</string>
+    <string name="java_phone_key_update_description">Press a button or move the right stick on \"%1$s\"</string>
     <string name="shortcut_binding_update_title">Associate \"Shortcut %1$s\"</string>
     <string name="shortcut_binding_update_description">Press a button or combination on \"%1$s\"</string>
     <string name="shortcut_binding_live_keys">Captured: %1$s</string>
@@ -559,6 +564,11 @@
     <string name="binding_conflict_new">Set New</string>
 
     <string name="section_in_game_shortcuts">In-Game Shortcuts</string>
+    <string name="section_java_phone_keys">J2ME Keys</string>
+    <string name="java_phone_key_ok">OK</string>
+    <string name="java_phone_key_left_soft">Left Soft Key</string>
+    <string name="java_phone_key_right_soft">Right Soft Key</string>
+    <string name="java_phone_key_clear">Clear</string>
     <string name="section_gamepad_combos">Button Combos &amp; Macros</string>
     <string name="gamepad_combo_add">Add Button Combo</string>
     <string name="gamepad_combo_import_hud">Import from HUD</string>
@@ -612,6 +622,17 @@
 
     <string name="ps2_state_other_core_version_title">Save can\'t be loaded</string>
     <string name="ps2_state_other_core_version">This save was made with another version of the PS2 core and can\'t be loaded. Your memory card saves still work.</string>
+    <string name="java_state_not_loaded">This save state was probably made with another version of the Java core or with other settings, so it can\'t be loaded. Saves made inside the game still work.</string>
+    <string name="java_restart_required_message">The new settings are used after the game restarts. You continue where you are now.</string>
+    <string name="java_restart_required_progress_message">The new settings are used after the game restarts. The game starts from the beginning, only saves made inside the game stay.</string>
+    <string name="java_text_title">Enter text</string>
+    <string name="java_choose_game_title">Choose a game</string>
+    <string name="java_choose_game_remember">Remember my choice</string>
+    <string name="java_screen_size_custom">Custom size…</string>
+    <string name="java_screen_size_title">Screen size</string>
+    <string name="java_screen_size_width">Width</string>
+    <string name="java_screen_size_height">Height</string>
+    <string name="java_screen_size_error">Use %1$d to %2$d</string>
     <string name="error_message_incompatible_state">This save state is not compatible with the current core version. Please load the latest in-game save or use a previous AlphaLemuroid version.</string>
 
     <string name="shader_filter_names_auto">Auto</string>
@@ -1187,6 +1208,7 @@
     <string name="backup_error_restore_prefix">Restore encountered an error: %1$s</string>
     <string name="backup_error_invalid_archive">The selected file is not a valid AlphaLemuroid backup archive.</string>
     <string name="backup_error_ps2_cards_game_running">Close the running game before restoring PS2 memory cards</string>
+    <string name="backup_error_java_saves_game_running">Close the running game before restoring Java game saves</string>
     <string name="backup_restore_summary_header">Restore completed successfully!\n\n</string>
     <string name="backup_restore_summary_saves_singular">• 1 in-game save\n</string>
     <string name="backup_restore_summary_saves_plural">• %1$d in-game saves\n</string>

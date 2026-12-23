@@ -417,6 +417,16 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
+            val launchChosenJavaGame: (Game) -> Unit = { game ->
+                launchTransitionController.launchWithTransition(game) { minBeatMs, onRejected ->
+                    gameInteractor.onChooseJavaGame(
+                        game = game,
+                        minTransitionBeatMs = minBeatMs,
+                        onLaunchRejected = onRejected,
+                    )
+                }
+            }
+
             val recentSearches by settingsManager.recentSearchesFlow()
                 .collectAsState(initial = emptyList())
 
@@ -1686,6 +1696,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 vitaInstallInfo = { game -> gameInteractor.vitaInstallInfo(game) },
                 onInstallVitaGame = launchGameInstallVita,
                 onUninstallVitaData = { game -> gameInteractor.onUninstallVitaData(game) },
+                canChooseJavaGame = { game -> gameInteractor.canChooseJavaGame(game) },
+                onChooseJavaGame = launchChosenJavaGame,
             )
 
             if (showBatchScrapeDialog && metaSystemForScrape != null) {

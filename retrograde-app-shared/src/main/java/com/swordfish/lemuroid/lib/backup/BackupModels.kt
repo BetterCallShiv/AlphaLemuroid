@@ -90,6 +90,7 @@ data class ExportedGameDetails(
     val crc32: String? = null,
     val scraperSource: String? = null,
     val lastScrapedAt: Long? = null,
+    val title: String? = null,
 )
 
 @Serializable
@@ -114,6 +115,7 @@ data class ExportedCollectionGameRef(
     val systemId: String,
     val baseName: String = fileName.substringBeforeLast('.'),
     val addedAt: Long = 0L,
+    val title: String? = null,
 )
 
 @Serializable
@@ -169,4 +171,5 @@ data class InspectedBackupInfo(
     val manifest: BackupManifest,
     val fileSizeBytes: Long,
     val hasPs2MemoryCards: Boolean = false,
+    val hasJavaSaves: Boolean = false,
 )

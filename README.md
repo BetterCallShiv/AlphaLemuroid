@@ -179,7 +179,7 @@
 
 * **One-Click Full & Selective Backup:**
   * Create portable .zip backup archives containing any combination of your data:
-    * **Game Saves (`.srm` & System Save Data):** In-game battery/memory card saves plus PSP, PS Vita, 3DS, GameCube and Wii system save directories.
+    * **Game Saves (`.srm` & System Save Data):** In-game battery/memory card saves plus PSP, PS Vita, 3DS, GameCube, Wii and Java Phones (`saves/nano_j2me/`) system save directories.
     * **PlayStation 2 Memory Cards:** One per game in `<DataFolder>/system/pcsx2/memcards/games` (compressed as `.ps2.gz`), slot 2 (`Mcd002.ps2`) is shared by all games; replaced cards (last 3 times) in `memcards-previous`.
     * **Save States (`.slot*` & metadata):** Full state dumps, custom titles and screenshot preview thumbnails.
     * **Scraped Offline Media:** Box arts, hero banners, fanarts, logo wheels, screenshots, title screens and gameplay videos.
@@ -346,7 +346,7 @@
 
 ### ⚙️ 14. Core Settings, Export/Import & Per-Core Factory Reset
 
-* **Core Manager & In-App Core Updater:** Switch cores per system and update any of the 39 managed cores directly from **Settings → System & Cores → Core Manager** (**Switch Cores** & **Updates** tabs), backed by `AlphaLemuroidCores` with SHA-256 verification, **What's new** upstream changelogs, **Update all**, **Revert** to bundled, **Delete** for downloadable cores and automatic stale-override cleanup on app upgrades.
+* **Core Manager & In-App Core Updater:** Switch cores per system and update any of the 40 managed cores directly from **Settings → System & Cores → Core Manager** (**Switch Cores** & **Updates** tabs), backed by `AlphaLemuroidCores` with SHA-256 verification, **What's new** upstream changelogs, **Update all**, **Revert** to bundled, **Delete** for downloadable cores and automatic stale-override cleanup on app upgrades.
 * **Core Settings:** Inspect and edit options for any installed core directly from **Settings → System & Cores → Core Settings** without launching a game.
 * **Core Settings Export & Import:** Export per-core or all-core configurations (core variables, controller layouts, renderer presets, per-game overrides and 3DS nickname) to `.json` files and restore them with **Replace** or **Merge** modes.
 * **Per-Core Factory Reset:** Reset any core (or all cores) back to factory defaults—clearing core options, controller configs and renderer overrides—without losing saves or app data.
@@ -361,7 +361,7 @@
 
 ---
 
-## 🕹️ Supported Systems (45)
+## 🕹️ Supported Systems (46)
 
 If you organize ROMs by folder, name each folder using the Folder column under **Folders & File Types** below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
 
@@ -413,10 +413,12 @@ If you organize ROMs by folder, name each folder using the Folder column under *
 | **Atari Jaguar** | [virtualjaguar](https://docs.libretro.com/library/virtualjaguar/) | ✅ | ✅ | ✅ | ❌ |
 | **MSX / MSX2** | [bluemsx](https://docs.libretro.com/library/bluemsx/) | ✅ | ✅ | ✅ | ❌ |
 | **MS-DOS** | [dosbox_pure](https://docs.libretro.com/library/dosbox_pure/) | ❌ | ✅ | ❌ | ❌ |
+| **Java Phones (J2ME)** | [nano_j2me](https://github.com/BetterCallShiv/nano_j2me) | ❌ | ✅ | ❌ | ❌ |
 
 \* PCSX-ReARMed only.
 
 Achievements need a [RetroAchievements](https://retroachievements.org) account. Rewind and cheats are off in Hardcore Mode.
+
 
 ### Folders & File Types
 
@@ -467,6 +469,7 @@ Achievements need a [RetroAchievements](https://retroachievements.org) account. 
 | **Atari Jaguar** | `atarijaguar` | `.j64`, `.jag`, `.abs`, `.cof`, `.rom`, `.bin`, `.prg`, `.cue`, `.cdi`, `.chd`, `.zip`, `.7z` |
 | **MSX / MSX2** | `msx` / `msx2` | `.mx1`, `.mx2`, `.ri`, `.rom`, `.dsk`, `.cas`, `.m3u`, `.zip`, `.7z` |
 | **MS-DOS** | `dos` | `.dosz` |
+| **Java Phones (J2ME)** | `j2me` | `.jar`, `.zip`, `.7z` (optional companion `.jad`) |
 
 </details>
 

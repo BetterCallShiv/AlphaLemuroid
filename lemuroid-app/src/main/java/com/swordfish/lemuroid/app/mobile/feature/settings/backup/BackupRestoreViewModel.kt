@@ -204,10 +204,17 @@ class BackupRestoreViewModel(
         val overwrite = _uiState.value.overwriteSavesOnRestore
         val app = getApplication<Application>()
 
-        if (_uiState.value.inspectedBackup?.hasPs2MemoryCards == true && GameProcessLock.isHeldByAnotherProcess(app)) {
+        val inspectedBackup = _uiState.value.inspectedBackup
+        val gameRunningMessage =
+            when {
+                inspectedBackup?.hasPs2MemoryCards == true -> com.swordfish.lemuroid.R.string.backup_error_ps2_cards_game_running
+                inspectedBackup?.hasJavaSaves == true -> com.swordfish.lemuroid.R.string.backup_error_java_saves_game_running
+                else -> null
+            }
+        if (gameRunningMessage != null && GameProcessLock.isHeldByAnotherProcess(app)) {
             dismissConfirmRestoreDialog()
             _uiState.value = _uiState.value.copy(
-                errorMessage = app.getString(com.swordfish.lemuroid.R.string.backup_error_ps2_cards_game_running),
+                errorMessage = app.getString(gameRunningMessage),
             )
             return
         }

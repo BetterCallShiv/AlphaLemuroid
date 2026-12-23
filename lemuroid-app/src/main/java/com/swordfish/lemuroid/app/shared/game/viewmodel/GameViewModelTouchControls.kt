@@ -841,6 +841,9 @@ class GameViewModelTouchControls(
         settings: TouchControllerSettingsManager.Settings?,
     ) {
         val simulatedIds = tilt.getCurrentControlIds()
+        val isKeypadShown =
+            keypadVisible.value ||
+                settings?.controlOverrides?.get(HudControlIds.BTN_KEYPAD_TOGGLE)?.visible == false
         val nextKeys =
             if (settings != null && settings.customHudEnabled) {
                 buildSet {
@@ -852,6 +855,7 @@ class GameViewModelTouchControls(
                     ).forEach { spec ->
                         val ov = settings.controlOverrides[spec.id]
                         if (ov?.visible == false) return@forEach
+                        if (HudControlIds.isKeypadControlId(spec.id) && !isKeypadShown) return@forEach
                         val isToggleKeySimulated: (Int) -> Boolean = { keyCode ->
                             Id.Key(keyCode) in simulatedIds ||
                                 latchState.crossSourcesForKey(keyCode).any {
@@ -1419,9 +1423,15 @@ class GameViewModelTouchControls(
             ComposeTouchLayouts.VIRTUAL_KEY_COLECO_KEYPAD_TOGGLE,
             ComposeTouchLayouts.VIRTUAL_KEY_ATARI5200_KEYPAD_TOGGLE,
             ComposeTouchLayouts.VIRTUAL_KEY_JAGUAR_KEYPAD_TOGGLE,
+            ComposeTouchLayouts.VIRTUAL_KEY_J2ME_KEYPAD_TOGGLE,
             -> {
                 if (event.pressed) {
                     keypadVisible.value = !keypadVisible.value
+                    val controller = touchControlId.value
+                    syncToggleModeKeys(
+                        controller,
+                        touchControllerSettingsManager.getStoredSettings(controller, screenOrientation.value),
+                    )
                 }
                 return
             }

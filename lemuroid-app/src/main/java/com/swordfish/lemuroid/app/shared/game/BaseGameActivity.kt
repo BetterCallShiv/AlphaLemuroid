@@ -446,7 +446,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     is GameViewModelSideEffects.UiEffect.FailureFinish ->
                         performErrorFinish(it.message, it.isMissingBios, it.vulkanBlockedCore)
                     is GameViewModelSideEffects.UiEffect.VulkanFallbackRestart -> performVulkanFallbackRestart()
-                    is GameViewModelSideEffects.UiEffect.VulkanRestartPrompt -> showVulkanRestartPrompt(it.messageRes)
+                    is GameViewModelSideEffects.UiEffect.VulkanRestartPrompt ->
+                        if (!baseGameScreenViewModel.isJavaGameRestarting) showVulkanRestartPrompt(it.messageRes)
                     is GameViewModelSideEffects.UiEffect.ReloadGame -> performReloadGame(it.loadSave)
                     is GameViewModelSideEffects.UiEffect.VulkanFailureFinish ->
                         performVulkanFailureFinish(it.message, it.killProcess, it.vulkanBlockedCore)

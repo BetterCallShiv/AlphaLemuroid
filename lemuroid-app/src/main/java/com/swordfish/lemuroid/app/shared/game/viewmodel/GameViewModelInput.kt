@@ -110,7 +110,9 @@ class GameViewModelInput(
     private val suppressedShortcutKeys = mutableSetOf<PortRawKey>()
     private val motionResetGeneration = MutableStateFlow(0)
     private var activeHoldShortcut: GameShortcut? = null
-    private val comboExecutor = GamepadComboExecutor(retroGameView, scope)
+    private val phoneKeys = if (system.id == SystemID.J2ME) PhoneKeyTranslator() else null
+    private val comboExecutor = GamepadComboExecutor(retroGameView, scope, phoneKeys)
+    private var isResumed = false
 
     @Volatile
     private var psxLeftJoystickEnabled: Boolean = false
@@ -191,13 +193,13 @@ class GameViewModelInput(
         port: Int,
     ) {
         val coords = retrieveCoordinates(event, xAxis, yAxis)
-        val (x, y) =
-            if (source == MOTION_SOURCE_ANALOG_RIGHT) {
-                comboExecutor.resolveRightStick(port, coords.x, coords.y)
-            } else {
-                coords.x to coords.y
-            }
-        retroGameView.retroGameView?.sendMotionEvent(source, x, y, port)
+        if (source == MOTION_SOURCE_ANALOG_RIGHT) {
+            if (phoneKeys != null && !isResumed) return
+            val (x, y) = comboExecutor.resolveRightStick(port, coords.x, coords.y)
+            comboExecutor.sendRightStick(port, x, y, currentBindingsProvider(event.device))
+        } else {
+            retroGameView.retroGameView?.sendMotionEvent(source, coords.x, coords.y, port)
+        }
     }
 
     private fun sendSeparateMotionEvents(
@@ -280,7 +282,8 @@ class GameViewModelInput(
                 keyCode != KeyEvent.KEYCODE_UNKNOWN &&
                 keyCode in activeComboKeysByDescriptor[device.descriptor].orEmpty()
         val isStandardPadKey = isDeviceEnabled && InputKey(keyCode) in device.getInputClass().getInputKeys()
-        if (isStandardPadKey || isBoundShortcutKey || isBoundComboKey) {
+        val isPhoneKey = isDeviceEnabled && phoneKeys != null && keyCode in PhoneKeyTranslator.KEYBOARD_KEYS
+        if (isStandardPadKey || isBoundShortcutKey || isBoundComboKey || isPhoneKey) {
             keyEventsFlow.tryEmit(KeyEvent(event))
             return true
         }
@@ -318,6 +321,14 @@ class GameViewModelInput(
             source = event.source,
             axisValues = axisValues,
         )
+    }
+
+    private fun getBindingsObservable(): Flow<(InputDevice?) -> Map<InputKey, RetroKey>> {
+        return if (phoneKeys != null) {
+            inputDeviceManager.getJavaGameBindingsObservable()
+        } else {
+            inputDeviceManager.getInputBindingsObservable()
+        }
     }
 
     fun getEnabledInputDevices(): Flow<List<InputDevice>> {
@@ -401,7 +412,7 @@ class GameViewModelInput(
         }
 
         owner.launchOnState(Lifecycle.State.CREATED) {
-            inputDeviceManager.getInputBindingsObservable().safeCollect { provider ->
+            getBindingsObservable().safeCollect { provider ->
                 currentBindingsProvider = provider
             }
         }
@@ -456,8 +467,14 @@ class GameViewModelInput(
         }
     }
 
+    override fun onResume(owner: LifecycleOwner) {
+        super.onResume(owner)
+        isResumed = true
+    }
+
     override fun onPause(owner: LifecycleOwner) {
         super.onPause(owner)
+        isResumed = false
         clearAllPressedKeys()
     }
 
@@ -673,7 +690,7 @@ class GameViewModelInput(
             combine(
                 inputDeviceManager.getGameShortcutsObservable(),
                 inputDeviceManager.getGamePadsPortMapperObservable(),
-                inputDeviceManager.getInputBindingsObservable(),
+                getBindingsObservable(),
                 filteredKeyEvents,
                 ::NTuple4,
             )
@@ -714,7 +731,7 @@ class GameViewModelInput(
         val events =
             combine(
                 inputDeviceManager.getGamePadsPortMapperObservable(),
-                inputDeviceManager.getInputBindingsObservable(),
+                getBindingsObservable(),
                 inputDeviceManager.getGameShortcutsObservable(),
                 motionEventsFlow,
                 ::NTuple4,

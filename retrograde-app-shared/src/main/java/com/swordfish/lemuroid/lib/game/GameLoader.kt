@@ -37,6 +37,8 @@ import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.migration.DesmumeMigrationHandler
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.saves.JavaGameSaveOwners
 import com.swordfish.lemuroid.lib.saves.Ps2MemoryCards
 import com.swordfish.lemuroid.lib.saves.SaveState
 import com.swordfish.lemuroid.lib.saves.SavesCoherencyEngine
@@ -121,7 +123,11 @@ class GameLoader(
                         val useVFS = systemCoreConfig.supportsLibretroVFS && directLoad
                         val dataFiles = retrogradeDatabase.dataFileDao().selectDataFilesForGame(game.id)
                         val romFiles = lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
-                        if (systemCoreConfig.coreID == CoreID.ARMSX2) Ps2DiscFiles.resolve(romFiles) else romFiles
+                        when (systemCoreConfig.coreID) {
+                            CoreID.ARMSX2 -> Ps2DiscFiles.resolve(romFiles)
+                            CoreID.NANO_J2ME -> JavaGameFiles.resolve(romFiles)
+                            else -> romFiles
+                        }
                     }.getOrElse { throw it }
 
                 var handedOffToView = false
@@ -143,13 +149,24 @@ class GameLoader(
                     val saveRAMData = saveRAM.data
                     val rtcData = runCatching { savesManager.getRTC(game) }.getOrNull()
 
+                    val javaSaveTimestamp =
+                        if (systemCoreConfig.coreID == CoreID.NANO_J2ME) {
+                            JavaGameSaveOwners.startSession(
+                                SharedPreferencesHelper.getSharedPreferences(appContext),
+                                directoriesManager.getSavesDirectory(),
+                                game,
+                            )
+                        } else {
+                            null
+                        }
+
                     val quickSaveData =
                         runCatching {
                             val shouldDiscardSave =
                                 !savesCoherencyEngine.shouldDiscardAutoSaveState(
                                     game,
                                     systemCoreConfig.coreID,
-                                    saveRAM.timestampOverride,
+                                    saveRAM.timestampOverride ?: javaSaveTimestamp,
                                 )
 
                             if (systemCoreConfig.autoSaveSupported && loadSave && shouldDiscardSave) {
@@ -161,9 +178,16 @@ class GameLoader(
 
                     val ps2BiosName =
                         if (systemCoreConfig.coreID == CoreID.ARMSX2) biosManager.findPs2BiosName(game) else null
+                    val javaScreenSize =
+                        if (systemCoreConfig.coreID == CoreID.NANO_J2ME) {
+                            JavaGameFiles.detectScreenSize(game, gameFiles)
+                        } else {
+                            null
+                        }
                     val coreVariables =
                         coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig, gameId = game.id)
                             .plus(listOfNotNull(ps2BiosName?.let { CoreVariable("armsx2_bios", it) }))
+                            .let { JavaGameFiles.withSessionValues(it, javaScreenSize, game.javaGameNumber) }
                             .toTypedArray()
 
                     val systemDirectory = directoriesManager.getSystemDirectory()
@@ -216,6 +240,7 @@ class GameLoader(
                                 systemDirectory,
                                 savesDirectory,
                                 rtcData,
+                                javaScreenSize,
                             ),
                         )
                     emit(readyState)
@@ -378,5 +403,6 @@ class GameLoader(
         val systemDirectory: File,
         val savesDirectory: File,
         val rtcData: ByteArray? = null,
+        val javaScreenSize: String? = null,
     )
 }

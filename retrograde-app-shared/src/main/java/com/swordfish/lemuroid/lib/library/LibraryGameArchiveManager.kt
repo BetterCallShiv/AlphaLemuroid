@@ -8,10 +8,12 @@ import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollectionCrossRef
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
+import com.swordfish.lemuroid.lib.saves.JavaGameSaves
 import com.swordfish.lemuroid.lib.saves.Ps2MemoryCards
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.MediaUriRemapper
 import com.swordfish.lemuroid.lib.storage.NomediaManager
+import com.swordfish.lemuroid.lib.storage.local.DocumentFileParser
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -157,7 +159,11 @@ class LibraryGameArchiveManager(
 
         val wasScraped = isScraped(snapshot.details?.lastScrapedAt, snapshot.details?.scraperSource)
         val updatedGame = targetGame.copy(
-            title = chooseRestoredTitle(targetGame.title, oldGame.title, wasScraped, sameFileName),
+            title =
+                JavaGameTitles.withSizeOf(
+                    targetGame,
+                    chooseRestoredTitle(targetGame.title, oldGame.title, wasScraped, sameFileName),
+                ),
             developer = targetGame.developer ?: oldGame.developer,
             coverFrontUrl = chooseRestoredCoverUrl(targetGame.coverFrontUrl, oldGame.coverFrontUrl, wasScraped),
             lastPlayedAt = maxNullable(targetGame.lastPlayedAt, oldGame.lastPlayedAt),
@@ -197,6 +203,7 @@ class LibraryGameArchiveManager(
         if (game.systemId == SystemID.PSVITA.dbname) return false
         val baseName = game.fileName.substringBeforeLast(".", game.fileName)
         val savesDir = directoriesManager.getSavesDirectory()
+        if (game.systemId == SystemID.J2ME.dbname && JavaGameSaves.hasSaves(savesDir, game.fileName)) return true
         if (SAVE_EXTENSIONS.any { ext ->
                 val f = File(savesDir, "$baseName.$ext")
                 f.exists() && f.length() > 0L
@@ -250,6 +257,14 @@ class LibraryGameArchiveManager(
                 Timber.w(it, "Failed migrating PS2 memory card $oldFileName -> ${targetGame.fileName}")
             }
         }
+
+        if (oldSystemId == SystemID.J2ME.dbname) {
+            runCatching {
+                JavaGameSaves.copyForRenamedGame(savesDir, oldFileName, targetGame.fileName)
+            }.onFailure {
+                Timber.w(it, "Failed migrating Java save $oldFileName -> ${targetGame.fileName}")
+            }
+        }
     }
 
     private fun migratePrefixedCoreFiles(
@@ -264,10 +279,11 @@ class LibraryGameArchiveManager(
             for (src in files) {
                 if (!src.isFile || !src.name.startsWith(oldPrefix)) continue
                 val suffix = src.name.removePrefix(oldPrefix)
-                if (suffix == "state" ||
-                    suffix == "state.metadata" ||
-                    STATE_SLOT_SUFFIX_REGEX.matches(suffix) ||
-                    PREVIEW_SLOT_SUFFIX_REGEX.matches(suffix)
+                val stateSuffix = suffix.replaceFirst(JAVA_GAME_NUMBER_REGEX, "")
+                if (stateSuffix == "state" ||
+                    stateSuffix == "state.metadata" ||
+                    STATE_SLOT_SUFFIX_REGEX.matches(stateSuffix) ||
+                    PREVIEW_SLOT_SUFFIX_REGEX.matches(stateSuffix)
                 ) {
                     copyIfMissing(src, File(coreDir, "$newPrefix$suffix"))
                 }
@@ -361,7 +377,7 @@ class LibraryGameArchiveManager(
             val entries = readArchiveLocked()
             if (entries.isEmpty()) return@synchronized null
 
-            val found = findBestArchivedMatch(game, entries) ?: return@synchronized null
+            val found = findArchivedMatch(game, entries) ?: return@synchronized null
             val remaining = entries.filterNot { it.archiveId == found.archiveId }
             writeArchiveLocked(remaining)
             found
@@ -376,7 +392,11 @@ class LibraryGameArchiveManager(
 
         val wasScraped = isScraped(matched.details?.lastScrapedAt, matched.details?.scraperSource)
         val updatedGame = game.copy(
-            title = chooseRestoredTitle(game.title, matched.title, wasScraped, sameFileName),
+            title =
+                JavaGameTitles.withSizeOf(
+                    game,
+                    chooseRestoredTitle(game.title, matched.title, wasScraped, sameFileName),
+                ),
             developer = game.developer ?: matched.developer,
             coverFrontUrl = chooseRestoredCoverUrl(game.coverFrontUrl, matched.coverFrontUrl, wasScraped),
             lastPlayedAt = maxNullable(game.lastPlayedAt, matched.lastPlayedAt),
@@ -486,6 +506,51 @@ class LibraryGameArchiveManager(
             }
         }
     }
+
+    fun findReplacement(
+        deletedGame: Game,
+        candidates: List<Game>,
+    ): Game? {
+        val screenSize = JavaGameTitles.sizeOf(deletedGame.title)
+        if (deletedGame.systemId != SystemID.J2ME.dbname || screenSize == null) {
+            return findReplacementCandidate(deletedGame, candidates)
+        }
+        val remaining = candidates.toMutableList()
+        var sameFileName: Game? = null
+        while (true) {
+            val candidate = findReplacementCandidate(deletedGame, remaining) ?: return sameFileName
+            val candidateSize = detectJavaScreenSize(candidate)
+            if (candidateSize == null || candidateSize == screenSize) return candidate
+            if (sameFileName == null && candidate.fileName.equals(deletedGame.fileName, ignoreCase = true)) {
+                sameFileName = candidate
+            }
+            remaining.remove(candidate)
+        }
+    }
+
+    private fun findArchivedMatch(
+        game: Game,
+        entries: List<ArchivedGameEntry>,
+    ): ArchivedGameEntry? {
+        if (game.systemId != SystemID.J2ME.dbname) return findBestArchivedMatch(game, entries)
+        val screenSize by lazy { detectJavaScreenSize(game) }
+        val remaining = entries.toMutableList()
+        while (true) {
+            val entry = findBestArchivedMatch(game, remaining) ?: return null
+            val entrySize = JavaGameTitles.sizeOf(entry.title)
+            if (entrySize == null ||
+                entry.fileName.equals(game.fileName, ignoreCase = true) ||
+                screenSize == null ||
+                screenSize == entrySize
+            ) {
+                return entry
+            }
+            remaining.remove(entry)
+        }
+    }
+
+    private fun detectJavaScreenSize(game: Game): String? =
+        DocumentFileParser.detectJavaScreenSize(appContext, Uri.parse(game.fileUri), game.fileName)
 
     private fun findBestArchivedMatch(
         game: Game,
@@ -697,6 +762,7 @@ class LibraryGameArchiveManager(
         private const val VITA_FOLDER_FILE_NAME = "eboot.bin"
         private const val MAX_ARCHIVE_ENTRIES = 1000
         private val SAVE_EXTENSIONS = listOf("srm", "rtc", "dsv", "sav")
+        private val JAVA_GAME_NUMBER_REGEX = Regex("^game\\d+\\.")
         private val STATE_SLOT_SUFFIX_REGEX = Regex("^slot\\d+(?:\\.metadata)?$")
         private val PREVIEW_SLOT_SUFFIX_REGEX = Regex("^slot\\d+\\.jpg$")
         private val DISC_ONE_KEY_SUFFIX_REGEX = Regex("\\s+disc\\s+(?:1|a|i)$")

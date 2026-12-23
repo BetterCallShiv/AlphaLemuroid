@@ -366,7 +366,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
             romName = file.name,
             thumbnail = null,
             system = file.systemID!!.dbname,
-            developer = null,
+            developer = file.developer,
         )
     }
 

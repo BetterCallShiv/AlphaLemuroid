@@ -5,6 +5,7 @@ import com.swordfish.lemuroid.common.files.readLines
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.GroupedStorageFiles
 import com.swordfish.lemuroid.lib.storage.StorageProvider
+import com.swordfish.lemuroid.lib.storage.scanner.JavaScanner
 
 object StorageFilesMerger {
     /** Merge files which belong to the same game. This includes bin/cue files and m3u playlists.*/
@@ -23,6 +24,7 @@ object StorageFilesMerger {
         removeInvalidTrackPairs(allFiles, "gdi") { extractGdiTrackFiles(storageProvider, it) }
         mergeCompanionCcdFiles(allFiles)
         mergeCompanionSbiFiles(allFiles)
+        mergeCompanionJadFiles(allFiles)
         mergeM3UPlaylists(allFiles, storageProvider)
         removeInvalidM3UPlaylists(allFiles, storageProvider)
 
@@ -84,6 +86,25 @@ object StorageFilesMerger {
                 allFiles[parentEntry] = allFiles[parentEntry].orEmpty() + sbiFile
             }
             allFiles.remove(sbiFile)
+        }
+    }
+
+    private fun mergeCompanionJadFiles(
+        allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
+    ) {
+        val jadFiles = allFiles.keys.filter { it.extension.equals(JavaScanner.JAD_EXTENSION, ignoreCase = true) }
+        if (jadFiles.isEmpty()) return
+
+        val jarFiles =
+            allFiles.keys
+                .filter { it.extension.equals(JavaScanner.JAR_EXTENSION, ignoreCase = true) }
+                .associateBy { it.extensionlessName.lowercase() }
+
+        jadFiles.forEach { jadFile ->
+            jarFiles[jadFile.extensionlessName.lowercase()]?.let { jarFile ->
+                allFiles[jarFile] = allFiles[jarFile].orEmpty() + jadFile
+            }
+            allFiles.remove(jadFile)
         }
     }
 

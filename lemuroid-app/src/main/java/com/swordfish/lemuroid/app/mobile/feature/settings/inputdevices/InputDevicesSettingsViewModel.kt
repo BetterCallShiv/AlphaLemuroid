@@ -53,6 +53,7 @@ class InputDevicesSettingsViewModel(
         val shortcuts: List<GameShortcut> = emptyList(),
         val uiShortcuts: List<UiNavigationShortcut> = emptyList(),
         val combos: List<GamepadComboMapping> = emptyList(),
+        val javaPhoneKeys: Map<RetroKey, InputKey> = emptyMap(),
     )
 
     data class State(
@@ -146,13 +147,18 @@ class InputDevicesSettingsViewModel(
 
     private fun getDevicesBindingViews(): Flow<Map<InputDevice, BindingsView>> {
         val devicesFlow = inputDeviceManager.getEnabledInputsObservable()
-        val bindingsFlow = inputDeviceManager.getInputBindingsObservable()
+        val bindingsFlow =
+            combine(
+                inputDeviceManager.getInputBindingsObservable(),
+                inputDeviceManager.getJavaPhoneKeysObservable(),
+                ::Pair,
+            )
         val shortcutsFlow = inputDeviceManager.getGameShortcutsObservable()
         val uiShortcutsFlow = inputDeviceManager.getUiNavigationShortcutsObservable()
         val combosFlow = inputDeviceManager.getComboMappingsObservable()
 
         return combine(devicesFlow, bindingsFlow, shortcutsFlow, uiShortcutsFlow, combosFlow) {
-                devices, allBindings, allShortcuts, allUiShortcuts, allCombos ->
+                devices, (allBindings, allJavaPhoneKeys), allShortcuts, allUiShortcuts, allCombos ->
             devices.associateWith { device ->
                 val shortcuts =
                     allShortcuts[device]?.filter {
@@ -174,7 +180,9 @@ class InputDevicesSettingsViewModel(
                         ?: emptyList()
                 val keys = allBindings(device).reverseLookup()
 
-                BindingsView(keys, shortcuts, uiShortcuts, combos)
+                val javaPhoneKeys = allJavaPhoneKeys(device).reverseLookup()
+
+                BindingsView(keys, shortcuts, uiShortcuts, combos, javaPhoneKeys)
             }
         }
     }

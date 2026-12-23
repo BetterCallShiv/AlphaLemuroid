@@ -2,10 +2,14 @@ package com.swordfish.lemuroid.app.shared.library
 
 import android.content.Context
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ListenableWorker
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
 import com.swordfish.lemuroid.app.utils.android.createSyncForegroundInfo
+import com.swordfish.lemuroid.lib.core.CoreDownload
 import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.injection.AndroidWorkerInjection
@@ -79,7 +83,15 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
 
             val cores = (dbCores + selectedRemoteCores).distinct()
 
-            coreUpdater.downloadCores(applicationContext, cores)
+            coreUpdater.downloadCores(applicationContext, cores) { download ->
+                setForegroundAsync(
+                    createSyncForegroundInfo(
+                        NotificationsManager.CORE_INSTALL_NOTIFICATION_ID,
+                        notificationsManager.installingCoresNotification(download),
+                    ),
+                )
+                setProgress(download.toProgressData())
+            }
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -87,6 +99,28 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
             Timber.e(e, "Core update work failed with exception: ${e.message}")
             if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
+    }
+
+    companion object {
+        private const val PROGRESS_CORE_NAME = "core_name"
+        private const val PROGRESS_POSITION = "position"
+        private const val PROGRESS_TOTAL = "total"
+
+        private fun CoreDownload.toProgressData(): Data =
+            workDataOf(
+                PROGRESS_CORE_NAME to coreName,
+                PROGRESS_POSITION to position,
+                PROGRESS_TOTAL to total,
+            )
+
+        fun readDownload(workInfo: WorkInfo): CoreDownload? =
+            workInfo.progress.getString(PROGRESS_CORE_NAME)?.let {
+                CoreDownload(
+                    coreName = it,
+                    position = workInfo.progress.getInt(PROGRESS_POSITION, 1),
+                    total = workInfo.progress.getInt(PROGRESS_TOTAL, 1),
+                )
+            }
     }
 
     @dagger.Module(subcomponents = [Subcomponent::class])
