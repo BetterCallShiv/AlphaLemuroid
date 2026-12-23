@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.lib.storage.scanner
 
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.storage.scanner.SerialScanner.DiskInfo
+import timber.log.Timber
 
 internal object ChdScanner {
     fun interface SectorReader {
@@ -39,7 +40,11 @@ internal object ChdScanner {
     private val LICENSEE_REGEX = Regex("^T-?(\\d+[A-Z]?)(.*)$")
 
     fun extractInfo(reader: SectorReader): DiskInfo {
-        val head = reader.read(0, 0, HEAD_SECTORS) ?: return DiskInfo(null, null)
+        val head =
+            reader.read(0, 0, HEAD_SECTORS) ?: run {
+                Timber.w("CHD scan failed: unable to read first %d sectors of track 0", HEAD_SECTORS)
+                return DiskInfo(null, null)
+            }
         return when {
             head.hasBytesAt(0, SEGA_CD_MAGIC) ->
                 SerialScanner.extractSegaCDInfo(ByteArray(SEGA_CD_RAW_SECTOR_HEADER) + head)

@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.lib.bios
 
+import timber.log.Timber
 import java.io.File
 import java.io.InputStream
 
@@ -116,18 +117,36 @@ object Ps2Bios {
         val directoryStart = findDirectory(head)
         if (directoryStart == null) {
             val isPs1 = head.size == PS1_BYTES && head.contains(PS1_MARKER)
+            if (isPs1) {
+                Timber.d("Skipped PS1 BIOS image during PS2 BIOS inspection (%d bytes)", head.size)
+            }
             return if (isPs1) Inspection.Refused(Refusal.PS1) else null
         }
         val image = head + readUpTo(input, MAX_BYTES + 1 - head.size)
-        val header = readHeader(image, directoryStart) ?: return null
+        val header = readHeader(image, directoryStart) ?: run {
+            Timber.w("PS2 BIOS directory found at offset %d, but ROMVER header is missing", directoryStart)
+            return null
+        }
         val version = header.version.orEmpty()
         val regionLetter = version.getOrNull(REGION_INDEX)
         val fileName = FILES_BY_REGION_LETTER[regionLetter]
         return when {
-            header.stamp == PS3_STAMP -> Inspection.Refused(Refusal.PS3)
-            !VERSION_REGEX.matches(version) -> Inspection.Refused(Refusal.DAMAGED)
-            regionLetter in NOT_CONSOLE_LETTERS -> Inspection.Refused(Refusal.ARCADE)
-            fileName == null || image.size !in MIN_BYTES..MAX_BYTES -> Inspection.Refused(Refusal.DAMAGED)
+            header.stamp == PS3_STAMP -> {
+                Timber.w("Rejected PS2 BIOS candidate: PS3 PS2-emu ROM (version=%s, size=%d)", version, image.size)
+                Inspection.Refused(Refusal.PS3)
+            }
+            !VERSION_REGEX.matches(version) -> {
+                Timber.w("Rejected PS2 BIOS candidate: invalid ROMVER '%s' (size=%d)", version, image.size)
+                Inspection.Refused(Refusal.DAMAGED)
+            }
+            regionLetter in NOT_CONSOLE_LETTERS -> {
+                Timber.w("Rejected PS2 BIOS candidate: non-console/arcade ROM (version=%s)", version)
+                Inspection.Refused(Refusal.ARCADE)
+            }
+            fileName == null || image.size !in MIN_BYTES..MAX_BYTES -> {
+                Timber.w("Rejected PS2 BIOS candidate: unsupported region or size (version=%s, size=%d)", version, image.size)
+                Inspection.Refused(Refusal.DAMAGED)
+            }
             else ->
                 Inspection.Valid(
                     fileName = fileName,
@@ -149,7 +168,10 @@ object Ps2Bios {
             .sortedBy { it.name }
             .forEach { file ->
                 val inspection = runCatching { inspect(file) }.getOrNull() as? Inspection.Valid ?: return@forEach
-                if (inspection.fileName !in installed) installed[inspection.fileName] = file
+                if (inspection.fileName !in installed) {
+                    Timber.i("Matched non-canonical PS2 BIOS %s as %s", file.name, inspection.fileName)
+                    installed[inspection.fileName] = file
+                }
             }
         return installed
     }

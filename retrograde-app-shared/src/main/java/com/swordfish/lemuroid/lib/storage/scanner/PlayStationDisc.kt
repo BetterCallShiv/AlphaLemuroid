@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.lib.storage.scanner
 
+import timber.log.Timber
+
 internal object PlayStationDisc {
     enum class Kind {
         PS1,
@@ -54,7 +56,13 @@ internal object PlayStationDisc {
         val configEntry =
             files.firstOrNull { it.name.substringBefore(';').equals(CONFIG_FILE_NAME, ignoreCase = true) }
                 ?: return Boot(Kind.UNKNOWN, rootSerial)
-        val config = readSector(source, layout, configEntry.sector)?.let { parseConfig(it) }
+        val configBytes = readSector(source, layout, configEntry.sector)
+        val config = configBytes?.let { parseConfig(it) }
+        if (configBytes == null) {
+            Timber.w("PlayStation disc has SYSTEM.CNF at sector %d but sector could not be read (rootSerial=%s)", configEntry.sector, rootSerial)
+        } else if (config == null) {
+            Timber.w("PlayStation disc has SYSTEM.CNF at sector %d but failed to parse boot entry (rootSerial=%s)", configEntry.sector, rootSerial)
+        }
         return when {
             config != null -> config.copy(serial = config.serial ?: rootSerial)
             rootSerial != null && PS2_ONLY_SERIAL_REGEX.matches(rootSerial) -> Boot(Kind.PS2, rootSerial)

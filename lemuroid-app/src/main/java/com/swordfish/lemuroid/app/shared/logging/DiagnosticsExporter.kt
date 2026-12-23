@@ -11,6 +11,8 @@ import android.text.format.Formatter
 import androidx.core.content.FileProvider
 import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.lib.bios.Ps2Bios
+import com.swordfish.lemuroid.lib.bios.VitaFirmware
 import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.lemuroid.lib.logging.LogProcessPaths
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -22,6 +24,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -41,6 +44,19 @@ object DiagnosticsExporter {
     private const val MAX_LOGCAT_LINES = 2500
     private const val MAX_LOGCAT_BYTES = 512 * 1024
     private const val MAX_TRACE_BYTES = 64 * 1024
+    private const val MAX_CORE_LOG_BYTES = 256 * 1024
+    private val CORE_LOG_RELATIVE_PATHS =
+        listOf(
+            "pcsx2/logs/emulog.txt",
+            "pcsx2/emulog.txt",
+            "dolphin-emu/User/Logs/dolphin.log",
+            "dolphin-emu/Logs/dolphin.log",
+            "vita3k/vita3k.log",
+            "vita3k/logs/vita3k.log",
+            "Citra/log/azahar_log.txt",
+            "azahar/log/azahar_log.txt",
+            "Azahar/log/azahar_log.txt",
+        )
 
     fun defaultZipFileName(now: Date = Date()): String {
         val stamp = SimpleDateFormat("yyyyMMddHHmm", Locale.US).format(now)
@@ -122,15 +138,6 @@ object DiagnosticsExporter {
     ): Int {
         var entryCount = 0
         ZipOutputStream(BufferedOutputStream(outputStream)).use { zip ->
-            addTextEntry(zip, "device-info.txt", buildDeviceInfoReport(context))
-            entryCount++
-
-            addTextEntry(zip, "exit-reasons.txt", collectExitReasons(context))
-            entryCount++
-
-            addTextEntry(zip, "logcat-snapshot.txt", captureLogcatSnapshot())
-            entryCount++
-
             val logFiles = LogProcessPaths.allExistingLogFiles(context)
             val buf = ByteArray(16 * 1024)
             for (file in logFiles) {
@@ -145,6 +152,32 @@ object DiagnosticsExporter {
                     }
                     zip.closeEntry()
                     entryCount++
+                }
+            }
+
+            addTextEntry(zip, "device-info.txt", buildDeviceInfoReport(context))
+            entryCount++
+
+            addTextEntry(zip, "exit-reasons.txt", collectExitReasons(context))
+            entryCount++
+
+            addTextEntry(zip, "logcat-snapshot.txt", captureLogcatSnapshot())
+            entryCount++
+
+            val systemDir = DirectoriesManager(context).getSystemDirectory()
+            val seenCoreLogs = mutableSetOf<String>()
+            for (relativePath in CORE_LOG_RELATIVE_PATHS) {
+                val coreLog = File(systemDir, relativePath)
+                if (!coreLog.isFile || coreLog.length() <= 0L) continue
+                runCatching {
+                    if (!seenCoreLogs.add(coreLog.canonicalPath.lowercase(Locale.ROOT))) return@runCatching
+                    val bytes = readTailBytes(coreLog, MAX_CORE_LOG_BYTES)
+                    if (bytes.isNotEmpty()) {
+                        zip.putNextEntry(ZipEntry("core-logs/$relativePath"))
+                        zip.write(bytes)
+                        zip.closeEntry()
+                        entryCount++
+                    }
                 }
             }
         }
@@ -252,6 +285,17 @@ object DiagnosticsExporter {
         coreFiles.forEach { file ->
             sb.appendLine("  - ${file.name} (${file.length()} bytes)")
         }
+
+        val systemDir = dirs.getSystemDirectory()
+        val ps2Bios = runCatching { Ps2Bios.findInstalled(systemDir) }.getOrDefault(emptyMap())
+        val vitaFirmwarePresent = VitaFirmware.ALL.filter { File(systemDir, it).let { f -> f.isFile && f.length() > 0L } }
+        sb.appendLine()
+        sb.appendLine("[System Firmware Status]")
+        sb.appendLine("PS2 BIOS (${ps2Bios.size}/${Ps2Bios.ALL.size}): ${ps2Bios.keys.joinToString().ifEmpty { "none" }}")
+        sb.appendLine(
+            "Vita Firmware (${vitaFirmwarePresent.size}/${VitaFirmware.ALL.size}): " +
+                vitaFirmwarePresent.joinToString().ifEmpty { "none" },
+        )
 
         val vulkanPrefs = context.getSharedPreferences("vulkan_device_state", Context.MODE_PRIVATE)
         if (vulkanPrefs.all.isNotEmpty()) {
@@ -393,5 +437,27 @@ object DiagnosticsExporter {
             remaining -= read
         }
         return out.toByteArray()
+    }
+
+    private fun readTailBytes(
+        file: File,
+        maxBytes: Int,
+    ): ByteArray {
+        RandomAccessFile(file, "r").use { raf ->
+            val fileLength = raf.length()
+            if (fileLength <= 0L) return ByteArray(0)
+            val start = maxOf(0L, fileLength - maxBytes.toLong())
+            val size = (fileLength - start).toInt()
+            raf.seek(start)
+            val data = ByteArray(size)
+            raf.readFully(data)
+            if (start > 0L) {
+                val newlineIndex = data.indexOf('\n'.code.toByte())
+                if (newlineIndex >= 0 && newlineIndex + 1 < data.size) {
+                    return data.copyOfRange(newlineIndex + 1, data.size)
+                }
+            }
+            return data
+        }
     }
 }

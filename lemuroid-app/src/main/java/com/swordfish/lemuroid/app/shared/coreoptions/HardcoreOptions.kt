@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.shared.coreoptions
 import android.content.Context
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.lib.library.CoreID
+import timber.log.Timber
 
 object HardcoreOptions {
     private const val PS2_CPU_CLOCK = "armsx2_ee_cycle_rate"
@@ -23,13 +24,19 @@ object HardcoreOptions {
     fun allowedValue(
         key: String,
         value: String,
-    ): String =
-        when (key) {
-            PS2_CPU_CLOCK -> {
-                val percent = value.removeSuffix("%").toIntOrNull() ?: 0
-                if (percent < FULL_CLOCK_PERCENT) "$FULL_CLOCK_PERCENT%" else value
+    ): String {
+        val allowed =
+            when (key) {
+                PS2_CPU_CLOCK -> {
+                    val percent = value.removeSuffix("%").toIntOrNull() ?: 0
+                    if (percent < FULL_CLOCK_PERCENT) "$FULL_CLOCK_PERCENT%" else value
+                }
+                PS2_CPU_CYCLE_SKIP -> "disabled"
+                else -> value
             }
-            PS2_CPU_CYCLE_SKIP -> "disabled"
-            else -> value
+        if (allowed != value) {
+            Timber.i("Hardcore Mode overrode core option %s: %s -> %s", key, value, allowed)
         }
+        return allowed
+    }
 }

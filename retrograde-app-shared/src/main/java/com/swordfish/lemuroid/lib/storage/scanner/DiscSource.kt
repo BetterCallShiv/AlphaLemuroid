@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.lib.storage.scanner
 
+import timber.log.Timber
 import java.io.FileInputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -43,11 +44,17 @@ internal class StreamDiscSource(
         offset: Long,
         size: Int,
     ): ByteArray? {
-        if (offset < 0L || size <= 0 || offset + size > MAX_OFFSET) return null
+        if (offset < 0L || size <= 0 || offset + size > MAX_OFFSET) {
+            Timber.d("StreamDiscSource out of range (offset=%d, size=%d, max=%d)", offset, size, MAX_OFFSET)
+            return null
+        }
         if (offset + size <= head.size) {
             return head.copyOfRange(offset.toInt(), offset.toInt() + size)
         }
-        if (offset < position) return null
+        if (offset < position) {
+            Timber.d("StreamDiscSource cannot seek backward (offset=%d, pos=%d)", offset, position)
+            return null
+        }
 
         val scratch = ByteArray(SCRATCH_SIZE)
         while (position < offset) {
@@ -108,7 +115,16 @@ internal class CompressedDiscSource private constructor(
         val start = (entry and OFFSET_MASK) shl align
         val length = ((entries.readLittleEndianInt(INDEX_ENTRY_SIZE) and OFFSET_MASK) shl align) - start
         val isStored = (entry and STORED_FLAG) != 0L
-        if (length <= 0L || length > blockSize * 2L || (isStored && length < unpackedSize)) return null
+        if (length <= 0L || length > blockSize * 2L || (isStored && length < unpackedSize)) {
+            Timber.w(
+                "CompressedDiscSource invalid block %d (length=%d, blockSize=%d, stored=%s)",
+                index,
+                length,
+                blockSize,
+                isStored,
+            )
+            return null
+        }
 
         val packed = source.read(start, length.toInt()) ?: return null
         return when {
@@ -163,6 +179,15 @@ internal class CompressedDiscSource private constructor(
             if (blockSize !in BLOCK_SIZE_RANGE || totalBytes <= 0L || version > 1 ||
                 align > MAX_ALIGN || headerSize > MAX_HEADER_SIZE
             ) {
+                Timber.w(
+                    "Rejected %s header (version=%d, blockSize=%d, totalBytes=%d, align=%d, headerSize=%d)",
+                    if (isLz4) "ZSO" else "CSO",
+                    version,
+                    blockSize,
+                    totalBytes,
+                    align,
+                    headerSize,
+                )
                 return null
             }
             return CompressedDiscSource(
