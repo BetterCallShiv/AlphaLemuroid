@@ -80,6 +80,7 @@ private const val TAB_UPDATES = 1
 fun CoresSelectionScreen(
     modifier: Modifier = Modifier,
     viewModel: CoresSelectionViewModel,
+    initialTab: Int = TAB_SWITCH_CORES,
 ) {
     val context = LocalContext.current
     val applicationContext = context.applicationContext
@@ -116,7 +117,7 @@ fun CoresSelectionScreen(
         return
     }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(TAB_SWITCH_CORES) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(TAB_SWITCH_CORES, TAB_UPDATES)) }
     var changelogCoreItem by remember { mutableStateOf<CoreManagerItem?>(null) }
     val updateCount = updatesState.updateCount
 
@@ -216,7 +217,7 @@ private fun SwitchCoresTabContent(
             val core = selected.coreConfig
             val coreConfigs = CoresSelection.supportedCoreConfigs(system)
             val state = rememberMemoryIntSettingState(coreConfigs.indexOf(core))
-            val remoteCoreId = coreConfigs.map { it.coreID }.firstOrNull { it.remoteRepoZipPath != null }
+            val remoteCoreId = core.coreID.takeIf { updatesByCore[it]?.isRemoteOnly == true }
             val hasActiveCoreUpdate = updatesByCore[core.coreID]?.status is CoreStatus.UpdateAvailable
 
             LemuroidSettingsList(
@@ -293,6 +294,7 @@ private fun CoreUpdatesTabContent(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val hasInstalledCores = state.items.any { it.isBundled || it.isDownloaded }
             val summaryText =
                 when {
                     state.updateCount > 0 && state.totalUpdateBytes > 0L ->
@@ -303,6 +305,8 @@ private fun CoreUpdatesTabContent(
                         )
                     state.updateCount > 0 ->
                         stringResource(R.string.settings_core_updates_summary_available, state.updateCount)
+                    state.items.isNotEmpty() && !hasInstalledCores ->
+                        stringResource(R.string.settings_core_updates_summary_no_installed)
                     state.manifestLoaded ->
                         stringResource(R.string.settings_core_updates_summary_none)
                     else ->

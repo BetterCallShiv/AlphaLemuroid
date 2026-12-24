@@ -6,6 +6,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
 import com.swordfish.lemuroid.app.shared.covers.ThrottleFailedThumbnailsInterceptor
+import com.swordfish.lemuroid.app.tv.shared.TVHelper
 import com.swordfish.lemuroid.app.utils.android.createSyncForegroundInfo
 import com.swordfish.lemuroid.lib.injection.AndroidWorkerInjection
 import com.swordfish.lemuroid.lib.injection.WorkerKey
@@ -49,7 +50,9 @@ class LibraryIndexWork(context: Context, workerParams: WorkerParameters) :
             Timber.e("Library indexing work terminated with an exception:", it)
         }
 
-        LibraryIndexScheduler.scheduleCoreUpdate(applicationContext)
+        if (TVHelper.isTV(applicationContext)) {
+            LibraryIndexScheduler.scheduleCoreUpdate(applicationContext)
+        }
 
         return Result.success()
     }

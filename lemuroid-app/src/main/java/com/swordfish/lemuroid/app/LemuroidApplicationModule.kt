@@ -442,7 +442,8 @@ abstract class LemuroidApplicationModule {
             coresSelection: CoresSelection,
             gameLaunchTaskHandler: GameLaunchTaskHandler,
             directoriesManager: DirectoriesManager,
-        ) = GameLauncher(coresSelection, gameLaunchTaskHandler, directoriesManager)
+            coreUpdater: CoreUpdater,
+        ) = GameLauncher(coresSelection, gameLaunchTaskHandler, directoriesManager, coreUpdater)
 
         @Provides
         @PerApp

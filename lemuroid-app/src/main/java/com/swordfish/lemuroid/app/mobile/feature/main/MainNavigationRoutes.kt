@@ -58,15 +58,23 @@ fun NavController.navigateToRoute(route: MainRoute) {
     this.navigateToSettingsRoute(route)
 }
 
+fun NavController.navigateToCoresSelection(tab: Int = 0) {
+    this.navigate("settings/cores?tab=$tab") {
+        launchSingleTop = true
+    }
+}
+
 fun NavController.navigateToSettingsRoute(
     route: MainRoute,
     highlightId: String? = null,
 ) {
     val destination =
-        if (route.route.contains("{highlight}")) {
-            route.route.replace("{highlight}", Uri.encode(highlightId.orEmpty()))
-        } else {
-            route.route
+        when {
+            route.route.contains("{highlight}") ->
+                route.route.replace("{highlight}", Uri.encode(highlightId.orEmpty()))
+            route.route.contains("{tab}") ->
+                route.route.replace("{tab}", "0")
+            else -> route.route
         }
     this.navigate(destination) {
         launchSingleTop = true
@@ -198,9 +206,16 @@ enum class MainRoute(
         showBottomNavigation = false,
     ),
     SETTINGS_CORES_SELECTION(
-        route = "settings/cores",
+        route = "settings/cores?tab={tab}",
         titleId = R.string.settings_title_core_manager,
         parent = SETTINGS_SYSTEM,
+        arguments =
+            listOf(
+                navArgument("tab") {
+                    type = NavType.IntType
+                    defaultValue = 0
+                },
+            ),
         showBottomNavigation = false,
     ),
     SETTINGS_CORE_SETTINGS(

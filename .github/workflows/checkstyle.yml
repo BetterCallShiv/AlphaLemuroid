@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build AlphaFreeBundle Debug
+    name: Build AlphaFreeDynamic Debug
     runs-on: ubuntu-latest
 
     steps:
@@ -32,5 +32,5 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build AlphaFreeBundle Debug APK & compile tests
-        run: ./gradlew :lemuroid-app:assembleAlphaFreeBundleDebug :retrograde-app-shared:testDebugUnitTest :lemuroid-touchinput:testDebugUnitTest :lemuroid-metadata-libretro-db:testDebugUnitTest :lemuroid-app:testAlphaFreeBundleDebugUnitTest --stacktrace
+      - name: Build AlphaFreeDynamic Debug APK & compile tests
+        run: ./gradlew :lemuroid-app:assembleAlphaFreeDynamicDebug :retrograde-app-shared:testDebugUnitTest :lemuroid-touchinput:testDebugUnitTest :lemuroid-metadata-libretro-db:testDebugUnitTest :lemuroid-app:testAlphaFreeDynamicDebugUnitTest --stacktrace

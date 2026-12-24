@@ -5,10 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.shared.core.CoreDownloadMessages
+import com.swordfish.lemuroid.app.shared.core.MissingCoresPrefs
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
+import com.swordfish.lemuroid.app.tv.shared.TVHelper
 import com.swordfish.lemuroid.lib.core.CoreAbiArtifact
+import com.swordfish.lemuroid.lib.core.CoreDownloadError
+import com.swordfish.lemuroid.lib.core.CoreDownloadException
 import com.swordfish.lemuroid.lib.core.CoreManifestEntry
 import com.swordfish.lemuroid.lib.core.CoreUpdateManifest
 import com.swordfish.lemuroid.lib.core.CoreUpdateStorage
@@ -138,8 +143,7 @@ class CoresSelectionViewModel(
             .distinct()
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.coreDisplayName })
 
-    private val downloadableCoreIds =
-        managedCoreIds.filter { it.remoteRepoZipPath != null }
+    private val downloadableCoreIds = managedCoreIds
 
     private val _remoteCoreStates = MutableStateFlow<Map<CoreID, RemoteCoreStatus>>(emptyMap())
     val remoteCoreStates: StateFlow<Map<CoreID, RemoteCoreStatus>> = _remoteCoreStates.asStateFlow()
@@ -164,6 +168,9 @@ class CoresSelectionViewModel(
                 }
             }
             refreshAllStates()
+            if (supportsInAppUpdates) {
+                checkForUpdates()
+            }
         }
     }
 
@@ -182,7 +189,7 @@ class CoresSelectionViewModel(
         viewModelScope.launch {
             Timber.i("Switching core for %s to %s", system.id.dbname, coreConfig.coreID.coreName)
             coresSelection.updateCoreConfigForSystem(system, coreConfig.coreID)
-            if (coreConfig.coreID.remoteRepoZipPath != null) {
+            if (CoreUpdater.findBundledLibrary(appContext, coreConfig.coreID) == null) {
                 val existing = CoreUpdater.findDownloadedLibrary(directoriesManager, coreConfig.coreID)
                 if (existing == null) {
                     if (_updatesState.value.isUpdatingAll || isCoreDownloading(coreConfig.coreID)) {
@@ -197,7 +204,9 @@ class CoresSelectionViewModel(
                     }
                 }
             }
-            LibraryIndexScheduler.scheduleCoreUpdate(context)
+            if (TVHelper.isTV(context)) {
+                LibraryIndexScheduler.scheduleCoreUpdate(context)
+            }
         }
     }
 
@@ -219,14 +228,20 @@ class CoresSelectionViewModel(
                     }
                 } else {
                     _updatesState.update {
-                        it.copy(checkError = appContext.getString(R.string.settings_core_updates_check_failed, "empty"))
+                        it.copy(
+                            checkError =
+                                appContext.getString(
+                                    R.string.settings_core_updates_check_failed,
+                                    appContext.getString(R.string.core_download_error_manifest),
+                                ),
+                        )
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 Timber.e(e, "Failed to check core updates")
-                val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+                val reason = CoreDownloadMessages.messageForThrowable(appContext, e)
                 _updatesState.update {
                     it.copy(
                         checkError = appContext.getString(R.string.settings_core_updates_check_failed, reason),
@@ -283,7 +298,7 @@ class CoresSelectionViewModel(
         coreID: CoreID,
         @Suppress("UNUSED_PARAMETER") context: Context,
     ) {
-        if (coreID.remoteRepoZipPath == null) return
+        if (coreID !in downloadableCoreIds) return
         if (_updatesState.value.isUpdatingAll || isCoreDownloading(coreID)) return
         if (!ensureGameNotRunning()) return
         setCoreDownloading(coreID, progress = null)
@@ -293,11 +308,14 @@ class CoresSelectionViewModel(
     }
 
     fun deleteRemoteCore(coreID: CoreID) {
-        if (coreID.remoteRepoZipPath == null) return
+        if (coreID !in downloadableCoreIds) return
         if (_updatesState.value.isUpdatingAll || isCoreDownloading(coreID)) return
         if (!ensureGameNotRunning()) return
         viewModelScope.launch {
             val deleted = CoreUpdater.deleteDownloadedCore(directoriesManager, coreID, appContext)
+            if (deleted && !TVHelper.isTV(appContext)) {
+                MissingCoresPrefs.addDismissedDialogCores(appContext, listOf(coreID.coreName))
+            }
             Timber.i("Deleted remote core %s (deleted=%s)", coreID.coreName, deleted)
             refreshSingleCoreState(coreID)
         }
@@ -331,30 +349,70 @@ class CoresSelectionViewModel(
             val remoteEntry = cachedManifest?.cores?.get(coreID.coreName)
             val remoteArtifact = remoteEntry?.abis?.get(processAbi)
             if (supportsInAppUpdates && remoteEntry != null && remoteArtifact != null) {
-                coreUpdater.updateCore(
-                    context = appContext,
-                    coreID = coreID,
-                    artifact = remoteArtifact,
-                    entry = remoteEntry,
-                    onProgress = { downloaded, total ->
-                        val progress =
-                            if (total > 0L) {
-                                (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                            } else {
-                                null
-                            }
-                        setCoreDownloading(coreID, progress)
-                    },
-                )
+                val progressCallback: (Long, Long) -> Unit = { downloaded, total ->
+                    val progress =
+                        if (total > 0L) {
+                            (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                        } else {
+                            null
+                        }
+                    setCoreDownloading(coreID, progress)
+                }
+                try {
+                    coreUpdater.updateCore(
+                        context = appContext,
+                        coreID = coreID,
+                        artifact = remoteArtifact,
+                        entry = remoteEntry,
+                        baseUrl = cachedManifest?.baseUrl.orEmpty(),
+                        onProgress = progressCallback,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    if (CoreUpdater.classifyDownloadError(e) != CoreDownloadError.NOT_FOUND) {
+                        throw e
+                    }
+                    Timber.w(e, "Core %s returned 404; refreshing manifest once", coreID.coreName)
+                    val refreshed = coreUpdater.fetchUpdateManifest(appContext)
+                        ?: throw e
+                    cachedManifest = refreshed
+                    _updatesState.update {
+                        it.copy(
+                            lastCheckedAtMs = System.currentTimeMillis(),
+                            manifestLoaded = true,
+                        )
+                    }
+                    val refreshedEntry = refreshed.cores[coreID.coreName]
+                    val refreshedArtifact = refreshedEntry?.abis?.get(processAbi)
+                    if (refreshedEntry == null || refreshedArtifact == null) {
+                        throw CoreDownloadException(
+                            CoreDownloadError.NOT_FOUND,
+                            "Core ${coreID.coreDisplayName} is not available for $processAbi",
+                        )
+                    }
+                    coreUpdater.updateCore(
+                        context = appContext,
+                        coreID = coreID,
+                        artifact = refreshedArtifact,
+                        entry = refreshedEntry,
+                        baseUrl = refreshed.baseUrl,
+                        onProgress = progressCallback,
+                    )
+                }
             } else {
-                coreUpdater.downloadCores(appContext, listOf(coreID))
+                val result = coreUpdater.downloadCores(appContext, listOf(coreID))
+                val failure = result.failures.firstOrNull()
+                if (failure != null) {
+                    throw CoreDownloadException(failure.error, failure.message)
+                }
             }
             refreshSingleCoreState(coreID)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             Timber.e(e, "Failed updating core %s", coreID.coreName)
-            val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+            val reason = CoreDownloadMessages.messageForThrowable(appContext, e)
             _updatesState.update { state ->
                 state.copy(
                     items =
@@ -485,7 +543,7 @@ class CoresSelectionViewModel(
         val activeFile = downloadedFile ?: bundledFile
         val isBundled = bundledFile != null
         val isDownloaded = downloadedFile != null
-        val isRemoteOnly = coreID.remoteRepoZipPath != null && !isBundled
+        val isRemoteOnly = !isBundled
 
         val remoteEntry = cachedManifest?.cores?.get(coreID.coreName)
         val remoteArtifact = remoteEntry?.abis?.get(processAbi)

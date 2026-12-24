@@ -33,12 +33,5 @@ class SettingsInteractor(
 
         LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
         CacheCleanerWork.enqueueCleanCacheAll(context.applicationContext)
-        deleteDownloadedCores()
-    }
-
-    private fun deleteDownloadedCores() {
-        directoriesManager.getCoresDirectory()
-            .listFiles()
-            ?.forEach { runCatching { it.deleteRecursively() } }
     }
 }

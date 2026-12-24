@@ -63,6 +63,9 @@ android {
         }
     }
     namespace = "com.swordfish.lemuroid.lib"
+    buildFeatures {
+        buildConfig = true
+    }
     kotlinOptions {
         this as KotlinJvmOptions
         jvmTarget = "17"

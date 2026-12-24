@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   build:
-    name: Build AlphaFreeBundle Release APKs
+    name: Build AlphaFreeDynamic Release APKs
     runs-on: ubuntu-latest
 
     steps:
@@ -53,13 +53,13 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build AlphaFreeBundle Release APKs
+      - name: Build AlphaFreeDynamic Release APKs
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :lemuroid-app:assembleAlphaFreeBundleRelease --stacktrace
+        run: ./gradlew :lemuroid-app:assembleAlphaFreeDynamicRelease --stacktrace
 
       - name: Clean up Keystore
         if: always()
@@ -67,7 +67,7 @@ jobs:
 
       - name: List Generated APKs
         run: |
-          ls -la lemuroid-app/build/outputs/apk/alphaFreeBundle/release/
+          ls -la lemuroid-app/build/outputs/apk/alphaFreeDynamic/release/
 
       - name: Publish APKs to GitHub Release
         if: ${{ inputs.create_release }}
@@ -78,4 +78,4 @@ jobs:
           name: AlphaLemuroid ${{ inputs.release_tag }}
           draft: ${{ inputs.draft }}
           prerelease: false
-          files: lemuroid-app/build/outputs/apk/alphaFreeBundle/release/*.apk
+          files: lemuroid-app/build/outputs/apk/alphaFreeDynamic/release/*.apk

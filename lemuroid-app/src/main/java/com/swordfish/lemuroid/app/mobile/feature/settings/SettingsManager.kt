@@ -319,6 +319,8 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     suspend fun autoCheckUpdates(): Boolean = booleanPreference(R.string.pref_key_auto_check_updates, true)
 
+    suspend fun autoCheckCoreUpdates(): Boolean = booleanPreference(R.string.pref_key_auto_check_core_updates, false)
+
     fun manualLanguageFlow(): Flow<String> =
         sharedPreferences.getString(getString(R.string.pref_key_manual_language), "auto_en").asFlow()
 

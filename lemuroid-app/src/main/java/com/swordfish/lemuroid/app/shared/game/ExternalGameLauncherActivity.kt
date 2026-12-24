@@ -128,7 +128,12 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
     }
 
     private fun getLoadingLiveData(): Flow<Boolean> {
-        return PendingOperationsMonitor(applicationContext).anyOperationInProgress()
+        val monitor = PendingOperationsMonitor(applicationContext)
+        return if (TVHelper.isTV(applicationContext)) {
+            monitor.anyOperationInProgress()
+        } else {
+            monitor.anyGameBlockingOperationInProgress()
+        }
     }
 
     override fun onActivityResult(

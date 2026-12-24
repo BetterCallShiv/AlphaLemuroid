@@ -292,5 +292,5 @@ fun isReleaseBuild(): Boolean {
 
 fun useAbiSplits(): Boolean {
     val task = gradle.startParameter.taskRequests.toString()
-    return task.contains("assemble", ignoreCase = true) && task.contains("Release")
+    return task.contains("assemble", ignoreCase = true) && task.contains("Release") && !task.contains("Dynamic")
 }

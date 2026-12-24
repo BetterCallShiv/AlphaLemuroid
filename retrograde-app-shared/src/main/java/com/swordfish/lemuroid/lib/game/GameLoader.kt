@@ -99,7 +99,11 @@ class GameLoader(
                         if (existing != null) {
                             existing.absolutePath
                         } else {
-                            coreUpdater.downloadCores(appContext, listOf(systemCoreConfig.coreID))
+                            val downloadResult = coreUpdater.downloadCores(appContext, listOf(systemCoreConfig.coreID))
+                            if (downloadResult.hasFailures) {
+                                val failure = downloadResult.failures.first()
+                                throw java.io.IOException("Failed downloading ${failure.coreID.coreName} (${failure.error}): ${failure.message}")
+                            }
                             resolveCoreLibrary(appContext, systemCoreConfig.coreID)!!.absolutePath
                         }
                     }.getOrElse {

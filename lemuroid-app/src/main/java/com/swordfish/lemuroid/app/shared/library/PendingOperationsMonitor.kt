@@ -52,6 +52,15 @@ class PendingOperationsMonitor(private val appContext: Context) {
         return operationsInProgress(*Operation.values())
     }
 
+    fun anyGameBlockingOperationInProgress(): Flow<Boolean> {
+        return operationsInProgress(
+            Operation.LIBRARY_INDEX,
+            Operation.SAVES_SYNC_PERIODIC,
+            Operation.SAVES_SYNC_ONE_SHOT,
+            Operation.BATCH_SCRAPER,
+        )
+    }
+
     suspend fun isAnyOperationInProgressNow(): Boolean {
         return anyOperationInProgress().first()
     }

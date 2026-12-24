@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import com.swordfish.lemuroid.common.files.safeDelete
+import com.swordfish.lemuroid.lib.BuildConfig
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -21,6 +22,7 @@ import java.security.MessageDigest
 data class CoreUpdateManifest(
     val schema: Int = 1,
     val generatedAt: String = "",
+    val baseUrl: String = "",
     val cores: Map<String, CoreManifestEntry> = emptyMap(),
 )
 
@@ -55,7 +57,18 @@ data class InstalledCoreMetadata(
 )
 
 object CoreUpdateStorage {
-    const val REMOTE_RAW_BASE_URL = "https://raw.githubusercontent.com/BetterCallShiv/AlphaLemuroidCores/main/"
+    const val REMOTE_MANIFEST_URL =
+        "https://github.com/BetterCallShiv/AlphaLemuroidCores/releases/latest/download/cores_manifest.json"
+    private const val REMOTE_RELEASES_DOWNLOAD_BASE =
+        "https://github.com/BetterCallShiv/AlphaLemuroidCores/releases/download/"
+    const val PREF_DEBUG_MANIFEST_OVERRIDE = "pref_key_debug_cores_manifest_override"
+    private val ALLOWED_BASE_URL_PREFIXES =
+        listOf(
+            "https://github.com/BetterCallShiv/",
+            "https://raw.githubusercontent.com/BetterCallShiv/",
+        )
+    private val DEBUG_LOCAL_SERVER_REGEX = Regex("^http://(10\\.0\\.2\\.2|127\\.0\\.0\\.1):\\d{1,5}/[A-Za-z0-9._/-]*$")
+    private val DEBUG_TAG_REGEX = Regex("^[A-Za-z0-9][A-Za-z0-9._-]*$")
     private const val MANIFEST_FILE_NAME = "cores_manifest.json"
     private const val MANIFEST_CACHE_FILE_NAME = "manifest_cache.json"
     private const val PREF_MANIFEST_CHECKED_AT = "pref_key_cores_manifest_checked_at"
@@ -76,11 +89,84 @@ object CoreUpdateStorage {
         return normalized.split('/').none { it == ".." || it.isEmpty() }
     }
 
-    fun buildArtifactUrl(artifact: CoreAbiArtifact): String {
+    fun isAllowedDebugLocalUrl(url: String): Boolean {
+        if (url.contains("..") || !DEBUG_LOCAL_SERVER_REGEX.matches(url)) {
+            return false
+        }
+        val hostAndPort = url.removePrefix("http://").substringBefore('/')
+        val portStr = hostAndPort.substringAfter(':', "")
+        val port = portStr.toIntOrNull() ?: return false
+        return port in 1..65535
+    }
+
+    fun resolveDebugManifestOverride(
+        overrideValue: String,
+        isDebugBuild: Boolean = BuildConfig.DEBUG,
+    ): String {
+        if (!isDebugBuild) {
+            throw SecurityException("Debug manifest override is not allowed in release builds")
+        }
+        val trimmed = overrideValue.trim()
+        if (isAllowedDebugLocalUrl(trimmed)) {
+            return if (trimmed.endsWith(".json")) {
+                trimmed
+            } else {
+                val base = if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+                "$base$MANIFEST_FILE_NAME"
+            }
+        }
+        if (!trimmed.contains("..") && DEBUG_TAG_REGEX.matches(trimmed)) {
+            return "$REMOTE_RELEASES_DOWNLOAD_BASE$trimmed/$MANIFEST_FILE_NAME"
+        }
+        throw IllegalArgumentException("Invalid debug manifest override: $trimmed")
+    }
+
+    fun resolveManifestUrl(
+        context: Context,
+        isDebugBuild: Boolean = BuildConfig.DEBUG,
+    ): String {
+        if (!isDebugBuild) {
+            return REMOTE_MANIFEST_URL
+        }
+        val raw =
+            SharedPreferencesHelper.getSharedPreferences(context.applicationContext)
+                .getString(PREF_DEBUG_MANIFEST_OVERRIDE, null)
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: return REMOTE_MANIFEST_URL
+        return resolveDebugManifestOverride(raw, isDebugBuild = true)
+    }
+
+    fun isAllowedBaseUrl(
+        baseUrl: String,
+        isDebugBuild: Boolean = BuildConfig.DEBUG,
+    ): Boolean {
+        val normalized = baseUrl.trim()
+        if (normalized.isBlank() || !normalized.endsWith("/")) {
+            return false
+        }
+        if (normalized.contains("..") || normalized.contains('?') || normalized.contains('#') || normalized.contains('@')) {
+            return false
+        }
+        if (ALLOWED_BASE_URL_PREFIXES.any { normalized.startsWith(it) }) {
+            return true
+        }
+        return isDebugBuild && isAllowedDebugLocalUrl(normalized)
+    }
+
+    fun buildArtifactUrl(
+        baseUrl: String,
+        artifact: CoreAbiArtifact,
+        isDebugBuild: Boolean = BuildConfig.DEBUG,
+    ): String {
+        val normalizedBase = baseUrl.trim()
+        require(isAllowedBaseUrl(normalizedBase, isDebugBuild)) {
+            "Disallowed or missing core baseUrl: $baseUrl"
+        }
         require(isSafeRelativePath(artifact.urlPath)) {
             "Unsafe core artifact path: ${artifact.urlPath}"
         }
-        return REMOTE_RAW_BASE_URL + artifact.urlPath.replace('\\', '/')
+        return normalizedBase + artifact.urlPath.replace('\\', '/')
     }
 
     fun isCoreUpdateAvailable(
@@ -107,14 +193,17 @@ object CoreUpdateStorage {
         api: CoreUpdater.CoreManagerApi,
         context: Context,
         directoriesManager: DirectoriesManager,
+        isDebugBuild: Boolean = BuildConfig.DEBUG,
     ): CoreUpdateManifest =
         withContext(Dispatchers.IO) {
-            val timestamp = System.currentTimeMillis() / 1000L
-            val url = "$REMOTE_RAW_BASE_URL$MANIFEST_FILE_NAME?t=$timestamp"
+            val url = resolveManifestUrl(context, isDebugBuild)
             val response = api.downloadFileNoCache(url)
             if (!response.isSuccessful) {
                 response.errorBody()?.close()
-                throw IOException("Failed to fetch core manifest (HTTP ${response.code()})")
+                throw CoreDownloadException(
+                    CoreDownloadError.SERVER,
+                    "Failed to fetch core manifest (HTTP ${response.code()})",
+                )
             }
             val rawBytes =
                 response.body()?.use { stream ->
@@ -126,17 +215,32 @@ object CoreUpdateStorage {
                         if (read <= 0) break
                         total += read
                         if (total > MAX_MANIFEST_BYTES) {
-                            throw IOException("Core manifest exceeded size limit")
+                            throw CoreDownloadException(
+                                CoreDownloadError.MANIFEST,
+                                "Core manifest exceeded size limit",
+                            )
                         }
                         output.write(buffer, 0, read)
                     }
                     output.toByteArray()
-                } ?: throw IOException("Empty core manifest response")
+                } ?: throw CoreDownloadException(CoreDownloadError.MANIFEST, "Empty core manifest response")
 
             val text = rawBytes.toString(Charsets.UTF_8)
-            val parsed = parseManifest(text)
+            val parsed =
+                runCatching { parseManifest(text) }.getOrElse {
+                    throw CoreDownloadException(CoreDownloadError.MANIFEST, "Invalid core manifest", it)
+                }
             if (parsed.schema < 1 || parsed.cores.isEmpty()) {
-                throw IOException("Core manifest is empty or unsupported (schema=${parsed.schema})")
+                throw CoreDownloadException(
+                    CoreDownloadError.MANIFEST,
+                    "Core manifest is empty or unsupported (schema=${parsed.schema})",
+                )
+            }
+            if (!isAllowedBaseUrl(parsed.baseUrl, isDebugBuild)) {
+                throw CoreDownloadException(
+                    CoreDownloadError.MANIFEST,
+                    "Core manifest baseUrl is missing or not allowed: ${parsed.baseUrl}",
+                )
             }
 
             val cacheFile = manifestCacheFile(directoriesManager)
@@ -171,13 +275,16 @@ object CoreUpdateStorage {
     suspend fun loadCachedManifest(
         context: Context,
         directoriesManager: DirectoriesManager,
+        isDebugBuild: Boolean = BuildConfig.DEBUG,
     ): Pair<CoreUpdateManifest, Long>? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val file = manifestCacheFile(directoriesManager)
                 if (!file.isFile) return@withContext null
                 val manifest = parseManifest(file.readText(Charsets.UTF_8))
-                if (manifest.cores.isEmpty()) return@withContext null
+                if (manifest.cores.isEmpty() || !isAllowedBaseUrl(manifest.baseUrl, isDebugBuild)) {
+                    return@withContext null
+                }
                 val checkedAt =
                     SharedPreferencesHelper.getSharedPreferences(context.applicationContext)
                         .getLong(PREF_MANIFEST_CHECKED_AT, file.lastModified())

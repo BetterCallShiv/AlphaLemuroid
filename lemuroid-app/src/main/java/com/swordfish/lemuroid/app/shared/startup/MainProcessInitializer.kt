@@ -5,6 +5,7 @@ import androidx.startup.Initializer
 import androidx.work.WorkManagerInitializer
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.savesync.SaveSyncWork
+import com.swordfish.lemuroid.app.tv.shared.TVHelper
 import com.swordfish.lemuroid.lib.storage.DataFolderCleanupWork
 import com.swordfish.lemuroid.lib.storage.NomediaManager
 import kotlinx.coroutines.CoroutineScope
@@ -16,7 +17,9 @@ class MainProcessInitializer : Initializer<Unit> {
     override fun create(context: Context) {
         Timber.i("Requested initialization of main process tasks")
         SaveSyncWork.enqueueAutoWork(context, 0)
-        LibraryIndexScheduler.scheduleCoreUpdate(context)
+        if (TVHelper.isTV(context)) {
+            LibraryIndexScheduler.scheduleCoreUpdate(context)
+        }
         val appContext = context.applicationContext
         DataFolderCleanupWork.scheduleIfPending(appContext)
         CoroutineScope(Dispatchers.IO).launch {

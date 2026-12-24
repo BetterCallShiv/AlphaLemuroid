@@ -142,8 +142,8 @@
     <string name="settings_title_core_manager">Core Manager</string>
     <string name="settings_description_core_manager">Switch system cores, download and update installed cores</string>
     <string name="settings_core_manager_tab_switch">Switch Cores</string>
-    <string name="settings_core_manager_tab_updates">Updates</string>
-    <string name="settings_core_manager_tab_updates_count">Updates (%1$d)</string>
+    <string name="settings_core_manager_tab_updates">All cores</string>
+    <string name="settings_core_manager_tab_updates_count">All cores (%1$d↑)</string>
     <string name="settings_title_core_settings">Core Settings</string>
     <string name="settings_description_core_settings">Configure or reset per-core options and overrides</string>
     <string name="settings_core_action_download">Download</string>
@@ -166,6 +166,7 @@
     <string name="settings_core_updates_summary_available">%1$d core update(s) available</string>
     <string name="settings_core_updates_summary_available_size">%1$d core update(s) available · %2$s</string>
     <string name="settings_core_updates_summary_none">All installed cores are up to date</string>
+    <string name="settings_core_updates_summary_no_installed">No cores installed yet</string>
     <string name="settings_core_updates_summary_not_checked">Check for updates from AlphaLemuroidCores</string>
     <string name="settings_core_updates_last_checked">Last checked: %1$s</string>
     <string name="settings_core_updates_just_now">Just now</string>
@@ -277,6 +278,44 @@
     <string name="home_notification_desmume_deprecated_title">DeSmuME is being retired</string>
     <string name="home_notification_desmume_deprecated_message">Save in-game, then switch to melonDS to keep your progress. Save states won\’t transfer and will remain usable only in DeSmuME.</string>
     <string name="home_notification_desmume_deprecated_action">Switch to melonDS</string>
+
+    <string name="missing_cores_dialog_title">Download cores</string>
+    <string name="missing_cores_dialog_message">Your games need these cores.</string>
+    <string name="missing_cores_dialog_action_download">Download</string>
+    <string name="missing_cores_dialog_action_later">Later</string>
+    <string name="missing_cores_dialog_total_label">Total</string>
+    <string name="missing_cores_dialog_selected_count">%1$d of %2$d selected</string>
+    <string name="missing_cores_dialog_select_all">Select all</string>
+    <string name="missing_cores_dialog_clear">Clear</string>
+
+    <string name="home_missing_cores_title">Missing cores</string>
+    <plurals name="home_missing_cores_message">
+        <item quantity="one">%1$d core is missing for your games.</item>
+        <item quantity="other">%1$d cores are missing for your games.</item>
+    </plurals>
+    <string name="home_missing_cores_action">Download</string>
+
+    <string name="home_core_updates_title">Core updates available</string>
+    <plurals name="home_core_updates_message">
+        <item quantity="one">%1$d installed core has an update.</item>
+        <item quantity="other">%1$d installed cores have updates.</item>
+    </plurals>
+    <string name="home_core_updates_action">View cores</string>
+
+    <string name="core_download_prompt_title">Download %1$s?</string>
+    <string name="core_download_prompt_message_size">%1$s (%2$s) is needed to start this game.</string>
+    <string name="core_download_prompt_message">%1$s is needed to start this game.</string>
+    <string name="core_download_progress_title">Downloading %1$s</string>
+    <string name="core_download_progress_percent">%1$d%%</string>
+    <string name="core_download_failed_title">Core download failed</string>
+
+    <string name="core_download_error_no_internet">No internet connection. Check your connection and try again.</string>
+    <string name="core_download_error_no_space">Not enough storage space to download this core.</string>
+    <string name="core_download_error_server">Could not download from the server. Try again later.</string>
+    <string name="core_download_error_checksum">Downloaded file did not match its checksum. It may be updating — try again.</string>
+    <string name="core_download_error_invalid_file">Downloaded core file is damaged. Try again.</string>
+    <string name="core_download_error_not_found">This core file was not found on the server. Try again later.</string>
+    <string name="core_download_error_manifest">Could not load the core list. Check your connection and try again.</string>
 
     <string name="game_menu_save">Save</string>
     <string name="game_menu_load">Load</string>
@@ -447,7 +486,7 @@
     <string name="core_settings_import_core_row_summary">%1$d setting(s)</string>
     <string name="core_settings_import_core_row_games">%1$d/%2$d game(s)</string>
     <string name="core_settings_import_sibling_notice">Applies %1$s options to %2$s.</string>
-    <string name="core_settings_import_skipped_notice">%1$d core(s) skipped (not installed)</string>
+    <string name="core_settings_import_skipped_notice">%1$d core(s) skipped (not supported on this device)</string>
     <string name="core_settings_import_mode_replace">Replace</string>
     <string name="core_settings_import_mode_replace_desc">Clears current overrides before applying.</string>
     <string name="core_settings_import_mode_merge">Merge</string>
@@ -479,6 +518,7 @@
 
     <string name="game_loader_error_gl_incompatible">This Core requires an OpenGL ES version which is not supported by your device.</string>
     <string name="game_loader_error_load_game">Something bad happened while loading your game. Make sure the ROM is supported by AlphaLemuroid and rescan your games.</string>
+    <string name="game_loader_error_core_missing">This game\'s core is not installed or could not be loaded. Connect to the internet and try again, or open Core Manager.</string>
     <string name="game_loader_error_save">Something bad happened with your save file. If the issue persists, try disabling auto-save.</string>
     <string name="game_loader_error_unsupported_architecture">This Core is not supported by your device.</string>
 
@@ -1233,6 +1273,8 @@
     <string name="settings_description_check_updates">Current version: v%1$s</string>
     <string name="settings_title_auto_check_updates">Auto-check for updates</string>
     <string name="settings_description_auto_check_updates">Automatically check for updates on launch</string>
+    <string name="settings_title_auto_check_core_updates">Auto-check for core updates</string>
+    <string name="settings_description_auto_check_core_updates">Show a card on Home when installed cores have updates</string>
     <string name="updater_dialog_title">Update Available</string>
     <string name="updater_dialog_version_transition">v%1$s  →  v%2$s</string>
     <string name="updater_dialog_apk_size">Size: %1$s</string>

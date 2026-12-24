@@ -38,9 +38,6 @@ class CoreSettingsTransferManager internal constructor(
     private val probeRepository: CoreOptionsProbeRepository,
     private val retrogradeDb: RetrogradeDatabase,
     private val threeDsConfigManager: ThreeDsConfigManager,
-    private val installedCoreCheck: suspend (CoreID) -> Boolean = {
-        probeRepository.findInstalledCoreLibrary(it) != null
-    },
     private val activeGameRunningCheck: () -> Boolean = {
         GameProcessLock.isHeldByAnotherProcess(appContext)
     },
@@ -83,8 +80,7 @@ class CoreSettingsTransferManager internal constructor(
                         selectedCore = coreConfig,
                         probeRepository = probeRepository,
                     )
-                val installedCores =
-                    supported.filter { installedCoreCheck(it.coreID) }
+                val installedCores = supported
                 val systemGames = gamesBySystem[systemId].orEmpty()
                 val entry =
                     exportCoreEntry(
@@ -118,7 +114,7 @@ class CoreSettingsTransferManager internal constructor(
 
             for (system in GameSystem.all()) {
                 val supported = CoresSelection.supportedCoreConfigs(system)
-                val installed = supported.filter { installedCoreCheck(it.coreID) }
+                val installed = supported
                 if (installed.isEmpty()) continue
                 if (installed.size > 1 && coresSelection.hasExplicitSelection(system)) {
                     activeSelections++
@@ -215,7 +211,7 @@ class CoreSettingsTransferManager internal constructor(
                 scope = CoreSettingsExportScope.SINGLE_CORE
                 val system = GameSystem.findById(systemId)
                 val supported = CoresSelection.supportedCoreConfigs(system)
-                val installed = supported.filter { installedCoreCheck(it.coreID) }
+                val installed = supported
                 val coreConfig = supported.first { it.coreID.coreName == coreName }
                 val attribution =
                     CoreSettingsKeyMatcher.buildAttributionFromCache(
@@ -238,7 +234,7 @@ class CoreSettingsTransferManager internal constructor(
                 scope = CoreSettingsExportScope.ALL_CORES
                 for (system in GameSystem.all()) {
                     val supported = CoresSelection.supportedCoreConfigs(system)
-                    val installed = supported.filter { installedCoreCheck(it.coreID) }
+                    val installed = supported
                     if (installed.isEmpty()) continue
                     val preferredCore = coresSelection.getCoreConfigForSystem(system)
                     val systemGames = gamesBySystem[system.id.dbname].orEmpty()
@@ -445,7 +441,7 @@ class CoreSettingsTransferManager internal constructor(
                 val supported = CoresSelection.supportedCoreConfigs(system)
                 val exactCore =
                     supported.firstOrNull {
-                        it.coreID.coreName == entry.coreName && installedCoreCheck(it.coreID)
+                        it.coreID.coreName == entry.coreName
                     }
                 if (exactCore != null) {
                     val targetPair = system.id.dbname to exactCore.coreID.coreName
@@ -473,7 +469,7 @@ class CoreSettingsTransferManager internal constructor(
                         (entry.coreName == CoreID.CITRA.coreName || entry.coreName == CoreID.AZAHAR.coreName)
                     ) {
                         supported.firstOrNull {
-                            (it.coreID == CoreID.AZAHAR || it.coreID == CoreID.CITRA) && installedCoreCheck(it.coreID)
+                            it.coreID == CoreID.AZAHAR || it.coreID == CoreID.CITRA
                         }
                     } else {
                         null
@@ -554,6 +550,13 @@ class CoreSettingsTransferManager internal constructor(
                 var threeDsNicknameSkipped = false
                 var firstError: String? = null
 
+                val hasSwanStationPsxLeftJoystick =
+                    inspection.matchedEntries.any {
+                        it.entry.systemId == SystemID.PSX.dbname &&
+                            it.targetCoreName == CoreID.SWANSTATION.coreName &&
+                            it.entry.psxLeftJoystick != null
+                    }
+
                 for (matchedCore in inspection.matchedEntries) {
                     val entry = matchedCore.entry
                     val system = runCatching { GameSystem.findById(entry.systemId) }.getOrNull() ?: continue
@@ -567,7 +570,7 @@ class CoreSettingsTransferManager internal constructor(
                             selectedCore = targetCore,
                             probeRepository = probeRepository,
                         )
-                    val installedCores = supported.filter { installedCoreCheck(it.coreID) }
+                    val installedCores = supported
                     val handlesGraphicsApi = VulkanCoreRegistry.isSettingVisible(appContext, targetCore.coreID)
                     var appliedAnythingToCore = mode == CoreSettingsImportMode.REPLACE
 
@@ -679,7 +682,7 @@ class CoreSettingsTransferManager internal constructor(
                         system.id == SystemID.PSX &&
                         (
                             targetCore.coreID == CoreID.SWANSTATION ||
-                                installedCores.none { it.coreID == CoreID.SWANSTATION }
+                                !hasSwanStationPsxLeftJoystick
                         )
                     ) {
                         prefs.edit()

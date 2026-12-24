@@ -141,29 +141,34 @@ class CoreSettingsViewModel(
                                 retrogradeDb.gameDao().selectByIds(allCandidateGameIds).groupBy { it.systemId }
                             }
 
+                        val systemsInLibrary = retrogradeDb.gameDao().selectSystems().toSet()
                         val installedByCoreId = HashMap<CoreID, Boolean>()
                         val items =
                             GameSystem.all().mapNotNull { system ->
                                 val supported = CoresSelection.supportedCoreConfigs(system)
+                                if (supported.isEmpty()) return@mapNotNull null
                                 val installed =
                                     supported.filter { config ->
                                         installedByCoreId.getOrPut(config.coreID) {
                                             probeRepository.findInstalledCoreLibrary(config.coreID) != null
                                         }
                                     }
-                                if (installed.isEmpty()) return@mapNotNull null
+                                if (installed.isEmpty() && system.id.dbname !in systemsInLibrary) {
+                                    return@mapNotNull null
+                                }
+                                val displayCores = installed.ifEmpty { supported }
 
                                 val preferredCore = coresSelection.getCoreConfigForSystem(system)
                                 val activeCore =
-                                    installed.firstOrNull { it.coreID == preferredCore.coreID } ?: installed.first()
+                                    displayCores.firstOrNull { it.coreID == preferredCore.coreID } ?: displayCores.first()
                                 val systemId = system.id.dbname
                                 val hasInstalledVulkanCore =
-                                    installed.any { VulkanCoreRegistry.isSettingVisible(appContext, it.coreID) }
+                                    displayCores.any { VulkanCoreRegistry.isSettingVisible(appContext, it.coreID) }
                                 val vulkanCoreForApi =
-                                    installed.firstOrNull {
+                                    displayCores.firstOrNull {
                                         it.coreID == activeCore.coreID &&
                                             VulkanCoreRegistry.isSettingVisible(appContext, it.coreID)
-                                    } ?: installed.firstOrNull {
+                                    } ?: displayCores.firstOrNull {
                                         VulkanCoreRegistry.isSettingVisible(appContext, it.coreID)
                                     }
 
@@ -184,14 +189,14 @@ class CoreSettingsViewModel(
 
                                 val hasThreeDsNicknameOverride =
                                     system.id == SystemID.NINTENDO_3DS &&
-                                        installed.any { cfg ->
+                                        displayCores.any { cfg ->
                                             threeDsConfigManager.readNickname(cfg.coreID).isCustomConfigured
                                         }
 
                                 val hasSystemOverride =
                                     CoreVariablesManager.hasSystemOverrides(prefs, systemId) ||
                                         hasGraphicsOverride ||
-                                        installed.any { cfg ->
+                                        displayCores.any { cfg ->
                                             ControllerConfigsManager.hasControllerOverridesForCore(
                                                 prefs,
                                                 systemId,
@@ -212,7 +217,7 @@ class CoreSettingsViewModel(
                                 InstalledSystemItem(
                                     system = system,
                                     activeCore = activeCore,
-                                    installedCores = installed,
+                                    installedCores = displayCores,
                                     hasSystemOverrides = hasSystemOverride,
                                     customizedGameCount = customizedCount,
                                 )
@@ -557,15 +562,11 @@ class CoreSettingsViewModel(
                 if (prefs.contains(globalGraphicsApiKey)) {
                     GameSystem.all().forEach { system ->
                         val supported = CoresSelection.supportedCoreConfigs(system)
-                        val installed =
-                            supported.filter {
-                                probeRepository.findInstalledCoreLibrary(it.coreID) != null
-                            }
                         val preferred = coresSelection.getCoreConfigForSystem(system)
                         val targetVulkanCore =
-                            installed.firstOrNull {
+                            supported.firstOrNull {
                                 it.coreID == preferred.coreID && VulkanCoreRegistry.isEnabled(it.coreID)
-                            } ?: installed.firstOrNull { VulkanCoreRegistry.isEnabled(it.coreID) }
+                            } ?: supported.firstOrNull { VulkanCoreRegistry.isEnabled(it.coreID) }
                         if (targetVulkanCore != null) {
                             restoreDefaultGraphicsApiForSystem(
                                 system.id.dbname,

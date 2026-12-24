@@ -111,6 +111,7 @@ object SettingsSearchIds {
     // Updates & About (Root Hub + About sub-page)
     const val CHECK_UPDATES = "check_updates"
     const val AUTO_CHECK_UPDATES = "auto_check_updates"
+    const val AUTO_CHECK_CORE_UPDATES = "auto_check_core_updates"
     const val ABOUT = "about"
 }
 
@@ -638,7 +639,7 @@ object SettingsSearchRegistry {
                 titleRes = R.string.settings_title_core_manager,
                 subtitleRes = R.string.settings_description_core_manager,
                 categoryTitleRes = R.string.settings_category_system,
-                keywords = listOf("core", "cores", "manager", "update", "updater", "download", "revert", "emulator", "libretro"),
+                keywords = listOf("core", "cores", "manager", "update", "updater", "download", "download core", "download cores", "missing core", "missing cores", "all cores", "revert", "emulator", "libretro"),
                 targetRoute = MainRoute.SETTINGS_CORES_SELECTION,
             ),
             SettingsSearchEntry(
@@ -798,6 +799,14 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_auto_check_updates,
                 categoryTitleRes = R.string.settings_category_about,
                 keywords = listOf("update", "automatic", "startup"),
+                targetRoute = MainRoute.SETTINGS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.AUTO_CHECK_CORE_UPDATES,
+                titleRes = R.string.settings_title_auto_check_core_updates,
+                subtitleRes = R.string.settings_description_auto_check_core_updates,
+                categoryTitleRes = R.string.settings_category_about,
+                keywords = listOf("core", "update", "automatic", "startup"),
                 targetRoute = MainRoute.SETTINGS,
             ),
             SettingsSearchEntry(

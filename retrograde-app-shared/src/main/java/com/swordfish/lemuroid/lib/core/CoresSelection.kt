@@ -36,8 +36,7 @@ class CoresSelection(
         val configurableSystems =
             GameSystem.all()
                 .filter { system ->
-                    val coreConfigs = supportedCoreConfigs(system)
-                    coreConfigs.size > 1 || coreConfigs.any { it.coreID.remoteRepoZipPath != null }
+                    supportedCoreConfigs(system).size > 1
                 }
 
         val configurationFlows =

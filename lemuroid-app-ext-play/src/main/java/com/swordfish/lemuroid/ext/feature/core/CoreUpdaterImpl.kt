@@ -12,7 +12,9 @@ import com.google.android.play.core.splitinstall.SplitInstallManager
 import com.google.android.play.core.splitinstall.SplitInstallManagerFactory
 import com.swordfish.lemuroid.common.coroutines.retry
 import com.swordfish.lemuroid.lib.core.CoreDownload
+import com.swordfish.lemuroid.lib.core.CoreDownloadResult
 import com.swordfish.lemuroid.lib.core.CoreUpdater
+import com.swordfish.lemuroid.lib.core.assetsmanager.PPSSPPAssetsManager
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -37,30 +39,10 @@ class CoreUpdaterImpl(
         context: Context,
         coreIDs: List<CoreID>,
         onCoreDownload: suspend (CoreDownload) -> Unit,
-    ) {
-        val remoteRepoCores = coreIDs.filter { it.remoteRepoZipPath != null }
-        val buildbotCores = coreIDs.filter { it.remoteRepoZipPath == null && it.buildbotZipName != null }
-        val playCores = coreIDs.filter { it.remoteRepoZipPath == null && it.buildbotZipName == null }
-        val missingCores =
-            CoreUpdater.findMissingCores(context, directoriesManager, remoteRepoCores + buildbotCores)
-
-        remoteRepoCores.forEach { coreID ->
-            if (CoreUpdater.findBundledLibrary(context, coreID) == null) {
-                CoreUpdater.reportCoreDownload(coreID, missingCores, onCoreDownload)
-                CoreUpdater.downloadCoreFromRemoteRepo(api, directoriesManager, coreID)
-            }
-        }
-
-        buildbotCores.forEach { coreID ->
-            if (CoreUpdater.findBundledLibrary(context, coreID) == null) {
-                CoreUpdater.reportCoreDownload(coreID, missingCores, onCoreDownload)
-                CoreUpdater.downloadCoreFromBuildbot(api, directoriesManager, coreID)
-            }
-        }
-
-        if (playCores.isNotEmpty()) {
+    ): CoreDownloadResult {
+        if (coreIDs.isNotEmpty()) {
             val installManager = SplitInstallManagerFactory.create(context)
-            val installSession = installCores(installManager, playCores)
+            val installSession = installCores(installManager, coreIDs)
 
             try {
                 cancelPendingInstalls(installManager, installSession)
@@ -76,6 +58,7 @@ class CoreUpdaterImpl(
         }
 
         log("downloadCores has terminated")
+        return CoreDownloadResult()
     }
 
     private suspend fun installCores(
@@ -137,8 +120,14 @@ class CoreUpdaterImpl(
     ) {
         val sharedPreferences = SharedPreferencesHelper.getSharedPreferences(context.applicationContext)
         coreIDs.asFlow()
-            .map { CoreID.getAssetManager(it) }
-            .onEach { it.retrieveAssetsIfNeeded(api, directoriesManager, sharedPreferences) }
+            .onEach { coreID ->
+                if (coreID == CoreID.PPSSPP &&
+                    PPSSPPAssetsManager.ensureInstalled(context, directoriesManager.getSystemDirectory())
+                ) {
+                    return@onEach
+                }
+                CoreID.getAssetManager(coreID).retrieveAssetsIfNeeded(api, directoriesManager, sharedPreferences)
+            }
             .collect()
     }
 

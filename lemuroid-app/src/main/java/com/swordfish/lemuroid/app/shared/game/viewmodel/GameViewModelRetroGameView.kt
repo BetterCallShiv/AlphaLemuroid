@@ -1326,7 +1326,7 @@ class GameViewModelRetroGameView(
                     appContext.getString(R.string.game_loader_error_generic)
                 }
                 is GameLoaderError.LoadCore -> {
-                    appContext.getString(com.swordfish.lemuroid.ext.R.string.game_loader_error_load_core)
+                    appContext.getString(R.string.game_loader_error_core_missing)
                 }
                 is GameLoaderError.LoadGame -> {
                     appContext.getString(R.string.game_loader_error_load_game)

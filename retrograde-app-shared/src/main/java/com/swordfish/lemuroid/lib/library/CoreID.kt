@@ -10,8 +10,6 @@ enum class CoreID(
     val coreName: String,
     val coreDisplayName: String,
     val libretroFileName: String,
-    val buildbotZipName: String? = null,
-    val remoteRepoZipPath: String? = null,
 ) {
     STELLA(
         "stella",
@@ -57,7 +55,6 @@ enum class CoreID(
         "swanstation",
         "SwanStation",
         "libswanstation_libretro_android.so",
-        remoteRepoZipPath = "downloadable_cores/swanstation",
     ),
     PPSSPP(
         "ppsspp",
@@ -118,7 +115,6 @@ enum class CoreID(
         "azahar",
         "Azahar",
         "libazahar_libretro_android.so",
-        remoteRepoZipPath = "downloadable_cores/azahar",
     ),
     DOSBOX_PURE(
         "dosbox_pure",
@@ -129,73 +125,61 @@ enum class CoreID(
         "picodrive",
         "PicoDrive",
         "libpicodrive_libretro_android.so",
-        "picodrive_libretro_android.so.zip",
     ),
     GEARSYSTEM(
         "gearsystem",
         "Gearsystem",
         "libgearsystem_libretro_android.so",
-        "gearsystem_libretro_android.so.zip",
     ),
     MEDNAFEN_SUPERGRAFX(
         "mednafen_supergrafx",
         "Beetle SuperGrafx",
         "libmednafen_supergrafx_libretro_android.so",
-        "mednafen_supergrafx_libretro_android.so.zip",
     ),
     MEDNAFEN_VB(
         "mednafen_vb",
         "Beetle VB",
         "libmednafen_vb_libretro_android.so",
-        "mednafen_vb_libretro_android.so.zip",
     ),
     POKEMINI(
         "pokemini",
         "PokeMini",
         "libpokemini_libretro_android.so",
-        "pokemini_libretro_android.so.zip",
     ),
     VECX(
         "vecx",
         "vecx",
         "libvecx_libretro_android.so",
-        "vecx_libretro_android.so.zip",
     ),
     FLYCAST(
         "flycast",
         "Flycast",
         "libflycast_libretro_android.so",
-        "flycast_libretro_android.so.zip",
     ),
     YABASANSHIRO(
         "yabasanshiro",
         "YabaSanshiro",
         "libyabasanshiro_libretro_android.so",
-        "yabasanshiro_libretro_android.so.zip",
     ),
     GEARCOLECO(
         "gearcoleco",
         "Gearcoleco",
         "libgearcoleco_libretro_android.so",
-        "gearcoleco_libretro_android.so.zip",
     ),
     A5200(
         "a5200",
         "a5200",
         "liba5200_libretro_android.so",
-        "a5200_libretro_android.so.zip",
     ),
     OPERA(
         "opera",
         "Opera",
         "libopera_libretro_android.so",
-        "opera_libretro_android.so.zip",
     ),
     VIRTUAL_JAGUAR(
         "virtualjaguar",
         "Virtual Jaguar",
         "libvirtualjaguar_libretro_android.so",
-        "virtualjaguar_libretro_android.so.zip",
     ),
     ATARI800(
         "atari800",
@@ -211,25 +195,21 @@ enum class CoreID(
         "dolphin",
         "Dolphin",
         "libdolphin_libretro_android.so",
-        remoteRepoZipPath = "downloadable_cores/dolphin",
     ),
     VITA3K(
         "vita3k",
         "Vita3K",
         "libvita3k_libretro_android.so",
-        remoteRepoZipPath = "downloadable_cores/vita3k",
     ),
     ARMSX2(
         "armsx2",
         "ARMSX2",
         "libarmsx2_libretro_android.so",
-        remoteRepoZipPath = "downloadable_cores/armsx2",
     ),
     NANO_J2ME(
         "nano_j2me",
         "nano_j2me",
         "libnano_j2me_libretro_android.so",
-        remoteRepoZipPath = "downloadable_cores/nano_j2me",
     ),
     ;
 

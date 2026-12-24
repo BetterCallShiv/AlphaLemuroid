@@ -394,6 +394,18 @@ fun SettingsHubScreen(
                 title = { Text(text = stringResource(id = R.string.settings_title_auto_check_updates)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_auto_check_updates)) },
             )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.AUTO_CHECK_CORE_UPDATES, hubHighlightKey),
+                state = booleanPreferenceState(R.string.pref_key_auto_check_core_updates, false),
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Update,
+                        contentDescription = null,
+                    )
+                },
+                title = { Text(text = stringResource(id = R.string.settings_title_auto_check_core_updates)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_auto_check_core_updates)) },
+            )
             SettingsHubCategoryRow(
                 icon = Icons.Outlined.Info,
                 title = stringResource(id = R.string.settings_title_about),

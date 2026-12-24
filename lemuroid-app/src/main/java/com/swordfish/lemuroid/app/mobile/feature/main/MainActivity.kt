@@ -242,7 +242,16 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     private var isUiFullscreenEnabled: Boolean = false
 
     private val mainViewModel: MainViewModel by viewModels {
-        MainViewModel.Factory(applicationContext, saveSyncManager, appUpdateChecker, settingsManager)
+        MainViewModel.Factory(
+            applicationContext,
+            saveSyncManager,
+            appUpdateChecker,
+            settingsManager,
+            retrogradeDb,
+            coresSelection,
+            coreUpdater,
+            directoriesManager,
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -335,9 +344,25 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
             val availableUpdate by mainViewModel.availableUpdate.collectAsState()
             val isCheckingUpdates by mainViewModel.isCheckingUpdates.collectAsState()
+            val missingCoresDialogState by mainViewModel.missingCoresDialogState.collectAsState()
+            val missingCoresCardCount by mainViewModel.missingCoresCardCount.collectAsState()
+            val coreUpdatesCardCount by mainViewModel.coreUpdatesCardCount.collectAsState()
+            val coreDownloadFailures by mainViewModel.coreDownloadFailures.collectAsState()
+
+            val showMissingCoresDialog =
+                availableUpdate == null &&
+                    missingCoresDialogState.visible &&
+                    missingCoresDialogState.missingCores.isNotEmpty()
+            val showCoreDownloadFailuresDialog =
+                availableUpdate == null &&
+                    !showMissingCoresDialog &&
+                    coreDownloadFailures.isNotEmpty()
 
             LaunchedEffect(currentRoute) {
                 mainViewModel.changeRoute(currentRoute)
+                if (currentRoute == MainRoute.HOME) {
+                    mainViewModel.refreshCorePromptsOnResume()
+                }
             }
 
             val selectedGameState =
@@ -882,7 +907,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     showSortDialog ||
                     showGridColumnsDialog ||
                     gameForCollectionDialog != null ||
-                    availableUpdate != null
+                    availableUpdate != null ||
+                    showMissingCoresDialog ||
+                    showCoreDownloadFailuresDialog
 
             LaunchedEffect(anyActivityModalOpen) {
                 controllerNavigation.externalBlockActive = anyActivityModalOpen
@@ -1135,6 +1162,12 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             onGameFavoriteToggle = onGameFavoriteToggle,
                             onOpenCoreSelection = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
                             onOpenAppearanceSettings = { navController.navigateToRoute(MainRoute.SETTINGS_APPEARANCE) },
+                            missingCoresCount = missingCoresCardCount,
+                            onDownloadMissingCores = { mainViewModel.onDownloadMissingCoresFromCard() },
+                            onDismissMissingCores = { mainViewModel.onDismissMissingCoresCard() },
+                            coreUpdatesCount = coreUpdatesCardCount,
+                            onOpenCoreUpdates = { navController.navigateToCoresSelection(tab = 1) },
+                            onDismissCoreUpdates = { mainViewModel.onDismissCoreUpdatesCard() },
                         )
                     }
                     composable(MainRoute.FAVORITES) {
@@ -1459,7 +1492,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_CORES_SELECTION) {
+                    composable(MainRoute.SETTINGS_CORES_SELECTION) { entry ->
+                        val initialTab = entry.arguments?.getInt("tab") ?: 0
                         CoresSelectionScreen(
                             modifier = Modifier.padding(padding),
                             viewModel =
@@ -1472,6 +1506,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             directoriesManager,
                                         ),
                                 ),
+                            initialTab = initialTab,
                         )
                     }
                     composable(MainRoute.SETTINGS_CORE_SETTINGS) { entry ->
@@ -2126,6 +2161,24 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     onSkipClick = { mainViewModel.skipAvailableUpdate() },
                 )
             }
+            if (showMissingCoresDialog) {
+                MissingCoresDialog(
+                    missingCores = missingCoresDialogState.missingCores,
+                    manifestError = missingCoresDialogState.manifestError,
+                    onDownload = { selected, unselected ->
+                        mainViewModel.onMissingCoresDownload(selected, unselected)
+                    },
+                    onLater = { mainViewModel.onMissingCoresLater() },
+                    onRetryManifest = { mainViewModel.retryMissingCoresManifest() },
+                )
+            }
+            if (showCoreDownloadFailuresDialog) {
+                CoreDownloadFailuresDialog(
+                    failures = coreDownloadFailures,
+                    onRetry = { failed -> mainViewModel.onRetryFailedCoreDownloads(failed) },
+                    onDismiss = { mainViewModel.onDismissCoreDownloadFailures() },
+                )
+            }
             GameLaunchTransitionOverlay(
                 request = launchTransitionController.activeRequest,
             )
@@ -2136,7 +2189,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
     override fun activity(): Activity = this
 
-    override fun isBusy(): Boolean = mainViewModel.state.value.operationInProgress ?: false
+    override fun isBusy(): Boolean = mainViewModel.state.value.gameBlockingOperationInProgress
 
     private fun mainRouteFor(type: UiNavigationShortcutType): MainRoute =
         when (type) {

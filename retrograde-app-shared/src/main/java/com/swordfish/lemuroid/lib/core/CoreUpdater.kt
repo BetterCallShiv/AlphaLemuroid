@@ -1,10 +1,10 @@
 package com.swordfish.lemuroid.lib.core
 
 import android.content.Context
-import android.net.Uri
 import android.os.Build
 import android.os.Process
 import com.swordfish.lemuroid.common.files.safeDelete
+import com.swordfish.lemuroid.lib.BuildConfig
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.CancellationException
@@ -21,19 +21,56 @@ import retrofit2.http.Headers
 import retrofit2.http.Streaming
 import retrofit2.http.Url
 import timber.log.Timber
+import java.io.EOFException
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.nio.channels.FileLock
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
+
+enum class CoreDownloadError {
+    NO_INTERNET,
+    NO_SPACE,
+    SERVER,
+    CHECKSUM,
+    INVALID_FILE,
+    NOT_FOUND,
+    MANIFEST,
+}
+
+class CoreDownloadException(
+    val error: CoreDownloadError,
+    message: String,
+    cause: Throwable? = null,
+) : IOException(message, cause)
+
+data class CoreDownloadFailure(
+    val coreID: CoreID,
+    val error: CoreDownloadError,
+    val message: String,
+)
+
+data class CoreDownloadResult(
+    val downloadedCores: List<CoreID> = emptyList(),
+    val failures: List<CoreDownloadFailure> = emptyList(),
+) {
+    val hasFailures: Boolean
+        get() = failures.isNotEmpty()
+}
 
 data class CoreDownload(
     val coreName: String,
     val position: Int,
     val total: Int,
+    val percent: Int = -1,
 )
 
 interface CoreUpdater {
@@ -41,7 +78,7 @@ interface CoreUpdater {
         context: Context,
         coreIDs: List<CoreID>,
         onCoreDownload: suspend (CoreDownload) -> Unit = {},
-    )
+    ): CoreDownloadResult
 
     fun supportsInAppUpdates(): Boolean = false
 
@@ -52,6 +89,7 @@ interface CoreUpdater {
         coreID: CoreID,
         artifact: CoreAbiArtifact,
         entry: CoreManifestEntry,
+        baseUrl: String = "",
         onProgress: (Long, Long) -> Unit = { _, _ -> },
     ): File {
         throw UnsupportedOperationException("In-app core updates are not supported in this build flavor")
@@ -82,8 +120,6 @@ interface CoreUpdater {
         const val CORES_CACHE_VERSION = "alpha_v1"
         private const val MIN_CORE_LIBRARY_BYTES = 64L * 1024L
         private const val DOWNLOAD_MAX_ATTEMPTS = 3
-        private val BUILDBOT_BASE_URI = Uri.parse("https://buildbot.libretro.com/nightly/android/latest/")
-        private val REMOTE_CORES_BASE_URI = Uri.parse("https://github.com/BetterCallShiv/AlphaLemuroidCores/")
         private val ABI_TO_ELF_MACHINE =
             mapOf(
                 "arm64-v8a" to 183,
@@ -176,16 +212,6 @@ interface CoreUpdater {
                 }
             }
 
-        suspend fun reportCoreDownload(
-            coreID: CoreID,
-            missingCores: List<CoreID>,
-            onCoreDownload: suspend (CoreDownload) -> Unit,
-        ) {
-            val index = missingCores.indexOf(coreID)
-            if (index < 0) return
-            onCoreDownload(CoreDownload(coreID.coreDisplayName, index + 1, missingCores.size))
-        }
-
         suspend fun findDownloadedLibrary(
             directoriesManager: DirectoriesManager,
             coreID: CoreID,
@@ -259,6 +285,41 @@ interface CoreUpdater {
             return downloaded ?: bundled
         }
 
+        fun classifyDownloadError(error: Throwable): CoreDownloadError =
+            when (error) {
+                is CoreDownloadException -> error.error
+                is UnknownHostException,
+                is ConnectException,
+                is NoRouteToHostException,
+                is SocketTimeoutException,
+                -> CoreDownloadError.NO_INTERNET
+                is ZipException -> CoreDownloadError.INVALID_FILE
+                is IllegalArgumentException,
+                is SecurityException,
+                -> CoreDownloadError.MANIFEST
+                is IOException -> CoreDownloadError.SERVER
+                else -> CoreDownloadError.SERVER
+            }
+
+        private fun isNonRetryableError(error: Throwable): Boolean {
+            if (error is CoreDownloadException) {
+                return when (error.error) {
+                    CoreDownloadError.CHECKSUM,
+                    CoreDownloadError.NO_SPACE,
+                    CoreDownloadError.INVALID_FILE,
+                    CoreDownloadError.NOT_FOUND,
+                    CoreDownloadError.MANIFEST,
+                    -> true
+                    CoreDownloadError.SERVER -> {
+                        val code = Regex("HTTP (\\d{3})").find(error.message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+                        code != null && code in 400..499 && code != 429
+                    }
+                    CoreDownloadError.NO_INTERNET -> false
+                }
+            }
+            return error is ZipException || error is IllegalArgumentException || error is SecurityException
+        }
+
         suspend fun downloadVerifiedCoreFromArtifact(
             api: CoreManagerApi,
             context: Context,
@@ -266,11 +327,14 @@ interface CoreUpdater {
             coreID: CoreID,
             artifact: CoreAbiArtifact,
             entry: CoreManifestEntry,
+            baseUrl: String,
             versionDirectoryName: String = CORES_CACHE_VERSION,
-            onProgress: (Long, Long) -> Unit = { _, _ -> },
+            isDebugBuild: Boolean = BuildConfig.DEBUG,
+            availableSpaceProvider: (File) -> Long = { it.usableSpace },
+            onProgress: suspend (Long, Long) -> Unit = { _, _ -> },
         ): File =
             withContext(Dispatchers.IO) {
-                val url = CoreUpdateStorage.buildArtifactUrl(artifact)
+                val url = CoreUpdateStorage.buildArtifactUrl(baseUrl, artifact, isDebugBuild)
                 val mainCoresDirectory = directoriesManager.getCoresDirectory()
                 val coresDirectory = File(mainCoresDirectory, versionDirectoryName).apply { mkdirs() }
                 val destFile = File(coresDirectory, coreID.libretroFileName)
@@ -280,6 +344,33 @@ interface CoreUpdater {
                 }
 
                 withCoreLock(mainCoresDirectory, coreID) {
+                    if (isValidCoreLibraryFile(destFile)) {
+                        val existingMeta = CoreUpdateStorage.readSidecar(directoriesManager, coreID, versionDirectoryName)
+                        val existingSha =
+                            existingMeta?.sha256?.takeIf {
+                                existingMeta.fileSize == destFile.length() &&
+                                    existingMeta.lastModified == destFile.lastModified() &&
+                                    it.isNotBlank()
+                            } ?: CoreUpdateStorage.computeFileSha256(destFile)
+                        if (existingSha.equals(artifact.sha256, ignoreCase = true)) {
+                            Timber.i("Core %s already installed with matching SHA-256", coreID.coreName)
+                            return@withCoreLock destFile
+                        }
+                    }
+
+                    val requiredBytes =
+                        (if (artifact.isZip) artifact.downloadSize.coerceAtLeast(0L) else 0L) +
+                            artifact.soSize.coerceAtLeast(artifact.downloadSize.coerceAtLeast(0L))
+                    if (requiredBytes > 0L) {
+                        val availableBytes = availableSpaceProvider(coresDirectory)
+                        if (availableBytes in 0 until requiredBytes) {
+                            throw CoreDownloadException(
+                                CoreDownloadError.NO_SPACE,
+                                "Not enough storage space for ${coreID.coreDisplayName} (need $requiredBytes, have $availableBytes)",
+                            )
+                        }
+                    }
+
                     var lastError: Throwable? = null
                     for (attempt in 1..DOWNLOAD_MAX_ATTEMPTS) {
                         val downloadTemp =
@@ -298,50 +389,79 @@ interface CoreUpdater {
                             Timber.i("Updating core $coreID (attempt $attempt/$DOWNLOAD_MAX_ATTEMPTS) from $url")
                             val response = api.downloadFileNoCache(url)
                             if (!response.isSuccessful) {
+                                val code = response.code()
                                 response.errorBody()?.close()
-                                throw IOException("Download failed (HTTP ${response.code()}) for $url")
+                                val errorType = if (code == 404) CoreDownloadError.NOT_FOUND else CoreDownloadError.SERVER
+                                throw CoreDownloadException(errorType, "Download failed (HTTP $code) for $url")
                             }
-                            val body = response.body() ?: throw IOException("Empty response body for $url")
+                            val body = response.body() ?: throw CoreDownloadException(CoreDownloadError.SERVER, "Empty response body for $url")
                             val expectedBytes = artifact.downloadSize.coerceAtLeast(0L)
                             copyStreamWithProgress(body, downloadTemp, expectedBytes, onProgress)
+                            if (expectedBytes > 0L && downloadTemp.length() < expectedBytes) {
+                                throw EOFException("Incomplete download (${downloadTemp.length()}/$expectedBytes bytes) for $url")
+                            }
 
                             if (artifact.isZip) {
                                 var extracted = false
-                                downloadTemp.inputStream().buffered().use { raw ->
-                                    ZipInputStream(raw).use { zip ->
-                                        var zipEntry = zip.nextEntry
-                                        while (zipEntry != null) {
-                                            currentCoroutineContext().ensureActive()
-                                            if (!zipEntry.isDirectory && zipEntry.name.endsWith(".so")) {
-                                                FileOutputStream(soTemp).buffered().use { out ->
-                                                    zip.copyTo(out)
+                                try {
+                                    downloadTemp.inputStream().buffered().use { raw ->
+                                        ZipInputStream(raw).use { zip ->
+                                            var zipEntry = zip.nextEntry
+                                            while (zipEntry != null) {
+                                                currentCoroutineContext().ensureActive()
+                                                if (!zipEntry.isDirectory && zipEntry.name.endsWith(".so")) {
+                                                    FileOutputStream(soTemp).buffered().use { out ->
+                                                        val buffer = ByteArray(16 * 1024)
+                                                        while (true) {
+                                                            currentCoroutineContext().ensureActive()
+                                                            val read = zip.read(buffer)
+                                                            if (read <= 0) break
+                                                            out.write(buffer, 0, read)
+                                                        }
+                                                    }
+                                                    extracted = true
+                                                    break
                                                 }
-                                                extracted = true
-                                                break
+                                                zipEntry = zip.nextEntry
                                             }
-                                            zipEntry = zip.nextEntry
                                         }
                                     }
+                                } catch (e: ZipException) {
+                                    throw CoreDownloadException(
+                                        CoreDownloadError.INVALID_FILE,
+                                        "Invalid core archive from $url",
+                                        e,
+                                    )
                                 }
                                 downloadTemp.safeDelete()
                                 if (!extracted) {
-                                    throw IOException("No .so binary inside downloaded archive from $url")
+                                    throw CoreDownloadException(
+                                        CoreDownloadError.INVALID_FILE,
+                                        "No .so binary inside downloaded archive from $url",
+                                    )
                                 }
                             }
 
                             if (!isValidCoreLibraryFile(soTemp)) {
-                                throw IOException("Downloaded core $coreID failed ELF validation")
+                                throw CoreDownloadException(
+                                    CoreDownloadError.INVALID_FILE,
+                                    "Downloaded core $coreID failed ELF validation",
+                                )
                             }
                             val actualSha = CoreUpdateStorage.computeFileSha256(soTemp)
                             if (!actualSha.equals(artifact.sha256, ignoreCase = true)) {
-                                throw IOException(
+                                throw CoreDownloadException(
+                                    CoreDownloadError.CHECKSUM,
                                     "SHA-256 mismatch for $coreID: expected ${artifact.sha256.take(12)}, got ${actualSha.take(12)}",
                                 )
                             }
 
                             replaceFileAtomically(soTemp, destFile)
                             if (!isValidCoreLibraryFile(destFile)) {
-                                throw IOException("Installed core failed ELF validation: ${destFile.name}")
+                                throw CoreDownloadException(
+                                    CoreDownloadError.INVALID_FILE,
+                                    "Installed core failed ELF validation: ${destFile.name}",
+                                )
                             }
 
                             val bundledFile = findBundledLibrary(context, coreID)
@@ -387,12 +507,15 @@ interface CoreUpdater {
                             downloadTemp.safeDelete()
                             if (soTemp !== downloadTemp) soTemp.safeDelete()
                             lastError = e
+                            if (isNonRetryableError(e)) {
+                                throw e
+                            }
                             if (attempt < DOWNLOAD_MAX_ATTEMPTS) {
                                 delay(attempt * 1000L)
                             }
                         }
                     }
-                    throw lastError ?: IOException("Failed to update core $coreID")
+                    throw lastError ?: CoreDownloadException(CoreDownloadError.SERVER, "Failed to update core $coreID")
                 }
             }
 
@@ -400,7 +523,7 @@ interface CoreUpdater {
             input: InputStream,
             destFile: File,
             expectedBytes: Long,
-            onProgress: (Long, Long) -> Unit,
+            onProgress: suspend (Long, Long) -> Unit,
         ) {
             val buffer = ByteArray(16 * 1024)
             var downloaded = 0L
@@ -456,147 +579,6 @@ interface CoreUpdater {
             }
             backupFile.safeDelete()
         }
-
-        suspend fun downloadCoreFromRemoteRepo(
-            api: CoreManagerApi,
-            directoriesManager: DirectoriesManager,
-            coreID: CoreID,
-            versionDirectoryName: String = CORES_CACHE_VERSION,
-        ): File {
-            val repoZipPath =
-                requireNotNull(coreID.remoteRepoZipPath) {
-                    "Core $coreID does not define a remoteRepoZipPath"
-                }
-            val abi = resolveProcessAbi()
-            val uri =
-                REMOTE_CORES_BASE_URI.buildUpon()
-                    .appendEncodedPath("raw/main/${repoZipPath.trim('/')}")
-                    .appendPath(abi)
-                    .appendPath("${coreID.coreName}_libretro_android.so.zip")
-                    .build()
-            return downloadZipCoreFromUri(api, directoriesManager, coreID, uri, versionDirectoryName)
-        }
-
-        suspend fun downloadCoreFromBuildbot(
-            api: CoreManagerApi,
-            directoriesManager: DirectoriesManager,
-            coreID: CoreID,
-            versionDirectoryName: String = CORES_CACHE_VERSION,
-        ): File {
-            val zipName =
-                requireNotNull(coreID.buildbotZipName) {
-                    "Core $coreID does not define a buildbotZipName"
-                }
-            val abi = resolveProcessAbi()
-            val uri =
-                BUILDBOT_BASE_URI.buildUpon()
-                    .appendPath(abi)
-                    .appendPath(zipName)
-                    .build()
-            return downloadZipCoreFromUri(api, directoriesManager, coreID, uri, versionDirectoryName)
-        }
-
-        suspend fun downloadZipCoreFromUri(
-            api: CoreManagerApi,
-            directoriesManager: DirectoriesManager,
-            coreID: CoreID,
-            uri: Uri,
-            versionDirectoryName: String = CORES_CACHE_VERSION,
-        ): File =
-            withContext(Dispatchers.IO) {
-                val mainCoresDirectory = directoriesManager.getCoresDirectory()
-                val coresDirectory = File(mainCoresDirectory, versionDirectoryName).apply { mkdirs() }
-                val destFile = File(coresDirectory, coreID.libretroFileName)
-                if (isValidCoreLibraryFile(destFile)) {
-                    return@withContext destFile
-                }
-
-                runCatching {
-                    deleteOutdatedCores(mainCoresDirectory, versionDirectoryName)
-                }
-
-                withCoreLock(mainCoresDirectory, coreID) {
-                    if (isValidCoreLibraryFile(destFile)) {
-                        return@withCoreLock destFile
-                    }
-                    destFile.safeDelete()
-
-                    var lastError: Throwable? = null
-                    for (attempt in 1..DOWNLOAD_MAX_ATTEMPTS) {
-                        val tempFile =
-                            File.createTempFile(
-                                "${coreID.coreName}_${Process.myPid()}_",
-                                ".tmp",
-                                coresDirectory,
-                            )
-                        try {
-                            Timber.i("Downloading core $coreID (attempt $attempt/$DOWNLOAD_MAX_ATTEMPTS) from $uri")
-                            val response = api.downloadFile(uri.toString())
-                            if (!response.isSuccessful) {
-                                response.errorBody()?.close()
-                                val msg = "Download failed (${response.code()}) for $uri"
-                                Timber.e(msg)
-                                throw IOException(msg)
-                            }
-                            val body = response.body() ?: throw IOException("Empty response body for $uri")
-                            var extracted = false
-                            ZipInputStream(body).use { zip ->
-                                var entry = zip.nextEntry
-                                while (entry != null) {
-                                    currentCoroutineContext().ensureActive()
-                                    if (!entry.isDirectory && entry.name.endsWith(".so")) {
-                                        FileOutputStream(tempFile).buffered().use { out ->
-                                            zip.copyTo(out)
-                                        }
-                                        extracted = true
-                                        break
-                                    }
-                                    entry = zip.nextEntry
-                                }
-                            }
-                            if (!extracted || !isValidCoreLibraryFile(tempFile)) {
-                                throw IOException("Invalid or missing core ELF binary inside archive from $uri")
-                            }
-                            if (destFile.exists()) {
-                                destFile.safeDelete()
-                            }
-                            if (!tempFile.renameTo(destFile)) {
-                                tempFile.inputStream().use { input ->
-                                    FileOutputStream(destFile).buffered().use { out ->
-                                        input.copyTo(out)
-                                    }
-                                }
-                                tempFile.safeDelete()
-                            }
-                            if (!isValidCoreLibraryFile(destFile)) {
-                                destFile.safeDelete()
-                                throw IOException("Installed core failed ELF validation: ${destFile.name}")
-                            }
-                            Timber.i("Installed zip core %s (bytes=%d)", coreID.coreName, destFile.length())
-                            return@withCoreLock destFile
-                        } catch (e: CancellationException) {
-                            Timber.i("Cancelled core download for %s", coreID.coreName)
-                            tempFile.safeDelete()
-                            throw e
-                        } catch (e: Throwable) {
-                            Timber.w(
-                                e,
-                                "Core download attempt %d/%d failed for %s",
-                                attempt,
-                                DOWNLOAD_MAX_ATTEMPTS,
-                                coreID.coreName,
-                            )
-                            tempFile.safeDelete()
-                            destFile.safeDelete()
-                            lastError = e
-                            if (attempt < DOWNLOAD_MAX_ATTEMPTS) {
-                                delay(attempt * 1000L)
-                            }
-                        }
-                    }
-                    throw lastError ?: IOException("Failed to download core $coreID")
-                }
-            }
 
         fun deleteOutdatedCores(
             mainCoresDirectory: File,

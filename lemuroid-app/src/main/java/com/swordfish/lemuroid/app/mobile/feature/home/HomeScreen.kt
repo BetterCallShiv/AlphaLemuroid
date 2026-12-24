@@ -89,6 +89,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -140,6 +141,12 @@ fun HomeScreen(
     onGameFavoriteToggle: (Game, Boolean) -> Unit,
     onOpenCoreSelection: () -> Unit,
     onOpenAppearanceSettings: () -> Unit,
+    missingCoresCount: Int = 0,
+    onDownloadMissingCores: () -> Unit = {},
+    onDismissMissingCores: () -> Unit = {},
+    coreUpdatesCount: Int = 0,
+    onOpenCoreUpdates: () -> Unit = {},
+    onDismissCoreUpdates: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val applicationContext = context.applicationContext
@@ -178,6 +185,12 @@ fun HomeScreen(
         onGameFavoriteToggle = onGameFavoriteToggle,
         onOpenCoreSelection = onOpenCoreSelection,
         onOpenAppearanceSettings = onOpenAppearanceSettings,
+        missingCoresCount = missingCoresCount,
+        onDownloadMissingCores = onDownloadMissingCores,
+        onDismissMissingCores = onDismissMissingCores,
+        coreUpdatesCount = coreUpdatesCount,
+        onOpenCoreUpdates = onOpenCoreUpdates,
+        onDismissCoreUpdates = onDismissCoreUpdates,
         onEnableNotificationsClicked = {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 return@HomeScreenContent
@@ -212,6 +225,12 @@ private fun HomeScreenContent(
     onGameFavoriteToggle: (Game, Boolean) -> Unit,
     onOpenCoreSelection: () -> Unit,
     onOpenAppearanceSettings: () -> Unit,
+    missingCoresCount: Int,
+    onDownloadMissingCores: () -> Unit,
+    onDismissMissingCores: () -> Unit,
+    coreUpdatesCount: Int,
+    onOpenCoreUpdates: () -> Unit,
+    onDismissCoreUpdates: () -> Unit,
     onEnableNotificationsClicked: () -> Unit,
     onEnableMicrophoneClicked: () -> Unit,
     onDismissMicrophoneClicked: () -> Unit,
@@ -285,6 +304,26 @@ private fun HomeScreenContent(
                 dismissActionId = R.string.home_microphone_dismiss,
                 onAction = onEnableAllFilesAccessClicked,
                 onDismiss = onDismissAllFilesAccessClicked,
+            )
+        }
+        AnimatedVisibility(missingCoresCount > 0) {
+            HomeNotification(
+                title = stringResource(R.string.home_missing_cores_title),
+                message = pluralStringResource(R.plurals.home_missing_cores_message, missingCoresCount, missingCoresCount),
+                actionText = stringResource(R.string.home_missing_cores_action),
+                dismissActionText = stringResource(R.string.home_microphone_dismiss),
+                onAction = onDownloadMissingCores,
+                onDismiss = onDismissMissingCores,
+            )
+        }
+        AnimatedVisibility(coreUpdatesCount > 0) {
+            HomeNotification(
+                title = stringResource(R.string.home_core_updates_title),
+                message = pluralStringResource(R.plurals.home_core_updates_message, coreUpdatesCount, coreUpdatesCount),
+                actionText = stringResource(R.string.home_core_updates_action),
+                dismissActionText = stringResource(R.string.home_microphone_dismiss),
+                onAction = onOpenCoreUpdates,
+                onDismiss = onDismissCoreUpdates,
             )
         }
         AnimatedVisibility(state.showDesmumeDeprecatedCard) {
@@ -1671,6 +1710,27 @@ private fun HomeNotification(
     onAction: () -> Unit = { },
     onDismiss: (() -> Unit)? = null,
 ) {
+    HomeNotification(
+        title = stringResource(titleId),
+        message = stringResource(messageId),
+        actionText = stringResource(actionId),
+        dismissActionText = dismissActionId?.let { stringResource(it) },
+        enabled = enabled,
+        onAction = onAction,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun HomeNotification(
+    title: String,
+    message: String,
+    actionText: String,
+    dismissActionText: String? = null,
+    enabled: Boolean = true,
+    onAction: () -> Unit = { },
+    onDismiss: (() -> Unit)? = null,
+) {
     ElevatedCard(
         modifier =
             Modifier
@@ -1685,11 +1745,11 @@ private fun HomeNotification(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                text = stringResource(titleId),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                text = stringResource(messageId),
+                text = message,
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(
@@ -1697,16 +1757,16 @@ private fun HomeNotification(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (dismissActionId != null && onDismiss != null) {
+                if (dismissActionText != null && onDismiss != null) {
                     TextButton(onClick = onDismiss) {
-                        Text(stringResource(id = dismissActionId))
+                        Text(dismissActionText)
                     }
                 }
                 OutlinedButton(
                     onClick = onAction,
                     enabled = enabled,
                 ) {
-                    Text(stringResource(id = actionId))
+                    Text(actionText)
                 }
             }
         }

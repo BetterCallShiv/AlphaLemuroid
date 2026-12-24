@@ -18,11 +18,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,11 +36,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.showMaterialDialog
+import com.swordfish.lemuroid.app.shared.core.CoreDownloadMessages
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.tv.shared.TVHelper
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.bios.VitaFirmware
+import com.swordfish.lemuroid.lib.core.CoreDownloadError
+import com.swordfish.lemuroid.lib.core.CoreUpdateStorage
+import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.game.JavaGameChoice
@@ -54,9 +61,12 @@ import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.lib.storage.local.GameCacheUtils
 import com.swordfish.lemuroid.lib.storage.local.StorageAccessFrameworkProvider
 import com.swordfish.lemuroid.lib.storage.scanner.JavaScanner
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,6 +82,7 @@ class GameLauncher(
     private val coresSelection: CoresSelection,
     private val gameLaunchTaskHandler: GameLaunchTaskHandler,
     private val directoriesManager: DirectoriesManager,
+    private val coreUpdater: CoreUpdater,
 ) {
     private val launchInProgress = AtomicBoolean(false)
 
@@ -129,6 +140,17 @@ class GameLauncher(
 
                 val system = GameSystem.findById(game.systemId)
                 val coreConfig = coresSelection.getCoreConfigForSystem(system)
+                val shouldCheckMissingCore =
+                    !leanback &&
+                        !TVHelper.isTV(appContext) &&
+                        CoresSelection.isCoreConfigSupportedOnDevice(coreConfig)
+                if (shouldCheckMissingCore && !ensureCoreInstalled(activity, coreConfig)) {
+                    rejectedInvoked = true
+                    withContext(Dispatchers.Main) {
+                        onLaunchRejected?.invoke()
+                    }
+                    return@launch
+                }
                 val launchedGame =
                     if (VitaInstallation.isVita(game)) {
                         prepareVitaLaunch(activity, game, coreConfig, forceVitaRunMode)
@@ -178,6 +200,242 @@ class GameLauncher(
 
         return true
     }
+
+    private suspend fun ensureCoreInstalled(
+        activity: Activity,
+        coreConfig: SystemCoreConfig,
+    ): Boolean {
+        val appContext = activity.applicationContext
+        val coreID = coreConfig.coreID
+        if (CoreUpdater.findBundledLibrary(appContext, coreID) != null ||
+            CoreUpdater.findDownloadedLibrary(directoriesManager, coreID) != null
+        ) {
+            return true
+        }
+
+        val cachedManifest = CoreUpdateStorage.loadCachedManifest(appContext, directoriesManager)?.first
+        val abi = CoreUpdater.resolveProcessAbi()
+        val sizeBytes = cachedManifest?.cores?.get(coreID.coreName)?.abis?.get(abi)?.downloadSize ?: 0L
+        val confirmed = askDownloadCore(activity, coreID.coreDisplayName, sizeBytes)
+        if (!confirmed) return false
+
+        while (true) {
+            val outcome = downloadCoreWithProgressDialog(activity, coreConfig)
+            if (outcome == null) {
+                return false
+            }
+            if (outcome.isSuccess) {
+                return CoreUpdater.findBundledLibrary(appContext, coreID) != null ||
+                    CoreUpdater.findDownloadedLibrary(directoriesManager, coreID) != null
+            }
+            val error = outcome.exceptionOrNull()?.let { CoreDownloadMessages.errorFromThrowable(it) }
+                ?: CoreDownloadError.SERVER
+            val retry = askRetryCoreDownload(activity, coreID.coreDisplayName, error)
+            if (!retry) return false
+        }
+    }
+
+    private suspend fun askDownloadCore(
+        activity: Activity,
+        coreName: String,
+        sizeBytes: Long,
+    ): Boolean =
+        showLaunchDialog(activity) { resume ->
+            var accepted = false
+            activity.showMaterialDialog(
+                onDismiss = { resume(accepted) },
+                title = { Text(text = stringResource(R.string.core_download_prompt_title, coreName)) },
+                text = {
+                    val message =
+                        if (sizeBytes > 0L) {
+                            stringResource(
+                                R.string.core_download_prompt_message_size,
+                                coreName,
+                                Formatter.formatShortFileSize(activity, sizeBytes),
+                            )
+                        } else {
+                            stringResource(R.string.core_download_prompt_message, coreName)
+                        }
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                dismissButton = { dismiss ->
+                    TextButton(onClick = dismiss) {
+                        Text(text = stringResource(R.string.cancel))
+                    }
+                },
+                confirmButton = { dismiss ->
+                    val downloadFocus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { downloadFocus.requestFocus() } }
+                    Button(
+                        modifier = Modifier.focusRequester(downloadFocus),
+                        onClick = {
+                            accepted = true
+                            dismiss()
+                        },
+                    ) {
+                        Text(text = stringResource(R.string.missing_cores_dialog_action_download))
+                    }
+                },
+            )
+        } ?: false
+
+    private suspend fun downloadCoreWithProgressDialog(
+        activity: Activity,
+        coreConfig: SystemCoreConfig,
+    ): Result<Unit>? {
+        val appContext = activity.applicationContext
+        val coreID = coreConfig.coreID
+        val percentState = MutableStateFlow(-1)
+        var cancelledByUser = false
+        var downloadFinished = false
+        var dismissedBeforeStart = false
+        var downloadJob: Job? = null
+
+        val dialog =
+            withContext(Dispatchers.Main) {
+                if (activity.isFinishing || activity.isDestroyed) {
+                    return@withContext null
+                }
+                launchDialogOpenState.value = true
+                activity.showMaterialDialog(
+                    cancelable = false,
+                    onDismiss = {
+                        if (!downloadFinished) {
+                            cancelledByUser = true
+                            if (downloadJob != null) {
+                                downloadJob?.cancel()
+                            } else {
+                                dismissedBeforeStart = true
+                            }
+                        }
+                    },
+                    title = { Text(text = stringResource(R.string.core_download_progress_title, coreID.coreDisplayName)) },
+                    text = {
+                        val percent by percentState.collectAsState()
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (percent in 0..100) {
+                                LinearProgressIndicator(
+                                    progress = { percent / 100f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    text = stringResource(R.string.core_download_progress_percent, percent),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    },
+                    dismissButton = { dismiss ->
+                        TextButton(
+                            onClick = {
+                                cancelledByUser = true
+                                downloadJob?.cancel()
+                                dismiss()
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.cancel))
+                        }
+                    },
+                )
+            } ?: return null
+
+        return try {
+            if (dismissedBeforeStart || cancelledByUser) {
+                return null
+            }
+            var downloadFailure: Throwable? = null
+            coroutineScope {
+                val job =
+                    launch(Dispatchers.IO) {
+                        try {
+                            val result =
+                                coreUpdater.downloadCores(appContext, listOf(coreID)) { download ->
+                                    percentState.value = download.percent
+                                }
+                            val failure = result.failures.firstOrNull()
+                            if (failure != null) {
+                                downloadFailure =
+                                    com.swordfish.lemuroid.lib.core.CoreDownloadException(
+                                        failure.error,
+                                        failure.message,
+                                    )
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            downloadFailure = e
+                        }
+                    }
+                downloadJob = job
+                if (dismissedBeforeStart || cancelledByUser) {
+                    job.cancel()
+                }
+                job.join()
+                downloadFinished = true
+                when {
+                    cancelledByUser || job.isCancelled -> null
+                    downloadFailure != null -> Result.failure(downloadFailure!!)
+                    else -> Result.success(Unit)
+                }
+            }
+        } catch (e: CancellationException) {
+            null
+        } finally {
+            downloadFinished = true
+            withContext(Dispatchers.Main) {
+                launchDialogOpenState.value = false
+                if (dialog.isShowing) {
+                    dialog.dismiss()
+                }
+            }
+        }
+    }
+
+    private suspend fun askRetryCoreDownload(
+        activity: Activity,
+        coreName: String,
+        error: CoreDownloadError,
+    ): Boolean =
+        showLaunchDialog(activity) { resume ->
+            var retry = false
+            activity.showMaterialDialog(
+                onDismiss = { resume(retry) },
+                title = { Text(text = stringResource(R.string.core_download_failed_title)) },
+                text = {
+                    Text(
+                        text = "$coreName\n${CoreDownloadMessages.messageForError(activity, error)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                dismissButton = { dismiss ->
+                    TextButton(onClick = dismiss) {
+                        Text(text = stringResource(R.string.cancel))
+                    }
+                },
+                confirmButton = { dismiss ->
+                    val retryFocus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { retryFocus.requestFocus() } }
+                    Button(
+                        modifier = Modifier.focusRequester(retryFocus),
+                        onClick = {
+                            retry = true
+                            dismiss()
+                        },
+                    ) {
+                        Text(text = stringResource(R.string.retry))
+                    }
+                },
+            )
+        } ?: false
 
     private fun closesSlowly(game: Game): Boolean =
         VitaInstallation.isVita(game) || game.systemId == SystemID.PS2.dbname
