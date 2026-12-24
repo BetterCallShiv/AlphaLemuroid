@@ -3060,7 +3060,7 @@ data class GameSystem(
                     listOf(
                         CoreVariable("nano_j2me_screen", "auto"),
                         CoreVariable("nano_j2me_scale", "1"),
-                        CoreVariable("nano_j2me_filter", "pixel-art"),
+                        CoreVariable("nano_j2me_filter", "nearest"),
                         CoreVariable("nano_j2me_fps", "30"),
                         CoreVariable("nano_j2me_heap", "32"),
                     ),

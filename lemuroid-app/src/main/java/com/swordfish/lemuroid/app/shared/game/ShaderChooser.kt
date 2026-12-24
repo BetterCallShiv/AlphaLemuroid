@@ -89,7 +89,7 @@ object ShaderChooser {
             SystemID.WII -> ShaderConfig.Default
             SystemID.PSVITA -> ShaderConfig.Default
             SystemID.PS2 -> ShaderConfig.Default
-            SystemID.J2ME -> ShaderConfig.LCD
+            SystemID.J2ME -> ShaderConfig.Default
         }
     }
 
