@@ -3088,6 +3088,7 @@ data class GameSystem(
                 rewindSupported = false,
                 backgroundAutoSaveSupported = false,
                 rumbleSupported = true,
+                skipDuplicateFrames = false,
                 supportsLibretroVFS = false,
                 coreMessagesSupported = true,
                 multiTouchSupported = true,
