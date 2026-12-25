@@ -39,6 +39,7 @@ object VulkanCoreRegistry {
         val enabled: Boolean,
         val option: ControlledOption?,
         val restartOnlyKeys: Set<String> = emptySet(),
+        val alwaysRestartOnlyKeys: Set<String> = emptySet(),
         val requirement: ((DeviceFeatures) -> Boolean)? = null,
         val defaultVulkan: Boolean = false,
         val vulkanOnly: Boolean = false,
@@ -60,7 +61,12 @@ object VulkanCoreRegistry {
                     option = ControlledOption("swanstation_GPU_Renderer", "Vulkan", "OpenGL", lockedOnOpenGl = false),
                 ),
             CoreID.FLYCAST to Entry(enabled = true, option = null),
-            CoreID.DOLPHIN to Entry(enabled = true, option = null),
+            CoreID.DOLPHIN to
+                Entry(
+                    enabled = true,
+                    option = null,
+                    alwaysRestartOnlyKeys = setOf("dolphin_efb_scale"),
+                ),
             CoreID.VITA3K to
                 Entry(
                     enabled = true,
@@ -144,6 +150,8 @@ object VulkanCoreRegistry {
     ): Boolean = !isVulkanOnly(coreId) && isSettingVisible(context, coreId)
 
     fun restartOnlyKeys(coreId: CoreID): Set<String> = entries[coreId]?.restartOnlyKeys ?: emptySet()
+
+    fun alwaysRestartOnlyKeys(coreId: CoreID): Set<String> = entries[coreId]?.alwaysRestartOnlyKeys ?: emptySet()
 
     fun defaultGraphicsApi(
         context: Context,

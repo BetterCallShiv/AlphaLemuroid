@@ -3604,6 +3604,7 @@ data class GameSystem(
                 coreID = CoreID.DOLPHIN,
                 defaultSettings =
                     listOfNotNull(
+                        CoreVariable("dolphin_efb_scale", "1"),
                         CoreVariable("dolphin_wiimote_default_device", "frontend"),
                         CoreVariable("dolphin_enable_rumble", "enabled"),
                         CoreVariable("dolphin_osd_enabled", "disabled"),

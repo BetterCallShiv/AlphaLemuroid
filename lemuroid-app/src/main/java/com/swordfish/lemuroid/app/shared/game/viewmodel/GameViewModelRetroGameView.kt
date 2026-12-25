@@ -1139,8 +1139,14 @@ class GameViewModelRetroGameView(
     ) {
         vulkanSessionValues.clear()
         vulkanPendingValues = emptyMap()
-        if (!useVulkan) return
-        val keys = VulkanCoreRegistry.restartOnlyKeys(systemCoreConfig.coreID)
+        val alwaysRestartKeys = VulkanCoreRegistry.alwaysRestartOnlyKeys(systemCoreConfig.coreID)
+        val keys =
+            if (useVulkan) {
+                VulkanCoreRegistry.restartOnlyKeys(systemCoreConfig.coreID) + alwaysRestartKeys
+            } else {
+                alwaysRestartKeys
+            }
+        if (keys.isEmpty()) return
         variables.forEach { variable ->
             val key = variable.key ?: return@forEach
             val value = variable.value ?: return@forEach
@@ -1152,11 +1158,12 @@ class GameViewModelRetroGameView(
 
     private fun holdRestartOnlyValues(variables: List<Variable>): List<Variable> {
         val sessionKeys = VulkanCoreRegistry.sessionLockedKeys(systemCoreConfig.coreID)
+        val alwaysRestartKeys = VulkanCoreRegistry.alwaysRestartOnlyKeys(systemCoreConfig.coreID)
         val keys =
             if (isVulkanSession()) {
-                VulkanCoreRegistry.restartOnlyKeys(systemCoreConfig.coreID) + sessionKeys
+                VulkanCoreRegistry.restartOnlyKeys(systemCoreConfig.coreID) + alwaysRestartKeys + sessionKeys
             } else {
-                sessionKeys
+                alwaysRestartKeys + sessionKeys
             }
         if (variables.none { it.key in keys }) return variables
         val pending = mutableMapOf<String, String>()

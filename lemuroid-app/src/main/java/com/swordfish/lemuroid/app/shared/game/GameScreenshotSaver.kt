@@ -65,10 +65,10 @@ internal object GameScreenshotSaver {
         fallback: String,
     ): String =
         raw
-            .replace(Regex("[^a-zA-Z0-9._ -]"), "_")
-            .trim()
-            .replace(Regex("\\s+"), "_")
+            .replace(Regex("[^a-zA-Z0-9.-]+"), "_")
+            .trim('_')
             .take(maxLength)
+            .trimEnd('_')
             .ifEmpty { fallback }
 
     private fun saveViaMediaStore(

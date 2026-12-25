@@ -113,8 +113,13 @@ fun MissingCoresDialog(
     }
 
     LemuroidDialog(
-        onDismissRequest = onLater,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        onDismissRequest = {},
+        properties =
+            DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false,
+            ),
     ) {
         Surface(
             modifier =

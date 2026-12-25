@@ -121,7 +121,7 @@
     <string name="vulkan_only_device_lost_error">Vulkan stopped responding, so the game was closed and Vulkan was paused. Tap Try Vulkan again to allow it.</string>
     <string name="vulkan_only_blocked_error">%1$s needs Vulkan, which was paused after a crash. Tap Try Vulkan again to allow it.</string>
     <string name="vulkan_restart_required_title">Restart required</string>
-    <string name="vulkan_restart_required_message">With Vulkan, the new resolution is used after the game restarts.</string>
+    <string name="vulkan_restart_required_message">The new resolution is used after the game restarts.</string>
     <string name="vulkan_restart_required_renderer_message">The new renderer is used after the game restarts.</string>
 
     <string name="settings_title_immersive_mode">Immersive mode</string>
