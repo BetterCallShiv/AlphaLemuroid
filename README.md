@@ -12,8 +12,9 @@
 [![Open Issues](https://img.shields.io/github/issues/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Open%20Issues&labelColor=000000&color=D97706)](https://github.com/BetterCallShiv/AlphaLemuroid/issues?q=is%3Aissue+is%3Aopen)
 [![Closed Issues](https://img.shields.io/github/issues-closed/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Closed%20Issues&labelColor=000000&color=008F39)](https://github.com/BetterCallShiv/AlphaLemuroid/issues?q=is%3Aissue+is%3Aclosed)
 
-
-[![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
+<a href="https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest">
+  <img src="https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white" width="220">
+</a>
 
 **AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like Vulkan Renderer, RetroAchievements Tracking, Live Gameplay Rewind, 20+ Retro Display Shaders, RetroArch Overlays & Bezels, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
