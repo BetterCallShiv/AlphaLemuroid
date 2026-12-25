@@ -8,8 +8,9 @@
 [![Downloads](https://img.shields.io/github/downloads/BetterCallShiv/AlphaLemuroid/total?style=flat-square&label=Downloads&labelColor=000000&color=111827)](https://github.com/BetterCallShiv/AlphaLemuroid/releases)
 [![Last Commit](https://img.shields.io/github/last-commit/BetterCallShiv/AlphaLemuroid?style=flat-square&label=Updated&labelColor=000000&color=1F2937)](https://github.com/BetterCallShiv/AlphaLemuroid/commits)
 [![Stars](https://img.shields.io/github/stars/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Stars&labelColor=000000&color=18181B)](https://github.com/BetterCallShiv/AlphaLemuroid/stargazers)
-[![Open Issues](https://img.shields.io/github/issues/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Open&labelColor=000000&color=D97706)](https://github.com/BetterCallShiv/AlphaLemuroid/issues?q=is%3Aissue+is%3Aopen)
-[![Closed Issues](https://img.shields.io/github/issues-closed/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Closed&labelColor=000000&color=008F39)](https://github.com/BetterCallShiv/AlphaLemuroid/issues?q=is%3Aissue+is%3Aclosed)
+
+[![Open Issues](https://img.shields.io/github/issues/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Open%20Issues&labelColor=000000&color=D97706)](https://github.com/BetterCallShiv/AlphaLemuroid/issues?q=is%3Aissue+is%3Aopen)
+[![Closed Issues](https://img.shields.io/github/issues-closed/BetterCallShiv/AlphaLemuroid?style=flat-square&logo=github&label=Closed%20Issues&labelColor=000000&color=008F39)](https://github.com/BetterCallShiv/AlphaLemuroid/issues?q=is%3Aissue+is%3Aclosed)
 
 
 [![Download APK](https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BetterCallShiv/AlphaLemuroid/releases/latest)
