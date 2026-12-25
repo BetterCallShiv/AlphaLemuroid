@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import com.swordfish.lemuroid.app.mobile.feature.main.CarouselOrientation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -73,12 +74,16 @@ fun <T> rememberCarouselControllerNavigation(
     pagerState: PagerState,
     items: List<T>,
     titleSelector: (T) -> String,
+    orientation: CarouselOrientation = CarouselOrientation.HORIZONTAL,
     canLetterJump: () -> Boolean = { true },
     requiresNameSort: () -> Boolean = { false },
 ): CarouselControllerState {
     val controllerState = remember(pagerState) { CarouselControllerState(pagerState.currentPage) }
     val coordinator = LocalControllerNavigationState.current
-    RegisterControllerScrollTarget(pagerState, isHorizontal = true)
+    RegisterControllerScrollTarget(
+        pagerState,
+        isHorizontal = orientation == CarouselOrientation.HORIZONTAL,
+    )
     val inputModeManager = LocalInputModeManager.current
     val scope = rememberCoroutineScope()
     val latestItems by rememberUpdatedState(items)
@@ -196,17 +201,28 @@ fun Modifier.carouselDirectionalNavigation(
     pagerState: PagerState,
     controllerState: CarouselControllerState,
     itemCount: Int,
+    orientation: CarouselOrientation = CarouselOrientation.HORIZONTAL,
 ): Modifier {
     val scope: CoroutineScope = rememberCoroutineScope()
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val currentItemCount by rememberUpdatedState(itemCount)
+    val currentOrientation by rememberUpdatedState(orientation)
     return this.onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
         val delta =
-            when (event.key) {
-                Key.DirectionLeft -> if (isRtl) 1 else -1
-                Key.DirectionRight -> if (isRtl) -1 else 1
-                else -> 0
+            when (currentOrientation) {
+                CarouselOrientation.HORIZONTAL ->
+                    when (event.key) {
+                        Key.DirectionLeft -> if (isRtl) 1 else -1
+                        Key.DirectionRight -> if (isRtl) -1 else 1
+                        else -> 0
+                    }
+                CarouselOrientation.VERTICAL ->
+                    when (event.key) {
+                        Key.DirectionUp -> -1
+                        Key.DirectionDown -> 1
+                        else -> 0
+                    }
             }
         if (delta == 0) return@onPreviewKeyEvent false
 
@@ -215,6 +231,9 @@ fun Modifier.carouselDirectionalNavigation(
 
         val nextPage = (controllerState.targetPage + delta).coerceIn(0, lastIndex)
         if (nextPage == controllerState.targetPage) {
+            if (currentOrientation == CarouselOrientation.VERTICAL && event.nativeKeyEvent.repeatCount == 0) {
+                return@onPreviewKeyEvent false
+            }
             controllerState.pendingFocusToken += 1
             return@onPreviewKeyEvent true
         }

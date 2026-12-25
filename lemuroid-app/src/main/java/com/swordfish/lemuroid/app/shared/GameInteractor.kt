@@ -12,6 +12,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.games.CoverAspectRatioCache
 import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
+import com.swordfish.lemuroid.app.shared.game.GameLaunchCoverSpec
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
@@ -51,6 +52,8 @@ class GameInteractor(
         game: Game,
         minTransitionBeatMs: Long = 0L,
         onLaunchRejected: (() -> Unit)? = null,
+        showLaunchCover: Boolean = false,
+        launchCoverAspectRatioProvider: () -> Float = { GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO },
     ): Boolean {
         if (!ensureNotBusy()) {
             return false
@@ -65,6 +68,8 @@ class GameInteractor(
             leanback = useLeanback,
             onLaunchRejected = onLaunchRejected,
             minLaunchBeatMs = minTransitionBeatMs,
+            showLaunchCover = showLaunchCover && !useLeanback,
+            launchCoverAspectRatioProvider = launchCoverAspectRatioProvider,
         )
     }
 
@@ -72,6 +77,8 @@ class GameInteractor(
         game: Game,
         minTransitionBeatMs: Long = 0L,
         onLaunchRejected: (() -> Unit)? = null,
+        showLaunchCover: Boolean = false,
+        launchCoverAspectRatioProvider: () -> Float = { GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO },
     ): Boolean {
         if (!ensureNotBusy()) {
             return false
@@ -86,6 +93,8 @@ class GameInteractor(
             leanback = useLeanback,
             onLaunchRejected = onLaunchRejected,
             minLaunchBeatMs = minTransitionBeatMs,
+            showLaunchCover = showLaunchCover && !useLeanback,
+            launchCoverAspectRatioProvider = launchCoverAspectRatioProvider,
         )
     }
 
@@ -93,6 +102,8 @@ class GameInteractor(
         game: Game,
         minTransitionBeatMs: Long = 0L,
         onLaunchRejected: (() -> Unit)? = null,
+        showLaunchCover: Boolean = false,
+        launchCoverAspectRatioProvider: () -> Float = { GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO },
     ): Boolean {
         if (!VitaInstallation.isVita(game)) {
             return false
@@ -111,6 +122,8 @@ class GameInteractor(
             onLaunchRejected = onLaunchRejected,
             minLaunchBeatMs = minTransitionBeatMs,
             forceVitaRunMode = VitaInstallation.RUN_MODE_INSTALL,
+            showLaunchCover = showLaunchCover && !useLeanback,
+            launchCoverAspectRatioProvider = launchCoverAspectRatioProvider,
         )
     }
 
@@ -118,6 +131,8 @@ class GameInteractor(
         game: Game,
         minTransitionBeatMs: Long = 0L,
         onLaunchRejected: (() -> Unit)? = null,
+        showLaunchCover: Boolean = false,
+        launchCoverAspectRatioProvider: () -> Float = { GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO },
     ): Boolean {
         if (!ensureNotBusy()) {
             return false
@@ -133,6 +148,8 @@ class GameInteractor(
             onLaunchRejected = onLaunchRejected,
             minLaunchBeatMs = minTransitionBeatMs,
             chooseJavaGame = true,
+            showLaunchCover = showLaunchCover && !useLeanback,
+            launchCoverAspectRatioProvider = launchCoverAspectRatioProvider,
         )
     }
 

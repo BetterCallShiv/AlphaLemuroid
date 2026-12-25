@@ -272,7 +272,35 @@
     <string translatable="false" name="pref_key_grid_columns_landscape">grid_columns_landscape</string>
     <string translatable="false" name="pref_key_controller_scroll_stick">controller_scroll_stick</string>
     <string translatable="false" name="pref_key_carousel_view">carousel_view</string>
+    <string translatable="false" name="pref_key_platform_layout_mode">platform_layout_mode</string>
+    <string translatable="false" name="pref_key_platform_games_layout_mode">platform_games_layout_mode</string>
     <string translatable="false" name="pref_key_amoled_system_tray">amoled_system_tray</string>
+
+    <string-array translatable="false" name="pref_key_platform_layout_mode_values">
+        <item>grid</item>
+        <item>horizontal_carousel</item>
+        <item>vertical_carousel</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_platform_layout_mode_display_names">
+        <item>@string/layout_mode_grid</item>
+        <item>@string/layout_mode_horizontal_carousel</item>
+        <item>@string/layout_mode_vertical_carousel</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_platform_games_layout_mode_values">
+        <item>grid</item>
+        <item>list</item>
+        <item>horizontal_carousel</item>
+        <item>vertical_carousel</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_platform_games_layout_mode_display_names">
+        <item>@string/layout_mode_grid</item>
+        <item>@string/layout_mode_list</item>
+        <item>@string/layout_mode_horizontal_carousel</item>
+        <item>@string/layout_mode_vertical_carousel</item>
+    </string-array>
 
     <string-array translatable="false" name="pref_key_controller_scroll_stick_values">
         <item>right</item>

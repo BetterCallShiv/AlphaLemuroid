@@ -96,6 +96,8 @@ class GameLauncher(
         minLaunchBeatMs: Long = 0L,
         forceVitaRunMode: String? = null,
         chooseJavaGame: Boolean = false,
+        showLaunchCover: Boolean = false,
+        launchCoverAspectRatioProvider: () -> Float = { GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO },
     ): Boolean {
         if (!launchInProgress.compareAndSet(false, true)) {
             return false
@@ -182,7 +184,15 @@ class GameLauncher(
                             loadSave,
                         )
                         launched = true
-                        BaseGameActivity.launchGame(activity, coreConfig, launchedGame, loadSave, leanback)
+                        BaseGameActivity.launchGame(
+                            activity = activity,
+                            systemCoreConfig = coreConfig,
+                            game = launchedGame,
+                            loadSave = loadSave,
+                            useLeanback = leanback,
+                            showLaunchCover = showLaunchCover && !leanback,
+                            launchCoverAspectRatio = launchCoverAspectRatioProvider(),
+                        )
                     } else {
                         rejectedInvoked = true
                         onLaunchRejected?.invoke()

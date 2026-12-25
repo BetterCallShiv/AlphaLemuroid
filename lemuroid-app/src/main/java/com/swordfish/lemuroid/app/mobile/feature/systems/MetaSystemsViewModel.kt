@@ -36,6 +36,8 @@ class MetaSystemsViewModel(retrogradeDb: RetrogradeDatabase, appContext: Context
         }
     }
 
+    var lastCenteredKey: String? = null
+
     val availableMetaSystems: Flow<List<MetaSystemGridItem>> =
         retrogradeDb.gameDao()
             .selectSystemsWithCount()

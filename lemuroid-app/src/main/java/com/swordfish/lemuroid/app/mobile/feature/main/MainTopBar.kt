@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.ViewCarousel
 import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,16 +65,22 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -91,6 +99,115 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun SettingsTopBar(
+    route: MainRoute,
+    mainUIState: MainViewModel.UiState,
+    titleOverride: String? = null,
+    isSettingsSearchActive: Boolean = false,
+    settingsSearchQuery: String = "",
+    onSettingsSearchToggle: ((Boolean) -> Unit)? = null,
+    onSettingsSearchQueryChange: ((String) -> Unit)? = null,
+    compactMode: Boolean = false,
+    skipFocus: Boolean = false,
+    onBack: () -> Unit,
+) {
+    val inlineSkipFocus = skipFocus && !isSettingsSearchActive
+    val resolvedTitleText = titleOverride ?: stringResource(route.titleId)
+    val avoidTopCutoutInPortraitFullscreen =
+        (route == MainRoute.SETTINGS && isSettingsSearchActive) ||
+            resolvedTitleText.length > 10
+    val actionFocusModifier =
+        Modifier
+            .lemuroidFocusPopOut(
+                focusedScale = 1.12f,
+                focusedElevation = 0.dp,
+                borderWidth = 0.dp,
+                useHasFocus = false,
+            )
+            .skipControllerFocus(skipFocus)
+
+    Column {
+        CompactCollapsibleTopBar(
+            scrollBehavior = null,
+            barHeight = if (compactMode) 46.dp else 48.dp,
+            hasLeadingIcon = true,
+            avoidTopCutoutInPortraitFullscreen = avoidTopCutoutInPortraitFullscreen,
+            containerColor = MaterialTheme.colorScheme.surface,
+            scrolledStatusBarColor = MaterialTheme.colorScheme.background,
+            navigationIcon = {
+                IconButton(
+                    modifier = Modifier.skipControllerFocus(inlineSkipFocus),
+                    onClick = {
+                        if (route == MainRoute.SETTINGS && isSettingsSearchActive) {
+                            onSettingsSearchQueryChange?.invoke("")
+                            onSettingsSearchToggle?.invoke(false)
+                        } else {
+                            onBack()
+                        }
+                    },
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        stringResource(id = R.string.back),
+                    )
+                }
+            },
+            title = {
+                if (route == MainRoute.SETTINGS && isSettingsSearchActive) {
+                    LemuroidSearchView(
+                        query = settingsSearchQuery,
+                        placeholder = stringResource(R.string.search_hint_settings),
+                        onUpdateQueryString = { onSettingsSearchQueryChange?.invoke(it) },
+                        compactMode = compactMode,
+                        skipFocus = inlineSkipFocus,
+                        onClose = {
+                            if (settingsSearchQuery.isNotEmpty()) {
+                                onSettingsSearchQueryChange?.invoke("")
+                            } else {
+                                onSettingsSearchToggle?.invoke(false)
+                            }
+                        },
+                    )
+                } else {
+                    Text(
+                        text = resolvedTitleText,
+                        style =
+                            if (compactMode) {
+                                MaterialTheme.typography.titleMedium
+                            } else {
+                                MaterialTheme.typography.titleLarge
+                            },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
+            actions = {
+                if (route == MainRoute.SETTINGS && !isSettingsSearchActive) {
+                    IconButton(
+                        modifier = actionFocusModifier,
+                        onClick = { onSettingsSearchToggle?.invoke(true) },
+                    ) {
+                        Icon(
+                            Icons.Filled.Search,
+                            stringResource(R.string.search_hint_settings),
+                        )
+                    }
+                }
+            },
+        )
+
+        AnimatedVisibility(mainUIState.operationInProgress) {
+            Column {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                mainUIState.libraryStep?.let { LibraryStepText(it) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun MainTopBar(
     currentRoute: MainRoute,
     navController: NavHostController,
@@ -98,6 +215,7 @@ fun MainTopBar(
     mainUIState: MainViewModel.UiState,
     titleOverride: String? = null,
     onSearchSubmit: (() -> Unit)? = null,
+    onRescanLibraryPressed: (() -> Unit)? = null,
     onScrapePlatformPressed: (() -> Unit)? = null,
     onScrapeAllPlatformsPressed: (() -> Unit)? = null,
     onCancelScrapePlatform: (() -> Unit)? = null,
@@ -109,15 +227,13 @@ fun MainTopBar(
     favoritesSearchQuery: String = "",
     onFavoritesSearchToggle: ((Boolean) -> Unit)? = null,
     onFavoritesSearchQueryChange: ((String) -> Unit)? = null,
-    isSettingsSearchActive: Boolean = false,
-    settingsSearchQuery: String = "",
-    onSettingsSearchToggle: ((Boolean) -> Unit)? = null,
-    onSettingsSearchQueryChange: ((String) -> Unit)? = null,
     onSortPressed: (() -> Unit)? = null,
     isGridView: Boolean = false,
     onToggleViewMode: (() -> Unit)? = null,
-    onSelectCarouselView: (() -> Unit)? = null,
-    onExitCarouselToViewMode: ((Boolean) -> Unit)? = null,
+    platformLayoutMode: PlatformLayoutMode = PlatformLayoutMode.GRID,
+    onSelectPlatformLayoutMode: ((PlatformLayoutMode) -> Unit)? = null,
+    platformGamesLayoutMode: PlatformGamesLayoutMode = PlatformGamesLayoutMode.GRID,
+    onSelectPlatformGamesLayoutMode: ((PlatformGamesLayoutMode) -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     showTopNavigationTabs: Boolean = false,
     compactMode: Boolean = false,
@@ -128,8 +244,6 @@ fun MainTopBar(
     onGridColumnsPressed: (() -> Unit)? = null,
     isScrapingEnabled: Boolean = true,
     onNavigateTopLevel: ((MainRoute) -> Unit)? = null,
-    isCarouselSystemExpanded: Boolean = false,
-    onCloseCarouselSystem: (() -> Unit)? = null,
     searchFocusRequestToken: Int = 0,
     onSearchFocusRequestHandled: () -> Unit = {},
     skipFocus: Boolean = false,
@@ -142,6 +256,7 @@ fun MainTopBar(
             titleOverride = titleOverride,
             onUpdateQueryString = onUpdateQueryString,
             onSearchSubmit = onSearchSubmit,
+            onRescanLibraryPressed = onRescanLibraryPressed,
             onScrapePlatformPressed = onScrapePlatformPressed,
             onScrapeAllPlatformsPressed = onScrapeAllPlatformsPressed,
             onCancelScrapePlatform = onCancelScrapePlatform,
@@ -153,15 +268,13 @@ fun MainTopBar(
             favoritesSearchQuery = favoritesSearchQuery,
             onFavoritesSearchToggle = onFavoritesSearchToggle,
             onFavoritesSearchQueryChange = onFavoritesSearchQueryChange,
-            isSettingsSearchActive = isSettingsSearchActive,
-            settingsSearchQuery = settingsSearchQuery,
-            onSettingsSearchToggle = onSettingsSearchToggle,
-            onSettingsSearchQueryChange = onSettingsSearchQueryChange,
             onSortPressed = onSortPressed,
             isGridView = isGridView,
             onToggleViewMode = onToggleViewMode,
-            onSelectCarouselView = onSelectCarouselView,
-            onExitCarouselToViewMode = onExitCarouselToViewMode,
+            platformLayoutMode = platformLayoutMode,
+            onSelectPlatformLayoutMode = onSelectPlatformLayoutMode,
+            platformGamesLayoutMode = platformGamesLayoutMode,
+            onSelectPlatformGamesLayoutMode = onSelectPlatformGamesLayoutMode,
             scrollBehavior = scrollBehavior,
             showTopNavigationTabs = showTopNavigationTabs,
             compactMode = compactMode,
@@ -172,8 +285,6 @@ fun MainTopBar(
             onGridColumnsPressed = onGridColumnsPressed,
             isScrapingEnabled = isScrapingEnabled,
             onNavigateTopLevel = onNavigateTopLevel,
-            isCarouselSystemExpanded = isCarouselSystemExpanded,
-            onCloseCarouselSystem = onCloseCarouselSystem,
             searchFocusRequestToken = searchFocusRequestToken,
             onSearchFocusRequestHandled = onSearchFocusRequestHandled,
             skipFocus = skipFocus,
@@ -224,6 +335,7 @@ fun LemuroidTopAppBar(
     titleOverride: String? = null,
     onUpdateQueryString: (String) -> Unit,
     onSearchSubmit: (() -> Unit)? = null,
+    onRescanLibraryPressed: (() -> Unit)? = null,
     onScrapePlatformPressed: (() -> Unit)? = null,
     onScrapeAllPlatformsPressed: (() -> Unit)? = null,
     onCancelScrapePlatform: (() -> Unit)? = null,
@@ -235,15 +347,13 @@ fun LemuroidTopAppBar(
     favoritesSearchQuery: String = "",
     onFavoritesSearchToggle: ((Boolean) -> Unit)? = null,
     onFavoritesSearchQueryChange: ((String) -> Unit)? = null,
-    isSettingsSearchActive: Boolean = false,
-    settingsSearchQuery: String = "",
-    onSettingsSearchToggle: ((Boolean) -> Unit)? = null,
-    onSettingsSearchQueryChange: ((String) -> Unit)? = null,
     onSortPressed: (() -> Unit)? = null,
     isGridView: Boolean = false,
     onToggleViewMode: (() -> Unit)? = null,
-    onSelectCarouselView: (() -> Unit)? = null,
-    onExitCarouselToViewMode: ((Boolean) -> Unit)? = null,
+    platformLayoutMode: PlatformLayoutMode = PlatformLayoutMode.GRID,
+    onSelectPlatformLayoutMode: ((PlatformLayoutMode) -> Unit)? = null,
+    platformGamesLayoutMode: PlatformGamesLayoutMode = PlatformGamesLayoutMode.GRID,
+    onSelectPlatformGamesLayoutMode: ((PlatformGamesLayoutMode) -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     showTopNavigationTabs: Boolean = false,
     compactMode: Boolean = false,
@@ -254,27 +364,24 @@ fun LemuroidTopAppBar(
     onGridColumnsPressed: (() -> Unit)? = null,
     isScrapingEnabled: Boolean = true,
     onNavigateTopLevel: ((MainRoute) -> Unit)? = null,
-    isCarouselSystemExpanded: Boolean = false,
-    onCloseCarouselSystem: (() -> Unit)? = null,
     searchFocusRequestToken: Int = 0,
     onSearchFocusRequestHandled: () -> Unit = {},
     skipFocus: Boolean = false,
 ) {
     val context = LocalContext.current
     val useInlineNavTabs = showTopNavigationTabs && route.showBottomNavigation
-    val isInSystemGames =
-        route == MainRoute.SYSTEM_GAMES ||
-            (route == MainRoute.SYSTEMS && isCarouselSystemExpanded)
+    val isInSystemGames = route == MainRoute.SYSTEM_GAMES
 
     val showBackButton =
-        (route.parent != null && !(useInlineNavTabs && route == MainRoute.SYSTEM_GAMES)) ||
-            (route == MainRoute.SYSTEMS && isCarouselSystemExpanded && !useInlineNavTabs) ||
-            !route.showBottomNavigation ||
-            (route == MainRoute.FAVORITES && isFavoritesSearchActive && !useInlineNavTabs) ||
-            (route == MainRoute.SEARCH && !useInlineNavTabs)
+        !useInlineNavTabs &&
+            (
+                route.parent != null ||
+                    (route == MainRoute.FAVORITES && isFavoritesSearchActive) ||
+                    route == MainRoute.SEARCH
+                )
 
     val isInlineSearchActive =
-        isSystemSearchActive || isFavoritesSearchActive || isSettingsSearchActive
+        isSystemSearchActive || isFavoritesSearchActive
     val inlineSkipFocus = skipFocus && !isInlineSearchActive
 
     val navigationIconContent: @Composable () -> Unit = {
@@ -289,14 +396,9 @@ fun LemuroidTopAppBar(
                     if (isInSystemGames && isSystemSearchActive) {
                         onSystemSearchQueryChange?.invoke("")
                         onSystemSearchToggle?.invoke(false)
-                    } else if (route == MainRoute.SYSTEMS && isCarouselSystemExpanded) {
-                        onCloseCarouselSystem?.invoke()
                     } else if (route == MainRoute.FAVORITES && isFavoritesSearchActive) {
                         onFavoritesSearchQueryChange?.invoke("")
                         onFavoritesSearchToggle?.invoke(false)
-                    } else if (route == MainRoute.SETTINGS && isSettingsSearchActive) {
-                        onSettingsSearchQueryChange?.invoke("")
-                        onSettingsSearchToggle?.invoke(false)
                     } else {
                         navController.popBackStack()
                     }
@@ -455,21 +557,6 @@ fun LemuroidTopAppBar(
                     },
                 )
             }
-        } else if (route == MainRoute.SETTINGS && isSettingsSearchActive) {
-            LemuroidSearchView(
-                query = settingsSearchQuery,
-                placeholder = stringResource(R.string.search_hint_settings),
-                onUpdateQueryString = { onSettingsSearchQueryChange?.invoke(it) },
-                compactMode = compactMode,
-                skipFocus = inlineSkipFocus,
-                onClose = {
-                    if (settingsSearchQuery.isNotEmpty()) {
-                        onSettingsSearchQueryChange?.invoke("")
-                    } else {
-                        onSettingsSearchToggle?.invoke(false)
-                    }
-                },
-            )
         } else if (useInlineNavTabs && isInSystemGames) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -491,13 +578,7 @@ fun LemuroidTopAppBar(
                 )
                 IconButton(
                     modifier = Modifier.skipControllerFocus(inlineSkipFocus).size(34.dp),
-                    onClick = {
-                        if (route == MainRoute.SYSTEMS && isCarouselSystemExpanded) {
-                            onCloseCarouselSystem?.invoke()
-                        } else {
-                            navController.popBackStack()
-                        }
-                    },
+                    onClick = { navController.popBackStack() },
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
@@ -544,6 +625,7 @@ fun LemuroidTopAppBar(
             context = context,
             saveSyncEnabled = mainUIState.saveSyncEnabled,
             operationsInProgress = mainUIState.operationInProgress,
+            onRescanLibraryPressed = onRescanLibraryPressed,
             onScrapePlatformPressed = onScrapePlatformPressed,
             onScrapeAllPlatformsPressed = onScrapeAllPlatformsPressed,
             onCancelScrapePlatform = onCancelScrapePlatform,
@@ -551,13 +633,13 @@ fun LemuroidTopAppBar(
             onSystemSearchToggle = onSystemSearchToggle,
             isFavoritesSearchActive = isFavoritesSearchActive,
             onFavoritesSearchToggle = onFavoritesSearchToggle,
-            isSettingsSearchActive = isSettingsSearchActive,
-            onSettingsSearchToggle = onSettingsSearchToggle,
             onSortPressed = onSortPressed,
             isGridView = isGridView,
             onToggleViewMode = onToggleViewMode,
-            onSelectCarouselView = onSelectCarouselView,
-            onExitCarouselToViewMode = onExitCarouselToViewMode,
+            platformLayoutMode = platformLayoutMode,
+            onSelectPlatformLayoutMode = onSelectPlatformLayoutMode,
+            platformGamesLayoutMode = platformGamesLayoutMode,
+            onSelectPlatformGamesLayoutMode = onSelectPlatformGamesLayoutMode,
             showTopNavigationTabs = useInlineNavTabs,
             isCompactCoverGrid = isCompactCoverGrid,
             onToggleCompactCoverGrid = onToggleCompactCoverGrid,
@@ -566,7 +648,6 @@ fun LemuroidTopAppBar(
             onGridColumnsPressed = onGridColumnsPressed,
             isScrapingEnabled = isScrapingEnabled,
             onNavigateTopLevel = onNavigateTopLevel,
-            isCarouselSystemExpanded = isCarouselSystemExpanded,
             skipFocus = skipFocus,
         )
     }
@@ -576,11 +657,10 @@ fun LemuroidTopAppBar(
         route == MainRoute.SEARCH ||
             (isInSystemGames && isSystemSearchActive) ||
             (route == MainRoute.FAVORITES && isFavoritesSearchActive) ||
-            (route == MainRoute.SETTINGS && isSettingsSearchActive) ||
             (showBackButton && resolvedTitleText.length > 10)
 
     val isTranslucentOverlayBar =
-        route == MainRoute.SYSTEMS && isCarouselSystemExpanded && !isSystemSearchActive
+        route == MainRoute.SYSTEM_GAMES && platformGamesLayoutMode.isCarousel && !isSystemSearchActive
     CompactCollapsibleTopBar(
         scrollBehavior = scrollBehavior,
         barHeight = if (compactMode || useInlineNavTabs) 46.dp else 48.dp,
@@ -699,6 +779,7 @@ fun LemuroidTopBarActions(
     context: Context,
     saveSyncEnabled: Boolean,
     operationsInProgress: Boolean,
+    onRescanLibraryPressed: (() -> Unit)? = null,
     onScrapePlatformPressed: (() -> Unit)? = null,
     onScrapeAllPlatformsPressed: (() -> Unit)? = null,
     onCancelScrapePlatform: (() -> Unit)? = null,
@@ -706,13 +787,13 @@ fun LemuroidTopBarActions(
     onSystemSearchToggle: ((Boolean) -> Unit)? = null,
     isFavoritesSearchActive: Boolean = false,
     onFavoritesSearchToggle: ((Boolean) -> Unit)? = null,
-    isSettingsSearchActive: Boolean = false,
-    onSettingsSearchToggle: ((Boolean) -> Unit)? = null,
     onSortPressed: (() -> Unit)? = null,
     isGridView: Boolean = false,
     onToggleViewMode: (() -> Unit)? = null,
-    onSelectCarouselView: (() -> Unit)? = null,
-    onExitCarouselToViewMode: ((Boolean) -> Unit)? = null,
+    platformLayoutMode: PlatformLayoutMode = PlatformLayoutMode.GRID,
+    onSelectPlatformLayoutMode: ((PlatformLayoutMode) -> Unit)? = null,
+    platformGamesLayoutMode: PlatformGamesLayoutMode = PlatformGamesLayoutMode.GRID,
+    onSelectPlatformGamesLayoutMode: ((PlatformGamesLayoutMode) -> Unit)? = null,
     showTopNavigationTabs: Boolean = false,
     isCompactCoverGrid: Boolean = false,
     onToggleCompactCoverGrid: (() -> Unit)? = null,
@@ -721,7 +802,6 @@ fun LemuroidTopBarActions(
     onGridColumnsPressed: (() -> Unit)? = null,
     isScrapingEnabled: Boolean = true,
     onNavigateTopLevel: ((MainRoute) -> Unit)? = null,
-    isCarouselSystemExpanded: Boolean = false,
     skipFocus: Boolean = false,
 ) {
     val actionFocusModifier =
@@ -733,10 +813,7 @@ fun LemuroidTopBarActions(
                 useHasFocus = false,
             )
             .skipControllerFocus(skipFocus)
-    val isInSystemGames =
-        route == MainRoute.SYSTEM_GAMES ||
-            (route == MainRoute.SYSTEMS && isCarouselSystemExpanded)
-    val showLayoutMenuItems = route == MainRoute.SYSTEM_GAMES || route == MainRoute.FAVORITES
+    val isInSystemGames = route == MainRoute.SYSTEM_GAMES
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (isInSystemGames) {
             if (!isSystemSearchActive) {
@@ -779,8 +856,9 @@ fun LemuroidTopBarActions(
                         }
                     } else {
                         Icon(
-                            Icons.Filled.Refresh,
-                            stringResource(R.string.scrape_platform_games),
+                            painter = painterResource(id = R.drawable.ic_scrape_metadata),
+                            contentDescription = stringResource(R.string.scrape_platform_games),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
@@ -825,37 +903,130 @@ fun LemuroidTopBarActions(
                     stringResource(R.string.title_search),
                 )
             }
-            if (isScrapingEnabled || operationsInProgress) {
-                IconButton(
-                    modifier = actionFocusModifier,
-                    onClick = {
+            if (onRescanLibraryPressed != null || isScrapingEnabled || operationsInProgress) {
+                var showRefreshMenu by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(
+                        modifier = actionFocusModifier,
+                        onClick = {
+                            if (operationsInProgress) {
+                                onCancelScrapePlatform?.invoke()
+                            } else if (isScrapingEnabled) {
+                                showRefreshMenu = true
+                            } else {
+                                onRescanLibraryPressed?.invoke()
+                            }
+                        },
+                    ) {
                         if (operationsInProgress) {
-                            onCancelScrapePlatform?.invoke()
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(24.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    strokeWidth = 2.dp,
+                                )
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.cancel),
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            }
                         } else {
-                            onScrapeAllPlatformsPressed?.invoke()
-                        }
-                    },
-                ) {
-                    if (operationsInProgress) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(24.dp),
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                strokeWidth = 2.dp,
-                            )
                             Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.cancel),
-                                modifier = Modifier.size(12.dp),
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = stringResource(R.string.rescan),
                             )
                         }
-                    } else {
+                    }
+                    LemuroidDropdownMenu(
+                        expanded = showRefreshMenu,
+                        onDismissRequest = { showRefreshMenu = false },
+                    ) {
+                        if (onRescanLibraryPressed != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.rescan)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Filled.Refresh,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showRefreshMenu = false
+                                    onRescanLibraryPressed()
+                                },
+                            )
+                        }
+                        if (isScrapingEnabled) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.scrape)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_scrape_metadata),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                },
+                                onClick = {
+                                    showRefreshMenu = false
+                                    onScrapeAllPlatformsPressed?.invoke()
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            if (onSelectPlatformLayoutMode != null) {
+                var showPlatformLayoutMenu by remember { mutableStateOf(false) }
+                val activeLayoutIcon =
+                    when (platformLayoutMode) {
+                        PlatformLayoutMode.GRID -> Icons.Outlined.GridView
+                        PlatformLayoutMode.HORIZONTAL_CAROUSEL -> Icons.Outlined.ViewCarousel
+                        PlatformLayoutMode.VERTICAL_CAROUSEL -> Icons.Outlined.ViewAgenda
+                    }
+                Box {
+                    IconButton(
+                        modifier = actionFocusModifier,
+                        onClick = { showPlatformLayoutMenu = true },
+                    ) {
                         Icon(
-                            Icons.Filled.Refresh,
-                            stringResource(R.string.scrape_all_platforms),
+                            imageVector = activeLayoutIcon,
+                            contentDescription = stringResource(R.string.menu_layout_picker),
+                        )
+                    }
+                    LemuroidDropdownMenu(
+                        expanded = showPlatformLayoutMenu,
+                        onDismissRequest = { showPlatformLayoutMenu = false },
+                    ) {
+                        PlatformLayoutMenuItem(
+                            labelRes = R.string.layout_mode_grid,
+                            icon = Icons.Outlined.GridView,
+                            selected = platformLayoutMode == PlatformLayoutMode.GRID,
+                            onClick = {
+                                showPlatformLayoutMenu = false
+                                onSelectPlatformLayoutMode(PlatformLayoutMode.GRID)
+                            },
+                        )
+                        PlatformLayoutMenuItem(
+                            labelRes = R.string.layout_mode_horizontal_carousel,
+                            icon = Icons.Outlined.ViewCarousel,
+                            selected = platformLayoutMode == PlatformLayoutMode.HORIZONTAL_CAROUSEL,
+                            onClick = {
+                                showPlatformLayoutMenu = false
+                                onSelectPlatformLayoutMode(PlatformLayoutMode.HORIZONTAL_CAROUSEL)
+                            },
+                        )
+                        PlatformLayoutMenuItem(
+                            labelRes = R.string.layout_mode_vertical_carousel,
+                            icon = Icons.Outlined.ViewAgenda,
+                            selected = platformLayoutMode == PlatformLayoutMode.VERTICAL_CAROUSEL,
+                            onClick = {
+                                showPlatformLayoutMenu = false
+                                onSelectPlatformLayoutMode(PlatformLayoutMode.VERTICAL_CAROUSEL)
+                            },
                         )
                     }
                 }
@@ -869,18 +1040,6 @@ fun LemuroidTopBarActions(
                     Icon(
                         Icons.Filled.Search,
                         stringResource(R.string.title_search),
-                    )
-                }
-            }
-        } else if (route == MainRoute.SETTINGS) {
-            if (!isSettingsSearchActive) {
-                IconButton(
-                    modifier = actionFocusModifier,
-                    onClick = { onSettingsSearchToggle?.invoke(true) },
-                ) {
-                    Icon(
-                        Icons.Filled.Search,
-                        stringResource(R.string.search_hint_settings),
                     )
                 }
             }
@@ -899,11 +1058,14 @@ fun LemuroidTopBarActions(
             }
         }
 
-        if (route == MainRoute.SYSTEM_GAMES ||
-            route == MainRoute.FAVORITES ||
-            (route == MainRoute.SYSTEMS && isCarouselSystemExpanded)
-        ) {
+        if (route == MainRoute.SYSTEM_GAMES || route == MainRoute.FAVORITES) {
             var showOverflowMenu by remember { mutableStateOf(false) }
+            val activeIsGrid =
+                if (route == MainRoute.SYSTEM_GAMES) {
+                    platformGamesLayoutMode == PlatformGamesLayoutMode.GRID
+                } else {
+                    isGridView
+                }
 
             Box {
                 IconButton(
@@ -919,7 +1081,44 @@ fun LemuroidTopBarActions(
                     expanded = showOverflowMenu,
                     onDismissRequest = { showOverflowMenu = false },
                 ) {
-                    if (showLayoutMenuItems) {
+                    if (route == MainRoute.SYSTEM_GAMES && onSelectPlatformGamesLayoutMode != null) {
+                        PlatformLayoutMenuItem(
+                            labelRes = R.string.layout_mode_grid,
+                            icon = Icons.Outlined.GridView,
+                            selected = platformGamesLayoutMode == PlatformGamesLayoutMode.GRID,
+                            onClick = {
+                                showOverflowMenu = false
+                                onSelectPlatformGamesLayoutMode(PlatformGamesLayoutMode.GRID)
+                            },
+                        )
+                        PlatformLayoutMenuItem(
+                            labelRes = R.string.layout_mode_list,
+                            icon = Icons.AutoMirrored.Outlined.ViewList,
+                            selected = platformGamesLayoutMode == PlatformGamesLayoutMode.LIST,
+                            onClick = {
+                                showOverflowMenu = false
+                                onSelectPlatformGamesLayoutMode(PlatformGamesLayoutMode.LIST)
+                            },
+                        )
+                        PlatformLayoutMenuItem(
+                            labelRes = R.string.layout_mode_horizontal_carousel,
+                            icon = Icons.Outlined.ViewCarousel,
+                            selected = platformGamesLayoutMode == PlatformGamesLayoutMode.HORIZONTAL_CAROUSEL,
+                            onClick = {
+                                showOverflowMenu = false
+                                onSelectPlatformGamesLayoutMode(PlatformGamesLayoutMode.HORIZONTAL_CAROUSEL)
+                            },
+                        )
+                        PlatformLayoutMenuItem(
+                            labelRes = R.string.layout_mode_vertical_carousel,
+                            icon = Icons.Outlined.ViewAgenda,
+                            selected = platformGamesLayoutMode == PlatformGamesLayoutMode.VERTICAL_CAROUSEL,
+                            onClick = {
+                                showOverflowMenu = false
+                                onSelectPlatformGamesLayoutMode(PlatformGamesLayoutMode.VERTICAL_CAROUSEL)
+                            },
+                        )
+                    } else if (route == MainRoute.FAVORITES) {
                         DropdownMenuItem(
                             text = {
                                 val modeRes =
@@ -947,85 +1146,18 @@ fun LemuroidTopBarActions(
                                 onToggleViewMode?.invoke()
                             },
                         )
-                        if (route == MainRoute.SYSTEM_GAMES && onSelectCarouselView != null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.settings_title_carousel_view)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.ViewCarousel,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onSelectCarouselView()
-                                },
-                            )
-                        }
-                        if (isGridView && onToggleCompactCoverGrid != null) {
-                            DropdownMenuItem(
-                                text = {
-                                    val menuLabelRes =
-                                        if (isCompactCoverGrid) {
-                                            R.string.menu_standard_grid
-                                        } else {
-                                            R.string.menu_compact_grid
-                                        }
-                                    Text(stringResource(menuLabelRes))
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.GridView,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onToggleCompactCoverGrid()
-                                },
-                            )
-                        }
-                        if (isGridView && onToggleOriginalCoverGrid != null) {
-                            DropdownMenuItem(
-                                text = {
-                                    val menuLabelRes =
-                                        if (isOriginalCoverGrid) {
-                                            R.string.menu_uniform_cover_grid
-                                        } else {
-                                            R.string.menu_original_cover_grid
-                                        }
-                                    Text(stringResource(menuLabelRes))
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Dashboard,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onToggleOriginalCoverGrid()
-                                },
-                            )
-                        }
-                        if (isGridView && onGridColumnsPressed != null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.menu_grid_columns)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.ViewColumn,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onGridColumnsPressed()
-                                },
-                            )
-                        }
-                    } else if (route == MainRoute.SYSTEMS && isCarouselSystemExpanded && onExitCarouselToViewMode != null) {
+                    }
+                    if (activeIsGrid && onToggleCompactCoverGrid != null) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.menu_grid_view)) },
+                            text = {
+                                val menuLabelRes =
+                                    if (isCompactCoverGrid) {
+                                        R.string.menu_standard_grid
+                                    } else {
+                                        R.string.menu_compact_grid
+                                    }
+                                Text(stringResource(menuLabelRes))
+                            },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Outlined.GridView,
@@ -1034,20 +1166,45 @@ fun LemuroidTopBarActions(
                             },
                             onClick = {
                                 showOverflowMenu = false
-                                onExitCarouselToViewMode(true)
+                                onToggleCompactCoverGrid()
                             },
                         )
+                    }
+                    if (activeIsGrid && onToggleOriginalCoverGrid != null) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.menu_list_view)) },
+                            text = {
+                                val menuLabelRes =
+                                    if (isOriginalCoverGrid) {
+                                        R.string.menu_uniform_cover_grid
+                                    } else {
+                                        R.string.menu_original_cover_grid
+                                    }
+                                Text(stringResource(menuLabelRes))
+                            },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ViewList,
+                                    imageVector = Icons.Outlined.Dashboard,
                                     contentDescription = null,
                                 )
                             },
                             onClick = {
                                 showOverflowMenu = false
-                                onExitCarouselToViewMode(false)
+                                onToggleOriginalCoverGrid()
+                            },
+                        )
+                    }
+                    if (activeIsGrid && onGridColumnsPressed != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.menu_grid_columns)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.ViewColumn,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showOverflowMenu = false
+                                onGridColumnsPressed()
                             },
                         )
                     }
@@ -1093,11 +1250,7 @@ fun LemuroidTopBarActions(
             route.showBottomNavigation &&
                 (
                     showTopNavigationTabs ||
-                        (
-                            route != MainRoute.SYSTEM_GAMES &&
-                                route != MainRoute.FAVORITES &&
-                                !(route == MainRoute.SYSTEMS && isCarouselSystemExpanded)
-                            )
+                        (route != MainRoute.SYSTEM_GAMES && route != MainRoute.FAVORITES)
                     )
         if (showSettingsAction) {
             IconButton(
@@ -1122,6 +1275,46 @@ fun LemuroidTopBarActions(
 }
 
 @Composable
+private fun PlatformLayoutMenuItem(
+    labelRes: Int,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = stringResource(labelRes),
+                color = tint,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+            )
+        },
+        trailingIcon =
+            if (selected) {
+                {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            } else {
+                null
+            },
+        onClick = onClick,
+    )
+}
+
+@Composable
 private fun LemuroidSearchView(
     query: String,
     placeholder: String,
@@ -1136,17 +1329,32 @@ private fun LemuroidSearchView(
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val inputModeManager = LocalInputModeManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var explicitFocusActive by remember { mutableStateOf(autoFocusWhenEmpty && query.isEmpty()) }
+    var textFieldHadFocus by remember { mutableStateOf(false) }
+
+    val allowTextFieldFocus =
+        !skipFocus ||
+            inputModeManager.inputMode == InputMode.Touch ||
+            explicitFocusActive
 
     LaunchedEffect(Unit) {
         if (autoFocusWhenEmpty && query.isEmpty()) {
+            explicitFocusActive = true
+            withFrameNanos { }
             runCatching { focusRequester.requestFocus() }
+            keyboardController?.show()
         }
     }
 
     LaunchedEffect(focusRequestToken) {
         if (focusRequestToken > 0) {
+            explicitFocusActive = true
+            withFrameNanos { }
             withFrameNanos { }
             runCatching { focusRequester.requestFocus() }
+            keyboardController?.show()
             onFocusRequestHandled()
         }
     }
@@ -1199,6 +1407,15 @@ private fun LemuroidSearchView(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
+                                    .focusProperties { canFocus = allowTextFieldFocus }
+                                    .onFocusChanged { state ->
+                                        if (state.isFocused) {
+                                            textFieldHadFocus = true
+                                        } else if (textFieldHadFocus) {
+                                            textFieldHadFocus = false
+                                            explicitFocusActive = false
+                                        }
+                                    }
                                     .trackControllerTextInputFocus()
                                     .focusRequester(focusRequester),
                         singleLine = true,

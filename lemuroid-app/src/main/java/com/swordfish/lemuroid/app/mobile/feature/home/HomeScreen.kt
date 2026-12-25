@@ -6,6 +6,7 @@ import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -78,10 +79,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.ContentScale
@@ -89,6 +92,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -843,12 +847,19 @@ private fun ContinuePlayingHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(buttonGap),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        val inputModeManager = LocalInputModeManager.current
+                        var isResumeFocused by remember(game.id) { mutableStateOf(false) }
+                        var isDetailsFocused by remember(game.id) { mutableStateOf(false) }
+                        val isResumeActiveFocus = isResumeFocused && inputModeManager.inputMode != InputMode.Touch
+                        val isDetailsActiveFocus = isDetailsFocused && inputModeManager.inputMode != InputMode.Touch
+
                         Button(
                             onClick = {
                                 launchTransition?.prepareSource(game.id, coverBoundsInRoot, 10.dp)
                                 onPlay()
                             },
                             interactionSource = resumeInteractionSource,
+                            border = if (isResumeActiveFocus) BorderStroke(2.dp, Color.White) else null,
                             contentPadding = PaddingValues(
                                 horizontal = if (isCompactWidth) 11.dp else 14.dp,
                                 vertical = 0.dp,
@@ -856,10 +867,11 @@ private fun ContinuePlayingHeroCard(
                             modifier =
                                 Modifier
                                     .height(36.dp)
+                                    .onFocusChanged { isResumeFocused = it.isFocused }
                                     .lemuroidFocusPopOut(
                                         focusedScale = 1.06f,
                                         focusedElevation = 6.dp,
-                                        borderWidth = 1.5.dp,
+                                        borderWidth = 0.dp,
                                         shape = ButtonDefaults.shape,
                                         useHasFocus = false,
                                     )
@@ -886,6 +898,12 @@ private fun ContinuePlayingHeroCard(
                         FilledTonalButton(
                             onClick = onClick,
                             interactionSource = detailsInteractionSource,
+                            border =
+                                if (isDetailsActiveFocus) {
+                                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                } else {
+                                    null
+                                },
                             contentPadding = PaddingValues(
                                 horizontal = if (isCompactWidth) 10.dp else 12.dp,
                                 vertical = 0.dp,
@@ -893,10 +911,11 @@ private fun ContinuePlayingHeroCard(
                             modifier =
                                 Modifier
                                     .height(36.dp)
+                                    .onFocusChanged { isDetailsFocused = it.isFocused }
                                     .lemuroidFocusPopOut(
                                         focusedScale = 1.06f,
                                         focusedElevation = 6.dp,
-                                        borderWidth = 1.5.dp,
+                                        borderWidth = 0.dp,
                                         shape = ButtonDefaults.shape,
                                         useHasFocus = false,
                                     )
@@ -968,16 +987,27 @@ private fun CollectionsSection(
                 )
             }
 
+            val collectionsInputModeManager = LocalInputModeManager.current
+            var isNewCollectionFocused by remember { mutableStateOf(false) }
+            val isNewCollectionActiveFocus =
+                isNewCollectionFocused && collectionsInputModeManager.inputMode != InputMode.Touch
             FilledTonalButton(
                 onClick = onNewCollectionClick,
+                border =
+                    if (isNewCollectionActiveFocus) {
+                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    } else {
+                        null
+                    },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 modifier =
                     Modifier
                         .height(34.dp)
+                        .onFocusChanged { isNewCollectionFocused = it.isFocused }
                         .lemuroidFocusPopOut(
                             focusedScale = 1.06f,
                             focusedElevation = 6.dp,
-                            borderWidth = 1.5.dp,
+                            borderWidth = 0.dp,
                             shape = ButtonDefaults.shape,
                             useHasFocus = false,
                         ),

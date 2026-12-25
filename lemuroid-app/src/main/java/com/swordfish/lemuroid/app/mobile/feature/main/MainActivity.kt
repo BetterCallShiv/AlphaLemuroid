@@ -16,18 +16,29 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +50,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -133,7 +147,6 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.scraper.ScraperSetting
 import com.swordfish.lemuroid.app.mobile.feature.settings.storage.StorageSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.system.SystemSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
-import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemGridItem
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsScreen
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
@@ -155,6 +168,8 @@ import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
+import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcut
 import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcutType
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
@@ -189,6 +204,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 @OptIn(DelicateCoroutinesApi::class)
 class MainActivity : RetrogradeComponentActivity(), BusyActivity {
@@ -266,8 +282,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         }
 
         setContent {
-            val navController = rememberNavController()
-            MainScreen(navController)
+            val rootNavController = rememberNavController()
+            val tabNavController = rememberNavController()
+            MainScreen(rootNavController, tabNavController)
         }
     }
 
@@ -323,19 +340,45 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun MainScreen(navController: NavHostController) {
+    private fun MainScreen(
+        rootNavController: NavHostController,
+        tabNavController: NavHostController,
+    ) {
         AppTheme {
-            val navBackStackEntry = navController.currentBackStackEntryAsState()
-            val currentDestination = navBackStackEntry.value?.destination
-            val currentRoute =
-                currentDestination?.route
+            val rootBackStackEntry = rootNavController.currentBackStackEntryAsState()
+            val tabBackStackEntry = tabNavController.currentBackStackEntryAsState()
+            val rootRoute =
+                rootBackStackEntry.value?.destination?.route
+                    ?.let { MainRoute.findByRoute(it) }
+                    ?: MainRoute.MAIN_SHELL
+            val tabRoute =
+                tabBackStackEntry.value?.destination?.route
                     ?.let { MainRoute.findByRoute(it) }
                     ?: MainRoute.HOME
+            val isMainShellActive = rootRoute == MainRoute.MAIN_SHELL
+            val currentRoute = if (isMainShellActive) tabRoute else rootRoute
 
             var lastDestinationChangeMs by remember { mutableStateOf(0L) }
 
-            LaunchedEffect(navBackStackEntry.value?.id) {
+            LaunchedEffect(rootBackStackEntry.value?.id, tabBackStackEntry.value?.id) {
                 lastDestinationChangeMs = SystemClock.uptimeMillis()
+            }
+
+            fun isCurrentDestinationResumed(): Boolean {
+                val rootResumed =
+                    rootNavController.currentBackStackEntry?.lifecycle?.currentState ==
+                        Lifecycle.State.RESUMED
+                if (!rootResumed) return false
+                val activeRootRoute =
+                    rootNavController.currentBackStackEntry?.destination?.route
+                        ?.let { MainRoute.findByRoute(it) }
+                        ?: MainRoute.MAIN_SHELL
+                return if (activeRootRoute == MainRoute.MAIN_SHELL) {
+                    tabNavController.currentBackStackEntry?.lifecycle?.currentState ==
+                        Lifecycle.State.RESUMED
+                } else {
+                    true
+                }
             }
 
             LaunchedEffect(Unit) {
@@ -371,9 +414,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
 
             val onGameLongClick = { game: Game ->
-                val isResumed = navController.currentBackStackEntry?.lifecycle?.currentState ==
-                    androidx.lifecycle.Lifecycle.State.RESUMED
-                if (isResumed && SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L) {
+                if (isCurrentDestinationResumed() && SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L) {
                     selectedGameState.value = game
                 }
             }
@@ -415,39 +456,51 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             }
 
             val launchGamePlay: (Game) -> Unit = { game ->
+                val showLaunchCover = latestLaunchAnimationsEnabled.value
                 launchTransitionController.launchWithTransition(game) { minBeatMs, onRejected ->
                     gameInteractor.onGamePlay(
                         game = game,
                         minTransitionBeatMs = minBeatMs,
                         onLaunchRejected = onRejected,
+                        showLaunchCover = showLaunchCover,
+                        launchCoverAspectRatioProvider = { launchTransitionController.lastResolvedAspectRatio },
                     )
                 }
             }
             val launchGameRestart: (Game) -> Unit = { game ->
+                val showLaunchCover = latestLaunchAnimationsEnabled.value
                 launchTransitionController.launchWithTransition(game) { minBeatMs, onRejected ->
                     gameInteractor.onGameRestart(
                         game = game,
                         minTransitionBeatMs = minBeatMs,
                         onLaunchRejected = onRejected,
+                        showLaunchCover = showLaunchCover,
+                        launchCoverAspectRatioProvider = { launchTransitionController.lastResolvedAspectRatio },
                     )
                 }
             }
             val launchGameInstallVita: (Game) -> Unit = { game ->
+                val showLaunchCover = latestLaunchAnimationsEnabled.value
                 launchTransitionController.launchWithTransition(game) { minBeatMs, onRejected ->
                     gameInteractor.onGameInstallVita(
                         game = game,
                         minTransitionBeatMs = minBeatMs,
                         onLaunchRejected = onRejected,
+                        showLaunchCover = showLaunchCover,
+                        launchCoverAspectRatioProvider = { launchTransitionController.lastResolvedAspectRatio },
                     )
                 }
             }
 
             val launchChosenJavaGame: (Game) -> Unit = { game ->
+                val showLaunchCover = latestLaunchAnimationsEnabled.value
                 launchTransitionController.launchWithTransition(game) { minBeatMs, onRejected ->
                     gameInteractor.onChooseJavaGame(
                         game = game,
                         minTransitionBeatMs = minBeatMs,
                         onLaunchRejected = onRejected,
+                        showLaunchCover = showLaunchCover,
+                        launchCoverAspectRatioProvider = { launchTransitionController.lastResolvedAspectRatio },
                     )
                 }
             }
@@ -456,22 +509,18 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 .collectAsState(initial = emptyList())
 
             val onGameQuickPlay = { game: Game ->
-                val isResumed = navController.currentBackStackEntry?.lifecycle?.currentState ==
-                    androidx.lifecycle.Lifecycle.State.RESUMED
-                if (isResumed && SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L) {
+                if (isCurrentDestinationResumed() && SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L) {
                     launchGamePlay(game)
                 }
             }
 
             val onGameClick = { game: Game ->
-                val isResumed = navController.currentBackStackEntry?.lifecycle?.currentState ==
-                    androidx.lifecycle.Lifecycle.State.RESUMED
-                if (isResumed && SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L) {
+                if (isCurrentDestinationResumed() && SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L) {
                     if (directPlayOnTap) {
                         launchGamePlay(game)
                     } else {
                         launchTransitionController.clearPreparedSource()
-                        navController.navigateToGameDetails(game.id)
+                        rootNavController.navigateToGameDetails(game.id)
                     }
                 }
             }
@@ -531,19 +580,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val initialGridColumnsLandscape = remember { settingsManager.currentGridColumnsLandscape() }
             val gridColumnsLandscape by settingsManager.gridColumnsLandscapeFlow()
                 .collectAsState(initial = initialGridColumnsLandscape)
-            val initialUseCarouselView = remember { settingsManager.isCarouselViewNow() }
-            val useCarouselView by settingsManager.carouselViewFlow()
-                .collectAsState(initial = initialUseCarouselView)
+            val initialPlatformLayoutMode = remember { settingsManager.platformLayoutModeNow() }
+            val platformLayoutMode by settingsManager.platformLayoutModeFlow()
+                .collectAsState(initial = initialPlatformLayoutMode)
+            val initialPlatformGamesLayoutMode = remember { settingsManager.platformGamesLayoutModeNow() }
+            val platformGamesLayoutMode by settingsManager.platformGamesLayoutModeFlow()
+                .collectAsState(initial = initialPlatformGamesLayoutMode)
             val initialAmoledSystemTray = remember { settingsManager.isAmoledSystemTrayNow() }
             val amoledSystemTray by settingsManager.amoledSystemTrayFlow()
                 .collectAsState(initial = initialAmoledSystemTray)
-            var selectedCarouselSystemKey by rememberSaveable { mutableStateOf<String?>(null) }
-
-            LaunchedEffect(useCarouselView) {
-                if (!useCarouselView) {
-                    selectedCarouselSystemKey = null
-                }
-            }
             val layoutConfig =
                 rememberMainLayoutConfig(
                     handheldCompactMode = handheldCompactMode,
@@ -558,13 +603,17 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 isUiFullscreenEnabled = layoutConfig.isFullscreen
                 applySystemBarsVisibility(layoutConfig.isFullscreen)
             }
-            val showTopNavigationTabs = layoutConfig.useTopBarNavigation && currentRoute.showBottomNavigation
+            val showTopNavigationTabs = layoutConfig.useTopBarNavigation && tabRoute.showBottomNavigation
             val hideTopBarOnScroll by settingsManager.hideTopBarOnScrollFlow()
                 .collectAsState(initial = true)
+            val isCarouselActiveInShell =
+                (tabRoute == MainRoute.SYSTEMS && platformLayoutMode.isCarousel) ||
+                    (tabRoute == MainRoute.SYSTEM_GAMES && platformGamesLayoutMode.isCarousel)
             val canCollapseTopBar =
                 hideTopBarOnScroll &&
-                    currentRoute.showBottomNavigation &&
-                    currentRoute != MainRoute.SEARCH &&
+                    tabRoute.showBottomNavigation &&
+                    tabRoute != MainRoute.SEARCH &&
+                    !isCarouselActiveInShell &&
                     !isSystemSearchActive &&
                     !isFavoritesSearchActive
             val topBarState = rememberTopAppBarState()
@@ -575,17 +624,17 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     null
                 }
 
-            LaunchedEffect(currentRoute, canCollapseTopBar) {
+            LaunchedEffect(tabRoute, canCollapseTopBar) {
                 topBarState.heightOffset = 0f
             }
 
             LaunchedEffect(currentRoute) {
-                if (currentRoute != MainRoute.SEARCH && currentRoute != MainRoute.GAME_DETAILS) {
+                val preserveShellState =
+                    currentRoute == MainRoute.GAME_DETAILS || currentRoute.root == MainRoute.SETTINGS
+                if (currentRoute != MainRoute.SEARCH && !preserveShellState) {
                     mainViewModel.changeQueryString("")
                 }
-                val keepCarouselGamesState =
-                    currentRoute == MainRoute.SYSTEMS && useCarouselView && selectedCarouselSystemKey != null
-                if (currentRoute != MainRoute.SYSTEM_GAMES && !keepCarouselGamesState && currentRoute != MainRoute.GAME_DETAILS) {
+                if (tabRoute != MainRoute.SYSTEM_GAMES && !preserveShellState) {
                     isSystemSearchActive = false
                     systemSearchQuery = ""
                     selectedSystemGenres = emptySet()
@@ -594,7 +643,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     selectedSystemRating = null
                     selectedSystemTopStaff = false
                 }
-                if (currentRoute != MainRoute.FAVORITES && currentRoute != MainRoute.GAME_DETAILS) {
+                if (tabRoute != MainRoute.FAVORITES && !preserveShellState) {
                     isFavoritesSearchActive = false
                     favoritesSearchQuery = ""
                 }
@@ -604,34 +653,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
-            BackHandler(
-                enabled =
-                    (
-                        currentRoute == MainRoute.SYSTEM_GAMES ||
-                            (currentRoute == MainRoute.SYSTEMS && useCarouselView && selectedCarouselSystemKey != null)
-                        ) && isSystemSearchActive,
-            ) {
-                isSystemSearchActive = false
-                systemSearchQuery = ""
-            }
-
-            BackHandler(enabled = currentRoute == MainRoute.FAVORITES && isFavoritesSearchActive) {
-                isFavoritesSearchActive = false
-                favoritesSearchQuery = ""
-            }
-
-            BackHandler(enabled = currentRoute == MainRoute.SETTINGS && isSettingsSearchActive) {
-                isSettingsSearchActive = false
-                settingsSearchQuery = ""
-            }
-
             val onScrapePlatformPressed = {
-                val metaSystemIdArg =
-                    if (currentRoute == MainRoute.SYSTEMS && useCarouselView && selectedCarouselSystemKey != null) {
-                        if (selectedCarouselSystemKey == "ALL_SYSTEMS") GamesViewModel.ALL_SYSTEMS_ID else selectedCarouselSystemKey
-                    } else {
-                        navBackStackEntry.value?.arguments?.getString("metaSystemId")
-                    }
+                val metaSystemIdArg = tabBackStackEntry.value?.arguments?.getString("metaSystemId")
                 if (metaSystemIdArg == GamesViewModel.ALL_SYSTEMS_ID) {
                     showBatchScrapeAllDialog = true
                 } else {
@@ -645,24 +668,32 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
-            val onCancelScrapePlatform = {
-                BatchScraperScheduler.cancelBatchScrape(applicationContext)
-                Toast.makeText(
-                    applicationContext,
-                    getString(R.string.toast_scrape_cancelled),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-
             val mainUIState =
                 mainViewModel.state
                     .collectAsState(MainViewModel.UiState())
                     .value
 
-            val currentSystemTitle =
-                remember(currentRoute, navBackStackEntry.value, useCarouselView, selectedCarouselSystemKey) {
-                    if (currentRoute == MainRoute.SYSTEM_GAMES) {
-                        val metaSystemIdArg = navBackStackEntry.value?.arguments?.getString("metaSystemId")
+            val onRescanLibraryPressed = {
+                LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
+            }
+
+            val onCancelScrapePlatform = {
+                if (mainUIState.libraryStep is PendingOperationsMonitor.LibraryStep.ScanningRoms) {
+                    LibraryIndexScheduler.cancelLibrarySync(applicationContext)
+                } else {
+                    BatchScraperScheduler.cancelBatchScrape(applicationContext)
+                    Toast.makeText(
+                        applicationContext,
+                        getString(R.string.toast_scrape_cancelled),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+
+            val mainShellSystemTitle =
+                remember(tabRoute, tabBackStackEntry.value) {
+                    if (tabRoute == MainRoute.SYSTEM_GAMES) {
+                        val metaSystemIdArg = tabBackStackEntry.value?.arguments?.getString("metaSystemId")
                         if (metaSystemIdArg == GamesViewModel.ALL_SYSTEMS_ID) {
                             getString(R.string.system_all_games_title)
                         } else {
@@ -671,25 +702,10 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 ?.titleResId
                                 ?.let { getString(it) }
                         }
-                    } else if (currentRoute == MainRoute.SYSTEMS && useCarouselView && selectedCarouselSystemKey != null) {
-                        if (selectedCarouselSystemKey == "ALL_SYSTEMS") {
-                            getString(R.string.system_all_games_title)
-                        } else {
-                            runCatching { MetaSystemID.valueOf(selectedCarouselSystemKey ?: "") }
-                                .getOrNull()
-                                ?.titleResId
-                                ?.let { getString(it) }
-                        }
-                    } else if (currentRoute == MainRoute.SETTINGS_CORE_SETTINGS_DETAIL) {
-                    val systemIdArg = navBackStackEntry.value?.arguments?.getString("systemId")
-                    runCatching { GameSystem.findById(systemIdArg ?: "") }
-                        .getOrNull()
-                        ?.titleResId
-                        ?.let { getString(it) }
-                } else {
-                    null
+                    } else {
+                        null
+                    }
                 }
-            }
 
             val focusManager = LocalFocusManager.current
             val inputModeManager = LocalInputModeManager.current
@@ -704,9 +720,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
             var focusDestinationToken by remember { mutableIntStateOf(0) }
             var pendingFocusTargetRoute by remember { mutableStateOf<MainRoute?>(null) }
-            var navHostHasFocus by remember { mutableStateOf(false) }
+            var tabContentHasFocus by remember { mutableStateOf(false) }
+            var overlayContentHasFocus by remember { mutableStateOf(false) }
             var topBarHasFocus by remember { mutableStateOf(false) }
-            val navHostFocusRequester = remember { FocusRequester() }
+            val tabContentFocusRequester = remember { FocusRequester() }
+            val overlayContentFocusRequester = remember { FocusRequester() }
 
             LaunchedEffect(currentRoute.showTopBar) {
                 if (!currentRoute.showTopBar) {
@@ -714,15 +732,40 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
-            fun activeMainRoute(): MainRoute =
-                navController.currentBackStackEntry?.destination?.route
+            fun activeRootRoute(): MainRoute =
+                rootNavController.currentBackStackEntry?.destination?.route
+                    ?.let { MainRoute.findByRoute(it) }
+                    ?: MainRoute.MAIN_SHELL
+
+            fun activeTabRoute(): MainRoute =
+                tabNavController.currentBackStackEntry?.destination?.route
                     ?.let { MainRoute.findByRoute(it) }
                     ?: MainRoute.HOME
+
+            fun activeMainRoute(): MainRoute {
+                val activeRoot = activeRootRoute()
+                return if (activeRoot == MainRoute.MAIN_SHELL) activeTabRoute() else activeRoot
+            }
+
+            fun activeContentHasFocus(): Boolean =
+                if (activeRootRoute() == MainRoute.MAIN_SHELL) {
+                    tabContentHasFocus
+                } else {
+                    overlayContentHasFocus
+                }
+
+            fun activeContentFocusRequester(): FocusRequester =
+                if (activeRootRoute() == MainRoute.MAIN_SHELL) {
+                    tabContentFocusRequester
+                } else {
+                    overlayContentFocusRequester
+                }
 
             fun navigateToTopLevel(
                 targetRoute: MainRoute,
                 restoreTabState: Boolean = true,
                 focusDestination: Boolean = false,
+                hideKeyboard: Boolean = true,
             ) {
                 val activeRoute = activeMainRoute()
                 if (activeRoute == targetRoute) {
@@ -735,13 +778,57 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 isSettingsSearchActive = false
                 settingsSearchQuery = ""
                 focusManager.clearFocus(force = true)
-                softwareKeyboardController?.hide()
+                if (hideKeyboard) {
+                    softwareKeyboardController?.hide()
+                }
                 controllerNavigation.dismissLetterOverlay()
-                navigateTopLevelDestination(
-                    navController,
-                    targetRoute.route,
-                    restoreTabState && activeRoute.root != targetRoute,
-                )
+
+                val activeRoot = activeRootRoute()
+                if (targetRoute == MainRoute.SETTINGS) {
+                    if (activeRoot == MainRoute.MAIN_SHELL) {
+                        rootNavController.navigate(MainRoute.SETTINGS.route) {
+                            launchSingleTop = true
+                        }
+                    } else if (activeRoot.root == MainRoute.SETTINGS) {
+                        val poppedToSettings =
+                            rootNavController.popBackStack(MainRoute.SETTINGS.route, inclusive = false)
+                        if (!poppedToSettings) {
+                            rootNavController.navigate(MainRoute.SETTINGS.route) {
+                                popUpTo(MainRoute.MAIN_SHELL.route) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        }
+                    } else {
+                        rootNavController.navigate(MainRoute.SETTINGS.route) {
+                            popUpTo(MainRoute.MAIN_SHELL.route) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    }
+                } else {
+                    val activeTab = activeTabRoute()
+                    if (activeTab != targetRoute) {
+                        if (activeTab.root == targetRoute && !restoreTabState) {
+                            val popped = tabNavController.popBackStack(targetRoute.route, inclusive = false)
+                            if (!popped) {
+                                navigateTopLevelDestination(
+                                    navController = tabNavController,
+                                    route = targetRoute.route,
+                                    restoreTabState = false,
+                                )
+                            }
+                        } else {
+                            navigateTopLevelDestination(
+                                navController = tabNavController,
+                                route = targetRoute.route,
+                                restoreTabState = restoreTabState && activeTab.root != targetRoute,
+                            )
+                        }
+                    }
+                    if (activeRoot != MainRoute.MAIN_SHELL) {
+                        rootNavController.popBackStack(MainRoute.MAIN_SHELL.route, inclusive = false)
+                    }
+                }
+
                 if (focusDestination) {
                     pendingFocusTargetRoute = targetRoute
                     focusDestinationToken++
@@ -771,9 +858,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     if (activeMainRoute() == targetRoute) {
                         runCatching {
                             inputModeManager.requestInputMode(InputMode.Keyboard)
-                            navHostFocusRequester.requestFocus()
+                            activeContentFocusRequester().requestFocus()
                         }
-                        if (navHostHasFocus) {
+                        if (activeContentHasFocus()) {
                             pendingFocusTargetRoute = null
                             return@LaunchedEffect
                         }
@@ -789,6 +876,17 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             LaunchedEffect(scrollStickMode) {
                 controllerNavigation.scrollStickMode = scrollStickMode
             }
+
+            fun resolveVirtualGamepadShortcut(keyCode: Int): UiNavigationShortcutType? =
+                when (keyCode) {
+                    KeyEvent.KEYCODE_BUTTON_L1 -> UiNavigationShortcutType.PREVIOUS_TAB
+                    KeyEvent.KEYCODE_BUTTON_R1 -> UiNavigationShortcutType.NEXT_TAB
+                    KeyEvent.KEYCODE_BUTTON_L2 -> UiNavigationShortcutType.QUICK_JUMP_PREV
+                    KeyEvent.KEYCODE_BUTTON_R2 -> UiNavigationShortcutType.QUICK_JUMP_NEXT
+                    KeyEvent.KEYCODE_BUTTON_START -> UiNavigationShortcutType.SEARCH
+                    KeyEvent.KEYCODE_BUTTON_SELECT -> UiNavigationShortcutType.HOME
+                    else -> null
+                }
 
             fun resolveUiShortcuts(device: InputDevice): List<UiNavigationShortcut> {
                 val loadedShortcuts = allUiShortcuts
@@ -821,44 +919,46 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
             val onUiShortcut by rememberUpdatedState(
                 newValue = { keyCode: Int, device: InputDevice? ->
-                    if (device == null) {
-                        false
-                    } else {
-                        val matching = resolveUiShortcuts(device).firstOrNull { keyCode in it.keys }
-                        when (matching?.type) {
-                            UiNavigationShortcutType.PREVIOUS_TAB -> currentOnTabStep(-1)
-                            UiNavigationShortcutType.NEXT_TAB -> currentOnTabStep(+1)
-                            UiNavigationShortcutType.SEARCH -> {
-                                if (activeMainRoute() == MainRoute.SEARCH) {
-                                    focusSearch()
-                                } else {
-                                    val hasQuery = mainUIState.searchQuery.isNotEmpty()
-                                    navigateToTopLevel(
-                                        targetRoute = MainRoute.SEARCH,
-                                        focusDestination = hasQuery,
-                                    )
-                                    if (!hasQuery) {
-                                        focusSearch()
-                                    }
-                                }
-                                true
-                            }
-                            UiNavigationShortcutType.HOME,
-                            UiNavigationShortcutType.FAVORITES,
-                            UiNavigationShortcutType.SYSTEMS,
-                            UiNavigationShortcutType.SETTINGS,
-                            -> {
-                                navigateToTopLevel(
-                                    targetRoute = mainRouteFor(matching.type),
-                                    focusDestination = true,
-                                )
-                                true
-                            }
-                            UiNavigationShortcutType.QUICK_JUMP_PREV,
-                            UiNavigationShortcutType.QUICK_JUMP_NEXT,
-                            null,
-                            -> false
+                    val shortcutType =
+                        if (device == null || device.id <= 0) {
+                            resolveVirtualGamepadShortcut(keyCode)
+                        } else {
+                            resolveUiShortcuts(device).firstOrNull { keyCode in it.keys }?.type
                         }
+                    when (shortcutType) {
+                        UiNavigationShortcutType.PREVIOUS_TAB -> currentOnTabStep(-1)
+                        UiNavigationShortcutType.NEXT_TAB -> currentOnTabStep(+1)
+                        UiNavigationShortcutType.SEARCH -> {
+                            if (activeMainRoute() == MainRoute.SEARCH) {
+                                focusSearch()
+                            } else {
+                                val hasQuery = mainUIState.searchQuery.isNotEmpty()
+                                navigateToTopLevel(
+                                    targetRoute = MainRoute.SEARCH,
+                                    focusDestination = hasQuery,
+                                    hideKeyboard = hasQuery,
+                                )
+                                if (!hasQuery) {
+                                    focusSearch()
+                                }
+                            }
+                            true
+                        }
+                        UiNavigationShortcutType.HOME,
+                        UiNavigationShortcutType.FAVORITES,
+                        UiNavigationShortcutType.SYSTEMS,
+                        UiNavigationShortcutType.SETTINGS,
+                        -> {
+                            navigateToTopLevel(
+                                targetRoute = mainRouteFor(shortcutType),
+                                focusDestination = true,
+                            )
+                            true
+                        }
+                        UiNavigationShortcutType.QUICK_JUMP_PREV,
+                        UiNavigationShortcutType.QUICK_JUMP_NEXT,
+                        null,
+                        -> false
                     }
                 },
             )
@@ -891,13 +991,22 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
-            val skipTopLevelFocus = currentRoute.isTopLevelRoute
             val onNavigateTopLevelFromUi: (MainRoute) -> Unit = { targetRoute ->
+                val isTouchTap = inputModeManager.inputMode == InputMode.Touch
+                val activeRoute = activeMainRoute()
+                val shouldFocusSearch =
+                    targetRoute == MainRoute.SEARCH &&
+                        isTouchTap &&
+                        (activeRoute == MainRoute.SEARCH || mainUIState.searchQuery.isEmpty())
                 navigateToTopLevel(
                     targetRoute = targetRoute,
-                    restoreTabState = currentRoute.root != targetRoute,
-                    focusDestination = inputModeManager.inputMode != InputMode.Touch,
+                    restoreTabState = activeRoute.root != targetRoute,
+                    focusDestination = !isTouchTap,
+                    hideKeyboard = !shouldFocusSearch,
                 )
+                if (shouldFocusSearch) {
+                    focusSearch()
+                }
             }
 
             val anyActivityModalOpen =
@@ -929,14 +1038,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             @OptIn(ExperimentalComposeUiApi::class)
             val currentEnsureInitialContentFocus by rememberUpdatedState(
                 newValue = {
-                    if (!navHostHasFocus &&
+                    if (!activeContentHasFocus() &&
                         !topBarHasFocus &&
                         !controllerNavigation.isBlocked &&
                         !controllerNavigation.isTextInputFocused
                     ) {
                         runCatching { inputModeManager.requestInputMode(InputMode.Keyboard) }
-                        runCatching { navHostFocusRequester.requestFocus() }
-                        navHostHasFocus
+                        runCatching { activeContentFocusRequester().requestFocus() }
+                        activeContentHasFocus()
                     } else {
                         false
                     }
@@ -1011,38 +1120,38 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 LocalGameLaunchTransition provides launchTransitionController,
                 LocalAmoledSystemTray provides amoledSystemTray,
             ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-            MainAdaptiveScaffold(
-                layoutConfig = layoutConfig,
-                currentRoute = currentRoute,
-                topBarScrollBehavior = topBarScrollBehavior,
-                topBar = {
-                    if (currentRoute.showTopBar) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+            ) {
+            @Composable
+            fun SettingsWindow(
+                route: MainRoute,
+                isActiveTarget: Boolean,
+                titleOverride: String? = null,
+                content: @Composable (PaddingValues) -> Unit,
+            ) {
+                if (isActiveTarget) {
+                    BackHandler {
+                        if (route == MainRoute.SETTINGS && isSettingsSearchActive) {
+                            isSettingsSearchActive = false
+                            settingsSearchQuery = ""
+                        } else {
+                            rootNavController.popBackStack()
+                        }
+                    }
+                }
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.background,
+                    topBar = {
                         Box(modifier = Modifier.onFocusChanged { topBarHasFocus = it.hasFocus }) {
-                            MainTopBar(
-                                currentRoute = currentRoute,
-                                navController = navController,
+                            SettingsTopBar(
+                                route = route,
                                 mainUIState = mainUIState,
-                                titleOverride = currentSystemTitle,
-                                onUpdateQueryString = { mainViewModel.changeQueryString(it) },
-                                onSearchSubmit = { settingsManager.addRecentSearch(mainUIState.searchQuery) },
-                                onScrapePlatformPressed = onScrapePlatformPressed,
-                                onScrapeAllPlatformsPressed = { showBatchScrapeAllDialog = true },
-                                onCancelScrapePlatform = onCancelScrapePlatform,
-                                isSystemSearchActive = isSystemSearchActive,
-                                systemSearchQuery = systemSearchQuery,
-                                onSystemSearchToggle = { active ->
-                                    isSystemSearchActive = active
-                                    if (!active) systemSearchQuery = ""
-                                },
-                                onSystemSearchQueryChange = { systemSearchQuery = it },
-                                isFavoritesSearchActive = isFavoritesSearchActive,
-                                favoritesSearchQuery = favoritesSearchQuery,
-                                onFavoritesSearchToggle = { active ->
-                                    isFavoritesSearchActive = active
-                                    if (!active) favoritesSearchQuery = ""
-                                },
-                                onFavoritesSearchQueryChange = { favoritesSearchQuery = it },
+                                titleOverride = titleOverride,
                                 isSettingsSearchActive = isSettingsSearchActive,
                                 settingsSearchQuery = settingsSearchQuery,
                                 onSettingsSearchToggle = { active ->
@@ -1050,273 +1159,500 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                     if (!active) settingsSearchQuery = ""
                                 },
                                 onSettingsSearchQueryChange = { settingsSearchQuery = it },
-                                onSortPressed = { showSortDialog = true },
-                                isGridView = isGridView,
-                                onToggleViewMode = {
-                                    settingsManager.setGameViewMode(if (isGridView) "LIST" else "GRID")
-                                },
-                                onSelectCarouselView = {
-                                    val metaSystemIdArg = navBackStackEntry.value?.arguments?.getString("metaSystemId")
-                                    val targetCarouselKey =
-                                        if (metaSystemIdArg == GamesViewModel.ALL_SYSTEMS_ID) {
-                                            "ALL_SYSTEMS"
-                                        } else {
-                                            metaSystemIdArg
+                                compactMode = layoutConfig.useCompactTopBar,
+                                skipFocus = route.isTopLevelRoute,
+                                onBack = { rootNavController.popBackStack() },
+                            )
+                        }
+                    },
+                    contentWindowInsets =
+                        when {
+                            layoutConfig.isFullscreen && layoutConfig.avoidDisplayCutout ->
+                                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                            layoutConfig.isFullscreen ->
+                                WindowInsets(0, 0, 0, 0)
+                            else ->
+                                ScaffoldDefaults.contentWindowInsets
+                        },
+                ) { settingsPadding ->
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (isActiveTarget) {
+                                        Modifier
+                                            .focusRequester(overlayContentFocusRequester)
+                                            .onFocusChanged { overlayContentHasFocus = it.hasFocus }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                    ) {
+                        content(settingsPadding)
+                    }
+                }
+            }
+
+            NavHost(
+                modifier = Modifier.fillMaxSize(),
+                navController = rootNavController,
+                startDestination = MainRoute.MAIN_SHELL.route,
+                enterTransition = {
+                    val targetIsSettings = TabTransitionSpec.isSettingsRoute(targetState.destination.route)
+                    val initialIsSettings = TabTransitionSpec.isSettingsRoute(initialState.destination.route)
+                    when {
+                        targetIsSettings && !initialIsSettings ->
+                            slideInHorizontally(
+                                animationSpec = tween(260, easing = FastOutSlowInEasing),
+                            ) { it }
+                        targetIsSettings && initialIsSettings ->
+                            slideInHorizontally(
+                                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                            ) { (it * 0.25f).roundToInt() } + fadeIn(animationSpec = tween(180))
+                        else -> fadeIn(animationSpec = tween(180))
+                    }
+                },
+                exitTransition = {
+                    val initialIsShell = initialState.destination.route == MainRoute.MAIN_SHELL.route
+                    val targetIsSettings = TabTransitionSpec.isSettingsRoute(targetState.destination.route)
+                    val initialIsSettings = TabTransitionSpec.isSettingsRoute(initialState.destination.route)
+                    when {
+                        initialIsShell && targetIsSettings ->
+                            slideOutHorizontally(
+                                animationSpec = tween(260, easing = FastOutSlowInEasing),
+                            ) { -(it * 0.12f).roundToInt() } +
+                                fadeOut(animationSpec = tween(260), targetAlpha = 0.72f)
+                        initialIsSettings && targetIsSettings ->
+                            slideOutHorizontally(
+                                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                            ) { -(it * 0.12f).roundToInt() } + fadeOut(animationSpec = tween(180))
+                        else -> fadeOut(animationSpec = tween(180))
+                    }
+                },
+                popEnterTransition = {
+                    val targetIsShell = targetState.destination.route == MainRoute.MAIN_SHELL.route
+                    val initialIsSettings = TabTransitionSpec.isSettingsRoute(initialState.destination.route)
+                    val targetIsSettings = TabTransitionSpec.isSettingsRoute(targetState.destination.route)
+                    when {
+                        targetIsShell && initialIsSettings ->
+                            slideInHorizontally(
+                                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                            ) { -(it * 0.12f).roundToInt() } +
+                                fadeIn(animationSpec = tween(220), initialAlpha = 0.72f)
+                        targetIsSettings && initialIsSettings ->
+                            slideInHorizontally(
+                                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                            ) { -(it * 0.12f).roundToInt() } + fadeIn(animationSpec = tween(180))
+                        else -> fadeIn(animationSpec = tween(180))
+                    }
+                },
+                popExitTransition = {
+                    val initialIsSettings = TabTransitionSpec.isSettingsRoute(initialState.destination.route)
+                    val targetIsShell = targetState.destination.route == MainRoute.MAIN_SHELL.route
+                    val targetIsSettings = TabTransitionSpec.isSettingsRoute(targetState.destination.route)
+                    when {
+                        initialIsSettings && targetIsShell ->
+                            slideOutHorizontally(
+                                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                            ) { it }
+                        initialIsSettings && targetIsSettings ->
+                            slideOutHorizontally(
+                                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                            ) { (it * 0.25f).roundToInt() } + fadeOut(animationSpec = tween(180))
+                        else -> fadeOut(animationSpec = tween(180))
+                    }
+                },
+            ) {
+                composable(MainRoute.MAIN_SHELL) {
+                    val skipShellTopLevelFocus = tabRoute.isTopLevelRoute
+                    MainAdaptiveScaffold(
+                        layoutConfig = layoutConfig,
+                        currentRoute = tabRoute,
+                        topBarScrollBehavior = topBarScrollBehavior,
+                        topBar = {
+                            if (tabRoute.showTopBar) {
+                                Box(modifier = Modifier.onFocusChanged { topBarHasFocus = it.hasFocus }) {
+                                    MainTopBar(
+                                        currentRoute = tabRoute,
+                                        navController = tabNavController,
+                                        mainUIState = mainUIState,
+                                        titleOverride = mainShellSystemTitle,
+                                        onUpdateQueryString = { mainViewModel.changeQueryString(it) },
+                                        onSearchSubmit = { settingsManager.addRecentSearch(mainUIState.searchQuery) },
+                                        onRescanLibraryPressed = onRescanLibraryPressed,
+                                        onScrapePlatformPressed = onScrapePlatformPressed,
+                                        onScrapeAllPlatformsPressed = { showBatchScrapeAllDialog = true },
+                                        onCancelScrapePlatform = onCancelScrapePlatform,
+                                        isSystemSearchActive = isSystemSearchActive,
+                                        systemSearchQuery = systemSearchQuery,
+                                        onSystemSearchToggle = { active ->
+                                            isSystemSearchActive = active
+                                            if (!active) systemSearchQuery = ""
+                                        },
+                                        onSystemSearchQueryChange = { systemSearchQuery = it },
+                                        isFavoritesSearchActive = isFavoritesSearchActive,
+                                        favoritesSearchQuery = favoritesSearchQuery,
+                                        onFavoritesSearchToggle = { active ->
+                                            isFavoritesSearchActive = active
+                                            if (!active) favoritesSearchQuery = ""
+                                        },
+                                        onFavoritesSearchQueryChange = { favoritesSearchQuery = it },
+                                        onSortPressed = { showSortDialog = true },
+                                        isGridView = isGridView,
+                                        onToggleViewMode = {
+                                            settingsManager.setGameViewMode(if (isGridView) "LIST" else "GRID")
+                                        },
+                                        platformLayoutMode = platformLayoutMode,
+                                        onSelectPlatformLayoutMode = { mode ->
+                                            settingsManager.setPlatformLayoutMode(mode)
+                                        },
+                                        platformGamesLayoutMode = platformGamesLayoutMode,
+                                        onSelectPlatformGamesLayoutMode = { mode ->
+                                            settingsManager.setPlatformGamesLayoutMode(mode)
+                                        },
+                                        scrollBehavior = topBarScrollBehavior,
+                                        showTopNavigationTabs = showTopNavigationTabs,
+                                        compactMode = layoutConfig.useCompactTopBar,
+                                        isCompactCoverGrid = layoutConfig.compactCoverOnlyGrid,
+                                        onToggleCompactCoverGrid = {
+                                            val nextMode =
+                                                if (layoutConfig.compactCoverOnlyGrid) {
+                                                    HandheldCompactMode.OFF
+                                                } else {
+                                                    HandheldCompactMode.ALWAYS
+                                                }
+                                            settingsManager.setHandheldCompactMode(nextMode)
+                                        },
+                                        isOriginalCoverGrid = layoutConfig.originalCoverGrid,
+                                        onToggleOriginalCoverGrid = {
+                                            settingsManager.setOriginalCoverGrid(!layoutConfig.originalCoverGrid)
+                                        },
+                                        onGridColumnsPressed = { showGridColumnsDialog = true },
+                                        isScrapingEnabled = isScrapingEnabled,
+                                        onNavigateTopLevel = onNavigateTopLevelFromUi,
+                                        skipFocus = skipShellTopLevelFocus,
+                                        searchFocusRequestToken = searchFocusRequestToken,
+                                        onSearchFocusRequestHandled = { searchFocusRequestToken = 0 },
+                                    )
+                                }
+                            }
+                        },
+                        bottomBar = {
+                            if (!layoutConfig.useTopBarNavigation && tabRoute.showBottomNavigation) {
+                                MainNavigationBar(
+                                    currentRoute = tabRoute,
+                                    navController = tabNavController,
+                                    skipFocus = skipShellTopLevelFocus,
+                                    onNavigateTopLevel = onNavigateTopLevelFromUi,
+                                )
+                            }
+                        },
+                    ) { padding ->
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .focusRequester(tabContentFocusRequester)
+                                    .onFocusChanged { tabContentHasFocus = it.hasFocus },
+                        ) {
+                            NavHost(
+                                modifier = Modifier.fillMaxSize(),
+                                navController = tabNavController,
+                                startDestination = MainRoute.HOME.route,
+                                enterTransition = {
+                                    val from = initialState.destination.route
+                                    val to = targetState.destination.route
+                                    val dir = TabTransitionSpec.horizontalSlideDirection(from, to)
+                                    when {
+                                        dir != 0 ->
+                                            slideInHorizontally(
+                                                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                            ) { fullWidth -> dir * fullWidth } + fadeIn(animationSpec = tween(180))
+                                        TabTransitionSpec.isSystemsToGamesTransition(from, to) -> {
+                                            val axis =
+                                                TabTransitionSpec.systemGamesTransitionAxis(
+                                                    platformLayoutMode,
+                                                    platformGamesLayoutMode,
+                                                )
+                                            if (axis == SystemGamesTransitionAxis.VERTICAL) {
+                                                slideInVertically(
+                                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                                ) { (it * 0.45f).roundToInt() } + fadeIn(animationSpec = tween(200))
+                                            } else {
+                                                slideInHorizontally(
+                                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                                ) { (it * 0.45f).roundToInt() } + fadeIn(animationSpec = tween(200))
+                                            }
                                         }
-                                    settingsManager.setCarouselView(true)
-                                    selectedCarouselSystemKey = targetCarouselKey
-                                    navController.popBackStack(MainRoute.SYSTEMS.route, inclusive = false)
-                                },
-                                onExitCarouselToViewMode = { useGrid ->
-                                    val activeKey = selectedCarouselSystemKey
-                                    settingsManager.setGameViewMode(if (useGrid) "GRID" else "LIST")
-                                    settingsManager.setCarouselView(false)
-                                    selectedCarouselSystemKey = null
-                                    val routeId =
-                                        if (activeKey == "ALL_SYSTEMS") {
-                                            GamesViewModel.ALL_SYSTEMS_ID
-                                        } else {
-                                            activeKey
-                                        }
-                                    if (!routeId.isNullOrBlank()) {
-                                        navController.navigate("systems/$routeId") {
-                                            launchSingleTop = true
-                                        }
+                                        else -> fadeIn(animationSpec = tween(180))
                                     }
                                 },
-                                scrollBehavior = topBarScrollBehavior,
-                                showTopNavigationTabs = showTopNavigationTabs,
-                                compactMode = layoutConfig.useCompactTopBar,
-                                isCompactCoverGrid = layoutConfig.compactCoverOnlyGrid,
-                                onToggleCompactCoverGrid = {
-                                    val nextMode =
-                                        if (layoutConfig.compactCoverOnlyGrid) {
-                                            HandheldCompactMode.OFF
-                                        } else {
-                                            HandheldCompactMode.ALWAYS
+                                exitTransition = {
+                                    val from = initialState.destination.route
+                                    val to = targetState.destination.route
+                                    val dir = TabTransitionSpec.horizontalSlideDirection(from, to)
+                                    when {
+                                        dir != 0 ->
+                                            slideOutHorizontally(
+                                                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                            ) { fullWidth -> -dir * fullWidth } + fadeOut(animationSpec = tween(180))
+                                        TabTransitionSpec.isSystemsToGamesTransition(from, to) -> {
+                                            val axis =
+                                                TabTransitionSpec.systemGamesTransitionAxis(
+                                                    platformLayoutMode,
+                                                    platformGamesLayoutMode,
+                                                )
+                                            if (axis == SystemGamesTransitionAxis.VERTICAL) {
+                                                slideOutVertically(
+                                                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                                ) { -(it * 0.30f).roundToInt() } + fadeOut(animationSpec = tween(180))
+                                            } else {
+                                                slideOutHorizontally(
+                                                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                                ) { -(it * 0.30f).roundToInt() } + fadeOut(animationSpec = tween(180))
+                                            }
                                         }
-                                    settingsManager.setHandheldCompactMode(nextMode)
+                                        else -> fadeOut(animationSpec = tween(180))
+                                    }
                                 },
-                                isOriginalCoverGrid = layoutConfig.originalCoverGrid,
-                                onToggleOriginalCoverGrid = {
-                                    settingsManager.setOriginalCoverGrid(!layoutConfig.originalCoverGrid)
+                                popEnterTransition = {
+                                    val from = initialState.destination.route
+                                    val to = targetState.destination.route
+                                    val dir = TabTransitionSpec.horizontalSlideDirection(from, to)
+                                    when {
+                                        dir != 0 ->
+                                            slideInHorizontally(
+                                                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                            ) { fullWidth -> dir * fullWidth } + fadeIn(animationSpec = tween(180))
+                                        TabTransitionSpec.isGamesToSystemsTransition(from, to) -> {
+                                            val axis =
+                                                TabTransitionSpec.systemGamesTransitionAxis(
+                                                    platformLayoutMode,
+                                                    platformGamesLayoutMode,
+                                                )
+                                            if (axis == SystemGamesTransitionAxis.VERTICAL) {
+                                                slideInVertically(
+                                                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                                ) { -(it * 0.30f).roundToInt() } + fadeIn(animationSpec = tween(200))
+                                            } else {
+                                                slideInHorizontally(
+                                                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                                ) { -(it * 0.30f).roundToInt() } + fadeIn(animationSpec = tween(200))
+                                            }
+                                        }
+                                        else -> fadeIn(animationSpec = tween(180))
+                                    }
                                 },
-                                onGridColumnsPressed = { showGridColumnsDialog = true },
-                                isScrapingEnabled = isScrapingEnabled,
-                                isCarouselSystemExpanded =
-                                    currentRoute == MainRoute.SYSTEMS && useCarouselView && selectedCarouselSystemKey != null,
-                                onCloseCarouselSystem = {
-                                    selectedCarouselSystemKey = null
-                                    isSystemSearchActive = false
-                                    systemSearchQuery = ""
+                                popExitTransition = {
+                                    val from = initialState.destination.route
+                                    val to = targetState.destination.route
+                                    val dir = TabTransitionSpec.horizontalSlideDirection(from, to)
+                                    when {
+                                        dir != 0 ->
+                                            slideOutHorizontally(
+                                                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                            ) { fullWidth -> -dir * fullWidth } + fadeOut(animationSpec = tween(180))
+                                        TabTransitionSpec.isGamesToSystemsTransition(from, to) -> {
+                                            val axis =
+                                                TabTransitionSpec.systemGamesTransitionAxis(
+                                                    platformLayoutMode,
+                                                    platformGamesLayoutMode,
+                                                )
+                                            if (axis == SystemGamesTransitionAxis.VERTICAL) {
+                                                slideOutVertically(
+                                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                                ) { (it * 0.45f).roundToInt() } + fadeOut(animationSpec = tween(180))
+                                            } else {
+                                                slideOutHorizontally(
+                                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                                ) { (it * 0.45f).roundToInt() } + fadeOut(animationSpec = tween(180))
+                                            }
+                                        }
+                                        else -> fadeOut(animationSpec = tween(180))
+                                    }
                                 },
-                                onNavigateTopLevel = onNavigateTopLevelFromUi,
-                                skipFocus = skipTopLevelFocus,
-                                searchFocusRequestToken = searchFocusRequestToken,
-                                onSearchFocusRequestHandled = { searchFocusRequestToken = 0 },
+                            ) {
+                                composable(MainRoute.HOME) {
+                                    HomeScreen(
+                                        modifier = Modifier.padding(padding),
+                                        viewModel =
+                                            viewModel(
+                                                factory =
+                                                    HomeViewModel.Factory(
+                                                        applicationContext,
+                                                        retrogradeDb,
+                                                        coresSelection,
+                                                    ),
+                                            ),
+                                        showQuickPlayButton = gridQuickPlay,
+                                        onGameClick = onGameClick,
+                                        onGamePlay = onGameQuickPlay,
+                                        onGameLongClick = onGameLongClick,
+                                        onGameFavoriteToggle = onGameFavoriteToggle,
+                                        onOpenCoreSelection = { rootNavController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
+                                        onOpenAppearanceSettings = { rootNavController.navigateToRoute(MainRoute.SETTINGS_APPEARANCE) },
+                                        missingCoresCount = missingCoresCardCount,
+                                        onDownloadMissingCores = { mainViewModel.onDownloadMissingCoresFromCard() },
+                                        onDismissMissingCores = { mainViewModel.onDismissMissingCoresCard() },
+                                        coreUpdatesCount = coreUpdatesCardCount,
+                                        onOpenCoreUpdates = { rootNavController.navigateToCoresSelection(tab = 1) },
+                                        onDismissCoreUpdates = { mainViewModel.onDismissCoreUpdatesCard() },
+                                    )
+                                }
+                                composable(MainRoute.FAVORITES) {
+                                    FavoritesScreen(
+                                        modifier = Modifier.padding(padding),
+                                        viewModel =
+                                            viewModel(
+                                                factory = FavoritesViewModel.Factory(retrogradeDb),
+                                            ),
+                                        searchQuery = favoritesSearchQuery,
+                                        sortOrder = currentSortOrder,
+                                        isGridView = isGridView,
+                                        showQuickPlayButton = gridQuickPlay,
+                                        onGameClick = onGameClick,
+                                        onGameQuickPlay = onGameQuickPlay,
+                                        onGameLongClick = onGameLongClick,
+                                        onGameFavoriteToggle = onGameFavoriteToggle,
+                                    )
+                                }
+                                composable(MainRoute.SEARCH) {
+                                    SearchScreen(
+                                        modifier = Modifier.padding(padding),
+                                        viewModel =
+                                            viewModel(
+                                                factory = SearchViewModel.Factory(retrogradeDb),
+                                            ),
+                                        searchQuery = mainUIState.searchQuery,
+                                        recentSearches = recentSearches,
+                                        showQuickPlayButton = gridQuickPlay,
+                                        onRecentSearchClick = { query ->
+                                            mainViewModel.changeQueryString(query)
+                                            settingsManager.addRecentSearch(query)
+                                        },
+                                        onRemoveRecentSearch = { query -> settingsManager.removeRecentSearch(query) },
+                                        onClearRecentSearches = { settingsManager.clearRecentSearches() },
+                                        onSaveRecentSearch = { query -> settingsManager.addRecentSearch(query) },
+                                        onGameClick = onGameClick,
+                                        onGameQuickPlay = onGameQuickPlay,
+                                        onGameLongClick = onGameLongClick,
+                                        onGameFavoriteToggle = onGameFavoriteToggle,
+                                    )
+                                }
+                                composable(MainRoute.SYSTEMS) {
+                                    MetaSystemsScreen(
+                                        modifier = if (platformLayoutMode.isCarousel) Modifier.fillMaxSize() else Modifier.padding(padding),
+                                        navController = tabNavController,
+                                        viewModel =
+                                            viewModel(
+                                                factory =
+                                                    MetaSystemsViewModel.Factory(
+                                                        retrogradeDb,
+                                                        applicationContext,
+                                                    ),
+                                            ),
+                                        layoutMode = platformLayoutMode,
+                                        contentPadding = if (platformLayoutMode.isCarousel) padding else PaddingValues(),
+                                    )
+                                }
+                                composable(MainRoute.SYSTEM_GAMES) { entry ->
+                                    val metaSystemIdArg = entry.arguments?.getString("metaSystemId")
+                                    val metaSystem =
+                                        if (metaSystemIdArg == GamesViewModel.ALL_SYSTEMS_ID) {
+                                            null
+                                        } else {
+                                            MetaSystemID.valueOf(metaSystemIdArg!!)
+                                        }
+                                    val gamesViewModel: GamesViewModel =
+                                        viewModel(
+                                            factory =
+                                                GamesViewModel.Factory(
+                                                    retrogradeDb,
+                                                    metaSystem,
+                                                ),
+                                        )
+                                    val carouselOrientation = platformGamesLayoutMode.carouselOrientation
+                                    if (carouselOrientation != null) {
+                                        val systemTitle =
+                                            if (metaSystem == null) {
+                                                getString(R.string.system_all_games_title)
+                                            } else {
+                                                getString(metaSystem.titleResId)
+                                            }
+                                        GamesCoverflowScreen(
+                                            modifier = Modifier.fillMaxSize(),
+                                            viewModel = gamesViewModel,
+                                            systemTitle = systemTitle,
+                                            orientation = carouselOrientation,
+                                            isSearchActive = isSystemSearchActive,
+                                            searchQuery = if (isSystemSearchActive) systemSearchQuery else "",
+                                            sortOrder = currentSortOrder,
+                                            contentPadding = padding,
+                                            onGameClick = onGameClick,
+                                            onGameQuickPlay = onGameQuickPlay,
+                                            onGameDetails = { game ->
+                                                if (isCurrentDestinationResumed() &&
+                                                    SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L
+                                                ) {
+                                                    launchTransitionController.clearPreparedSource()
+                                                    rootNavController.navigateToGameDetails(game.id)
+                                                }
+                                            },
+                                            onGameLongClick = onGameLongClick,
+                                        )
+                                    } else {
+                                        GamesScreen(
+                                            modifier = Modifier.padding(padding),
+                                            viewModel = gamesViewModel,
+                                            searchQuery = if (isSystemSearchActive) systemSearchQuery else "",
+                                            selectedGenres = selectedSystemGenres,
+                                            onGenresChange = { selectedSystemGenres = it },
+                                            selectedFamily = selectedSystemFamily,
+                                            onClearFamily = { selectedSystemFamily = null },
+                                            selectedYear = selectedSystemYear,
+                                            onClearYear = { selectedSystemYear = null },
+                                            selectedRating = selectedSystemRating,
+                                            onClearRating = { selectedSystemRating = null },
+                                            selectedTopStaff = selectedSystemTopStaff,
+                                            onToggleTopStaff = { selectedSystemTopStaff = !selectedSystemTopStaff },
+                                            onClearTopStaff = { selectedSystemTopStaff = false },
+                                            sortOrder = currentSortOrder,
+                                            isGridView = platformGamesLayoutMode == PlatformGamesLayoutMode.GRID,
+                                            showQuickPlayButton = gridQuickPlay,
+                                            onGameClick = onGameClick,
+                                            onGameQuickPlay = onGameQuickPlay,
+                                            onGameLongClick = onGameLongClick,
+                                            onGameFavoriteToggle = onGameFavoriteToggle,
+                                        )
+                                    }
+                                }
+                            }
+
+                            BackHandler(enabled = tabRoute == MainRoute.SYSTEM_GAMES && isSystemSearchActive) {
+                                isSystemSearchActive = false
+                                systemSearchQuery = ""
+                            }
+
+                            BackHandler(enabled = tabRoute == MainRoute.FAVORITES && isFavoritesSearchActive) {
+                                isFavoritesSearchActive = false
+                                favoritesSearchQuery = ""
+                            }
+
+                            ControllerLetterOverlay(
+                                overlayState = controllerNavigation.activeLetterOverlay,
                             )
                         }
                     }
-                },
-                bottomBar = {
-                    if (!layoutConfig.useTopBarNavigation && currentRoute.showBottomNavigation) {
-                        MainNavigationBar(
-                            currentRoute = currentRoute,
-                            navController = navController,
-                            skipFocus = skipTopLevelFocus,
-                            onNavigateTopLevel = onNavigateTopLevelFromUi,
-                        )
-                    }
-                },
-            ) { padding ->
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .focusRequester(navHostFocusRequester)
-                            .onFocusChanged { navHostHasFocus = it.hasFocus },
-                ) {
-                    NavHost(
-                    modifier = Modifier.fillMaxSize(),
-                    navController = navController,
-                    startDestination = MainRoute.HOME.route,
-                    enterTransition = { fadeIn(animationSpec = tween(180)) },
-                    exitTransition = { fadeOut(animationSpec = tween(180)) },
-                ) {
-                    composable(MainRoute.HOME) {
-                        HomeScreen(
-                            modifier = Modifier.padding(padding),
-                            viewModel =
-                                viewModel(
-                                    factory =
-                                        HomeViewModel.Factory(
-                                            applicationContext,
-                                            retrogradeDb,
-                                            coresSelection,
-                                        ),
-                                ),
-                            showQuickPlayButton = gridQuickPlay,
-                            onGameClick = onGameClick,
-                            onGamePlay = onGameQuickPlay,
-                            onGameLongClick = onGameLongClick,
-                            onGameFavoriteToggle = onGameFavoriteToggle,
-                            onOpenCoreSelection = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
-                            onOpenAppearanceSettings = { navController.navigateToRoute(MainRoute.SETTINGS_APPEARANCE) },
-                            missingCoresCount = missingCoresCardCount,
-                            onDownloadMissingCores = { mainViewModel.onDownloadMissingCoresFromCard() },
-                            onDismissMissingCores = { mainViewModel.onDismissMissingCoresCard() },
-                            coreUpdatesCount = coreUpdatesCardCount,
-                            onOpenCoreUpdates = { navController.navigateToCoresSelection(tab = 1) },
-                            onDismissCoreUpdates = { mainViewModel.onDismissCoreUpdatesCard() },
-                        )
-                    }
-                    composable(MainRoute.FAVORITES) {
-                        FavoritesScreen(
-                            modifier = Modifier.padding(padding),
-                            viewModel =
-                                viewModel(
-                                    factory = FavoritesViewModel.Factory(retrogradeDb),
-                                ),
-                            searchQuery = favoritesSearchQuery,
-                            sortOrder = currentSortOrder,
-                            isGridView = isGridView,
-                            showQuickPlayButton = gridQuickPlay,
-                            onGameClick = onGameClick,
-                            onGameQuickPlay = onGameQuickPlay,
-                            onGameLongClick = onGameLongClick,
-                            onGameFavoriteToggle = onGameFavoriteToggle,
-                        )
-                    }
-                    composable(MainRoute.SEARCH) {
-                        SearchScreen(
-                            modifier = Modifier.padding(padding),
-                            viewModel =
-                                viewModel(
-                                    factory = SearchViewModel.Factory(retrogradeDb),
-                                ),
-                            searchQuery = mainUIState.searchQuery,
-                            recentSearches = recentSearches,
-                            showQuickPlayButton = gridQuickPlay,
-                            onRecentSearchClick = { query ->
-                                mainViewModel.changeQueryString(query)
-                                settingsManager.addRecentSearch(query)
-                            },
-                            onRemoveRecentSearch = { query -> settingsManager.removeRecentSearch(query) },
-                            onClearRecentSearches = { settingsManager.clearRecentSearches() },
-                            onSaveRecentSearch = { query -> settingsManager.addRecentSearch(query) },
-                            onGameClick = onGameClick,
-                            onGameQuickPlay = onGameQuickPlay,
-                            onGameLongClick = onGameLongClick,
-                            onGameFavoriteToggle = onGameFavoriteToggle,
-                        )
-                    }
-                    composable(MainRoute.SYSTEMS) {
-                        MetaSystemsScreen(
-                            modifier = if (useCarouselView) Modifier.fillMaxSize() else Modifier.padding(padding),
-                            navController = navController,
-                            viewModel =
-                                viewModel(
-                                    factory =
-                                        MetaSystemsViewModel.Factory(
-                                            retrogradeDb,
-                                            applicationContext,
-                                        ),
-                                ),
-                            useCarouselView = useCarouselView,
-                            selectedCarouselSystemKey = selectedCarouselSystemKey,
-                            isSearchActive = isSystemSearchActive,
-                            onSelectCarouselSystem = { selected ->
-                                val nextKey = selected?.key
-                                if (selectedCarouselSystemKey != nextKey || nextKey == null) {
-                                    isSystemSearchActive = false
-                                    systemSearchQuery = ""
-                                    selectedSystemGenres = emptySet()
-                                    selectedSystemFamily = null
-                                    selectedSystemYear = null
-                                    selectedSystemRating = null
-                                    selectedSystemTopStaff = false
-                                }
-                                selectedCarouselSystemKey = nextKey
-                            },
-                            contentPadding = if (useCarouselView) padding else PaddingValues(),
-                            expandedGamesContent = { item ->
-                                val metaSystem =
-                                    when (item) {
-                                        is MetaSystemGridItem.AllSystems -> null
-                                        is MetaSystemGridItem.SingleSystem -> item.info.metaSystem
-                                    }
-                                val systemTitle =
-                                    when (item) {
-                                        is MetaSystemGridItem.AllSystems ->
-                                            getString(R.string.system_all_games_title)
-                                        is MetaSystemGridItem.SingleSystem ->
-                                            getString(item.info.metaSystem.titleResId)
-                                    }
-                                val carouselGamesViewModel: GamesViewModel =
-                                    viewModel(
-                                        key = "carousel_games_view_model_${item.key}",
-                                        factory =
-                                            GamesViewModel.Factory(
-                                                retrogradeDb,
-                                                metaSystem,
-                                            ),
-                                    )
-                                GamesCoverflowScreen(
-                                    modifier = Modifier.fillMaxSize(),
-                                    viewModel = carouselGamesViewModel,
-                                    systemTitle = systemTitle,
-                                    isSearchActive = isSystemSearchActive,
-                                    searchQuery = if (isSystemSearchActive) systemSearchQuery else "",
-                                    sortOrder = currentSortOrder,
-                                    contentPadding = padding,
-                                    onGameClick = onGameClick,
-                                    onGameLongClick = onGameLongClick,
-                                )
-                            },
-                        )
-                    }
-                    composable(MainRoute.SYSTEM_GAMES) { entry ->
-                        val metaSystemIdArg = entry.arguments?.getString("metaSystemId")
-                        val metaSystem =
-                            if (metaSystemIdArg == GamesViewModel.ALL_SYSTEMS_ID) {
-                                null
-                            } else {
-                                MetaSystemID.valueOf(metaSystemIdArg!!)
-                            }
-                        GamesScreen(
-                            modifier = Modifier.padding(padding),
-                            viewModel =
-                                viewModel(
-                                    factory =
-                                        GamesViewModel.Factory(
-                                            retrogradeDb,
-                                            metaSystem,
-                                        ),
-                                ),
-                            searchQuery = if (isSystemSearchActive) systemSearchQuery else "",
-                            selectedGenres = selectedSystemGenres,
-                            onGenresChange = { selectedSystemGenres = it },
-                            selectedFamily = selectedSystemFamily,
-                            onClearFamily = { selectedSystemFamily = null },
-                            selectedYear = selectedSystemYear,
-                            onClearYear = { selectedSystemYear = null },
-                            selectedRating = selectedSystemRating,
-                            onClearRating = { selectedSystemRating = null },
-                            selectedTopStaff = selectedSystemTopStaff,
-                            onToggleTopStaff = { selectedSystemTopStaff = !selectedSystemTopStaff },
-                            onClearTopStaff = { selectedSystemTopStaff = false },
-                            sortOrder = currentSortOrder,
-                            isGridView = isGridView,
-                            showQuickPlayButton = gridQuickPlay,
-                            onGameClick = onGameClick,
-                            onGameQuickPlay = onGameQuickPlay,
-                            onGameLongClick = onGameLongClick,
-                            onGameFavoriteToggle = onGameFavoriteToggle,
-                        )
-                    }
-                    composable(MainRoute.SETTINGS) {
+                }
+
+                composable(MainRoute.SETTINGS) {
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         SettingsHubScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1329,7 +1665,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             lemuroidLibrary,
                                         ),
                                 ),
-                            navController = navController,
+                            navController = rootNavController,
                             isSettingsSearchActive = isSettingsSearchActive,
                             settingsSearchQuery = settingsSearchQuery,
                             onSearchResultHandled = {
@@ -1353,10 +1689,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             },
                         )
                     }
-                    composable(MainRoute.SETTINGS_STORAGE) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_STORAGE) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_STORAGE,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         StorageSettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1369,43 +1710,68 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             lemuroidLibrary,
                                         ),
                                 ),
-                            navController = navController,
+                            navController = rootNavController,
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_APPEARANCE) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_APPEARANCE) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_APPEARANCE,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         AppearanceSettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_GAMEPLAY) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_GAMEPLAY) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_GAMEPLAY,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         GameplaySettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_DISPLAY) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_DISPLAY) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_DISPLAY,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         DisplaySettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_CONTROLS) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_CONTROLS) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_CONTROLS,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         ControlsSettingsScreen(
-                            modifier = Modifier.padding(padding),
-                            navController = navController,
+                            modifier = Modifier.padding(settingsPadding),
+                            navController = rootNavController,
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_SCRAPER) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_SCRAPER) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_SCRAPER,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         ScraperSettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1421,17 +1787,27 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_RETROACHIEVEMENTS) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_RETROACHIEVEMENTS) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_RETROACHIEVEMENTS,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         RetroAchievementsSettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_SYSTEM) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_SYSTEM) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_SYSTEM,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         SystemSettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1444,14 +1820,19 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             lemuroidLibrary,
                                         ),
                                 ),
-                            navController = navController,
+                            navController = rootNavController,
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_ADVANCED) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_ADVANCED) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_ADVANCED,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         AdvancedSettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1460,7 +1841,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             settingsInteractor,
                                         ),
                                 ),
-                            navController = navController,
+                            navController = rootNavController,
                             highlightKey = highlightKey,
                             onResetSettings = {
                                 isSettingsSearchActive = false
@@ -1468,9 +1849,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             },
                         )
                     }
-                    composable(MainRoute.SETTINGS_LOGS) {
+                }
+                composable(MainRoute.SETTINGS_LOGS) {
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_LOGS,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         LogsConsoleScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1481,10 +1867,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 ),
                         )
                     }
-                    composable(MainRoute.SETTINGS_BIOS) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_BIOS) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_BIOS,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         BiosScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory = BiosSettingsViewModel.Factory(biosManager, directoriesManager),
@@ -1492,10 +1883,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_CORES_SELECTION) { entry ->
-                        val initialTab = entry.arguments?.getInt("tab") ?: 0
+                }
+                composable(MainRoute.SETTINGS_CORES_SELECTION) { entry ->
+                    val initialTab = entry.arguments?.getInt("tab") ?: 0
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_CORES_SELECTION,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         CoresSelectionScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1509,10 +1905,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             initialTab = initialTab,
                         )
                     }
-                    composable(MainRoute.SETTINGS_CORE_SETTINGS) { entry ->
-                        val highlightKey = rememberConsumedHighlightKey(entry)
+                }
+                composable(MainRoute.SETTINGS_CORE_SETTINGS) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_CORE_SETTINGS,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         CoreSettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1523,15 +1924,28 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             retrogradeDb,
                                         ),
                                 ),
-                            navController = navController,
+                            navController = rootNavController,
                             highlightKey = highlightKey,
                         )
                     }
-                    composable(MainRoute.SETTINGS_CORE_SETTINGS_DETAIL) { entry ->
-                        val systemId = entry.arguments?.getString("systemId") ?: return@composable
-                        val coreId = entry.arguments?.getString("coreId")
+                }
+                composable(MainRoute.SETTINGS_CORE_SETTINGS_DETAIL) { entry ->
+                    val systemId = entry.arguments?.getString("systemId") ?: return@composable
+                    val coreId = entry.arguments?.getString("coreId")
+                    val coreDetailTitle =
+                        remember(systemId) {
+                            runCatching { GameSystem.findById(systemId) }
+                                .getOrNull()
+                                ?.titleResId
+                                ?.let { getString(it) }
+                        }
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_CORE_SETTINGS_DETAIL,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                        titleOverride = coreDetailTitle,
+                    ) { settingsPadding ->
                         CoreSettingsDetailScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             systemId = systemId,
                             initialCoreName = coreId,
                             viewModel =
@@ -1546,9 +1960,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 ),
                         )
                     }
-                    composable(MainRoute.SETTINGS_INPUT_DEVICES) {
+                }
+                composable(MainRoute.SETTINGS_INPUT_DEVICES) {
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_INPUT_DEVICES,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         InputDevicesSettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1559,9 +1978,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 ),
                         )
                     }
-                    composable(MainRoute.SETTINGS_SAVE_SYNC) {
+                }
+                composable(MainRoute.SETTINGS_SAVE_SYNC) {
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_SAVE_SYNC,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         SaveSyncSettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1569,12 +1993,17 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             application,
                                             saveSyncManager,
                                         ),
-                                 ),
+                                ),
                         )
                     }
-                    composable(MainRoute.SETTINGS_BACKUP_RESTORE) {
+                }
+                composable(MainRoute.SETTINGS_BACKUP_RESTORE) {
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_BACKUP_RESTORE,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         BackupRestoreSettingsScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                             viewModel =
                                 viewModel(
                                     factory =
@@ -1585,21 +2014,54 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 ),
                         )
                     }
-                    composable(MainRoute.SETTINGS_OVERLAYS) {
+                }
+                composable(MainRoute.SETTINGS_OVERLAYS) {
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_OVERLAYS,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         OverlayManagerPanel(
                             gameId = null,
                             systemId = null,
                             showTvOption = true,
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                         )
                     }
-                    composable(MainRoute.SETTINGS_ABOUT) {
+                }
+                composable(MainRoute.SETTINGS_ABOUT) {
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_ABOUT,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
                         AboutScreen(
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.padding(settingsPadding),
                         )
                     }
-                    composable(MainRoute.GAME_DETAILS) { entry ->
-                        val gameId = entry.arguments?.getInt("gameId") ?: return@composable
+                }
+                composable(MainRoute.GAME_DETAILS) { entry ->
+                    val gameId = entry.arguments?.getInt("gameId") ?: return@composable
+                    val isActiveTarget = transition.targetState == EnterExitState.Visible
+                    if (isActiveTarget) {
+                        BackHandler {
+                            rootNavController.popBackStack()
+                        }
+                    }
+                    Surface(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (isActiveTarget) {
+                                        Modifier
+                                            .focusRequester(overlayContentFocusRequester)
+                                            .onFocusChanged { overlayContentHasFocus = it.hasFocus }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        color = MaterialTheme.colorScheme.background,
+                        contentColor = MaterialTheme.colorScheme.onBackground,
+                    ) {
                         GameDetailScreen(
                             modifier = Modifier.fillMaxSize(),
                             viewModel =
@@ -1612,7 +2074,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             appContext = applicationContext,
                                         ),
                                 ),
-                            onBack = { navController.popBackStack() },
+                            onBack = { rootNavController.popBackStack() },
                             onPlayGame = launchGamePlay,
                             onOpenCheats = { startActivity(GameCheatsActivity.newIntent(this@MainActivity, it)) },
                             onSystemClick = { clickedGame ->
@@ -1627,16 +2089,18 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                     m.systemIDs.any { it.dbname == clickedGame.systemId }
                                 }?.name
                                 if (targetMetaId != null) {
-                                    val prevEntry = navController.previousBackStackEntry
-                                    if (prevEntry?.destination?.route == MainRoute.SYSTEM_GAMES.route &&
-                                        prevEntry.arguments?.getString("metaSystemId") == targetMetaId
-                                    ) {
-                                        navController.popBackStack()
-                                    } else {
-                                        navController.navigate(
+                                    val currentTabEntry = tabNavController.currentBackStackEntry
+                                    val alreadyAtTargetSystem =
+                                        currentTabEntry?.destination?.route == MainRoute.SYSTEM_GAMES.route &&
+                                            currentTabEntry.arguments?.getString("metaSystemId") == targetMetaId
+                                    if (!alreadyAtTargetSystem) {
+                                        tabNavController.navigate(
                                             MainRoute.SYSTEM_GAMES.route.replace("{metaSystemId}", targetMetaId),
-                                        )
+                                        ) {
+                                            launchSingleTop = true
+                                        }
                                     }
+                                    rootNavController.popBackStack(MainRoute.MAIN_SHELL.route, inclusive = false)
                                 }
                             },
                             onChipFilterSelected = { clickedGame, filter, allSystems ->
@@ -1686,24 +2150,21 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         m.systemIDs.any { it.dbname == clickedGame.systemId }
                                     }?.name ?: GamesViewModel.ALL_SYSTEMS_ID
                                 }
-                                val prevEntry = navController.previousBackStackEntry
-                                if (prevEntry?.destination?.route == MainRoute.SYSTEM_GAMES.route &&
-                                    prevEntry.arguments?.getString("metaSystemId") == targetMetaId
-                                ) {
-                                    navController.popBackStack()
-                                } else {
-                                    navController.navigate(
+                                val currentTabEntry = tabNavController.currentBackStackEntry
+                                val alreadyAtTargetSystem =
+                                    currentTabEntry?.destination?.route == MainRoute.SYSTEM_GAMES.route &&
+                                        currentTabEntry.arguments?.getString("metaSystemId") == targetMetaId
+                                if (!alreadyAtTargetSystem) {
+                                    tabNavController.navigate(
                                         MainRoute.SYSTEM_GAMES.route.replace("{metaSystemId}", targetMetaId),
-                                    )
+                                    ) {
+                                        launchSingleTop = true
+                                    }
                                 }
+                                rootNavController.popBackStack(MainRoute.MAIN_SHELL.route, inclusive = false)
                             },
                         )
                     }
-                }
-
-                    ControllerLetterOverlay(
-                        overlayState = controllerNavigation.activeLetterOverlay,
-                    )
                 }
             }
 
@@ -1712,7 +2173,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 shortcutSupported = gameInteractor.supportShortcuts(),
                 onGamePlay = launchGamePlay,
                 onGameRestart = launchGameRestart,
-                onGameInfo = { navController.navigateToGameDetails(it.id) },
+                onGameInfo = { rootNavController.navigateToGameDetails(it.id) },
                 onManageCheats = { game ->
                     startActivity(GameCheatsActivity.newIntent(this@MainActivity, game))
                 },
@@ -2181,6 +2642,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             }
             GameLaunchTransitionOverlay(
                 request = launchTransitionController.activeRequest,
+                onAspectRatioResolved = { requestId, aspectRatio ->
+                    launchTransitionController.updateResolvedAspectRatio(requestId, aspectRatio)
+                },
             )
             }
             }

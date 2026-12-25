@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -261,7 +262,7 @@ private fun SearchEmptyView(
     text: String,
 ) {
     LemuroidEmptyView(
-        modifier = modifier,
+        modifier = modifier.focusable(),
         text = text,
     )
 }
@@ -269,7 +270,7 @@ private fun SearchEmptyView(
 @Composable
 private fun SearchLoadingView(modifier: Modifier) {
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().focusable(),
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator()

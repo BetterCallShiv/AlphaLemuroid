@@ -5,12 +5,16 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
@@ -45,6 +49,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,10 +57,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,7 +76,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,24 +88,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.launch
@@ -103,6 +121,7 @@ import coil.request.ImageRequest
 import coil.size.Scale
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.main.CarouselOrientation
 import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GameQuickPlayBadge
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
@@ -116,6 +135,7 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.rememberCarouselContr
 import com.swordfish.lemuroid.app.mobile.shared.controller.rememberGameLibraryControllerNavigation
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.db.dao.GameListItem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.metaSystemID
 import java.io.File
@@ -1006,11 +1026,14 @@ fun GamesCoverflowScreen(
     modifier: Modifier = Modifier,
     viewModel: GamesViewModel,
     systemTitle: String,
+    orientation: CarouselOrientation = CarouselOrientation.HORIZONTAL,
     isSearchActive: Boolean = false,
     searchQuery: String = "",
     sortOrder: GameSortOrder = GameSortOrder.NAME_ASC,
     contentPadding: PaddingValues = PaddingValues(),
     onGameClick: (Game) -> Unit,
+    onGameQuickPlay: ((Game) -> Unit)? = null,
+    onGameDetails: ((Game) -> Unit)? = null,
     onGameLongClick: (Game) -> Unit,
 ) {
     val context = LocalContext.current
@@ -1028,7 +1051,7 @@ fun GamesCoverflowScreen(
         viewModel.changeSortOrder(sortOrder)
     }
 
-    val pagerState = rememberPagerState(pageCount = { games.size })
+    var savedPageIndex by remember { mutableIntStateOf(0) }
     var lastFilterResetKey by remember { mutableStateOf(searchQuery to sortOrder) }
     var pendingPageReset by remember { mutableStateOf(false) }
     LaunchedEffect(searchQuery, sortOrder) {
@@ -1036,16 +1059,7 @@ fun GamesCoverflowScreen(
         if (currentKey != lastFilterResetKey) {
             lastFilterResetKey = currentKey
             pendingPageReset = true
-        }
-    }
-    LaunchedEffect(games, pendingPageReset) {
-        if (games.isNotEmpty()) {
-            if (pendingPageReset) {
-                pagerState.scrollToPage(0)
-                pendingPageReset = false
-            } else if (pagerState.currentPage >= games.size) {
-                pagerState.scrollToPage(games.lastIndex)
-            }
+            savedPageIndex = 0
         }
     }
 
@@ -1054,290 +1068,957 @@ fun GamesCoverflowScreen(
         return
     }
 
-    val latestSortOrder by rememberUpdatedState(sortOrder)
-    val carouselController =
-        rememberCarouselControllerNavigation(
-            pagerState = pagerState,
-            items = games,
-            titleSelector = { it.game.displayName() },
-            canLetterJump = {
-                latestSortOrder == GameSortOrder.NAME_ASC || latestSortOrder == GameSortOrder.NAME_DESC
-            },
-            requiresNameSort = { true },
-        )
-    var centerItemReady by remember { mutableStateOf(false) }
-
-    val activeItem = games.getOrNull(pagerState.currentPage)
-    LaunchedEffect(activeItem?.game?.id) {
-        viewModel.setActiveBackdropGameId(activeItem?.game?.id)
-    }
-
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val backdropUrl = activeBackdropUrl ?: activeItem?.game?.displayCoverUrl()
-
-    Box(modifier = modifier.fillMaxSize()) {
-        Crossfade(
-            targetState = backdropUrl,
-            animationSpec = tween(durationMillis = 320),
-            label = "coverflow_backdrop",
-            modifier = Modifier.fillMaxSize(),
-        ) { targetBackdrop ->
-            if (targetBackdrop != null) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AsyncImage(
-                        model =
-                            ImageRequest.Builder(context)
-                                .data(targetBackdrop)
-                                .crossfade(false)
-                                .build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                        alpha = 0.36f,
-                    )
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        0.0f to backgroundColor.copy(alpha = 0.40f),
-                                        0.36f to backgroundColor.copy(alpha = 0.22f),
-                                        0.78f to backgroundColor.copy(alpha = 0.62f),
-                                        1.0f to backgroundColor.copy(alpha = 0.92f),
-                                    ),
-                                ),
-                    )
+    key(orientation) {
+        val pagerState =
+            rememberPagerState(
+                initialPage = savedPageIndex.coerceIn(0, games.lastIndex),
+                pageCount = { games.size },
+            )
+        LaunchedEffect(pagerState.currentPage) {
+            savedPageIndex = pagerState.currentPage
+        }
+        LaunchedEffect(games, pendingPageReset) {
+            if (games.isNotEmpty()) {
+                if (pendingPageReset) {
+                    pagerState.scrollToPage(0)
+                    pendingPageReset = false
+                } else if (pagerState.currentPage >= games.size) {
+                    pagerState.scrollToPage(games.lastIndex)
                 }
             }
         }
 
-        Column(
-            modifier = Modifier.fillMaxSize().padding(contentPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (isSearchActive) {
-                    Text(
-                        text = systemTitle,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
+        val latestSortOrder by rememberUpdatedState(sortOrder)
+        val carouselController =
+            rememberCarouselControllerNavigation(
+                pagerState = pagerState,
+                items = games,
+                orientation = orientation,
+                titleSelector = { it.game.displayName() },
+                canLetterJump = {
+                    latestSortOrder == GameSortOrder.NAME_ASC || latestSortOrder == GameSortOrder.NAME_DESC
+                },
+                requiresNameSort = { true },
+            )
+        var centerItemReady by remember { mutableStateOf(false) }
+        val coverBoundsByGameId = remember { mutableStateMapOf<Int, Rect>() }
+
+        val activeItem = games.getOrNull(pagerState.currentPage)
+        LaunchedEffect(activeItem?.game?.id) {
+            viewModel.setActiveBackdropGameId(activeItem?.game?.id)
+        }
+
+        val backgroundColor = MaterialTheme.colorScheme.background
+        val backdropUrl = activeBackdropUrl ?: activeItem?.game?.displayCoverUrl()
+
+        Box(modifier = modifier.fillMaxSize()) {
+            Crossfade(
+                targetState = backdropUrl,
+                animationSpec = tween(durationMillis = 320),
+                label = "coverflow_backdrop",
+                modifier = Modifier.fillMaxSize(),
+            ) { targetBackdrop ->
+                if (targetBackdrop != null) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AsyncImage(
+                            model =
+                                ImageRequest.Builder(context)
+                                    .data(targetBackdrop)
+                                    .crossfade(false)
+                                    .build(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                            alpha = 0.36f,
+                        )
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            0.0f to backgroundColor.copy(alpha = 0.40f),
+                                            0.36f to backgroundColor.copy(alpha = 0.22f),
+                                            0.78f to backgroundColor.copy(alpha = 0.62f),
+                                            1.0f to backgroundColor.copy(alpha = 0.92f),
+                                        ),
+                                    ),
+                        )
+                    }
                 }
-                Text(
-                    text = "${pagerState.currentPage + 1} / ${games.size}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                )
             }
 
-            BoxWithConstraints(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                val isWideViewport = maxWidth >= 520.dp
-                val pageWidth =
-                    if (isWideViewport) {
-                        (maxWidth * 0.24f).coerceIn(128.dp, 300.dp)
-                    } else {
-                        (maxWidth * 0.56f).coerceIn(156.dp, 280.dp)
-                    }
-                val sidePadding = ((maxWidth - pageWidth) / 2f).coerceAtLeast(0.dp)
-                val maxSafeHeight = (maxHeight * 0.92f).coerceAtLeast(96.dp)
-                val pagerHeight = (maxHeight * 0.90f).coerceIn(minOf(136.dp, maxSafeHeight), 460.dp)
-
-                HorizontalPager(
-                    state = pagerState,
-                    pageSize = PageSize.Fixed(pageWidth),
-                    contentPadding = PaddingValues(horizontal = sidePadding),
-                    beyondViewportPageCount = 2,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(pagerHeight)
-                            .carouselDirectionalNavigation(
-                                pagerState = pagerState,
-                                controllerState = carouselController,
-                                itemCount = games.size,
-                            )
-                            .focusProperties {
-                                enter = {
-                                    if (centerItemReady) carouselController.targetFocusRequester else FocusRequester.Default
-                                }
-                            }.focusGroup(),
-                ) { page ->
-                    val item = games[page]
-                    if (page == carouselController.targetPage) {
-                        DisposableEffect(page) {
-                            centerItemReady = true
-                            onDispose { centerItemReady = false }
-                        }
-                    }
-                    val game = item.game
-                    val signedOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                    val pageOffset = kotlin.math.abs(signedOffset)
-                    val centerFactor = (1f - pageOffset).coerceIn(0f, 1f)
-                    val secondaryFactor = (1f - (pageOffset - 1f).coerceIn(0f, 1f))
-                    val outerFade = 1f - ((pageOffset - 2f) / 0.35f).coerceIn(0f, 1f)
-                    val scale =
-                        if (pageOffset <= 1f) {
-                            lerp(0.78f, 1.0f, centerFactor)
-                        } else {
-                            lerp(0.62f, 0.78f, secondaryFactor)
-                        }
-                    val itemAlpha =
-                        (if (pageOffset <= 1f) {
-                            lerp(0.58f, 1f, centerFactor)
-                        } else {
-                            lerp(0.28f, 0.58f, secondaryFactor)
-                        }) * outerFade
-
-                    val coverUrl = game.displayCoverUrl()
-                    val coverAspect =
-                        CoverAspectRatioCache
-                            .resolveAspectRatio(coverUrl, game.systemId)
-                            .coerceIn(0.62f, 1.45f)
-                    val fallbackDrawable =
-                        remember(game.id, game.title, game.customName) {
-                            CoverUtils.getFallbackDrawable(game)
-                        }
-                    val fallbackPainter = rememberDrawablePainter(fallbackDrawable)
-                    val coverRequest =
-                        remember(coverUrl) {
-                            ImageRequest.Builder(context)
-                                .data(coverUrl)
-                                .size(720, 1440)
-                                .scale(Scale.FIT)
-                                .crossfade(false)
-                                .build()
-                        }
-                    val cardShape = RoundedCornerShape(10.dp)
-                    val interactionSource = remember { MutableInteractionSource() }
-                    var coverBoundsInRoot by remember(game.id) { mutableStateOf<Rect?>(null) }
-
-                    val slotRatio = pageWidth.value / pagerHeight.value
-                    val cardSizeModifier =
-                        if (coverAspect >= slotRatio) {
-                            Modifier.fillMaxWidth().aspectRatio(coverAspect)
-                        } else {
-                            Modifier.fillMaxHeight().aspectRatio(coverAspect, matchHeightConstraintsFirst = true)
-                        }
-
-                    Box(
+            if (orientation == CarouselOrientation.HORIZONTAL) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(contentPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .fillMaxHeight()
-                                .onFocusChanged { focusState ->
-                                    if (focusState.hasFocus) {
-                                        carouselController.onPageFocused(page)
-                                        if (!carouselController.isProgrammaticScroll && pagerState.currentPage != page) {
-                                            scope.launch {
-                                                pagerState.animateScrollToPage(page)
-                                            }
-                                        }
-                                    }
-                                }
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                    alpha = itemAlpha
-                                    cameraDistance = 12f * density
-                                    rotationY = (signedOffset * -8f).coerceIn(-12f, 12f)
-                                    translationY = (pageOffset * 6.dp.toPx()).coerceAtMost(14.dp.toPx())
-                                },
+                                .padding(horizontal = 24.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (isSearchActive) {
+                            Text(
+                                text = systemTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                        Text(
+                            text = "${pagerState.currentPage + 1} / ${games.size}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        )
+                    }
+
+                    BoxWithConstraints(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        ElevatedCard(
+                        val isWideViewport = maxWidth >= 520.dp
+                        val pageWidth =
+                            if (isWideViewport) {
+                                (maxWidth * 0.24f).coerceIn(128.dp, 300.dp)
+                            } else {
+                                (maxWidth * 0.56f).coerceIn(156.dp, 280.dp)
+                            }
+                        val sidePadding = ((maxWidth - pageWidth) / 2f).coerceAtLeast(0.dp)
+                        val maxSafeHeight = (maxHeight * 0.92f).coerceAtLeast(96.dp)
+                        val pagerHeight = (maxHeight * 0.90f).coerceIn(minOf(136.dp, maxSafeHeight), 460.dp)
+
+                        HorizontalPager(
+                            state = pagerState,
+                            pageSize = PageSize.Fixed(pageWidth),
+                            contentPadding = PaddingValues(horizontal = sidePadding),
+                            beyondViewportPageCount = 2,
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier =
-                                cardSizeModifier
-                                    .then(carouselController.itemFocusModifier(page))
-                                    .lemuroidFocusPopOut(
-                                        focusedScale = 1.04f,
-                                        focusedElevation = if (centerFactor > 0.5f) 10.dp else 2.dp,
-                                        borderWidth = 0.dp,
-                                        shape = cardShape,
-                                        useHasFocus = true,
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(pagerHeight)
+                                    .carouselDirectionalNavigation(
+                                        pagerState = pagerState,
+                                        controllerState = carouselController,
+                                        itemCount = games.size,
+                                        orientation = CarouselOrientation.HORIZONTAL,
                                     )
-                                    .lemuroidPressBounce(interactionSource)
-                                    .combinedClickable(
-                                        interactionSource = interactionSource,
-                                        indication = LocalIndication.current,
-                                        onClick = {
-                                            if (pagerState.currentPage == page) {
-                                                launchTransition?.prepareSource(
-                                                    game.id,
-                                                    coverBoundsInRoot,
-                                                    10.dp,
-                                                )
-                                                onGameClick(game)
-                                            } else {
-                                                scope.launch {
-                                                    pagerState.animateScrollToPage(page)
-                                                }
-                                            }
-                                        },
-                                        onLongClick = {
-                                            launchTransition?.clearPreparedSource()
-                                            onGameLongClick(game)
-                                        },
-                                    ),
-                            shape = cardShape,
-                            elevation =
-                                CardDefaults.elevatedCardElevation(
-                                    defaultElevation = if (centerFactor > 0.5f) 8.dp else 2.dp,
-                                ),
+                                    .focusProperties {
+                                        enter = {
+                                            if (centerItemReady) carouselController.targetFocusRequester else FocusRequester.Default
+                                        }
+                                    }.focusGroup(),
+                        ) { page ->
+                            val item = games[page]
+                            if (page == carouselController.targetPage) {
+                                DisposableEffect(page) {
+                                    centerItemReady = true
+                                    onDispose { centerItemReady = false }
+                                }
+                            }
+                            val game = item.game
+                            val signedOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                            val pageOffset = abs(signedOffset)
+                            val centerFactor = (1f - pageOffset).coerceIn(0f, 1f)
+                            val secondaryFactor = (1f - (pageOffset - 1f).coerceIn(0f, 1f))
+                            val outerFade = 1f - ((pageOffset - 2f) / 0.35f).coerceIn(0f, 1f)
+                            val scale =
+                                if (pageOffset <= 1f) {
+                                    lerp(0.78f, 1.0f, centerFactor)
+                                } else {
+                                    lerp(0.62f, 0.78f, secondaryFactor)
+                                }
+                            val itemAlpha =
+                                (if (pageOffset <= 1f) {
+                                    lerp(0.58f, 1f, centerFactor)
+                                } else {
+                                    lerp(0.28f, 0.58f, secondaryFactor)
+                                }) * outerFade
+
+                            val slotRatio = pageWidth.value / pagerHeight.value
+                            CoverflowGameCardSlot(
+                                game = game,
+                                page = page,
+                                pagerState = pagerState,
+                                carouselController = carouselController,
+                                slotRatio = slotRatio,
+                                scale = scale,
+                                itemAlpha = itemAlpha,
+                                centerFactor = centerFactor,
+                                rotationXDeg = 0f,
+                                rotationYDeg = (signedOffset * -8f).coerceIn(-12f, 12f),
+                                translationYDp = (pageOffset * 6f).coerceAtMost(14f),
+                                onBoundsChanged = { rect -> coverBoundsByGameId[game.id] = rect },
+                                onClickCentered = { bounds ->
+                                    launchTransition?.prepareSource(game.id, bounds, 10.dp)
+                                    onGameClick(game)
+                                },
+                                onClickOther = {
+                                    scope.launch { pagerState.animateScrollToPage(page) }
+                                },
+                                onLongClick = {
+                                    launchTransition?.clearPreparedSource()
+                                    onGameLongClick(game)
+                                },
+                            )
+                        }
+                    }
+
+                    CoverflowMetadataFooter(
+                        activePage = pagerState.currentPage,
+                        activeItem = activeItem,
+                        compactHeight = layoutConfig.isCompactHeight,
+                        orientation = CarouselOrientation.HORIZONTAL,
+                    )
+                }
+            } else {
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize().padding(contentPadding),
+                ) {
+                    val isWideViewport = maxWidth >= 520.dp
+                    if (isWideViewport) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AsyncImage(
-                                model = coverRequest,
-                                contentDescription = game.displayName(),
-                                fallback = fallbackPainter,
-                                error = fallbackPainter,
-                                contentScale = ContentScale.Crop,
+                            BoxWithConstraints(
                                 modifier =
                                     Modifier
-                                        .fillMaxSize()
-                                        .onGloballyPositioned { coverBoundsInRoot = it.boundsInRoot() },
-                                onSuccess = { state ->
-                                    val drawable = state.result.drawable
-                                    val w = drawable.intrinsicWidth
-                                    val h = drawable.intrinsicHeight
-                                    if (w > 0 && h > 0 && coverUrl != null) {
-                                        CoverAspectRatioCache.put(
-                                            context,
-                                            coverUrl,
-                                            w.toFloat() / h.toFloat(),
+                                        .weight(0.45f)
+                                        .fillMaxHeight(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val pageHeight = (maxHeight * 0.56f).coerceIn(144.dp, 300.dp)
+                                val verticalSidePadding = ((maxHeight - pageHeight) / 2f).coerceAtLeast(0.dp)
+                                val slotWidth = (maxWidth * 0.80f).coerceAtLeast(110.dp)
+                                val slotRatio = slotWidth.value / pageHeight.value
+
+                                VerticalPager(
+                                    state = pagerState,
+                                    pageSize = PageSize.Fixed(pageHeight),
+                                    contentPadding = PaddingValues(vertical = verticalSidePadding),
+                                    beyondViewportPageCount = 2,
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .verticalCarouselEdgeFade()
+                                            .carouselDirectionalNavigation(
+                                                pagerState = pagerState,
+                                                controllerState = carouselController,
+                                                itemCount = games.size,
+                                                orientation = CarouselOrientation.VERTICAL,
+                                            )
+                                            .focusProperties {
+                                                enter = {
+                                                    if (centerItemReady) carouselController.targetFocusRequester else FocusRequester.Default
+                                                }
+                                            }.focusGroup(),
+                                ) { page ->
+                                    val item = games[page]
+                                    if (page == carouselController.targetPage) {
+                                        DisposableEffect(page) {
+                                            centerItemReady = true
+                                            onDispose { centerItemReady = false }
+                                        }
+                                    }
+                                    val game = item.game
+                                    val signedOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                    val pageOffset = abs(signedOffset)
+                                    val centerFactor = (1f - pageOffset).coerceIn(0f, 1f)
+                                    val secondaryFactor = (1f - (pageOffset - 1f).coerceIn(0f, 1f))
+                                    val outerFade = 1f - ((pageOffset - 2f) / 0.35f).coerceIn(0f, 1f)
+                                    val scale =
+                                        if (pageOffset <= 1f) {
+                                            lerp(0.74f, 1.0f, centerFactor)
+                                        } else {
+                                            lerp(0.58f, 0.74f, secondaryFactor)
+                                        }
+                                    val itemAlpha =
+                                        (if (pageOffset <= 1f) {
+                                            lerp(0.48f, 1f, centerFactor)
+                                        } else {
+                                            lerp(0.22f, 0.48f, secondaryFactor)
+                                        }) * outerFade
+
+                                    Box(
+                                        modifier = Modifier.width(slotWidth).fillMaxHeight(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CoverflowGameCardSlot(
+                                            game = game,
+                                            page = page,
+                                            pagerState = pagerState,
+                                            carouselController = carouselController,
+                                            slotRatio = slotRatio,
+                                            scale = scale,
+                                            itemAlpha = itemAlpha,
+                                            centerFactor = centerFactor,
+                                            rotationXDeg = (signedOffset * 10f).coerceIn(-12f, 12f),
+                                            rotationYDeg = 0f,
+                                            translationYDp = 0f,
+                                            onBoundsChanged = { rect -> coverBoundsByGameId[game.id] = rect },
+                                            onClickCentered = { bounds ->
+                                                launchTransition?.prepareSource(game.id, bounds, 10.dp)
+                                                onGameClick(game)
+                                            },
+                                            onClickOther = {
+                                                scope.launch { pagerState.animateScrollToPage(page) }
+                                            },
+                                            onLongClick = {
+                                                launchTransition?.clearPreparedSource()
+                                                onGameLongClick(game)
+                                            },
                                         )
                                     }
+                                }
+                            }
+
+                            VerticalCoverflowLandscapeMetadataPane(
+                                modifier =
+                                    Modifier
+                                        .weight(0.55f)
+                                        .fillMaxHeight()
+                                        .padding(start = 10.dp, end = 28.dp, top = 8.dp, bottom = 12.dp),
+                                activePage = pagerState.currentPage,
+                                totalCount = games.size,
+                                activeItem = activeItem,
+                                systemTitle = systemTitle,
+                                isSearchActive = isSearchActive,
+                                compactHeight = layoutConfig.isCompactHeight,
+                                onPlay = { game ->
+                                    launchTransition?.prepareSource(game.id, coverBoundsByGameId[game.id], 10.dp)
+                                    (onGameQuickPlay ?: onGameClick)(game)
                                 },
+                                onDetails = { game ->
+                                    launchTransition?.clearPreparedSource()
+                                    (onGameDetails ?: onGameClick)(game)
+                                },
+                            )
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                if (isSearchActive) {
+                                    Text(
+                                        text = systemTitle,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                }
+                                Text(
+                                    text = "${pagerState.currentPage + 1} / ${games.size}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                )
+                            }
+
+                            BoxWithConstraints(
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val pageHeight = (maxHeight * 0.56f).coerceIn(156.dp, 320.dp)
+                                val verticalSidePadding = ((maxHeight - pageHeight) / 2f).coerceAtLeast(0.dp)
+                                val slotWidth = (maxWidth * 0.68f).coerceIn(156.dp, 320.dp)
+                                val slotRatio = slotWidth.value / pageHeight.value
+
+                                VerticalPager(
+                                    state = pagerState,
+                                    pageSize = PageSize.Fixed(pageHeight),
+                                    contentPadding = PaddingValues(vertical = verticalSidePadding),
+                                    beyondViewportPageCount = 2,
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .verticalCarouselEdgeFade()
+                                            .carouselDirectionalNavigation(
+                                                pagerState = pagerState,
+                                                controllerState = carouselController,
+                                                itemCount = games.size,
+                                                orientation = CarouselOrientation.VERTICAL,
+                                            )
+                                            .focusProperties {
+                                                enter = {
+                                                    if (centerItemReady) carouselController.targetFocusRequester else FocusRequester.Default
+                                                }
+                                            }.focusGroup(),
+                                ) { page ->
+                                    val item = games[page]
+                                    if (page == carouselController.targetPage) {
+                                        DisposableEffect(page) {
+                                            centerItemReady = true
+                                            onDispose { centerItemReady = false }
+                                        }
+                                    }
+                                    val game = item.game
+                                    val signedOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                    val pageOffset = abs(signedOffset)
+                                    val centerFactor = (1f - pageOffset).coerceIn(0f, 1f)
+                                    val secondaryFactor = (1f - (pageOffset - 1f).coerceIn(0f, 1f))
+                                    val outerFade = 1f - ((pageOffset - 2f) / 0.35f).coerceIn(0f, 1f)
+                                    val scale =
+                                        if (pageOffset <= 1f) {
+                                            lerp(0.74f, 1.0f, centerFactor)
+                                        } else {
+                                            lerp(0.58f, 0.74f, secondaryFactor)
+                                        }
+                                    val itemAlpha =
+                                        (if (pageOffset <= 1f) {
+                                            lerp(0.48f, 1f, centerFactor)
+                                        } else {
+                                            lerp(0.22f, 0.48f, secondaryFactor)
+                                        }) * outerFade
+
+                                    Box(
+                                        modifier = Modifier.width(slotWidth).fillMaxHeight(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CoverflowGameCardSlot(
+                                            game = game,
+                                            page = page,
+                                            pagerState = pagerState,
+                                            carouselController = carouselController,
+                                            slotRatio = slotRatio,
+                                            scale = scale,
+                                            itemAlpha = itemAlpha,
+                                            centerFactor = centerFactor,
+                                            rotationXDeg = (signedOffset * 10f).coerceIn(-12f, 12f),
+                                            rotationYDeg = 0f,
+                                            translationYDp = 0f,
+                                            onBoundsChanged = { rect -> coverBoundsByGameId[game.id] = rect },
+                                            onClickCentered = { bounds ->
+                                                launchTransition?.prepareSource(game.id, bounds, 10.dp)
+                                                onGameClick(game)
+                                            },
+                                            onClickOther = {
+                                                scope.launch { pagerState.animateScrollToPage(page) }
+                                            },
+                                            onLongClick = {
+                                                launchTransition?.clearPreparedSource()
+                                                onGameLongClick(game)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            CoverflowMetadataFooter(
+                                activePage = pagerState.currentPage,
+                                activeItem = activeItem,
+                                compactHeight = layoutConfig.isCompactHeight,
+                                orientation = CarouselOrientation.VERTICAL,
                             )
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-            val activePage = pagerState.currentPage
-            AnimatedContent(
-                targetState = activePage to activeItem,
-                contentKey = { it.second?.game?.id },
-                transitionSpec = {
-                    val forward = targetState.first >= initialState.first
-                    val enterSign = if (forward) 1 else -1
+private fun Modifier.verticalCarouselEdgeFade(edgeFraction: Float = 0.14f): Modifier =
+    this
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                brush =
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        edgeFraction to Color.Black,
+                        (1f - edgeFraction) to Color.Black,
+                        1f to Color.Transparent,
+                    ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CoverflowGameCardSlot(
+    game: Game,
+    page: Int,
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    carouselController: com.swordfish.lemuroid.app.mobile.shared.controller.CarouselControllerState,
+    slotRatio: Float,
+    scale: Float,
+    itemAlpha: Float,
+    centerFactor: Float,
+    rotationXDeg: Float,
+    rotationYDeg: Float,
+    translationYDp: Float,
+    onBoundsChanged: (Rect) -> Unit,
+    onClickCentered: (Rect?) -> Unit,
+    onClickOther: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val coverUrl = game.displayCoverUrl()
+    val coverAspect =
+        CoverAspectRatioCache
+            .resolveAspectRatio(coverUrl, game.systemId)
+            .coerceIn(0.62f, 1.45f)
+    val fallbackDrawable =
+        remember(game.id, game.title, game.customName) {
+            CoverUtils.getFallbackDrawable(game)
+        }
+    val fallbackPainter = rememberDrawablePainter(fallbackDrawable)
+    val coverRequest =
+        remember(coverUrl) {
+            ImageRequest.Builder(context)
+                .data(coverUrl)
+                .size(720, 1440)
+                .scale(Scale.FIT)
+                .crossfade(false)
+                .build()
+        }
+    val cardShape = RoundedCornerShape(10.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    var coverBoundsInRoot by remember(game.id) { mutableStateOf<Rect?>(null) }
+
+    val cardSizeModifier =
+        if (coverAspect >= slotRatio) {
+            Modifier.fillMaxWidth().aspectRatio(coverAspect)
+        } else {
+            Modifier.fillMaxHeight().aspectRatio(coverAspect, matchHeightConstraintsFirst = true)
+        }
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .onFocusChanged { focusState ->
+                    if (focusState.hasFocus) {
+                        carouselController.onPageFocused(page)
+                        if (!carouselController.isProgrammaticScroll && pagerState.currentPage != page) {
+                            scope.launch {
+                                pagerState.animateScrollToPage(page)
+                            }
+                        }
+                    }
+                }
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = itemAlpha
+                    cameraDistance = 12f * density
+                    rotationX = rotationXDeg
+                    rotationY = rotationYDeg
+                    translationY = translationYDp.dp.toPx()
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        ElevatedCard(
+            modifier =
+                cardSizeModifier
+                    .then(carouselController.itemFocusModifier(page))
+                    .lemuroidFocusPopOut(
+                        focusedScale = 1.04f,
+                        focusedElevation = if (centerFactor > 0.5f) 10.dp else 2.dp,
+                        borderWidth = 0.dp,
+                        shape = cardShape,
+                        useHasFocus = true,
+                    )
+                    .lemuroidPressBounce(interactionSource)
+                    .combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        onClick = {
+                            if (pagerState.currentPage == page) {
+                                onClickCentered(coverBoundsInRoot)
+                            } else {
+                                onClickOther()
+                            }
+                        },
+                        onLongClick = onLongClick,
+                    ),
+            shape = cardShape,
+            elevation =
+                CardDefaults.elevatedCardElevation(
+                    defaultElevation = if (centerFactor > 0.5f) 8.dp else 2.dp,
+                ),
+        ) {
+            AsyncImage(
+                model = coverRequest,
+                contentDescription = game.displayName(),
+                fallback = fallbackPainter,
+                error = fallbackPainter,
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { coords ->
+                            val rect = coords.boundsInRoot()
+                            coverBoundsInRoot = rect
+                            onBoundsChanged(rect)
+                        },
+                onSuccess = { state ->
+                    val drawable = state.result.drawable
+                    val w = drawable.intrinsicWidth
+                    val h = drawable.intrinsicHeight
+                    if (w > 0 && h > 0 && coverUrl != null) {
+                        CoverAspectRatioCache.put(
+                            context,
+                            coverUrl,
+                            w.toFloat() / h.toFloat(),
+                        )
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun VerticalCoverflowLandscapeMetadataPane(
+    modifier: Modifier = Modifier,
+    activePage: Int,
+    totalCount: Int,
+    activeItem: GameListItem?,
+    systemTitle: String,
+    isSearchActive: Boolean,
+    compactHeight: Boolean,
+    onPlay: (Game) -> Unit,
+    onDetails: (Game) -> Unit,
+) {
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        AnimatedContent(
+            targetState = activePage to activeItem,
+            contentKey = { it.second?.game?.id },
+            transitionSpec = {
+                val forward = targetState.first >= initialState.first
+                val enterSign = if (forward) 1 else -1
+                (
+                    fadeIn(animationSpec = tween(180)) +
+                        slideInVertically(animationSpec = tween(180)) { (it / 6) * enterSign }
+                    )
+                    .togetherWith(
+                        fadeOut(animationSpec = tween(120)) +
+                            slideOutVertically(animationSpec = tween(120)) { -(it / 8) * enterSign },
+                    )
+                    .using(SizeTransform(clip = false))
+            },
+            label = "vertical_coverflow_landscape_metadata",
+        ) { (pageIndex, item) ->
+            if (item != null) {
+                val releaseYear =
+                    remember(item.releaseDate) {
+                        item.releaseDate?.let { COVERFLOW_YEAR_REGEX.find(it)?.value }
+                    }
+                val developer =
+                    item.publisher?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: item.game.developer?.trim()?.takeIf { it.isNotEmpty() }
+                val ratingScore = item.rating?.takeIf { it > 0f }
+                val genreChips =
+                    remember(item.genres) {
+                        item.genres
+                            ?.split(COVERFLOW_GENRE_SPLIT_REGEX)
+                            ?.map { it.trim() }
+                            ?.filter { it.isNotEmpty() }
+                            ?.distinct()
+                            ?.take(3)
+                            .orEmpty()
+                    }
+                val gameSystem =
+                    remember(item.game.systemId) {
+                        runCatching { GameSystem.findById(item.game.systemId) }.getOrNull()
+                    }
+                val platformTitle = gameSystem?.let { stringResource(it.shortTitleResId) }
+                val platformIconRes = gameSystem?.metaSystemID()?.imageResId
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compactHeight) 6.dp else 10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "${pageIndex + 1} / $totalCount",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
+                        )
+                        if (platformTitle != null) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    if (platformIconRes != null) {
+                                        Image(
+                                            painter = painterResource(id = platformIconRes),
+                                            contentDescription = null,
+                                            colorFilter =
+                                                ColorFilter.tint(
+                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
+                                                ),
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = platformTitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                        if (isSearchActive) {
+                            Text(
+                                text = systemTitle,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = item.game.displayName(),
+                        style =
+                            if (compactHeight) {
+                                MaterialTheme.typography.titleLarge
+                            } else {
+                                MaterialTheme.typography.headlineSmall
+                            },
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    if (releaseYear != null || ratingScore != null || developer != null) {
+                        val metaStyle = MaterialTheme.typography.bodyMedium
+                        val metaColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.76f)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (releaseYear != null) {
+                                Text(text = releaseYear, style = metaStyle, color = metaColor, maxLines = 1)
+                            }
+                            if (releaseYear != null && (ratingScore != null || developer != null)) {
+                                Text(text = "·", style = metaStyle, color = metaColor)
+                            }
+                            if (ratingScore != null) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Star,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFFC107),
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Text(
+                                        text = String.format(Locale.US, "%.1f", ratingScore),
+                                        style = metaStyle,
+                                        fontWeight = FontWeight.Medium,
+                                        color = metaColor,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                            if (ratingScore != null && developer != null) {
+                                Text(text = "·", style = metaStyle, color = metaColor)
+                            }
+                            if (developer != null) {
+                                Text(
+                                    text = developer,
+                                    style = metaStyle,
+                                    color = metaColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                            }
+                        }
+                    }
+
+                    if (genreChips.isNotEmpty()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            genreChips.forEach { genre ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                                ) {
+                                    Text(
+                                        text = genre,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(if (compactHeight) 2.dp else 6.dp))
+
+                    val inputModeManager = LocalInputModeManager.current
+                    val playInteractionSource = remember(item.game.id) { MutableInteractionSource() }
+                    val detailsInteractionSource = remember(item.game.id) { MutableInteractionSource() }
+                    var isPlayFocused by remember(item.game.id) { mutableStateOf(false) }
+                    var isDetailsFocused by remember(item.game.id) { mutableStateOf(false) }
+                    val isPlayActiveFocus = isPlayFocused && inputModeManager.inputMode != InputMode.Touch
+                    val isDetailsActiveFocus = isDetailsFocused && inputModeManager.inputMode != InputMode.Touch
+                    val buttonShape = CircleShape
+                    val buttonHeight = if (compactHeight) 40.dp else 44.dp
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Button(
+                            onClick = { onPlay(item.game) },
+                            interactionSource = playInteractionSource,
+                            shape = buttonShape,
+                            border = if (isPlayActiveFocus) BorderStroke(2.5.dp, Color.White) else null,
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
+                            modifier =
+                                Modifier
+                                    .height(buttonHeight)
+                                    .onFocusChanged { isPlayFocused = it.isFocused }
+                                    .lemuroidFocusPopOut(
+                                        focusedScale = 1.06f,
+                                        focusedElevation = 10.dp,
+                                        borderWidth = 0.dp,
+                                        shape = buttonShape,
+                                        useHasFocus = false,
+                                    )
+                                    .lemuroidPressBounce(playInteractionSource, pressedScale = 0.96f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.game_details_play),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = { onDetails(item.game) },
+                            interactionSource = detailsInteractionSource,
+                            shape = buttonShape,
+                            border =
+                                if (isDetailsActiveFocus) {
+                                    BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                                } else {
+                                    null
+                                },
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                            modifier =
+                                Modifier
+                                    .height(buttonHeight)
+                                    .onFocusChanged { isDetailsFocused = it.isFocused }
+                                    .lemuroidFocusPopOut(
+                                        focusedScale = 1.06f,
+                                        focusedElevation = 8.dp,
+                                        borderWidth = 0.dp,
+                                        shape = buttonShape,
+                                        useHasFocus = false,
+                                    )
+                                    .lemuroidPressBounce(detailsInteractionSource, pressedScale = 0.96f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Info,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.home_continue_details),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverflowMetadataFooter(
+    activePage: Int,
+    activeItem: GameListItem?,
+    compactHeight: Boolean,
+    orientation: CarouselOrientation = CarouselOrientation.HORIZONTAL,
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    AnimatedContent(
+        targetState = activePage to activeItem,
+        contentKey = { it.second?.game?.id },
+        transitionSpec = {
+            val forward = targetState.first >= initialState.first
+            val enterSign = if (forward) 1 else -1
+            when (orientation) {
+                CarouselOrientation.HORIZONTAL -> {
+                    val horizontalSign = if (isRtl) -enterSign else enterSign
+                    (
+                        fadeIn(animationSpec = tween(180)) +
+                            slideInHorizontally(animationSpec = tween(180)) { (it / 6) * horizontalSign }
+                        )
+                        .togetherWith(
+                            fadeOut(animationSpec = tween(120)) +
+                                slideOutHorizontally(animationSpec = tween(120)) { -(it / 8) * horizontalSign },
+                        )
+                }
+                CarouselOrientation.VERTICAL ->
                     (
                         fadeIn(animationSpec = tween(180)) +
                             slideInVertically(animationSpec = tween(180)) { (it / 6) * enterSign }
@@ -1346,179 +2027,178 @@ fun GamesCoverflowScreen(
                             fadeOut(animationSpec = tween(120)) +
                                 slideOutVertically(animationSpec = tween(120)) { -(it / 8) * enterSign },
                         )
-                },
-                label = "coverflow_footer_metadata",
-            ) { (_, item) ->
-                if (item != null) {
-                    val releaseYear =
-                        remember(item.releaseDate) {
-                            item.releaseDate?.let { COVERFLOW_YEAR_REGEX.find(it)?.value }
-                        }
-                    val developer =
-                        item.publisher?.trim()?.takeIf { it.isNotEmpty() }
-                            ?: item.game.developer?.trim()?.takeIf { it.isNotEmpty() }
-                    val ratingScore = item.rating?.takeIf { it > 0f }
-                    val primaryGenre =
-                        remember(item.genres) {
-                            item.genres
-                                ?.split(COVERFLOW_GENRE_SPLIT_REGEX)
-                                ?.map { it.trim() }
-                                ?.firstOrNull { it.isNotEmpty() }
-                        }
-                    val gameSystem =
-                        remember(item.game.systemId) {
-                            runCatching { GameSystem.findById(item.game.systemId) }.getOrNull()
-                        }
-                    val platformTitle = gameSystem?.let { stringResource(it.shortTitleResId) }
-                    val platformIconRes = gameSystem?.metaSystemID()?.imageResId
+            }
+        },
+        label = "coverflow_footer_metadata",
+    ) { (_, item) ->
+        if (item != null) {
+            val releaseYear =
+                remember(item.releaseDate) {
+                    item.releaseDate?.let { COVERFLOW_YEAR_REGEX.find(it)?.value }
+                }
+            val developer =
+                item.publisher?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: item.game.developer?.trim()?.takeIf { it.isNotEmpty() }
+            val ratingScore = item.rating?.takeIf { it > 0f }
+            val primaryGenre =
+                remember(item.genres) {
+                    item.genres
+                        ?.split(COVERFLOW_GENRE_SPLIT_REGEX)
+                        ?.map { it.trim() }
+                        ?.firstOrNull { it.isNotEmpty() }
+                }
+            val gameSystem =
+                remember(item.game.systemId) {
+                    runCatching { GameSystem.findById(item.game.systemId) }.getOrNull()
+                }
+            val platformTitle = gameSystem?.let { stringResource(it.shortTitleResId) }
+            val platformIconRes = gameSystem?.metaSystemID()?.imageResId
 
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = 24.dp,
-                                    end = 24.dp,
-                                    top = 4.dp,
-                                    bottom = if (layoutConfig.isCompactHeight) 10.dp else 20.dp,
-                                ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 24.dp,
+                            end = 24.dp,
+                            top = 4.dp,
+                            bottom = if (compactHeight) 10.dp else 20.dp,
+                        ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = item.game.displayName(),
+                    style =
+                        if (compactHeight) {
+                            MaterialTheme.typography.titleMedium
+                        } else {
+                            MaterialTheme.typography.titleLarge
+                        },
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = if (compactHeight) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                if (releaseYear != null || ratingScore != null || developer != null) {
+                    val metaStyle =
+                        if (compactHeight) {
+                            MaterialTheme.typography.bodySmall
+                        } else {
+                            MaterialTheme.typography.bodyMedium
+                        }
+                    val metaColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text(
-                            text = item.game.displayName(),
-                            style =
-                                if (layoutConfig.isCompactHeight) {
-                                    MaterialTheme.typography.titleMedium
-                                } else {
-                                    MaterialTheme.typography.titleLarge
-                                },
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = if (layoutConfig.isCompactHeight) 1 else 2,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                        )
-                        if (releaseYear != null || ratingScore != null || developer != null) {
-                            val metaStyle =
-                                if (layoutConfig.isCompactHeight) {
-                                    MaterialTheme.typography.bodySmall
-                                } else {
-                                    MaterialTheme.typography.bodyMedium
-                                }
-                            val metaColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f)
-                            Spacer(modifier = Modifier.height(2.dp))
+                        if (releaseYear != null) {
+                            Text(
+                                text = releaseYear,
+                                style = metaStyle,
+                                color = metaColor,
+                                maxLines = 1,
+                            )
+                        }
+                        if (releaseYear != null && (ratingScore != null || developer != null)) {
+                            Text(
+                                text = "·",
+                                style = metaStyle,
+                                color = metaColor,
+                            )
+                        }
+                        if (ratingScore != null) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                if (releaseYear != null) {
-                                    Text(
-                                        text = releaseYear,
-                                        style = metaStyle,
-                                        color = metaColor,
-                                        maxLines = 1,
-                                    )
-                                }
-                                if (releaseYear != null && (ratingScore != null || developer != null)) {
-                                    Text(
-                                        text = "·",
-                                        style = metaStyle,
-                                        color = metaColor,
-                                    )
-                                }
-                                if (ratingScore != null) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Star,
+                                Icon(
+                                    imageVector = Icons.Filled.Star,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFFC107),
+                                    modifier = Modifier.size(if (compactHeight) 13.dp else 15.dp),
+                                )
+                                Text(
+                                    text = String.format(Locale.US, "%.1f", ratingScore),
+                                    style = metaStyle,
+                                    fontWeight = FontWeight.Medium,
+                                    color = metaColor,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        if (ratingScore != null && developer != null) {
+                            Text(
+                                text = "·",
+                                style = metaStyle,
+                                color = metaColor,
+                            )
+                        }
+                        if (developer != null) {
+                            Text(
+                                text = developer,
+                                style = metaStyle,
+                                color = metaColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                    }
+                }
+                if (platformTitle != null || primaryGenre != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (platformTitle != null) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    if (platformIconRes != null) {
+                                        Image(
+                                            painter = painterResource(id = platformIconRes),
                                             contentDescription = null,
-                                            tint = Color(0xFFFFC107),
-                                            modifier = Modifier.size(if (layoutConfig.isCompactHeight) 13.dp else 15.dp),
-                                        )
-                                        Text(
-                                            text = String.format(Locale.US, "%.1f", ratingScore),
-                                            style = metaStyle,
-                                            fontWeight = FontWeight.Medium,
-                                            color = metaColor,
-                                            maxLines = 1,
+                                            colorFilter =
+                                                ColorFilter.tint(
+                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
+                                                ),
+                                            modifier = Modifier.size(12.dp),
                                         )
                                     }
-                                }
-                                if (ratingScore != null && developer != null) {
                                     Text(
-                                        text = "·",
-                                        style = metaStyle,
-                                        color = metaColor,
-                                    )
-                                }
-                                if (developer != null) {
-                                    Text(
-                                        text = developer,
-                                        style = metaStyle,
-                                        color = metaColor,
+                                        text = platformTitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false),
                                     )
                                 }
                             }
                         }
-                        if (platformTitle != null || primaryGenre != null) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                        if (primaryGenre != null) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
                             ) {
-                                if (platformTitle != null) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        ) {
-                                            if (platformIconRes != null) {
-                                                Image(
-                                                    painter = painterResource(id = platformIconRes),
-                                                    contentDescription = null,
-                                                    colorFilter =
-                                                        ColorFilter.tint(
-                                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
-                                                        ),
-                                                    modifier = Modifier.size(12.dp),
-                                                )
-                                            }
-                                            Text(
-                                                text = platformTitle,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                }
-                                if (primaryGenre != null) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                                    ) {
-                                        Text(
-                                            text = primaryGenre,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text = primaryGenre,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                )
                             }
                         }
                     }

@@ -26,6 +26,8 @@ object SettingsSearchIds {
     const val HANDHELD_COMPACT_MODE = "handheld_compact_mode"
     const val ORIGINAL_COVER_GRID = "original_cover_grid"
     const val CAROUSEL_VIEW = "carousel_view"
+    const val PLATFORM_LAYOUT = "platform_layout"
+    const val PLATFORM_GAMES_LAYOUT = "platform_games_layout"
     const val AMOLED_SYSTEM_TRAY = "amoled_system_tray"
     const val GRID_COLUMNS_PORTRAIT = "grid_columns_portrait"
     const val GRID_COLUMNS_LANDSCAPE = "grid_columns_landscape"
@@ -233,11 +235,42 @@ object SettingsSearchRegistry {
                 targetRoute = MainRoute.SETTINGS_APPEARANCE,
             ),
             SettingsSearchEntry(
-                id = SettingsSearchIds.CAROUSEL_VIEW,
-                titleRes = R.string.settings_title_carousel_view,
-                subtitleRes = R.string.settings_description_carousel_view,
+                id = SettingsSearchIds.PLATFORM_LAYOUT,
+                titleRes = R.string.settings_title_platform_layout,
+                subtitleRes = R.string.settings_description_platform_layout,
                 categoryTitleRes = R.string.settings_category_appearance,
-                keywords = listOf("systems", "carousel", "view", "mode", "coverflow", "horizontal", "platforms", "grid"),
+                keywords =
+                    listOf(
+                        "systems",
+                        "platforms",
+                        "carousel",
+                        "vertical",
+                        "horizontal",
+                        "view",
+                        "layout",
+                        "mode",
+                        "coverflow",
+                        "grid",
+                    ),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.PLATFORM_GAMES_LAYOUT,
+                titleRes = R.string.settings_title_platform_games_layout,
+                subtitleRes = R.string.settings_description_platform_games_layout,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords =
+                    listOf(
+                        "games",
+                        "games layout",
+                        "platforms",
+                        "carousel",
+                        "vertical",
+                        "horizontal",
+                        "coverflow",
+                        "grid",
+                        "list",
+                    ),
                 targetRoute = MainRoute.SETTINGS_APPEARANCE,
             ),
             SettingsSearchEntry(

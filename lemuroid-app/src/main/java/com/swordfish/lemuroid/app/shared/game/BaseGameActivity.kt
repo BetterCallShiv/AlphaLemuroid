@@ -23,8 +23,13 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import coil.imageLoader
+import coil.request.ImageRequest
 import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.game.GameActivity
@@ -152,6 +157,28 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         game = intent.getSerializableExtra(EXTRA_GAME) as Game
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         system = GameSystem.findById(game.systemId)
+        val showLaunchCover =
+            savedInstanceState == null &&
+                intent.getBooleanExtra(EXTRA_SHOW_LAUNCH_COVER, false)
+        val initialCoverAspectRatio =
+            GameLaunchCoverSpec.clampAspectRatio(
+                intent.getFloatExtra(EXTRA_LAUNCH_COVER_ASPECT, GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO),
+            )
+        if (showLaunchCover) {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+            game.displayCoverUrl()?.let { coverUrl ->
+                applicationContext.imageLoader.enqueue(
+                    ImageRequest.Builder(applicationContext)
+                        .data(coverUrl)
+                        .build(),
+                )
+            }
+        }
         waitingForMicPermission = savedInstanceState?.getBoolean(STATE_WAITING_MIC_PERMISSION, false) == true
         pendingLoadSave = savedInstanceState?.getBoolean(STATE_PENDING_LOAD_SAVE, false) == true
         val requestLoadSave = intent.getBooleanExtra(EXTRA_LOAD_SAVE, false)
@@ -177,6 +204,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 coreVariablesManager,
                 rumbleManager,
                 retrogradeDb,
+                showLaunchCover,
+                initialCoverAspectRatio,
             )
         }
 
@@ -207,7 +236,10 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                             getString(R.string.pref_key_back_opens_menu),
                             true,
                         )
-                    if (backOpensMenu && !baseGameScreenViewModel.loadingState.value) {
+                    if (backOpensMenu &&
+                        !baseGameScreenViewModel.loadingState.value &&
+                        !baseGameScreenViewModel.isInitialLaunchLoading.value
+                    ) {
                         baseGameScreenViewModel.openGameMenu()
                     } else {
                         baseGameScreenViewModel.requestFinish()
@@ -927,6 +959,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         private const val EXTRA_LEANBACK = "LEANBACK"
         private const val EXTRA_SYSTEM_CORE_CONFIG = "EXTRA_SYSTEM_CORE_CONFIG"
         private const val EXTRA_AVOID_DISPLAY_CUTOUT = "EXTRA_AVOID_DISPLAY_CUTOUT"
+        private const val EXTRA_SHOW_LAUNCH_COVER = "EXTRA_SHOW_LAUNCH_COVER"
+        private const val EXTRA_LAUNCH_COVER_ASPECT = "EXTRA_LAUNCH_COVER_ASPECT"
 
         const val REQUEST_PLAY_GAME = 1001
         const val PLAY_GAME_RESULT_SESSION_DURATION = "PLAY_GAME_RESULT_SESSION_DURATION"
@@ -949,6 +983,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             game: Game,
             loadSave: Boolean,
             useLeanback: Boolean,
+            showLaunchCover: Boolean = false,
+            launchCoverAspectRatio: Float = GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO,
         ) {
             val gameActivity =
                 if (useLeanback) {
@@ -961,6 +997,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     activity.getString(R.string.pref_key_avoid_display_cutout),
                     true,
                 )
+            val enableLaunchCover = showLaunchCover && !useLeanback
             activity.startActivityForResult(
                 Intent(activity, gameActivity).apply {
                     putExtra(EXTRA_GAME, game)
@@ -968,10 +1005,19 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     putExtra(EXTRA_LEANBACK, useLeanback)
                     putExtra(EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
                     putExtra(EXTRA_AVOID_DISPLAY_CUTOUT, avoidCutout)
+                    putExtra(EXTRA_SHOW_LAUNCH_COVER, enableLaunchCover)
+                    putExtra(
+                        EXTRA_LAUNCH_COVER_ASPECT,
+                        GameLaunchCoverSpec.clampAspectRatio(launchCoverAspectRatio),
+                    )
                 },
                 REQUEST_PLAY_GAME,
             )
-            activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            if (enableLaunchCover) {
+                activity.overridePendingTransition(0, 0)
+            } else {
+                activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            }
         }
     }
 }

@@ -865,6 +865,7 @@
     <string name="toast_media_cleared">Scraped media cleared</string>
     <string name="toast_media_clear_failed">Could not clear all media files</string>
     <string name="game_details_play">Play game</string>
+    <string name="scrape">Scrape</string>
     <string name="scrape_platform_games">Scrape console games</string>
     <string name="scrape_all_platforms">Scrape all platforms</string>
     <string name="dialog_scrape_platform_title">Scrape %1$s games</string>
@@ -1327,6 +1328,15 @@
     <string name="settings_description_original_cover_grid">Display full uncropped game covers at their original aspect ratio</string>
     <string name="settings_title_carousel_view">Carousel view</string>
     <string name="settings_description_carousel_view">Browse systems and games in a horizontal carousel view</string>
+    <string name="settings_title_platform_layout">Platforms layout</string>
+    <string name="settings_description_platform_layout">Choose how platforms are displayed on the Systems tab</string>
+    <string name="settings_title_platform_games_layout">Games layout (in platforms)</string>
+    <string name="settings_description_platform_games_layout">Choose how games are displayed inside a platform</string>
+    <string name="layout_mode_grid">Grid</string>
+    <string name="layout_mode_list">List</string>
+    <string name="layout_mode_horizontal_carousel">Horizontal carousel</string>
+    <string name="layout_mode_vertical_carousel">Vertical carousel</string>
+    <string name="menu_layout_picker">Layout</string>
     <string name="settings_title_amoled_system_tray">AMOLED system tray</string>
     <string name="settings_description_amoled_system_tray">Remove colored card backgrounds on Systems for a clean AMOLED look</string>
     <string name="menu_grid_columns">Grid columns</string>

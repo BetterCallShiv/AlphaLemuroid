@@ -3,7 +3,10 @@ package com.swordfish.lemuroid.app.mobile.feature.main
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,9 +36,20 @@ import com.swordfish.lemuroid.R
 
 fun NavGraphBuilder.composable(
     route: MainRoute,
+    enterTransition: (@JvmSuppressWildcards AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null,
+    exitTransition: (@JvmSuppressWildcards AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null,
+    popEnterTransition: (@JvmSuppressWildcards AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = enterTransition,
+    popExitTransition: (@JvmSuppressWildcards AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = exitTransition,
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
 ) {
-    this.composable(route = route.route, arguments = route.arguments) { entry ->
+    this.composable(
+        route = route.route,
+        arguments = route.arguments,
+        enterTransition = enterTransition,
+        exitTransition = exitTransition,
+        popEnterTransition = popEnterTransition,
+        popExitTransition = popExitTransition,
+    ) { entry ->
         val isVisibleTarget = transition.targetState == EnterExitState.Visible
         @OptIn(ExperimentalComposeUiApi::class)
         val routeModifier =
@@ -102,6 +116,12 @@ enum class MainRoute(
     val showBottomNavigation: Boolean = true,
     val showTopBar: Boolean = true,
 ) {
+    MAIN_SHELL(
+        route = "main_shell",
+        titleId = R.string.title_home,
+        showBottomNavigation = false,
+        showTopBar = false,
+    ),
     HOME(
         route = "home",
         titleId = R.string.title_home,
@@ -289,6 +309,9 @@ enum class MainRoute(
     }
 
     companion object {
+        val tabRoutes: List<MainRoute> =
+            listOf(HOME, FAVORITES, SYSTEMS, SEARCH)
+
         val topLevelRoutes: List<MainRoute> =
             listOf(HOME, FAVORITES, SYSTEMS, SEARCH, SETTINGS)
 

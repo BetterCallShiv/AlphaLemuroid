@@ -1030,8 +1030,13 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             viewModel.loadingState
                 .collectAsState(true)
                 .value
+        val isInitialLaunchLoading =
+            viewModel.isInitialLaunchLoading
+                .collectAsState()
+                .value
+        val isLaunchCoverVisible = viewModel.showLaunchCover && isInitialLaunchLoading
 
-        if (isLoading || isWaitingForPicture) {
+        if (!isLaunchCoverVisible && (isLoading || isWaitingForPicture)) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,

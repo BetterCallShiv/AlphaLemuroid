@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.main.LibraryLayoutMigration
+import com.swordfish.lemuroid.app.mobile.feature.main.PlatformGamesLayoutMode
+import com.swordfish.lemuroid.app.mobile.feature.main.PlatformLayoutMode
 import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStickMode
 import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
@@ -222,17 +225,65 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
         ).asFlow()
             .map { ControllerScrollStickMode.fromPreference(it) }
 
-    fun carouselViewFlow(): Flow<Boolean> =
-        sharedPreferences.getBoolean(getString(R.string.pref_key_carousel_view), false)
-            .asFlow()
-
-    fun setCarouselView(enabled: Boolean) {
-        sharedPreferences.getBoolean(getString(R.string.pref_key_carousel_view), false).set(enabled)
+    fun ensureLayoutModesMigrated() {
+        LibraryLayoutMigration.ensureMigrated(
+            context = context,
+            prefs = SharedPreferencesHelper.getSharedPreferences(context),
+        )
     }
 
-    fun isCarouselViewNow(): Boolean =
-        SharedPreferencesHelper.getSharedPreferences(context)
-            .safeGetBoolean(getString(R.string.pref_key_carousel_view), false)
+    fun platformLayoutModeFlow(): Flow<PlatformLayoutMode> {
+        ensureLayoutModesMigrated()
+        return sharedPreferences.getString(
+            getString(R.string.pref_key_platform_layout_mode),
+            PlatformLayoutMode.GRID.prefValue,
+        ).asFlow()
+            .map { PlatformLayoutMode.parse(it) }
+    }
+
+    fun setPlatformLayoutMode(mode: PlatformLayoutMode) {
+        ensureLayoutModesMigrated()
+        sharedPreferences.getString(
+            getString(R.string.pref_key_platform_layout_mode),
+            PlatformLayoutMode.GRID.prefValue,
+        ).set(mode.prefValue)
+    }
+
+    fun platformLayoutModeNow(): PlatformLayoutMode {
+        ensureLayoutModesMigrated()
+        return PlatformLayoutMode.parse(
+            SharedPreferencesHelper.getSharedPreferences(context)
+                .safeGetString(getString(R.string.pref_key_platform_layout_mode), PlatformLayoutMode.GRID.prefValue),
+        )
+    }
+
+    fun platformGamesLayoutModeFlow(): Flow<PlatformGamesLayoutMode> {
+        ensureLayoutModesMigrated()
+        return sharedPreferences.getString(
+            getString(R.string.pref_key_platform_games_layout_mode),
+            PlatformGamesLayoutMode.GRID.prefValue,
+        ).asFlow()
+            .map { PlatformGamesLayoutMode.parse(it) }
+    }
+
+    fun setPlatformGamesLayoutMode(mode: PlatformGamesLayoutMode) {
+        ensureLayoutModesMigrated()
+        sharedPreferences.getString(
+            getString(R.string.pref_key_platform_games_layout_mode),
+            PlatformGamesLayoutMode.GRID.prefValue,
+        ).set(mode.prefValue)
+    }
+
+    fun platformGamesLayoutModeNow(): PlatformGamesLayoutMode {
+        ensureLayoutModesMigrated()
+        return PlatformGamesLayoutMode.parse(
+            SharedPreferencesHelper.getSharedPreferences(context)
+                .safeGetString(
+                    getString(R.string.pref_key_platform_games_layout_mode),
+                    PlatformGamesLayoutMode.GRID.prefValue,
+                ),
+        )
+    }
 
     fun amoledSystemTrayFlow(): Flow<Boolean> =
         callbackFlow {

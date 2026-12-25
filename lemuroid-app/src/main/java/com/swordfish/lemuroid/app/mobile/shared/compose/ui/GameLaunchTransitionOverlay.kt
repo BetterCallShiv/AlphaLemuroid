@@ -14,16 +14,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -40,6 +43,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
+import com.swordfish.lemuroid.app.shared.game.GameLaunchCoverSpec
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.CoroutineScope
@@ -47,7 +51,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 @Immutable
@@ -72,6 +75,10 @@ class GameLaunchTransitionController(
     private val isAnimationsEnabled: () -> Boolean,
 ) {
     var activeRequest by mutableStateOf<LaunchTransitionRequest?>(null)
+        private set
+
+    @Volatile
+    var lastResolvedAspectRatio: Float = GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO
         private set
 
     private var preparedSource: PreparedLaunchSource? = null
@@ -153,6 +160,13 @@ class GameLaunchTransitionController(
         }
 
         val source = consumeSourceFor(game.id)
+        val initialAspect =
+            source?.coverRectInRoot
+                ?.takeIf { it.width > 1f && it.height > 1f }
+                ?.let { GameLaunchCoverSpec.clampAspectRatio(it.width / it.height) }
+                ?: GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO
+        lastResolvedAspectRatio = initialAspect
+
         val newRequestId = ++requestCounter
         val started =
             startLaunch(LAUNCH_TRANSITION_BEAT_MS) {
@@ -182,6 +196,15 @@ class GameLaunchTransitionController(
             }
     }
 
+    fun updateResolvedAspectRatio(
+        requestId: Long,
+        aspectRatio: Float,
+    ) {
+        if (activeRequest?.requestId == requestId) {
+            lastResolvedAspectRatio = GameLaunchCoverSpec.clampAspectRatio(aspectRatio)
+        }
+    }
+
     fun dismiss(onlyRequestId: Long? = null) {
         if (onlyRequestId != null && activeRequest?.requestId != onlyRequestId) {
             return
@@ -193,8 +216,8 @@ class GameLaunchTransitionController(
 
     private companion object {
         const val SOURCE_MAX_AGE_MS = 650L
-        const val LAUNCH_TRANSITION_BEAT_MS = 280L
-        const val SAFETY_TIMEOUT_MS = 4500L
+        const val LAUNCH_TRANSITION_BEAT_MS = 320L
+        const val SAFETY_TIMEOUT_MS = 10000L
     }
 }
 
@@ -204,6 +227,7 @@ val LocalGameLaunchTransition = staticCompositionLocalOf<GameLaunchTransitionCon
 fun GameLaunchTransitionOverlay(
     request: LaunchTransitionRequest?,
     modifier: Modifier = Modifier,
+    onAspectRatioResolved: (requestId: Long, aspectRatio: Float) -> Unit = { _, _ -> },
 ) {
     if (request == null) {
         return
@@ -231,12 +255,12 @@ fun GameLaunchTransitionOverlay(
         remember(request.requestId) {
             val src = request.sourceRectInRoot
             if (src != null && src.width > 1f && src.height > 1f) {
-                (src.width / src.height).coerceIn(0.45f, 1.85f)
+                GameLaunchCoverSpec.clampAspectRatio(src.width / src.height)
             } else {
-                0.75f
+                GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO
             }
         }
-    var resolvedAspectRatio by remember(request.requestId) { mutableStateOf(initialAspectRatio) }
+    var resolvedAspectRatio by remember(request.requestId) { mutableFloatStateOf(initialAspectRatio) }
 
     val blockerInteraction = remember { MutableInteractionSource() }
 
@@ -262,12 +286,19 @@ fun GameLaunchTransitionOverlay(
                     .background(Color.Black.copy(alpha = scrimAlpha)),
         )
 
-        val maxTargetW = screenW * (if (screenW > screenH) 0.34f else 0.58f)
-        val maxTargetH = screenH * (if (screenW > screenH) 0.64f else 0.48f)
-        val targetW = min(maxTargetW, maxTargetH * resolvedAspectRatio)
-        val targetH = (targetW / resolvedAspectRatio).coerceAtMost(maxTargetH)
-        val endLeft = (screenW - targetW) / 2f
-        val endTop = (screenH - targetH) / 2f
+        val (targetW, targetH) =
+            GameLaunchCoverSpec.computeTargetSizePx(
+                screenW = screenW,
+                screenH = screenH,
+                aspectRatio = resolvedAspectRatio,
+            )
+        val (endLeft, endTop) =
+            GameLaunchCoverSpec.computeCenteredTopLeftPx(
+                screenW = screenW,
+                screenH = screenH,
+                targetW = targetW,
+                targetH = targetH,
+            )
 
         val src = request.sourceRectInRoot
         val startW = src?.width ?: (targetW * 0.78f)
@@ -281,7 +312,7 @@ fun GameLaunchTransitionOverlay(
         val currentH = lerp(startH, targetH, t)
         val currentWidthDp = with(density) { currentW.toDp() }
         val currentHeightDp = with(density) { currentH.toDp() }
-        val cornerRadius = lerp(request.cornerRadius, 16.dp, t)
+        val cornerRadius = lerp(request.cornerRadius, GameLaunchCoverSpec.CORNER_RADIUS, t)
         val cardAlpha = if (src == null) (t * 1.5f).coerceIn(0f, 1f) else 1f
 
         Surface(
@@ -296,8 +327,8 @@ fun GameLaunchTransitionOverlay(
                     .size(width = currentWidthDp, height = currentHeightDp)
                     .graphicsLayer { alpha = cardAlpha },
             shape = RoundedCornerShape(cornerRadius),
-            color = Color(0xFF141418),
-            shadowElevation = lerp(4.dp, 24.dp, t),
+            color = GameLaunchCoverSpec.CARD_BG_COLOR,
+            shadowElevation = lerp(4.dp, GameLaunchCoverSpec.CARD_SHADOW_ELEVATION, t),
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f * t)),
         ) {
             AsyncImage(
@@ -315,10 +346,38 @@ fun GameLaunchTransitionOverlay(
                     val w = state.result.drawable.intrinsicWidth
                     val h = state.result.drawable.intrinsicHeight
                     if (w > 0 && h > 0) {
-                        resolvedAspectRatio = (w.toFloat() / h.toFloat()).coerceIn(0.45f, 1.85f)
+                        val clamped = GameLaunchCoverSpec.clampAspectRatio(w.toFloat() / h.toFloat())
+                        resolvedAspectRatio = clamped
+                        onAspectRatioResolved(request.requestId, clamped)
                     }
                 },
             )
+        }
+
+        val spinnerAlpha = ((t - 0.85f) / 0.15f).coerceIn(0f, 1f)
+        if (spinnerAlpha > 0f) {
+            val spinnerTopPx =
+                with(density) {
+                    GameLaunchCoverSpec.computeSpinnerTopPx(
+                        screenH = screenH,
+                        coverBottomPx = endTop + targetH,
+                        spacingPx = GameLaunchCoverSpec.SPINNER_TOP_SPACING.toPx(),
+                        spinnerSizePx = GameLaunchCoverSpec.SPINNER_SIZE.toPx(),
+                        bottomMarginPx = GameLaunchCoverSpec.SPINNER_BOTTOM_MARGIN.toPx(),
+                    )
+                }
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .offset { IntOffset(x = 0, y = spinnerTopPx.roundToInt()) }
+                        .graphicsLayer { alpha = spinnerAlpha },
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(GameLaunchCoverSpec.SPINNER_SIZE),
+                    strokeWidth = GameLaunchCoverSpec.SPINNER_STROKE_WIDTH,
+                )
+            }
         }
     }
 }

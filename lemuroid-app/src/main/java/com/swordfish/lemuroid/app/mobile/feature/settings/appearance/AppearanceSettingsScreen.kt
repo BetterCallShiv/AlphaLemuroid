@@ -40,6 +40,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.GridColumnsHelper
+import com.swordfish.lemuroid.app.mobile.feature.main.LibraryLayoutMigration
+import com.swordfish.lemuroid.app.mobile.feature.main.PlatformGamesLayoutMode
+import com.swordfish.lemuroid.app.mobile.feature.main.PlatformLayoutMode
 import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
@@ -144,12 +147,49 @@ fun AppearanceSettingsScreen(
                 title = { Text(text = stringResource(id = R.string.settings_title_original_cover_grid)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_original_cover_grid)) },
             )
-            LemuroidSettingsSwitch(
-                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.CAROUSEL_VIEW, highlightKey),
-                state = booleanPreferenceState(R.string.pref_key_carousel_view, false),
-                title = { Text(text = stringResource(id = R.string.settings_title_carousel_view)) },
-                subtitle = { Text(text = stringResource(id = R.string.settings_description_carousel_view)) },
-            )
+            val layoutMigrationApplied =
+                remember(prefs) {
+                    LibraryLayoutMigration.ensureMigrated(context, prefs)
+                    true
+                }
+            val effectivePlatformHighlightKey =
+                if (highlightKey == SettingsSearchIds.CAROUSEL_VIEW) {
+                    SettingsSearchIds.PLATFORM_LAYOUT
+                } else {
+                    highlightKey
+                }
+            if (layoutMigrationApplied) {
+                LemuroidSettingsList(
+                    modifier =
+                        Modifier.settingsHighlightTarget(
+                            SettingsSearchIds.PLATFORM_LAYOUT,
+                            effectivePlatformHighlightKey,
+                        ),
+                    state =
+                        indexPreferenceState(
+                            R.string.pref_key_platform_layout_mode,
+                            PlatformLayoutMode.GRID.prefValue,
+                            stringListResource(R.array.pref_key_platform_layout_mode_values),
+                        ),
+                    title = { Text(text = stringResource(id = R.string.settings_title_platform_layout)) },
+                    items = stringListResource(R.array.pref_key_platform_layout_mode_display_names),
+                )
+                LemuroidSettingsList(
+                    modifier =
+                        Modifier.settingsHighlightTarget(
+                            SettingsSearchIds.PLATFORM_GAMES_LAYOUT,
+                            highlightKey,
+                        ),
+                    state =
+                        indexPreferenceState(
+                            R.string.pref_key_platform_games_layout_mode,
+                            PlatformGamesLayoutMode.GRID.prefValue,
+                            stringListResource(R.array.pref_key_platform_games_layout_mode_values),
+                        ),
+                    title = { Text(text = stringResource(id = R.string.settings_title_platform_games_layout)) },
+                    items = stringListResource(R.array.pref_key_platform_games_layout_mode_display_names),
+                )
+            }
             LemuroidSettingsSwitch(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.AMOLED_SYSTEM_TRAY, highlightKey),
                 state = amoledSystemTrayState,

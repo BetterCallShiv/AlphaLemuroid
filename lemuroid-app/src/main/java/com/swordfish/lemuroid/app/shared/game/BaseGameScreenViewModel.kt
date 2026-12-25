@@ -78,6 +78,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -85,6 +86,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.math.roundToInt
 
@@ -103,7 +105,12 @@ class BaseGameScreenViewModel(
     coreVariablesManager: CoreVariablesManager,
     rumbleManager: RumbleManager,
     private val retrogradeDb: RetrogradeDatabase,
+    val showLaunchCover: Boolean = false,
+    val initialCoverAspectRatio: Float = GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO,
 ) : ViewModel(), DefaultLifecycleObserver {
+    val gameForLoading: Game
+        get() = game
+
     class Factory(
         private val appContext: Context,
         private val game: Game,
@@ -119,6 +126,8 @@ class BaseGameScreenViewModel(
         private val coreVariablesManager: CoreVariablesManager,
         private val rumbleManager: RumbleManager,
         private val retrogradeDb: RetrogradeDatabase,
+        private val showLaunchCover: Boolean = false,
+        private val initialCoverAspectRatio: Float = GameLaunchCoverSpec.DEFAULT_ASPECT_RATIO,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return BaseGameScreenViewModel(
@@ -136,6 +145,8 @@ class BaseGameScreenViewModel(
                 coreVariablesManager,
                 rumbleManager,
                 retrogradeDb,
+                showLaunchCover,
+                initialCoverAspectRatio,
             ) as T
         }
     }
@@ -460,6 +471,8 @@ class BaseGameScreenViewModel(
         MutableStateFlow(
             systemCoreConfig.coreID == CoreID.DOLPHIN || systemCoreConfig.coreID == CoreID.ARMSX2,
         )
+    private val _isInitialLaunchLoading = MutableStateFlow(showLaunchCover)
+    val isInitialLaunchLoading: StateFlow<Boolean> = _isInitialLaunchLoading.asStateFlow()
 
     private inline fun withLoading(block: () -> Unit) {
         loadingState.value = true
@@ -536,29 +549,36 @@ class BaseGameScreenViewModel(
         val (gameData, result) = retroGameView.createRetroView(context, lifecycle)
         val isHardcore = isHardcoreActive(context)
         viewModelScope.launch {
-            if (!retroGameView.waitForConsoleStart()) {
-                retroGameView.requestConsoleStartFailure()
-                return@launch
-            }
             try {
-                if (!isHardcore && gameData.quickSaveData != null) {
-                    if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
-                        inputs.waitForControllers()
+                if (!retroGameView.waitForConsoleStart()) {
+                    retroGameView.requestConsoleStartFailure()
+                    return@launch
+                }
+                try {
+                    if (!isHardcore && gameData.quickSaveData != null) {
+                        if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
+                            inputs.waitForControllers()
+                        }
+                        saves.restoreAutoSaveAsync(gameData.quickSaveData!!)
+                        withTimeoutOrNull(500L) {
+                            retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+                        }
+                    } else {
+                        retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
                     }
-                    saves.restoreAutoSaveAsync(gameData.quickSaveData!!)
-                } else {
-                    retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+                } finally {
+                    saves.markGameReadyForSaving()
+                    if (isRewindProbed()) refreshRewindConfiguration()
+                }
+                if (isWaitingForPicture.value) {
+                    try {
+                        retroGameView.waitForPicture()
+                    } finally {
+                        isWaitingForPicture.value = false
+                    }
                 }
             } finally {
-                saves.markGameReadyForSaving()
-                if (isRewindProbed()) refreshRewindConfiguration()
-            }
-            if (isWaitingForPicture.value) {
-                try {
-                    retroGameView.waitForPicture()
-                } finally {
-                    isWaitingForPicture.value = false
-                }
+                _isInitialLaunchLoading.value = false
             }
         }
         viewModelScope.launch {
