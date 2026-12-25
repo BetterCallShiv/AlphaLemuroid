@@ -2265,6 +2265,10 @@ data class GameSystem(
                                         R.string.setting_flycast_auto_skip_frame,
                                     ),
                                 ),
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("reicast_vblank_pacing", "enabled"),
+                                ),
                             controllerConfigs =
                                 hashMapOf(
                                     0 to arrayListOf(ControllerConfigs.DREAMCAST),
