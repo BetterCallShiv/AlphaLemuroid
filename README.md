@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white" width="220">
 </a>
 
-**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like Vulkan Renderer, RetroAchievements Tracking, Live Gameplay Rewind, 20+ Retro Display Shaders, RetroArch Overlays & Bezels, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Cheats Support, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like Vulkan Renderer, Custom GPU Drivers (AdrenoTools), RetroAchievements Tracking, Live Gameplay Rewind, 20+ Retro Display Shaders, RetroArch Overlays & Bezels, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Multi-Platform Cheats & 60 FPS Patches, 3DS Mods, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
 
 </div>
@@ -109,11 +109,16 @@
   * Adaptive navigation rail and widescreen layouts across Home, Systems, Games, Favorites and Settings for phones and handhelds.
 
 * **UI & Launch Animations:**
-  * **Launch animation** toggle under **Settings → Appearance** for the cover-zoom game launch transition.
+  * **Launch animation** toggle under **Settings → Appearance** for the cover-zoom game launch transition, holding the zoomed box art seamlessly through game loading.
+  * Synced horizontal tab slides, directional Systems ↔ Games transitions and a full-screen sliding **Settings** window.
 
-* **Carousel View & AMOLED System Tray:**
+* **Independent Layouts, Vertical Carousel & AMOLED System Tray:**
+  * Separate **Platforms** and **Games** layout selectors in **Appearance Settings** and top-bar menus (Grid / Carousel / Vertical Carousel / Original Cover / List).
+  * Optional **Vertical Carousel** layout for Platforms and Games with a 2-pane landscape view.
   * Optional **Carousel view** accessible via the 3-dot menu (`⋮`) or **Settings → Appearance** to browse systems and games in a horizontal coverflow layout with game artwork backdrops, release year, user ratings, developer/publisher info and genre tags.
   * Optional **AMOLED system tray** toggle (automatically enabled with **AMOLED Mode**) to remove colored card backgrounds on Systems for a clean AMOLED look.
+  * **Systems Refresh & Scrape:** The `↻` button on Systems offers **Rescan** and **Scrape** actions with a dedicated per-system scrape icon.
+  * **Java (J2ME) Game Icons:** Automatically displays the game's own icon for Java games without a cover.
 
 * **Home Screen Toggles & Play History Cleanup:**
   * Independently show or hide **Top rated**, **Collections**, **Discover** and **Library Stats** sections under **Settings → Appearance → Home Screen**.
@@ -150,8 +155,8 @@
 
 ### 🎮 4. System Games, Favorites & Search
 
-* **Grid, Carousel, Original Cover & List Views:**
-  * Switch between Fixed Grid, Carousel view, Original Cover (full uncropped box art at its natural aspect ratio) and classic List view via the 3-dot menu (`⋮`) or Settings.
+* **Grid, Carousel, Vertical Carousel, Original Cover & List Views:**
+  * Switch between Fixed Grid, Carousel, Vertical Carousel, Original Cover (full uncropped box art at its natural aspect ratio) and classic List view via the 3-dot menu (`⋮`) or Settings, independently for Platforms and Games.
   * Choose custom Grid Columns independently for Portrait and Landscape modes.
 
 * **Multi-Select Genre Filtering:**
@@ -159,6 +164,7 @@
 
 * **Deep Metadata Search:**
   * Search your library by game titles, filenames, developer name, publisher, genres, release year, synopsis and ROM CRC32 hash.
+  * Auto-opens the keyboard on touch tap while staying closed on `L1`/`R1` gamepad switching.
 
 * **Sort Options:**
   * Sort by Name (A–Z / Z–A), Recently Played, Most Played, Highest Rated, Most Rated (highest user rating count) or Release Date.
@@ -227,7 +233,7 @@
   * Dedicated on-screen HUD button (`⏩`) for instant fast-forward toggling.
   * Single Tap: Instantly toggles Fast-Forward ON / OFF.
   * Long-Press: Opens the fast-forward speed selector dialog (2x / 3x / 4x / 5x / 8x / 10x).
-  * Sound mutes automatically when a game cannot keep up with the selected speed and returns at normal speed.
+  * Smooth audio rate tracking during fast-forward prevents pitch wobble and keeps audio playing at higher speeds.
   * Configure default speed globally under **Settings → General → Fast-forward speed**.
 
 * **In-Game HUD Screenshot Button:**
@@ -243,12 +249,16 @@
   * Delete individual save states and thumbnails with instant list refresh.
   * Clean Material 3 context menu accessible via the 3-dots button (`⋮`) or by long-pressing any state card.
 
-* **Cheat Support, Online Cheat Search & Auto .cht Discovery:**
+* **Multi-Platform Cheats, 60 FPS Patches, Online Search & Auto Discovery:**
   * Built-in cheat injection for NES, SNES, Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS, Sega Genesis / Mega Drive, Sega CD, Sega 32X, Sega Saturn, Sega Master System, Sega SG-1000, Game Gear, PC Engine SuperGrafx, PlayStation and PlayStation Portable.
-  * Supports Game Genie, Pro Action Replay, Action Replay, GameShark, CodeBreaker, CWCheat and Raw codes.
-  * Built-in Online Cheat Search powered by the [Libretro](https://github.com/libretro/libretro-database) cheat database.
-  * Automatically detects `.cht` cheat files in your ROM folder (e.g. `GameName.cht` for `GameName.zip` or `GameName.7z`) as well as any `.cht` files inside `.zip` and `.7z` archives.
-  * Import and export standard `.cht` files with live search, selective checkboxes and Merge / Replace modes before applying.
+  * File-backed cheats, **60 FPS** patches and visual/bug-fix patches for **PlayStation 2** (`.pnach`), **GameCube & Wii** (Gecko, Action Replay & `[OnFrame]` `.ini`/`.txt`) and **Nintendo 3DS** (`Azahar`/`Citra` `.txt`), synced automatically before boot (restart required after changes) and disabled in RetroAchievements Hardcore Mode.
+  * Supports Game Genie, Pro Action Replay, Action Replay, GameShark, CodeBreaker, CWCheat, PNACH, Gecko, Gateway / AR and Raw codes.
+  * Built-in Online Cheat Search powered by [Libretro](https://github.com/libretro/libretro-database), **CWCheat DB+** (PSP), **PCSX2 Patches / PS2 Cheats** (plus bundled PS2 patches), **Dolphin Gecko DB / Official / GeckoArchive** (plus bundled Dolphin patches) and **3DS 60 FPS / Sharkive / CTRPF** repositories.
+  * Automatically detects `.cht`, `.pnach`, `.ini` and `.txt` cheat files in your ROM folder as well as inside `.zip` and `.7z` archives.
+  * Import and export cheat files with live search, selective checkboxes and Merge / Replace modes before applying.
+
+* **3DS ExeFS / LayeredFS Mod Manager:**
+  * Built-in `.ips`, `.bps` and `.zip` mod importer and toggle manager inside the Nintendo 3DS Cheats screen for `<saves>/Azahar/load/mods/<TitleID>/`.
 
 * **In-Game IPS ROM Patching:**
   * Built-in IPS patch engine that applies ROM hacks directly in memory without altering your original ROM file.
@@ -339,6 +349,7 @@
 ### 🔥 13. Vulkan Renderer
 
 * **Vulkan Graphics Backend:** Switch between OpenGL and Vulkan globally, per system or per game with full support for all shaders, HD Mode, CAS sharpening and automatic OpenGL fallback.
+* **Custom GPU Drivers (AdrenoTools):** Import, manage and select custom `.zip` Vulkan GPU drivers (such as Mesa Turnip) globally, per system or per game via **GPU Drivers** in **Display Settings** and **Core Settings**, with isolated `:vkprobe` testing, per-driver crash isolation, automatic Vulkan shader cache clearing on driver switch and automatic fallback to **System Driver**.
 * **Supported Vulkan Cores:** PPSSPP, SwanStation, Flycast, Mupen64Plus-Next / ParaLLEl-RDP, Azahar, Dolphin, Vita3K and ARMSX2.
 * **Dolphin GameCube & Wii Core (64-bit):** Downloadable on demand (`arm64-v8a` & `x86_64`) with Vulkan & OpenGL rendering, `1x`–`6x` internal resolution scaling (up to 4K), Ubershaders & async shader compilation modes, CPU clock override, `.m3u` multi-disc support, save states, rumble and 6 Wii controller profiles (**Wiimote + Nunchuk**, **Sideways / Upright Wiimote**, **Classic Controller / Pro**, **GameCube Pad**) with touch & stick **Wiimote IR Pointer** support.
 * **Vita3K PS Vita Core (64-bit):** Downloadable on demand (`arm64-v8a` & `x86_64`), Vulkan 1.1 only (Android 9+). Needs your own PS Vita firmware (system, preinstalled and font `.pup` files, imported from **Settings → System & Cores → BIOS**) and All files access. Runs `.vpk`, NoNpDrm `.zip`, `.pkg` (with its license next to it) and extracted game folders, straight from the file or installed. No save states: save inside the game. Multi-touch, rear touch (hold **Rear**) and motion controls.
@@ -384,9 +395,9 @@ If you organize ROMs by folder, name each folder using the Folder column under *
 | **Game Boy Advance (GBA)** | [mgba](https://docs.libretro.com/library/mgba/) | ✅ | ✅ | ✅ | ✅ |
 | **Nintendo 64 (N64)** | [mupen64plus](https://docs.libretro.com/library/mupen64plus/) | ❌ | ✅ | ✅ | ✅ |
 | **Nintendo DS (NDS)** | [desmume](https://docs.libretro.com/library/desmume/) / [melonDS](https://docs.libretro.com/library/melonds/) | ❌ | ✅ | ✅ | ✅ |
-| **Nintendo 3DS (3DS)** | [Citra](https://docs.libretro.com/library/citra/) / [Azahar](https://github.com/azahar-emu/azahar) | ❌ | ✅ | ❌ | ❌ |
-| **Nintendo GameCube (GC)** | [Dolphin](https://docs.libretro.com/library/dolphin/) (64-bit only) | ❌ | ✅ | ✅ | ❌ |
-| **Nintendo Wii** | [Dolphin](https://docs.libretro.com/library/dolphin/) (64-bit only) | ❌ | ✅ | ✅ | ❌ |
+| **Nintendo 3DS (3DS)** | [Citra](https://docs.libretro.com/library/citra/) / [Azahar](https://github.com/azahar-emu/azahar) | ❌ | ✅ | ❌ | ✅ |
+| **Nintendo GameCube (GC)** | [Dolphin](https://docs.libretro.com/library/dolphin/) (64-bit only) | ❌ | ✅ | ✅ | ✅ |
+| **Nintendo Wii** | [Dolphin](https://docs.libretro.com/library/dolphin/) (64-bit only) | ❌ | ✅ | ✅ | ✅ |
 | **Sega Genesis / Mega Drive** | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ | ✅ | ✅ | ✅ |
 | **Sega 32X** | [picodrive](https://docs.libretro.com/library/picodrive/) | ✅ | ✅ | ✅ | ✅ |
 | **Sega Master System (SMS)** | [genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/) | ✅ | ✅ | ✅ | ✅ |
@@ -396,7 +407,7 @@ If you organize ROMs by folder, name each folder using the Folder column under *
 | **Sega Saturn** | [yabasanshiro](https://docs.libretro.com/library/yabasanshiro/) | ✅ | ✅ | ❌ | ✅ |
 | **Sega Dreamcast** | [flycast](https://docs.libretro.com/library/flycast/) | ❌ | ✅ | ✅ | ❌ |
 | **Sony PlayStation (PSX)** | [PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/) / [SwanStation](https://docs.libretro.com/library/swanstation/) | ✅ * | ✅ | ✅ | ✅ |
-| **Sony PlayStation 2 (PS2)** | [ARMSX2](https://github.com/BetterCallShiv/ARMSX2) (arm64-v8a only) | ❌ | ✅ | ✅ | ❌ |
+| **Sony PlayStation 2 (PS2)** | [ARMSX2](https://github.com/BetterCallShiv/ARMSX2) (arm64-v8a only) | ❌ | ✅ | ✅ | ✅ |
 | **Sony PlayStation Portable (PSP)** | [ppsspp](https://docs.libretro.com/library/ppsspp/) | ❌ | ✅ | ✅ | ✅ |
 | **Sony PlayStation Vita** | [Vita3K](https://github.com/WizzardSK/vita3k-libretro) (64-bit only) | ❌ | ✅ | ❌ | ❌ |
 | **Arcade (FBNeo)** | [fbneo](https://github.com/libretro/FBNeo/) | ✅ | ✅ | ✅ | ❌ |
@@ -527,7 +538,7 @@ You can check which BIOS files are active anytime under **Settings → BIOS**. Y
 
 ### Prerequisites
 * Android Studio Ladybug | 2024.2.1 or newer
-* Android SDK (API Level 34) & NDK (26.1.10909125)
+* Android SDK (API Level 35) & NDK (26.1.10909125)
 * JDK 17
 
 ### Build Commands
@@ -557,6 +568,7 @@ The bundled-cores variant (`./gradlew :lemuroid-app:assembleAlphaFreeBundleRelea
 * **[libretro/glsl-shaders](https://github.com/libretro/glsl-shaders)** contributors for the open-source CRT, handheld, interpolation, vector-smoothing and temporal shader algorithms ported to mobile GLSL ES.
 * **[Libretro](https://www.libretro.com/)** and core maintainers for cross-platform emulation backends.
 * **[Hasheous](https://hasheous.org/)**, **[ScreenScraper](https://www.screenscraper.fr/)** and **[IGDB](https://www.igdb.com/)** for ROM identification, metadata and media assets.
+* Community cheat, patch & driver projects: **[PCSX2/pcsx2_patches](https://github.com/PCSX2/pcsx2_patches)**, **[xs1l3n7x/pcsx2_cheats_collection](https://github.com/xs1l3n7x/pcsx2_cheats_collection)**, **[shadowninja826/pcsx2_pnach_cheats](https://github.com/shadowninja826/pcsx2_pnach_cheats)**, **[Saramagrean/CWCheat-Database-Plus-](https://github.com/Saramagrean/CWCheat-Database-Plus-)**, **[Reshiban/60FPS-AR-CHEATS-3DS](https://github.com/Reshiban/60FPS-AR-CHEATS-3DS)**, **[FlagBrew/Sharkive](https://github.com/FlagBrew/Sharkive)**, **[JourneyOver/CTRPF-AR-CHEAT-CODES](https://github.com/JourneyOver/CTRPF-AR-CHEAT-CODES)**, **[codes.rc24.xyz](https://codes.rc24.xyz/)**, **[SpaceXCheeseWheel/GeckoArchive](https://github.com/SpaceXCheeseWheel/GeckoArchive)** and **[bylaws/libadrenotools](https://github.com/bylaws/libadrenotools)**.
 
 
 ---
