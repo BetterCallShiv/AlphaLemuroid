@@ -53,6 +53,17 @@ class GameLaunchTaskHandler(
                         ?: activity.getString(R.string.game_loader_error_generic)
                 val missingBios = data?.getBooleanExtra(BaseGameActivity.PLAY_GAME_RESULT_MISSING_BIOS, false) == true
                 val vulkanBlockedCore = data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_VULKAN_BLOCKED_CORE)
+                val customGpuDriverId = data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_CUSTOM_GPU_DRIVER_ID)
+                val customGpuDriverName = data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_CUSTOM_GPU_DRIVER_NAME)
+                val systemId = data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_SYSTEM_ID)
+                val gameId =
+                    data?.let { intentData ->
+                        if (intentData.hasExtra(BaseGameActivity.PLAY_GAME_RESULT_GAME_ID)) {
+                            intentData.getIntExtra(BaseGameActivity.PLAY_GAME_RESULT_GAME_ID, -1).takeIf { it >= 0 }
+                        } else {
+                            null
+                        }
+                    }
                 Timber.e("Game session ended with error (missingBios=%b): %s", missingBios, errorMsg)
                 handleUnsuccessfulGameFinish(
                     activity,
@@ -60,6 +71,10 @@ class GameLaunchTaskHandler(
                     null,
                     missingBios,
                     vulkanBlockedCore,
+                    customGpuDriverId,
+                    customGpuDriverName,
+                    systemId,
+                    gameId,
                 )
             }
             BaseGameActivity.RESULT_UNEXPECTED_ERROR -> {
@@ -93,8 +108,22 @@ class GameLaunchTaskHandler(
         messageDetail: String?,
         isMissingBios: Boolean = false,
         vulkanBlockedCore: String? = null,
+        customGpuDriverId: String? = null,
+        customGpuDriverName: String? = null,
+        systemId: String? = null,
+        gameId: Int? = null,
     ) {
-        GameCrashActivity.launch(activity, message, messageDetail, isMissingBios, vulkanBlockedCore)
+        GameCrashActivity.launch(
+            activity = activity,
+            message = message,
+            messageDetail = messageDetail,
+            isMissingBios = isMissingBios,
+            vulkanBlockedCore = vulkanBlockedCore,
+            customGpuDriverId = customGpuDriverId,
+            customGpuDriverName = customGpuDriverName,
+            systemId = systemId,
+            gameId = gameId,
+        )
     }
 
     private suspend fun handleSuccessfulGameFinish(

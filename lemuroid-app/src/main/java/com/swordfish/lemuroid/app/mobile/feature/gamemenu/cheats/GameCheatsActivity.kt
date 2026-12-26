@@ -152,7 +152,14 @@ class GameCheatsActivity : RetrogradeComponentActivity() {
             val cheatsViewModel: GameMenuCheatsViewModel =
                 viewModel(
                     viewModelStoreOwner = this@GameCheatsActivity,
-                    factory = GameMenuCheatsViewModel.Factory(applicationContext, game, retrogradeDb.cheatDao()),
+                    factory =
+                        GameMenuCheatsViewModel.Factory(
+                            context = applicationContext,
+                            game = game,
+                            cheatDao = retrogradeDb.cheatDao(),
+                            isInGameSession = false,
+                            dataFileDao = retrogradeDb.dataFileDao(),
+                        ),
                 )
 
             val canGoBack = navController.previousBackStackEntry != null

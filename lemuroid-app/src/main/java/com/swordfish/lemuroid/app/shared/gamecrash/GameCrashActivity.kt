@@ -53,12 +53,15 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.bios.BiosSettingsViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.shared.logging.DiagnosticsExporter
+import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.bios.VitaFirmware
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.vulkan.GpuDriverManager
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -72,7 +75,22 @@ class GameCrashActivity : ComponentActivity() {
         val vulkanBlockedCore =
             intent.getStringExtra(EXTRA_VULKAN_BLOCKED_CORE)
                 ?.let { name -> runCatching { CoreID.valueOf(name) }.getOrNull() }
-        Timber.e("GameCrashActivity displayed (missingBios=%b): %s | %s", isMissingBios, initialMessage, messageDetail)
+        val customGpuDriverId = intent.getStringExtra(EXTRA_CUSTOM_GPU_DRIVER_ID)?.takeIf { it.isNotBlank() }
+        val customGpuDriverName = intent.getStringExtra(EXTRA_CUSTOM_GPU_DRIVER_NAME)?.takeIf { it.isNotBlank() }
+        val systemId = intent.getStringExtra(EXTRA_SYSTEM_ID)?.takeIf { it.isNotBlank() }
+        val gameId =
+            if (intent.hasExtra(EXTRA_GAME_ID)) {
+                intent.getIntExtra(EXTRA_GAME_ID, -1).takeIf { it >= 0 }
+            } else {
+                null
+            }
+        Timber.e(
+            "GameCrashActivity displayed (missingBios=%b, customDriver=%s): %s | %s",
+            isMissingBios,
+            customGpuDriverName ?: "none",
+            initialMessage,
+            messageDetail,
+        )
 
         setContent {
             AppTheme {
@@ -81,6 +99,9 @@ class GameCrashActivity : ComponentActivity() {
                     messageDetail = messageDetail,
                     isMissingBios = isMissingBios,
                     vulkanBlockedCore = vulkanBlockedCore,
+                    customGpuDriverId = customGpuDriverId,
+                    systemId = systemId,
+                    gameId = gameId,
                 )
             }
         }
@@ -91,6 +112,10 @@ class GameCrashActivity : ComponentActivity() {
         private const val EXTRA_MESSAGE_DETAIL = "EXTRA_MESSAGE_DETAIL"
         private const val EXTRA_IS_MISSING_BIOS = "EXTRA_IS_MISSING_BIOS"
         private const val EXTRA_VULKAN_BLOCKED_CORE = "EXTRA_VULKAN_BLOCKED_CORE"
+        private const val EXTRA_CUSTOM_GPU_DRIVER_ID = "EXTRA_CUSTOM_GPU_DRIVER_ID"
+        private const val EXTRA_CUSTOM_GPU_DRIVER_NAME = "EXTRA_CUSTOM_GPU_DRIVER_NAME"
+        private const val EXTRA_SYSTEM_ID = "EXTRA_SYSTEM_ID"
+        private const val EXTRA_GAME_ID = "EXTRA_GAME_ID"
 
         fun launch(
             activity: Activity,
@@ -98,6 +123,10 @@ class GameCrashActivity : ComponentActivity() {
             messageDetail: String?,
             isMissingBios: Boolean = false,
             vulkanBlockedCore: String? = null,
+            customGpuDriverId: String? = null,
+            customGpuDriverName: String? = null,
+            systemId: String? = null,
+            gameId: Int? = null,
         ) {
             val intent =
                 Intent(activity, GameCrashActivity::class.java).apply {
@@ -105,6 +134,12 @@ class GameCrashActivity : ComponentActivity() {
                     putExtra(EXTRA_MESSAGE_DETAIL, messageDetail)
                     putExtra(EXTRA_IS_MISSING_BIOS, isMissingBios)
                     putExtra(EXTRA_VULKAN_BLOCKED_CORE, vulkanBlockedCore)
+                    putExtra(EXTRA_CUSTOM_GPU_DRIVER_ID, customGpuDriverId)
+                    putExtra(EXTRA_CUSTOM_GPU_DRIVER_NAME, customGpuDriverName)
+                    putExtra(EXTRA_SYSTEM_ID, systemId)
+                    if (gameId != null) {
+                        putExtra(EXTRA_GAME_ID, gameId)
+                    }
                 }
             activity.startActivity(intent)
         }
@@ -158,6 +193,9 @@ private fun GameCrashScreen(
     messageDetail: String?,
     isMissingBios: Boolean,
     vulkanBlockedCore: CoreID?,
+    customGpuDriverId: String?,
+    systemId: String?,
+    gameId: Int?,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -165,6 +203,7 @@ private fun GameCrashScreen(
     var importProgressNote by rememberSaveable(initialMessage) { mutableStateOf<String?>(null) }
     var isImporting by remember { mutableStateOf(false) }
     var vulkanRetryAllowed by rememberSaveable(vulkanBlockedCore) { mutableStateOf(false) }
+    var switchedToSystemDriver by rememberSaveable(customGpuDriverId) { mutableStateOf(false) }
     var isExportingLogs by remember { mutableStateOf(false) }
     var pendingLogFileName by rememberSaveable { mutableStateOf(DiagnosticsExporter.defaultZipFileName()) }
 
@@ -339,12 +378,49 @@ private fun GameCrashScreen(
                 }
             }
 
-            if (vulkanBlockedCore != null) {
+            if (customGpuDriverId != null) {
+                Spacer(modifier = Modifier.height(24.dp))
+                Button(
+                    enabled = !switchedToSystemDriver,
+                    onClick = {
+                        val prefs = SharedPreferencesHelper.getSharedPreferences(context.applicationContext)
+                        GameProfileConfig.resetEffectiveGpuDriverToSystem(
+                            prefs = prefs,
+                            gameId = gameId,
+                            systemId = systemId,
+                            globalKey = context.getString(R.string.pref_key_gpu_driver),
+                            failingDriverId = customGpuDriverId,
+                            commit = true,
+                        )
+                        if (vulkanBlockedCore != null) {
+                            val failingDriverKey =
+                                GpuDriverManager(context.applicationContext)
+                                    .findDriver(customGpuDriverId)
+                                    ?.cacheKey
+                            if (failingDriverKey != null) {
+                                VulkanDeviceState.clearBlock(
+                                    context.applicationContext,
+                                    vulkanBlockedCore,
+                                    failingDriverKey,
+                                )
+                            }
+                        }
+                        switchedToSystemDriver = true
+                        primaryMessage = context.getString(R.string.game_crash_switched_to_system_driver_done)
+                    },
+                ) {
+                    Text(text = stringResource(id = R.string.game_crash_switch_to_system_driver))
+                }
+            } else if (vulkanBlockedCore != null) {
                 Spacer(modifier = Modifier.height(24.dp))
                 Button(
                     enabled = !vulkanRetryAllowed,
                     onClick = {
-                        VulkanDeviceState.clearBlock(context.applicationContext, vulkanBlockedCore)
+                        VulkanDeviceState.clearBlock(
+                            context.applicationContext,
+                            vulkanBlockedCore,
+                            VulkanDeviceState.SYSTEM_DRIVER_KEY,
+                        )
                         vulkanRetryAllowed = true
                         primaryMessage =
                             context.getString(

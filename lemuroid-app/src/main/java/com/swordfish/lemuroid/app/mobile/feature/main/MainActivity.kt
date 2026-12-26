@@ -135,6 +135,8 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.coresettings.CoreSetti
 import com.swordfish.lemuroid.app.mobile.feature.game.overlay.OverlayManagerPanel
 import com.swordfish.lemuroid.app.mobile.feature.settings.coreselection.CoresSelectionViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.display.DisplaySettingsScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.gpudrivers.GpuDriversScreen
+import com.swordfish.lemuroid.app.mobile.feature.settings.gpudrivers.GpuDriversViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.gameplay.GameplaySettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.general.RetroAchievementsSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.general.SettingsViewModel
@@ -1747,7 +1749,22 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     ) { settingsPadding ->
                         DisplaySettingsScreen(
                             modifier = Modifier.padding(settingsPadding),
+                            navController = rootNavController,
                             highlightKey = highlightKey,
+                        )
+                    }
+                }
+                composable(MainRoute.SETTINGS_GPU_DRIVERS) {
+                    SettingsWindow(
+                        route = MainRoute.SETTINGS_GPU_DRIVERS,
+                        isActiveTarget = transition.targetState == EnterExitState.Visible,
+                    ) { settingsPadding ->
+                        GpuDriversScreen(
+                            modifier = Modifier.padding(settingsPadding),
+                            viewModel =
+                                viewModel(
+                                    factory = GpuDriversViewModel.Factory(application),
+                                ),
                         )
                     }
                 }
@@ -1958,6 +1975,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             retrogradeDb,
                                         ),
                                 ),
+                            navController = rootNavController,
                         )
                     }
                 }

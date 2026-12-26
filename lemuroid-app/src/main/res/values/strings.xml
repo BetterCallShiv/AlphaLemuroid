@@ -379,7 +379,27 @@
     <string name="cheat_export">Export Cheats</string>
     <string name="cheat_import_cht_file">Import (.cht)</string>
     <string name="cheat_import_file_psp">Import (.cht / .ini)</string>
+    <string name="cheat_import_file_ps2">Import (.pnach)</string>
+    <string name="cheat_import_file_dolphin">Import (.ini / .txt)</string>
+    <string name="cheat_import_file_3ds">Import (.txt)</string>
     <string name="cheat_export_cht_file">Export (.cht)</string>
+    <string name="cheat_export_file_ps2">Export (.pnach)</string>
+    <string name="cheat_export_file_dolphin">Export (.ini)</string>
+    <string name="cheat_export_file_3ds">Export (.txt)</string>
+    <string name="cheat_restart_required_title">Restart required</string>
+    <string name="cheat_restart_required_desc">Restart the game to apply cheat or patch changes.</string>
+    <string name="cheat_restart_required_dialog_message">Cheat and patch changes are applied after the game restarts. Restarting will boot the game from the beginning, so save in-game or create a save state first to keep your progress.</string>
+    <string name="cheat_3ds_missing_title_id_title">3DS Title ID not detected</string>
+    <string name="cheat_3ds_missing_title_id_desc">Compressed 3DS ROMs (.zcci/.zcxi) cannot be read for a Title ID automatically. Use Search online and import your game\'s cheats once to link its Title ID for cheats and mods.</string>
+    <string name="cheat_3ds_mods_title">ExeFS / LayeredFS Mods</string>
+    <string name="cheat_3ds_mods_subtitle">Install .ips, .bps or .zip mods for 60 FPS, patches or RomFS overrides</string>
+    <string name="cheat_3ds_mods_import">Import Mod</string>
+    <string name="cheat_3ds_mods_empty">No 3DS mods installed for this game</string>
+    <string name="cheat_3ds_mods_import_success">Installed mod \"%1$s\"</string>
+    <string name="cheat_3ds_mods_delete_title">Delete Mod</string>
+    <string name="cheat_3ds_mods_delete_message">Remove \"%1$s\" from this game\'s 3DS mods?</string>
+    <string name="cheat_3ds_mods_files_count">%1$d file(s)</string>
+    <string name="cheat_3ds_mods_need_title_id">Link a Title ID via Search online before importing 3DS mods.</string>
     <string name="cheat_search_online">Search online</string>
     <string name="cheat_search_online_hint">Search game cheats…</string>
     <string name="cheat_search_online_loading">Loading online cheats…</string>
@@ -399,6 +419,7 @@
     <string name="cheat_import_confirm_replace_title">Replace Cheats?</string>
     <string name="cheat_import_confirm_replace_msg">This will delete all %1$d existing cheats for this game and replace them with the imported cheats.</string>
     <string name="cheat_import_action">Import</string>
+    <string name="cheat_import_other_version">These cheats are for another version (%1$s). Your game is %2$s, so they may not work.</string>
     <string name="cheat_import_success">Successfully imported %1$d cheat(s)</string>
     <string name="cheat_export_success">Exported %1$d cheat(s)</string>
     <string name="cheat_import_error_empty">No cheat entries found in this file</string>
@@ -518,7 +539,7 @@
 
     <string name="game_loader_error_gl_incompatible">This Core requires an OpenGL ES version which is not supported by your device.</string>
     <string name="game_loader_error_load_game">Something bad happened while loading your game. Make sure the ROM is supported by AlphaLemuroid and rescan your games.</string>
-    <string name="game_loader_error_core_missing">This game\'s core is not installed or could not be loaded. Connect to the internet and try again, or open Core Manager.</string>
+    <string name="game_loader_error_core_missing">This game\'s core is not installed or could not be loaded. Connect to the internet and try again or open Core Manager.</string>
     <string name="game_loader_error_save">Something bad happened with your save file. If the issue persists, try disabling auto-save.</string>
     <string name="game_loader_error_unsupported_architecture">This Core is not supported by your device.</string>
 
@@ -566,7 +587,7 @@
     <string name="dialog_delete_vita_message_no_data">Permanently delete \"%1$s\" (%2$s) from your device? This frees %3$s. Your saves stay. This cannot be undone.</string>
     <string name="dialog_delete_vita_message_calculating">Permanently delete \"%1$s\" (%2$s) from your device? Calculating space to free… Your saves stay. This cannot be undone.</string>
     <string name="dialog_delete_vita_message_unknown">Permanently delete \"%1$s\" (%2$s) from your device? Your saves stay. This cannot be undone.</string>
-    <string name="game_loader_error_encrypted_3ds">This Nintendo 3DS ROM is encrypted and cannot be booted. Please use a decrypted (.3ds, .cci, or .cxi) ROM.</string>
+    <string name="game_loader_error_encrypted_3ds">This Nintendo 3DS ROM is encrypted and cannot be booted. Please use a decrypted (.3ds, .cci or .cxi) ROM.</string>
     <string name="game_loader_error_azahar_required">This Nintendo 3DS format (.zcci, .zcxi, .z3dsx, .bcci, .bcxi) requires the Azahar core. Switch the 3DS core to Azahar in Settings.</string>
 
     <string name="game_shortcut_error">Something bad happened while loading your game. Please make sure this game still exists in your library.</string>
@@ -648,7 +669,7 @@
         <b>&#8226; How do I use AlphaLemuroid?</b><br/>
         Copy your ROM files into a folder on your device and select it in AlphaLemuroid (subfolders are supported). Once the scan finishes, your games will appear automatically.<br/><br/>
         <b>&#8226; Why aren\'t my games detected?</b><br/>
-        AlphaLemuroid supports uncompressed ROMs plus <b>.zip</b> and <b>.7z</b> archives (Arcade <i>fbneo</i>/<i>mame2003plus</i> support <b>.zip</b> only, and DOS uses <b>.dosz</b>). If an archive isn\'t detected or uses another format (like .rar), extract it first.<br/><br/>
+        AlphaLemuroid supports uncompressed ROMs plus <b>.zip</b> and <b>.7z</b> archives (Arcade <i>fbneo</i>/<i>mame2003plus</i> support <b>.zip</b> only and DOS uses <b>.dosz</b>). If an archive isn\'t detected or uses another format (like .rar), extract it first.<br/><br/>
         For disc-based games (Dreamcast, Saturn, PSX, PSP, Sega CD), keeping files uncompressed (.chd, .iso, .pbp, .cue/.bin, .gdi) also avoids extraction delays and loads much faster.<br/><br/>
         If a ROM still isn\'t recognized, put it inside a subfolder matching its system name:$SYSTEMS
     ]]></string>
@@ -1138,9 +1159,9 @@
     <string name="ra_game_details_empty_title">No Achievements Available</string>
     <string name="ra_game_details_empty_desc">%1$s is registered on RetroAchievements, but no achievement set has been published yet.</string>
     <string name="ra_game_details_unknown_title">Unrecognized Game File</string>
-    <string name="ra_game_details_unknown_desc">This file wasn\'t matched in the RetroAchievements database. It may not have an achievement set, or a different dump or version may be required.</string>
+    <string name="ra_game_details_unknown_desc">This file wasn\'t matched in the RetroAchievements database. It may not have an achievement set or a different dump or version may be required.</string>
     <string name="ra_game_details_file_title">Unable to Verify File</string>
-    <string name="ra_game_details_file_desc">Could not generate a RetroAchievements hash for this file. The format may be unsupported, or the file may be incomplete or corrupted.</string>
+    <string name="ra_game_details_file_desc">Could not generate a RetroAchievements hash for this file. The format may be unsupported or the file may be incomplete or corrupted.</string>
     <string name="ra_game_details_file_extension_desc">RetroAchievements hashing isn\'t supported for .%1$s files. Use a supported ROM or disc format instead.</string>
     <string name="ra_game_details_system_title">Unsupported System</string>
     <string name="ra_game_details_system_desc">RetroAchievements isn\'t available for this system.</string>
@@ -1372,7 +1393,7 @@
     <string name="settings_title_clear_recent_history">Clear recent play history</string>
     <string name="settings_description_clear_recent_history">Remove all games from Continue playing and Recent</string>
     <string name="settings_clear_recent_history_confirm_title">Clear recent play history?</string>
-    <string name="settings_clear_recent_history_confirm_message">This removes every game from Continue playing and Recent, resets the Played count, and makes games eligible for Discover suggestions again. Your playtime totals, favorites and saves will not be affected.</string>
+    <string name="settings_clear_recent_history_confirm_message">This removes every game from Continue playing and Recent, resets the Played count and makes games eligible for Discover suggestions again. Your playtime totals, favorites and saves will not be affected.</string>
     <string name="settings_clear_recent_history_action">Clear history</string>
     <string name="toast_recent_history_cleared">Recent play history cleared</string>
     <string name="toast_play_history_action_failed">Could not update play history</string>
@@ -1412,7 +1433,7 @@
     <string name="data_folder_action_keep_existing">Keep Destination Files</string>
     <string name="data_folder_action_overwrite">Overwrite with Current Data</string>
     <string name="data_folder_checking_title">Checking Data Folder</string>
-    <string name="data_folder_checking_message">Scanning saves, states, covers, and media files…</string>
+    <string name="data_folder_checking_message">Scanning saves, states, covers and media files…</string>
     <string name="data_folder_checking_count">Scanning files… (%1$d found)</string>
     <string name="data_folder_moving_title">Moving Data Folder</string>
     <string name="data_folder_phase_preparing">Preparing migration…</string>
@@ -1483,7 +1504,7 @@
     <string name="overlay_show_on_tv">Show bezels on Android TV</string>
     <string name="overlay_reset_adjustments">Reset adjustments</string>
     <string name="overlay_empty_title">No overlays installed yet</string>
-    <string name="overlay_empty_message">Tap Import to add a RetroArch overlay .zip pack or any .png/.webp bezel image, or copy .cfg packs into:\n%1$s</string>
+    <string name="overlay_empty_message">Tap Import to add a RetroArch overlay .zip pack or any .png/.webp bezel image or copy .cfg packs into:\n%1$s</string>
     <string name="overlay_delete_title">Delete overlay?</string>
     <string name="overlay_delete_message">Remove \"%1$s\" from your overlays folder?</string>
     <string name="overlay_delete_confirm">Delete</string>
@@ -1605,7 +1626,7 @@
     <string name="threeds_nand_importing">Importing 3DS system files…</string>
     <string name="threeds_nand_clear_button">Remove</string>
     <string name="threeds_nand_clear_confirm_title">Remove 3DS System Titles?</string>
-    <string name="threeds_nand_clear_confirm_message">This removes imported 3DS NAND system titles, unique files, and sysdata. Your game saves, SD card data, and 3DS config will not be deleted.</string>
+    <string name="threeds_nand_clear_confirm_message">This removes imported 3DS NAND system titles, unique files and sysdata. Your game saves, SD card data and 3DS config will not be deleted.</string>
     <string name="threeds_nand_cleared_toast">Removed imported 3DS system titles</string>
     <string name="threeds_nand_cleared_restart_toast">Removed imported 3DS system titles (restart game to apply)</string>
     <string name="threeds_nand_clear_failed_toast">Failed to remove some 3DS system files</string>
@@ -1636,5 +1657,45 @@
     <string name="logging_filter_app">App</string>
     <string name="logging_search_hint">Filter logs…</string>
     <string name="logging_empty_state">No logs to display</string>
+
+    <string name="settings_title_gpu_drivers">Custom GPU Driver</string>
+    <string name="settings_gpu_driver_system">System Driver</string>
+    <string name="settings_gpu_driver_system_default">System Driver (Default)</string>
+    <string name="settings_gpu_driver_requires_adreno_64">Requires 64-bit Qualcomm Adreno GPU</string>
+    <string name="settings_gpu_driver_device_gpu_header">Device GPU</string>
+    <string name="settings_gpu_driver_installed_header">Vulkan Drivers</string>
+    <string name="settings_gpu_driver_import_button">Import Driver (.zip)</string>
+    <string name="settings_gpu_driver_importing">Importing driver…</string>
+    <string name="settings_gpu_driver_test">Test</string>
+    <string name="settings_gpu_driver_testing">Testing…</string>
+    <string name="settings_gpu_driver_delete_title">Delete custom GPU driver?</string>
+    <string name="settings_gpu_driver_delete_message">Remove \"%1$s\" from AlphaLemuroid?</string>
+    <string name="settings_gpu_driver_delete_message_with_refs">Remove \"%1$s\"? %2$d active profile(s) using it will revert to System Driver.</string>
+    <string name="settings_gpu_driver_status_untested">Untested</string>
+    <string name="settings_gpu_driver_status_verified">Verified · Vulkan %1$s</string>
+    <string name="settings_gpu_driver_status_verified_with_name">Verified · Vulkan %1$s · %2$s</string>
+    <string name="settings_gpu_driver_status_failed">Failed (%1$s)</string>
+    <string name="settings_gpu_driver_status_crashed">Incompatible (crashed)</string>
+    <string name="settings_gpu_driver_import_success">Imported %1$s</string>
+    <string name="settings_gpu_driver_import_duplicate">Driver already installed: %1$s</string>
+    <string name="settings_gpu_driver_import_invalid">Invalid driver package: %1$s</string>
+    <string name="settings_gpu_driver_import_unsupported_api">Requires Android API %1$d+ (device is API %2$d)</string>
+    <string name="settings_gpu_driver_import_unsupported_binary">Unsupported driver binary: %1$s</string>
+    <string name="settings_gpu_driver_import_error">Import failed: %1$s</string>
+    <string name="settings_gpu_driver_test_passed">Driver verified: %1$s (Vulkan %2$s)</string>
+    <string name="settings_gpu_driver_test_failed">Driver failed to load (%1$s)</string>
+    <string name="settings_gpu_driver_test_crashed">Driver crashed during isolated test and is likely incompatible with this GPU</string>
+    <string name="settings_gpu_driver_test_timeout">Driver test timed out</string>
+    <string name="settings_gpu_driver_footer_note">Import standard AdrenoTools .zip packages (such as Mesa Turnip)</string>
+    <string name="settings_gpu_driver_unsupported_banner">Custom Vulkan GPU drivers require Android 9+ on a 64-bit Qualcomm Adreno device.</string>
+    <string name="settings_gpu_driver_manage_link">Manage GPU Drivers…</string>
+    <string name="settings_gpu_driver_inherit_label">Use default (%1$s)</string>
+    <string name="settings_gpu_driver_inherit_global_label">Use Global (%1$s)</string>
+    <string name="settings_gpu_driver_picker_unavailable">File picker unavailable on this device</string>
+    <string name="restart_required_gpu_driver_message">The new GPU driver is used after the game restarts.</string>
+    <string name="game_crash_custom_gpu_driver_failed">Custom GPU driver \"%1$s\" failed to initialize (%2$s). Switch back to the System Driver to launch this game.</string>
+    <string name="game_crash_custom_gpu_driver_crashed">Custom GPU driver \"%1$s\" crashed or lost the Vulkan device during launch. Switch back to the System Driver to recover.</string>
+    <string name="game_crash_switch_to_system_driver">Switch back to System Driver</string>
+    <string name="game_crash_switched_to_system_driver_done">Switched back to System Driver. Return and launch the game again.</string>
 
 </resources>

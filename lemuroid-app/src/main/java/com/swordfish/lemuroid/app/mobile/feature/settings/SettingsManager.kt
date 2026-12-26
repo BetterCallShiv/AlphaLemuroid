@@ -560,6 +560,7 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
                 showFpsKey = context.getString(R.string.pref_key_show_fps),
                 avoidCutoutKey = context.getString(R.string.pref_key_avoid_display_cutout),
                 graphicsApiKey = context.getString(R.string.pref_key_graphics_api),
+                gpuDriverKey = context.getString(R.string.pref_key_gpu_driver),
             )
 
         fun globalGameplayKeys(context: Context): GameProfileConfig.GlobalGameplayKeys =

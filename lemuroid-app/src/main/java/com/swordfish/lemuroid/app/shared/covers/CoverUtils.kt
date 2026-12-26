@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.covers
 
 import android.content.Context
+import android.graphics.drawable.Drawable
 import android.widget.ImageView
 import coil.ImageLoader
 import coil.disk.DiskCache
@@ -23,7 +24,7 @@ object CoverUtils {
         if (imageView == null) return
 
         imageView.load(game.displayCoverUrl(), imageView.context.imageLoader) {
-            val fallbackDrawable = getFallbackDrawable(game)
+            val fallbackDrawable = getFallbackDrawable(imageView.context, game)
             fallback(fallbackDrawable)
             error(fallbackDrawable)
         }
@@ -79,7 +80,13 @@ object CoverUtils {
             .build()
     }
 
-    fun getFallbackDrawable(game: Game) = TextDrawable(computeTitle(game), computeColor(game))
+    fun getFallbackDrawable(
+        context: Context,
+        game: Game,
+    ): Drawable {
+        val textDrawable = TextDrawable(computeTitle(game), computeColor(game))
+        return if (JavaGameIcons.isJavaGame(game)) JavaIconDrawable(context, game, textDrawable) else textDrawable
+    }
 
     fun getFallbackRemoteUrl(game: Game): String {
         val color = Integer.toHexString(computeColor(game)).substring(2)

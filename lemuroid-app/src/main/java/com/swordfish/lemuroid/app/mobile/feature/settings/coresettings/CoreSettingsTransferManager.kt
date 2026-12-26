@@ -9,6 +9,7 @@ import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.GpuDriverSupport
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.core.CoresSelection
@@ -970,7 +971,12 @@ class CoreSettingsTransferManager internal constructor(
                             avoidCutoutKey = "",
                             graphicsApiKey = appContext.getString(R.string.pref_key_graphics_api),
                         ),
-                    defaultGraphicsApi = VulkanCoreRegistry.defaultGraphicsApi(appContext, coreConfig.coreID),
+                    defaultGraphicsApi =
+                        VulkanCoreRegistry.defaultGraphicsApi(
+                            appContext,
+                            coreConfig.coreID,
+                            GpuDriverSupport.driverKeyForScope(appContext, prefs, SettingsScope.SYSTEM, null, systemId),
+                        ),
                 ).graphicsApi
             } else {
                 null
@@ -1047,7 +1053,17 @@ class CoreSettingsTransferManager internal constructor(
                                         graphicsApiKey = appContext.getString(R.string.pref_key_graphics_api),
                                     ),
                                 defaultGraphicsApi =
-                                    VulkanCoreRegistry.defaultGraphicsApi(appContext, coreConfig.coreID),
+                                    VulkanCoreRegistry.defaultGraphicsApi(
+                                        appContext,
+                                        coreConfig.coreID,
+                                        GpuDriverSupport.driverKeyForScope(
+                                            appContext,
+                                            prefs,
+                                            SettingsScope.GAME,
+                                            game.id,
+                                            systemId,
+                                        ),
+                                    ),
                             ).graphicsApi
                         } else {
                             null

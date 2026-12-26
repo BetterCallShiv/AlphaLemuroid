@@ -3237,6 +3237,7 @@ data class GameSystem(
                     listOf(
                         CoreVariable("armsx2_ee_cycle_rate", "100%"),
                         CoreVariable("armsx2_blending_accuracy", "Basic"),
+                        CoreVariable("armsx2_cheats", "disabled"),
                     ),
                 fixedSettings =
                     listOf(
@@ -3244,9 +3245,8 @@ data class GameSystem(
                         CoreVariable("armsx2_sw_threads", "2"),
                         CoreVariable("armsx2_usb1", "none"),
                         CoreVariable("armsx2_usb2", "none"),
-                        CoreVariable("armsx2_cheats", "disabled"),
                     ),
-                hiddenOptionPrefixes = listOf("armsx2_bios"),
+                hiddenOptionPrefixes = listOf("armsx2_bios", "armsx2_cheats"),
                 alternativeBIOSFiles = listOf(Ps2Bios.ALL),
                 exposedSettings = armsx2ExposedSettings(),
                 exposedAdvancedSettings = armsx2ExposedAdvancedSettings(),

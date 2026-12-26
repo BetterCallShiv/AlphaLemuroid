@@ -112,7 +112,7 @@ fun GameLoadingCoverOverlay(
     val coverUrl = game.displayCoverUrl()
     val fallbackDrawable =
         remember(game.id, game.title, game.systemId) {
-            CoverUtils.getFallbackDrawable(game)
+            CoverUtils.getFallbackDrawable(context, game)
         }
     val fallbackPainter = rememberDrawablePainter(drawable = fallbackDrawable)
     var resolvedAspectRatio by remember(game.id, initialAspectRatio) {

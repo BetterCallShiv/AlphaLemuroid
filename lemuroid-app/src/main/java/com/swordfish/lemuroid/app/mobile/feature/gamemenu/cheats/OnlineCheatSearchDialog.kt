@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -188,6 +189,9 @@ fun OnlineCheatSearchDialog(
                         }
                     }
                     else -> {
+                        if (state.isRefreshingOnline) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                         LazyColumn(
                             modifier =
                                 Modifier
@@ -196,7 +200,7 @@ fun OnlineCheatSearchDialog(
                                     .heightIn(max = 360.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            items(state.results, key = { it.fileName }) { entry ->
+                            items(state.results, key = { it.uniqueId }) { entry ->
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     tonalElevation = 2.dp,
@@ -212,14 +216,40 @@ fun OnlineCheatSearchDialog(
                                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(
-                                            text = entry.displayTitle,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
+                                        Column(
                                             modifier = Modifier.weight(1f),
-                                        )
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Text(
+                                                text = entry.displayTitle,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color =
+                                                    if (entry.isOfflineBundled) {
+                                                        MaterialTheme.colorScheme.primaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.secondaryContainer
+                                                    },
+                                            ) {
+                                                Text(
+                                                    text = entry.sourceLabel,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color =
+                                                        if (entry.isOfflineBundled) {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                                        },
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                                )
+                                            }
+                                        }
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Icon(
                                             imageVector = Icons.Default.FileDownload,

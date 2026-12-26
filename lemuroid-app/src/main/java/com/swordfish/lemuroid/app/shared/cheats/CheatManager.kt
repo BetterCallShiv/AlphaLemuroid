@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.shared.cheats
 
 import android.content.Context
 import com.swordfish.lemuroid.lib.cheats.CheatFormatter
+import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
@@ -24,6 +25,9 @@ object CheatManager {
     private fun isPspSystem(systemId: String?): Boolean =
         systemId != null && systemId.equals(SystemID.PSP.dbname, ignoreCase = true)
 
+    private fun isStubRetroCheatCore(systemId: String?): Boolean =
+        systemId != null && CheatSupport.isFileBackedSystem(systemId)
+
     private fun isPspInAppCheatsManaged(
         context: Context?,
         gameId: Int?,
@@ -45,27 +49,8 @@ object CheatManager {
             .apply()
     }
 
-    fun filterApplicableCheats(cheats: List<Cheat>): List<Cheat> {
-        val enabledCheats = cheats.filter { it.enabled }
-        val enabledMasterCodeIds = enabledCheats.filter { it.isMasterCode }.map { it.id }.toSet()
-
-        val validCheats =
-            enabledCheats.filter { cheat ->
-                if (cheat.isMasterCode) {
-                    true
-                } else if (cheat.masterCodeId != null) {
-                    enabledMasterCodeIds.contains(cheat.masterCodeId)
-                } else {
-                    true
-                }
-            }
-
-        return validCheats.sortedWith(
-            compareByDescending<Cheat> { it.isMasterCode }
-                .thenBy { it.orderIndex }
-                .thenBy { it.id },
-        )
-    }
+    fun filterApplicableCheats(cheats: List<Cheat>): List<Cheat> =
+        CheatSupport.filterApplicableCheats(cheats)
 
     private fun collectPairedBlockLines(
         systemId: String,
@@ -130,6 +115,17 @@ object CheatManager {
         }
         if (systemId.equals(SystemID.SATURN.dbname, ignoreCase = true)) {
             return collectSaturnLines(systemId, applicable)
+        }
+        if (systemId.equals(SystemID.GAMECUBE.dbname, ignoreCase = true) ||
+            systemId.equals(SystemID.WII.dbname, ignoreCase = true)
+        ) {
+            return applicable.mapNotNull { cheat ->
+                if (cheat.cheatType == CheatType.DOLPHIN_PATCH.id) return@mapNotNull null
+                val lines =
+                    CheatFormatter.formatLinesForCore(systemId, cheat.cheatType, cheat.code)
+                        .filter { it.isNotBlank() }
+                if (lines.isNotEmpty()) cheat to lines.joinToString("+") else null
+            }
         }
         if (isPspSystem(systemId)) {
             return applicable.mapNotNull { cheat ->
@@ -198,7 +194,7 @@ object CheatManager {
         context: Context? = null,
         gameId: Int? = null,
     ) {
-        if (retroGameView == null) return
+        if (retroGameView == null || isStubRetroCheatCore(systemId)) return
 
         val applicable = filterApplicableCheats(cheats)
         val linesToSend = collectLinesForCore(systemId, applicable)
@@ -282,7 +278,7 @@ object CheatManager {
                 hasAppliedCheatsInSession = false
             }
         }
-        if (retroGameView == null || isPspSystem(systemId)) return
+        if (retroGameView == null || isPspSystem(systemId) || isStubRetroCheatCore(systemId)) return
 
         runCatching {
             retroGameView.queueRenderEvent {

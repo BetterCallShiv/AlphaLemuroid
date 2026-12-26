@@ -90,6 +90,11 @@
             android:process=":game" />
 
         <service
+            android:name=".app.shared.vulkan.VulkanDriverProbeService"
+            android:exported="false"
+            android:process=":vkprobe" />
+
+        <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />

@@ -136,18 +136,22 @@ object VulkanCoreRegistry {
     ): Boolean {
         if (Build.VERSION.SDK_INT < (entries[coreId]?.minSdk ?: 0)) return false
         if (!isVulkanOnly(coreId)) return true
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
-        if (VulkanDeviceState.isVulkanDisabled(context)) return false
-        if (VulkanDeviceState.cachedProbeAvailable(context) == false) return false
-        val requirement = entries[coreId]?.requirement ?: return true
-        val features = VulkanDeviceState.cachedProbeFeatures(context) ?: return true
-        return requirement(features)
+        return worksWithAnyDriver(context) { driverKey ->
+            isSettingVisible(context, coreId, driverKey) &&
+                VulkanDeviceState.cachedProbeAvailable(context, driverKey) != false
+        }
     }
+
+    private fun worksWithAnyDriver(
+        context: Context,
+        works: (String) -> Boolean,
+    ): Boolean = works(VulkanDeviceState.SYSTEM_DRIVER_KEY) || GpuDriverSupport.installedDriverKeys(context).any(works)
 
     fun isApiChoiceVisible(
         context: Context,
         coreId: CoreID?,
-    ): Boolean = !isVulkanOnly(coreId) && isSettingVisible(context, coreId)
+        driverKey: String,
+    ): Boolean = !isVulkanOnly(coreId) && isSettingVisible(context, coreId, driverKey)
 
     fun restartOnlyKeys(coreId: CoreID): Set<String> = entries[coreId]?.restartOnlyKeys ?: emptySet()
 
@@ -156,12 +160,14 @@ object VulkanCoreRegistry {
     fun defaultGraphicsApi(
         context: Context,
         coreId: CoreID?,
+        driverKey: String,
     ): String {
         if (coreId == null || entries[coreId]?.defaultVulkan != true) return GameProfileConfig.GRAPHICS_API_OPENGL
         if (isVulkanOnly(coreId)) return GameProfileConfig.GRAPHICS_API_VULKAN
-        if (!isSettingVisible(context, coreId)) return GameProfileConfig.GRAPHICS_API_OPENGL
-        if (VulkanDeviceState.cachedProbeAvailable(context) == false) return GameProfileConfig.GRAPHICS_API_OPENGL
-        return GameProfileConfig.GRAPHICS_API_VULKAN
+        if (!isSettingVisible(context, coreId, driverKey)) return GameProfileConfig.GRAPHICS_API_OPENGL
+        val systemDriverFailed =
+            driverKey == VulkanDeviceState.SYSTEM_DRIVER_KEY && VulkanDeviceState.cachedProbeAvailable(context) == false
+        return if (systemDriverFailed) GameProfileConfig.GRAPHICS_API_OPENGL else GameProfileConfig.GRAPHICS_API_VULKAN
     }
 
     fun sessionLockedKeys(coreId: CoreID): Set<String> {
@@ -174,13 +180,21 @@ object VulkanCoreRegistry {
     fun isSettingVisible(
         context: Context,
         coreId: CoreID?,
+    ): Boolean =
+        (coreId == null || isEnabled(coreId)) &&
+            worksWithAnyDriver(context) { isSettingVisible(context, coreId, it) }
+
+    fun isSettingVisible(
+        context: Context,
+        coreId: CoreID?,
+        driverKey: String,
     ): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
-        if (VulkanDeviceState.isVulkanDisabled(context)) return false
+        if (driverKey == VulkanDeviceState.SYSTEM_DRIVER_KEY && VulkanDeviceState.isVulkanDisabled(context)) return false
         if (coreId == null) return hasEnabledCore()
         if (!isEnabled(coreId)) return false
         val requirement = entries[coreId]?.requirement ?: return true
-        val features = VulkanDeviceState.cachedProbeFeatures(context) ?: return true
+        val features = VulkanDeviceState.cachedProbeFeatures(context, driverKey) ?: return true
         return requirement(features)
     }
 
@@ -197,8 +211,9 @@ object VulkanCoreRegistry {
         context: Context,
         coreId: CoreID,
         vulkanSelected: Boolean,
+        driverKey: String,
     ): String? {
-        if (!isSettingVisible(context, coreId)) return null
+        if (!isSettingVisible(context, coreId, driverKey)) return null
         val option = entries[coreId]?.option ?: return null
         return if (vulkanSelected || option.lockedOnOpenGl) option.key else null
     }
@@ -208,9 +223,10 @@ object VulkanCoreRegistry {
         coreId: CoreID,
         useVulkan: Boolean,
         variables: Map<String, String>,
+        driverKey: String,
     ): Map<String, String> {
         val option = entries[coreId]?.option ?: return variables
-        if (useVulkan && !isSettingVisible(context, coreId)) return variables
+        if (useVulkan && !isSettingVisible(context, coreId, driverKey)) return variables
         val value =
             when {
                 useVulkan -> option.vulkanValue

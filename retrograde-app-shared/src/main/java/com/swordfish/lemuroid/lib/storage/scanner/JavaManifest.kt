@@ -10,6 +10,11 @@ internal class JavaManifest private constructor(private val fields: Map<String, 
     val mainClassEntry: String?
         get() = classEntryOf(1)
 
+    val iconEntries: List<String>
+        get() =
+            (listOf(this[KEY_ICON]) + midletNumbers.map { iconOf(it) })
+                .mapNotNull { it?.trim()?.trimStart('/')?.takeIf { name -> name.isNotEmpty() } }
+
     val midletNumbers: List<Int>
         get() = fields.keys.mapNotNull { MIDLET_KEY_REGEX.matchEntire(it)?.groupValues?.get(1)?.toInt() }.sorted()
 
@@ -24,6 +29,9 @@ internal class JavaManifest private constructor(private val fields: Map<String, 
 
     fun nameOf(midletNumber: Int): String? = this["$KEY_MIDLET_PREFIX$midletNumber"]?.substringBefore(',')
 
+    private fun iconOf(midletNumber: Int): String? =
+        this["$KEY_MIDLET_PREFIX$midletNumber"]?.split(',', limit = 3)?.getOrNull(1)
+
     companion object {
         const val ENTRY_NAME = "META-INF/MANIFEST.MF"
         const val MAX_SIZE = 65535
@@ -31,6 +39,7 @@ internal class JavaManifest private constructor(private val fields: Map<String, 
         private const val KEY_MIDLET_PREFIX = "MIDlet-"
         const val KEY_NAME = "MIDlet-Name"
         const val KEY_VENDOR = "MIDlet-Vendor"
+        const val KEY_ICON = "MIDlet-Icon"
         const val KEY_PROFILE = "MicroEdition-Profile"
         const val KEY_JAR_URL = "MIDlet-Jar-URL"
         const val KEY_JAR_SIZE = "MIDlet-Jar-Size"

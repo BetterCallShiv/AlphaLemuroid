@@ -260,6 +260,9 @@ object DiagnosticsExporter {
             "Graphics API pref: ${prefs.getString(context.getString(R.string.pref_key_graphics_api), "default")}",
         )
         sb.appendLine(
+            "Custom GPU Driver pref: ${prefs.getString(context.getString(R.string.pref_key_gpu_driver), "system")}",
+        )
+        sb.appendLine(
             "Shader Filter pref: ${prefs.getString(context.getString(R.string.pref_key_shader_filter), "default")}",
         )
         sb.appendLine("HD Mode: ${prefs.getBoolean(context.getString(R.string.pref_key_hd_mode), false)}")

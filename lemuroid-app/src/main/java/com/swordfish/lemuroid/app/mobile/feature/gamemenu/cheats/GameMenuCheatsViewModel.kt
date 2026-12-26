@@ -8,9 +8,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
+import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.cheats.CheatValidator
+import com.swordfish.lemuroid.lib.cheats.GameIdentity
+import com.swordfish.lemuroid.lib.cheats.GameIdentityResolver
 import com.swordfish.lemuroid.lib.cheats.ValidationResult
+import com.swordfish.lemuroid.lib.cheats.cht.CheatVersionMismatch
 import com.swordfish.lemuroid.lib.cheats.cht.ChtDiscoveryManager
 import com.swordfish.lemuroid.lib.cheats.cht.ChtExportManager
 import com.swordfish.lemuroid.lib.cheats.cht.ChtImportManager
@@ -19,10 +23,18 @@ import com.swordfish.lemuroid.lib.cheats.cht.ImportPreview
 import com.swordfish.lemuroid.lib.cheats.cht.ImportResult
 import com.swordfish.lemuroid.lib.cheats.cht.OnlineCheatEntry
 import com.swordfish.lemuroid.lib.cheats.cht.OnlineCheatRepository
+import com.swordfish.lemuroid.lib.cheats.sync.NativeCheatSyncManager
+import com.swordfish.lemuroid.lib.cheats.sync.ThreeDsCheatSync
+import com.swordfish.lemuroid.lib.cheats.sync.ThreeDsModEntry
+import com.swordfish.lemuroid.lib.cheats.sync.ThreeDsModManager
+import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.dao.CheatDao
+import com.swordfish.lemuroid.lib.library.db.dao.DataFileDao
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.scraper.ScreenScraperClient
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +47,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -42,6 +55,7 @@ data class OnlineCheatSearchState(
     val isVisible: Boolean = false,
     val query: String = "",
     val isLoadingIndex: Boolean = false,
+    val isRefreshingOnline: Boolean = false,
     val isDownloading: Boolean = false,
     val results: List<OnlineCheatEntry> = emptyList(),
     val error: String? = null,
@@ -51,16 +65,65 @@ class GameMenuCheatsViewModel(
     private val context: Context,
     val game: Game,
     private val cheatDao: CheatDao,
+    private val isInGameSession: Boolean = false,
+    private val coreId: CoreID? = null,
+    private val dataFileDao: DataFileDao? = null,
 ) : ViewModel() {
     val gameId: Int get() = game.id
     val systemId: String get() = game.systemId
+    val isThreeDsSystem: Boolean = game.systemId.equals(SystemID.NINTENDO_3DS.dbname, ignoreCase = true)
+
+    private val _resolvedIdentity = MutableStateFlow<GameIdentity?>(GameIdentityResolver.getCached(context, game))
+    val resolvedIdentity: StateFlow<GameIdentity?> = _resolvedIdentity.asStateFlow()
+
+    private val _threeDsMods = MutableStateFlow<List<ThreeDsModEntry>>(emptyList())
+    val threeDsMods: StateFlow<List<ThreeDsModEntry>> = _threeDsMods.asStateFlow()
+
+    private val _threeDsMissingTitleId = MutableStateFlow(false)
+    val threeDsMissingTitleId: StateFlow<Boolean> = _threeDsMissingTitleId.asStateFlow()
+
+    private val _modSuccessMessage = MutableStateFlow<String?>(null)
+    val modSuccessMessage: StateFlow<String?> = _modSuccessMessage.asStateFlow()
+
+    private val _restartRequiredForCheats = MutableStateFlow(false)
+    val restartRequiredForCheats: StateFlow<Boolean> = _restartRequiredForCheats.asStateFlow()
+
+    @Volatile
+    private var initialActiveCheatSignature: String? = null
+
+    @Volatile
+    private var initialThreeDsModsSignature: String? = null
+
+    private val directoriesManager = DirectoriesManager(context.applicationContext)
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
+            if (isInGameSession && CheatSupport.requiresRestartToApply(game.systemId)) {
+                initialActiveCheatSignature =
+                    runCatching {
+                        computeActiveCheatSignature(cheatDao.getCheatsForGameSync(game.id))
+                    }.getOrNull()
+            }
             runCatching {
-                ChtDiscoveryManager.syncDiscoveredCheats(context, game, cheatDao)
+                val dataFiles = dataFileDao?.selectDataFilesForGame(game.id).orEmpty()
+                val resolved = GameIdentityResolver.resolve(context, game, dataFiles)
+                _resolvedIdentity.value = resolved
+                if (isThreeDsSystem) {
+                    refreshThreeDsModsState(resolved.threeDsTitleId, captureInitialBaseline = isInGameSession)
+                }
             }.onFailure {
-                timber.log.Timber.e(it, "Failed to auto-discover cheats in GameMenuCheatsViewModel for ${game.id}")
+                Timber.w(it, "Failed to resolve GameIdentity for game %d", game.id)
+                if (isThreeDsSystem) {
+                    _threeDsMissingTitleId.value = _resolvedIdentity.value?.threeDsTitleId.isNullOrBlank()
+                }
+            }
+            runCatching {
+                val discovered = ChtDiscoveryManager.syncDiscoveredCheats(context, game, cheatDao)
+                if (discovered > 0) {
+                    syncNativeCheatsIfNeeded(markRestart = false)
+                }
+            }.onFailure {
+                Timber.e(it, "Failed to auto-discover cheats in GameMenuCheatsViewModel for ${game.id}")
             }
         }
     }
@@ -100,8 +163,98 @@ class GameMenuCheatsViewModel(
     private val _clearAllTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val clearAllTrigger: SharedFlow<Unit> = _clearAllTrigger.asSharedFlow()
 
+    private val _importModTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val importModTrigger: SharedFlow<Unit> = _importModTrigger.asSharedFlow()
+
     fun triggerImport() {
         _importTrigger.tryEmit(Unit)
+    }
+
+    fun triggerImportThreeDsMod() {
+        val titleId = _resolvedIdentity.value?.threeDsTitleId
+        if (!ThreeDsModManager.isValidTitleId(titleId)) {
+            _errorMessage.value = context.getString(R.string.cheat_3ds_mods_need_title_id)
+            return
+        }
+        _importModTrigger.tryEmit(Unit)
+    }
+
+    fun importThreeDsMod(
+        uri: Uri,
+        fileName: String,
+        contentResolver: ContentResolver,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val titleId = ensureIdentityResolved().threeDsTitleId
+                if (!ThreeDsModManager.isValidTitleId(titleId)) {
+                    _errorMessage.value = context.getString(R.string.cheat_3ds_mods_need_title_id)
+                    return@launch
+                }
+                val hardcoreActive = NativeCheatSyncManager.isRetroAchievementsHardcoreActive(context)
+                val imported =
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        ThreeDsModManager.importMod(
+                            savesDir = directoriesManager.getSavesDirectory(),
+                            titleId = titleId!!,
+                            fileName = fileName,
+                            inputStream = stream,
+                            coreId = coreId ?: CoreID.AZAHAR,
+                            hardcoreActive = hardcoreActive,
+                        )
+                    } ?: throw java.io.IOException("Could not read selected mod file")
+                refreshThreeDsModsState(titleId, captureInitialBaseline = false)
+                updateRestartRequiredFlag(hardcoreActive)
+                _modSuccessMessage.value = context.getString(R.string.cheat_3ds_mods_import_success, imported.displayName)
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Failed to import 3DS mod"
+            }
+        }
+    }
+
+    fun toggleThreeDsMod(mod: ThreeDsModEntry) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val titleId = ensureIdentityResolved().threeDsTitleId ?: return@launch
+                val hardcoreActive = NativeCheatSyncManager.isRetroAchievementsHardcoreActive(context)
+                ThreeDsModManager.setModEnabled(
+                    savesDir = directoriesManager.getSavesDirectory(),
+                    titleId = titleId,
+                    modId = mod.id,
+                    enabled = !mod.enabled,
+                    coreId = coreId ?: CoreID.AZAHAR,
+                    hardcoreActive = hardcoreActive,
+                )
+                refreshThreeDsModsState(titleId, captureInitialBaseline = false)
+                updateRestartRequiredFlag(hardcoreActive)
+            } catch (e: Exception) {
+                _errorMessage.value = "Failed to toggle mod: ${e.message}"
+            }
+        }
+    }
+
+    fun deleteThreeDsMod(mod: ThreeDsModEntry) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val titleId = ensureIdentityResolved().threeDsTitleId ?: return@launch
+                val hardcoreActive = NativeCheatSyncManager.isRetroAchievementsHardcoreActive(context)
+                ThreeDsModManager.deleteMod(
+                    savesDir = directoriesManager.getSavesDirectory(),
+                    titleId = titleId,
+                    modId = mod.id,
+                    coreId = coreId ?: CoreID.AZAHAR,
+                    hardcoreActive = hardcoreActive,
+                )
+                refreshThreeDsModsState(titleId, captureInitialBaseline = false)
+                updateRestartRequiredFlag(hardcoreActive)
+            } catch (e: Exception) {
+                _errorMessage.value = "Failed to delete mod: ${e.message}"
+            }
+        }
+    }
+
+    fun dismissModSuccessMessage() {
+        _modSuccessMessage.value = null
     }
 
     fun triggerExport() {
@@ -116,6 +269,7 @@ class GameMenuCheatsViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 cheatDao.deleteCheatsForGame(game.id)
+                syncNativeCheatsIfNeeded()
             } catch (e: Exception) {
                 _errorMessage.value = "Failed to clear cheats: ${e.message}"
             }
@@ -125,26 +279,35 @@ class GameMenuCheatsViewModel(
     private val importManager = ChtImportManager(cheatDao)
     private val exportManager = ChtExportManager()
     private val onlineCheatRepository = OnlineCheatRepository(context.applicationContext)
-    private var onlineSystemFiles: List<String> = emptyList()
+    private var onlineIndexLoaded: Boolean = false
     private var onlineSearchJob: Job? = null
 
     fun openOnlineSearch() {
-        val initialQuery = ScreenScraperClient.cleanSearchTitle(game.customName ?: game.title)
-            .ifBlank { game.fileName.substringBeforeLast('.') }
-        val cached = onlineSystemFiles
-        if (cached.isNotEmpty()) {
-            _onlineSearchState.value = OnlineCheatSearchState(
-                isVisible = true,
-                query = initialQuery,
-                results = onlineCheatRepository.searchEntries(game.systemId, cached, initialQuery, game),
-            )
+        val initialQuery =
+            ScreenScraperClient.cleanSearchTitle(game.customName ?: game.title)
+                .ifBlank { game.fileName.substringBeforeLast('.') }
+        if (onlineIndexLoaded) {
+            val results =
+                onlineCheatRepository.search(
+                    systemId = game.systemId,
+                    query = initialQuery,
+                    game = game,
+                    identity = _resolvedIdentity.value,
+                )
+            _onlineSearchState.value =
+                OnlineCheatSearchState(
+                    isVisible = true,
+                    query = initialQuery,
+                    results = results,
+                )
             return
         }
-        _onlineSearchState.value = OnlineCheatSearchState(
-            isVisible = true,
-            query = initialQuery,
-            isLoadingIndex = true,
-        )
+        _onlineSearchState.value =
+            OnlineCheatSearchState(
+                isVisible = true,
+                query = initialQuery,
+                isLoadingIndex = true,
+            )
         loadOnlineIndex(forceRefresh = false)
     }
 
@@ -154,86 +317,188 @@ class GameMenuCheatsViewModel(
 
     private fun loadOnlineIndex(forceRefresh: Boolean) {
         onlineSearchJob?.cancel()
-        onlineSearchJob = viewModelScope.launch(Dispatchers.IO) {
-            _onlineSearchState.value = _onlineSearchState.value.copy(
-                isLoadingIndex = true,
-                error = null,
-            )
-            try {
-                val files = onlineCheatRepository.getSystemCheatFiles(
-                    systemId = game.systemId,
-                    game = game,
-                    forceRefresh = forceRefresh,
-                )
-                onlineSystemFiles = files
-                val query = _onlineSearchState.value.query
-                _onlineSearchState.value = _onlineSearchState.value.copy(
-                    isLoadingIndex = false,
-                    results = onlineCheatRepository.searchEntries(game.systemId, files, query, game),
-                    error = if (files.isEmpty()) {
-                        context.getString(R.string.cheat_search_online_no_database, game.systemId.uppercase())
+        onlineSearchJob =
+            viewModelScope.launch(Dispatchers.IO) {
+                if (!onlineCheatRepository.hasSourcesForSystem(game.systemId)) {
+                    _onlineSearchState.value =
+                        _onlineSearchState.value.copy(
+                            isLoadingIndex = false,
+                            isRefreshingOnline = false,
+                            error = context.getString(R.string.cheat_search_online_no_database, game.systemId.uppercase()),
+                        )
+                    return@launch
+                }
+
+                val currentResults = _onlineSearchState.value.results
+                _onlineSearchState.value =
+                    _onlineSearchState.value.copy(
+                        isLoadingIndex = currentResults.isEmpty(),
+                        isRefreshingOnline = currentResults.isNotEmpty(),
+                        error = null,
+                    )
+
+                val identity = ensureIdentityResolved()
+
+                var hasOfflineResults = false
+                if (onlineCheatRepository.hasOfflineSourcesForSystem(game.systemId)) {
+                    val offlineReady =
+                        onlineCheatRepository.prepareOfflineSources(
+                            systemId = game.systemId,
+                            game = game,
+                            identity = identity,
+                            forceRefresh = forceRefresh,
+                        )
+                    if (offlineReady) {
+                        val query = _onlineSearchState.value.query
+                        val offlineResults =
+                            onlineCheatRepository.search(
+                                systemId = game.systemId,
+                                query = query,
+                                game = game,
+                                identity = identity,
+                            )
+                        hasOfflineResults = offlineResults.isNotEmpty()
+                        if (hasOfflineResults) {
+                            _onlineSearchState.value =
+                                _onlineSearchState.value.copy(
+                                    isLoadingIndex = false,
+                                    isRefreshingOnline = true,
+                                    results = offlineResults,
+                                    error = null,
+                                )
+                        }
+                    }
+                }
+
+                try {
+                    val onlineReady =
+                        onlineCheatRepository.prepareOnlineSources(
+                            systemId = game.systemId,
+                            game = game,
+                            identity = identity,
+                            forceRefresh = forceRefresh,
+                        )
+                    onlineIndexLoaded = onlineReady || hasOfflineResults
+                    val query = _onlineSearchState.value.query
+                    val combinedResults =
+                        onlineCheatRepository.search(
+                            systemId = game.systemId,
+                            query = query,
+                            game = game,
+                            identity = identity,
+                        )
+                    _onlineSearchState.value =
+                        _onlineSearchState.value.copy(
+                            isLoadingIndex = false,
+                            isRefreshingOnline = false,
+                            results = combinedResults,
+                            error =
+                                if (!onlineReady && !hasOfflineResults && combinedResults.isEmpty()) {
+                                    context.getString(R.string.cheat_search_online_no_database, game.systemId.uppercase())
+                                } else {
+                                    null
+                                },
+                        )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val existing = _onlineSearchState.value.results
+                    if (existing.isNotEmpty()) {
+                        onlineIndexLoaded = true
+                        _onlineSearchState.value =
+                            _onlineSearchState.value.copy(
+                                isLoadingIndex = false,
+                                isRefreshingOnline = false,
+                                error = null,
+                            )
                     } else {
-                        null
-                    },
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _onlineSearchState.value = _onlineSearchState.value.copy(
-                    isLoadingIndex = false,
-                    error = e.message ?: context.getString(R.string.cheat_search_online_error_load),
-                )
+                        _onlineSearchState.value =
+                            _onlineSearchState.value.copy(
+                                isLoadingIndex = false,
+                                isRefreshingOnline = false,
+                                error = e.message ?: context.getString(R.string.cheat_search_online_error_load),
+                            )
+                    }
+                }
             }
-        }
+    }
+
+    private suspend fun ensureIdentityResolved(): GameIdentity {
+        val current = _resolvedIdentity.value
+        if (current != null && current.hasAnyId()) return current
+        val dataFiles = runCatching { dataFileDao?.selectDataFilesForGame(game.id).orEmpty() }.getOrDefault(emptyList())
+        val resolved =
+            runCatching { GameIdentityResolver.resolve(context, game, dataFiles) }
+                .getOrDefault(GameIdentity())
+        _resolvedIdentity.value = resolved
+        return resolved
     }
 
     fun updateOnlineSearchQuery(query: String) {
-        val results = if (onlineSystemFiles.isNotEmpty()) {
-            onlineCheatRepository.searchEntries(game.systemId, onlineSystemFiles, query, game)
-        } else {
-            emptyList()
-        }
-        _onlineSearchState.value = _onlineSearchState.value.copy(
-            query = query,
-            results = results,
-        )
+        val results =
+            onlineCheatRepository.search(
+                systemId = game.systemId,
+                query = query,
+                game = game,
+                identity = _resolvedIdentity.value,
+            )
+        _onlineSearchState.value =
+            _onlineSearchState.value.copy(
+                query = query,
+                results = results,
+            )
     }
 
     fun selectOnlineCheat(entry: OnlineCheatEntry) {
         if (_onlineSearchState.value.isDownloading) return
         onlineSearchJob?.cancel()
-        onlineSearchJob = viewModelScope.launch(Dispatchers.IO) {
-            _onlineSearchState.value = _onlineSearchState.value.copy(
-                isDownloading = true,
-                error = null,
-            )
-            try {
-                val content = onlineCheatRepository.downloadChtContent(entry)
-                val existing = cheatDao.getCheatsForGameSync(game.id)
-                val preview = importManager.generatePreview(
-                    content,
-                    entry.fileName,
-                    game,
-                    existing,
-                )
-                if (preview.candidates.isEmpty()) {
-                    _onlineSearchState.value = _onlineSearchState.value.copy(
-                        isDownloading = false,
-                        error = context.getString(R.string.cheat_search_online_no_entries, entry.displayTitle),
+        onlineSearchJob =
+            viewModelScope.launch(Dispatchers.IO) {
+                _onlineSearchState.value =
+                    _onlineSearchState.value.copy(
+                        isDownloading = true,
+                        error = null,
                     )
-                } else {
-                    _onlineSearchState.value = OnlineCheatSearchState()
-                    _importPreview.value = preview
+                try {
+                    val content = onlineCheatRepository.downloadChtContent(entry)
+                    val identity =
+                        if (isThreeDsSystem) {
+                            GameIdentity(threeDsTitleId = GameIdentityResolver.readThreeDsTitleId(context, game))
+                        } else {
+                            ensureIdentityResolved()
+                        }
+                    val existing = cheatDao.getCheatsForGameSync(game.id)
+                    val preview =
+                        importManager.generatePreview(
+                            content = content,
+                            fileName = entry.fileName,
+                            game = game,
+                            existingCheats = existing,
+                            preferredFormat = entry.format,
+                        ).copy(
+                            gameCode = entry.resolvedGameCode,
+                            versionMismatch = CheatVersionMismatch.find(game.systemId, entry, identity),
+                        )
+                    if (preview.candidates.isEmpty()) {
+                        _onlineSearchState.value =
+                            _onlineSearchState.value.copy(
+                                isDownloading = false,
+                                error = context.getString(R.string.cheat_search_online_no_entries, entry.displayTitle),
+                            )
+                    } else {
+                        _onlineSearchState.value = OnlineCheatSearchState()
+                        _importPreview.value = preview
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _onlineSearchState.value =
+                        _onlineSearchState.value.copy(
+                            isDownloading = false,
+                            error = e.message ?: context.getString(R.string.cheat_search_online_error_download),
+                        )
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _onlineSearchState.value = _onlineSearchState.value.copy(
-                    isDownloading = false,
-                    error = e.message ?: context.getString(R.string.cheat_search_online_error_download),
-                )
             }
-        }
     }
 
     fun closeOnlineSearch() {
@@ -281,12 +546,29 @@ class GameMenuCheatsViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val result = importManager.executeImport(game, preview, mode, selectedCandidateIndices)
+                linkThreeDsTitleId(preview.gameCode)
+                syncNativeCheatsIfNeeded()
                 _importResult.value = result
                 _importPreview.value = null
             } catch (e: Exception) {
                 _errorMessage.value = "Import failed: ${e.message}"
             }
         }
+    }
+
+    private fun linkThreeDsTitleId(cheatTitleId: String?) {
+        if (!isThreeDsSystem || cheatTitleId == null || !ThreeDsModManager.isValidTitleId(cheatTitleId)) return
+        val previousTitleId = _resolvedIdentity.value?.threeDsTitleId
+        val titleId = GameIdentityResolver.readThreeDsTitleId(context, game) ?: cheatTitleId.trim().uppercase()
+        if (titleId == previousTitleId) return
+        ThreeDsCheatSync.removeAppCheats(
+            savesDir = directoriesManager.getSavesDirectory(),
+            coreId = coreId ?: CoreID.AZAHAR,
+            titleId = previousTitleId,
+        )
+        GameIdentityResolver.rememberThreeDsTitleId(context, game, titleId)
+        _resolvedIdentity.value = (_resolvedIdentity.value ?: GameIdentity()).copy(threeDsTitleId = titleId)
+        refreshThreeDsModsState(titleId, captureInitialBaseline = false)
     }
 
     fun dismissImportPreview() {
@@ -314,7 +596,7 @@ class GameMenuCheatsViewModel(
             try {
                 val list = cheatsToExport ?: cheatDao.getCheatsForGameSync(game.id)
                 contentResolver.openOutputStream(uri)?.use { stream ->
-                    exportManager.export(stream, list)
+                    exportManager.export(stream, list, game.systemId)
                 } ?: throw java.io.IOException("Could not open destination file")
                 _exportSuccess.value = list.size
             } catch (e: Exception) {
@@ -330,7 +612,7 @@ class GameMenuCheatsViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val list = cheatsToExport ?: cheatDao.getCheatsForGameSync(game.id)
-                exportManager.export(outputStream, list)
+                exportManager.export(outputStream, list, game.systemId)
                 _exportSuccess.value = list.size
             } catch (e: Exception) {
                 _errorMessage.value = "Export failed: ${e.message}"
@@ -347,21 +629,23 @@ class GameMenuCheatsViewModel(
     }
 
     fun toggleCheat(cheat: Cheat) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val newEnabled = !cheat.enabled
             cheatDao.setCheatEnabled(cheat.id, newEnabled)
             if (cheat.isMasterCode && !newEnabled) {
                 cheatDao.setDependentCheatsEnabled(cheat.id, false)
             }
+            syncNativeCheatsIfNeeded()
         }
     }
 
     fun deleteCheat(cheat: Cheat) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             if (cheat.isMasterCode) {
                 cheatDao.clearMasterCodeReferences(cheat.id)
             }
             cheatDao.deleteCheat(cheat)
+            syncNativeCheatsIfNeeded()
         }
     }
 
@@ -384,7 +668,7 @@ class GameMenuCheatsViewModel(
             return validation
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val currentEditing = _editingCheat.value
             val cheatToSave =
                 if (currentEditing != null) {
@@ -417,22 +701,112 @@ class GameMenuCheatsViewModel(
                 cheatDao.insertCheat(cheatToSave)
             }
             _editingCheat.value = null
+            syncNativeCheatsIfNeeded()
         }
 
         return ValidationResult.Valid
+    }
+
+    private fun computeActiveCheatSignature(cheats: List<Cheat>): String =
+        CheatSupport.filterApplicableCheats(cheats)
+            .joinToString("|") { "${it.id}:${it.cheatType}:${it.code.trim()}" }
+
+    private fun computeThreeDsModsSignature(mods: List<ThreeDsModEntry>): String =
+        mods
+            .filter { it.enabled }
+            .sortedBy { it.id }
+            .joinToString("|") { "${it.id}:${it.totalBytes}:${it.relativePaths.joinToString(",")}" }
+
+    private fun refreshThreeDsModsState(
+        titleId: String?,
+        captureInitialBaseline: Boolean,
+    ) {
+        val validTitleId = titleId?.takeIf { ThreeDsModManager.isValidTitleId(it) }
+        _threeDsMissingTitleId.value = isThreeDsSystem && validTitleId == null
+        val mods =
+            if (validTitleId != null) {
+                ThreeDsModManager.listMods(
+                    savesDir = directoriesManager.getSavesDirectory(),
+                    titleId = validTitleId,
+                    coreId = coreId ?: CoreID.AZAHAR,
+                )
+            } else {
+                emptyList()
+            }
+        _threeDsMods.value = mods
+        if (captureInitialBaseline) {
+            initialThreeDsModsSignature = computeThreeDsModsSignature(mods)
+        }
+    }
+
+    private suspend fun updateRestartRequiredFlag(hardcoreActive: Boolean) {
+        if (!isInGameSession || !CheatSupport.requiresRestartToApply(game.systemId)) return
+        val allCheats = cheatDao.getCheatsForGameSync(game.id)
+        val cheatBaseline = initialActiveCheatSignature
+        val cheatsChanged = cheatBaseline == null || computeActiveCheatSignature(allCheats) != cheatBaseline
+        val modsChanged =
+            isThreeDsSystem &&
+                initialThreeDsModsSignature != null &&
+                computeThreeDsModsSignature(_threeDsMods.value) != initialThreeDsModsSignature
+        _restartRequiredForCheats.value = !hardcoreActive && (cheatsChanged || modsChanged)
+    }
+
+    private suspend fun syncNativeCheatsIfNeeded(markRestart: Boolean = true) {
+        if (!CheatSupport.isFileBackedSystem(game.systemId)) return
+        runCatching {
+            val allCheats = cheatDao.getCheatsForGameSync(game.id)
+            val dataFiles = dataFileDao?.selectDataFilesForGame(game.id).orEmpty()
+            val hardcoreActive = NativeCheatSyncManager.isRetroAchievementsHardcoreActive(context)
+            NativeCheatSyncManager.syncForGame(
+                context = context,
+                game = game,
+                coreId = coreId,
+                systemDir = directoriesManager.getSystemDirectory(),
+                savesDir = directoriesManager.getSavesDirectory(),
+                cheats = allCheats,
+                hardcoreActive = hardcoreActive,
+                dataFiles = dataFiles,
+            )
+            if (markRestart) {
+                updateRestartRequiredFlag(hardcoreActive)
+            }
+        }.onFailure {
+            Timber.e(it, "Failed to sync native cheat file for game %d", game.id)
+        }
     }
 
     class Factory(
         private val context: Context,
         private val game: Game,
         private val cheatDao: CheatDao,
+        private val isInGameSession: Boolean = false,
+        private val coreId: CoreID? = null,
+        private val dataFileDao: DataFileDao? = null,
     ) : ViewModelProvider.Factory {
-        constructor(context: Context, gameMenuRequest: GameMenuActivity.GameMenuRequest, cheatDao: CheatDao) :
-            this(context, gameMenuRequest.game, cheatDao)
+        constructor(
+            context: Context,
+            gameMenuRequest: GameMenuActivity.GameMenuRequest,
+            cheatDao: CheatDao,
+            dataFileDao: DataFileDao? = null,
+        ) : this(
+            context = context,
+            game = gameMenuRequest.game,
+            cheatDao = cheatDao,
+            isInGameSession = true,
+            coreId = gameMenuRequest.coreConfig.coreID,
+            dataFileDao = dataFileDao,
+        )
 
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return GameMenuCheatsViewModel(context, game, cheatDao) as T
+            return GameMenuCheatsViewModel(
+                context = context,
+                game = game,
+                cheatDao = cheatDao,
+                isInGameSession = isInGameSession,
+                coreId = coreId,
+                dataFileDao = dataFileDao,
+            ) as T
         }
     }
 }

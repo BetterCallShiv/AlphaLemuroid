@@ -810,7 +810,8 @@ fun GameGridCard(
 ) {
     val context = LocalContext.current
     val coverUrl = game.displayCoverUrl()
-    val fallbackDrawable = remember(game.id, game.title, game.customName) { CoverUtils.getFallbackDrawable(game) }
+    val fallbackDrawable =
+        remember(game.id, game.title, game.customName) { CoverUtils.getFallbackDrawable(context, game) }
     val fallbackPainter = rememberDrawablePainter(fallbackDrawable)
     val cacheVersion = if (originalCoverAspectRatio) CoverAspectRatioCache.version else 0
     val initialCachedRatio =
@@ -1589,7 +1590,7 @@ private fun CoverflowGameCardSlot(
             .coerceIn(0.62f, 1.45f)
     val fallbackDrawable =
         remember(game.id, game.title, game.customName) {
-            CoverUtils.getFallbackDrawable(game)
+            CoverUtils.getFallbackDrawable(context, game)
         }
     val fallbackPainter = rememberDrawablePainter(fallbackDrawable)
     val coverRequest =

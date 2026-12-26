@@ -9,6 +9,7 @@ import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.RendererOnlyOptions
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.GpuDriverSupport
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
@@ -19,18 +20,24 @@ fun defaultGraphicsApiForScope(
     context: Context,
     coreId: CoreID,
     scope: SettingsScope,
+    driverKey: String,
 ): String =
     if (scope == SettingsScope.GLOBAL) {
         GameProfileConfig.GRAPHICS_API_OPENGL
     } else {
-        VulkanCoreRegistry.defaultGraphicsApi(context, coreId)
+        VulkanCoreRegistry.defaultGraphicsApi(context, coreId, driverKey)
     }
 
 fun menuDefaultGraphicsApi(
     context: Context,
+    prefs: SharedPreferences,
     gameMenuRequest: GameMenuActivity.GameMenuRequest,
     scope: SettingsScope,
-): String = defaultGraphicsApiForScope(context, gameMenuRequest.coreConfig.coreID, scope)
+): String {
+    val game = gameMenuRequest.game
+    val driverKey = GpuDriverSupport.driverKeyForScope(context, prefs, scope, game.id, game.systemId)
+    return defaultGraphicsApiForScope(context, gameMenuRequest.coreConfig.coreID, scope, driverKey)
+}
 
 fun isVulkanSelectedForScope(
     context: Context,
@@ -41,6 +48,7 @@ fun isVulkanSelectedForScope(
     scope: SettingsScope,
 ): Boolean {
     if (VulkanCoreRegistry.isVulkanOnly(coreId)) return true
+    val driverKey = GpuDriverSupport.driverKeyForScope(context, prefs, scope, gameId, systemId)
     val graphicsApi =
         GameProfileConfig.resolveDisplay(
             prefs,
@@ -48,7 +56,7 @@ fun isVulkanSelectedForScope(
             gameId,
             systemId,
             SettingsManager.globalDisplayKeys(context),
-            defaultGraphicsApiForScope(context, coreId, scope),
+            defaultGraphicsApiForScope(context, coreId, scope, driverKey),
         ).graphicsApi
     return graphicsApi == GameProfileConfig.GRAPHICS_API_VULKAN
 }
@@ -77,13 +85,14 @@ fun rendererOptionLocksForCore(
     scope: SettingsScope,
     curatedOptions: List<LemuroidCoreOption>,
     allCoreOptions: List<CoreOption>,
+    driverKey: String,
 ): Map<String, Set<RendererOnlyOptions.Renderer>> {
     val coreId = coreConfig.coreID
     val vulkan =
         isVulkanSelectedForScope(context, prefs, systemId, coreId, gameId, scope) &&
-            VulkanCoreRegistry.isSettingVisible(context, coreId) &&
-            VulkanDeviceState.cachedProbeAvailable(context) != false &&
-            !VulkanDeviceState.isBlocked(context, coreId)
+            VulkanCoreRegistry.isSettingVisible(context, coreId, driverKey) &&
+            VulkanDeviceState.cachedProbeAvailable(context, driverKey) != false &&
+            !VulkanDeviceState.isBlocked(context, coreId, driverKey)
     val systemDefaults = coreConfig.defaultSettings.associate { it.key to it.value }
     val coreValues =
         allCoreOptions.associate { it.variable.key to it.variable.value } +
@@ -113,6 +122,7 @@ fun rendererOptionLocks(
         scope = scope,
         curatedOptions = gameMenuRequest.coreOptions + gameMenuRequest.advancedCoreOptions,
         allCoreOptions = gameMenuRequest.allCoreOptions,
+        driverKey = gameMenuRequest.activeGpuDriverKey,
     )
 
 fun readCoreOptionValue(

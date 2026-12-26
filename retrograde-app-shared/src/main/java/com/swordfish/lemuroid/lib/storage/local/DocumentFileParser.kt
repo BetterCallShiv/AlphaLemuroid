@@ -95,7 +95,7 @@ object DocumentFileParser {
     )
 
     private val NON_ROM_EXTENSIONS = setOf(
-        "ips", "ups", "bps", "xdelta", "cht", "txt", "nfo", "diz",
+        "ips", "ups", "bps", "xdelta", "cht", "pnach", "ini", "txt", "nfo", "diz",
         "xml", "htm", "html", "png", "jpg", "jpeg", "bmp", "gif",
         "pdf", "sav", "srm", "state", "url", "zip", "rar", "7z", "tar", "gz",
         "rtf", "doc", "docx", "sfv", "md5", "sha1", "log"
@@ -317,6 +317,42 @@ object DocumentFileParser {
         }.onFailure {
             Timber.w(it, "Failed reading the title of %s", fileName)
         }.getOrNull()?.title
+
+    fun readJavaProgram(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): String? =
+        runCatching {
+            withJarChannel(context, fileUri, JavaScanner::readProgram)
+                ?: withArchivedJarChannel(
+                    context,
+                    fileUri,
+                    Uri.decode(fileUri.toString()),
+                    fileName,
+                    JavaScanner::readProgram,
+                )
+        }.onFailure {
+            Timber.w(it, "Failed reading the program of %s", fileName)
+        }.getOrNull()
+
+    fun readJavaIcon(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): ByteArray? =
+        runCatching {
+            withJarChannel(context, fileUri, JavaScanner::readIcon)
+                ?: withArchivedJarChannel(
+                    context,
+                    fileUri,
+                    Uri.decode(fileUri.toString()),
+                    fileName,
+                    JavaScanner::readIcon,
+                )
+        }.onFailure {
+            Timber.w(it, "Failed reading the icon of %s", fileName)
+        }.getOrNull()
 
     fun javaGamePath(
         fileUri: Uri,

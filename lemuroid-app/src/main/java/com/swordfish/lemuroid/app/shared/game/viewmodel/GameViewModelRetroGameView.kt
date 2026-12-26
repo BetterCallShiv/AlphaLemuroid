@@ -22,9 +22,12 @@ import com.swordfish.lemuroid.app.shared.game.ShaderChooser
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.GpuDriverSupport
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanApiResolver
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanShaderCacheCleaner
 import com.swordfish.lemuroid.common.coroutines.MutableStateProperty
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.graphics.takeScreenshot
@@ -33,6 +36,7 @@ import com.swordfish.lemuroid.lib.core.CoreOptionCatalog
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.bios.Ps2Bios
 import com.swordfish.lemuroid.lib.bios.VitaFirmware
+import com.swordfish.lemuroid.lib.cheats.sync.NativeCheatSyncManager
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.core.assetsmanager.Armsx2AssetsManager
 import com.swordfish.lemuroid.lib.core.assetsmanager.DolphinAssetsManager
@@ -45,6 +49,7 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.logging.AppLoggingManager
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.RomFiles
 import com.swordfish.libretrodroid.AspectRatioMode
 import com.swordfish.libretrodroid.CoreEvent
@@ -138,11 +143,16 @@ class GameViewModelRetroGameView(
 
     private var coreLibraryPath: String? = null
     private var sessionGraphicsApi: String? = null
+    private var sessionGpuDriverId: String = GameProfileConfig.GPU_DRIVER_SYSTEM
+    private var promptedGpuDriverId: String = GameProfileConfig.GPU_DRIVER_SYSTEM
+    private var sessionDriverKey: String = VulkanDeviceState.SYSTEM_DRIVER_KEY
+    private var sessionGpuDriverName: String? = null
     private var currentGameId: Int? = null
     private var javaScreenSize: String? = null
     private var javaGameNumber = 0
     private var javaAppliedValues: Map<String, String> = emptyMap()
     private var javaChosenValues: Map<String, String> = emptyMap()
+    private var sessionNativeCheatVariables: Map<String, String> = emptyMap()
     private var closedTextRequestId = 0
     private val textRequestFlow = MutableStateFlow<CoreEvent.TextRequest?>(null)
     val textRequest: StateFlow<CoreEvent.TextRequest?> = textRequestFlow.asStateFlow()
@@ -273,11 +283,7 @@ class GameViewModelRetroGameView(
         javaGameNumber = game.javaGameNumber
 
         val autoSaveEnabled = settingsManager.autoSave()
-        val resolvedDisplay = settingsManager.resolveDisplay(
-            game.id,
-            game.systemId,
-            VulkanCoreRegistry.defaultGraphicsApi(appContext, systemCoreConfig.coreID),
-        )
+        val resolvedDisplay = resolveDisplay(game, selectedDriverKey(game))
         val filter = resolvedDisplay.shader
         val motionBlur = settingsManager.motionBlurMixFrames()
         val casSharpening = resolvedDisplay.casSharpening
@@ -338,13 +344,45 @@ class GameViewModelRetroGameView(
                         Timber.i("Setting state to loaded")
                         coreLibraryPath = loadingState.gameData.coreLibrary
                         val graphicsApi = sessionGraphicsApiFor(resolvedDisplay.graphicsApi)
-                        val useVulkan =
+                        val resolution =
                             VulkanApiResolver.shouldUseVulkan(
                                 applicationContext,
                                 systemCoreConfig.coreID,
                                 graphicsApi,
                                 loadingState.gameData.coreLibrary,
+                                resolvedDisplay.gpuDriverId,
                             )
+                        val useVulkan = resolution.useVulkan
+                        sessionGpuDriverId = resolvedDisplay.gpuDriverId
+                        promptedGpuDriverId = resolvedDisplay.gpuDriverId
+                        sessionDriverKey = resolution.activeDriverKey
+                        sessionGpuDriverName = resolution.activeDriverDisplayName
+                        if (resolution.customDriverFailedReason != null) {
+                            val failedName =
+                                resolution.activeDriverDisplayName
+                                    ?: appContext.getString(R.string.settings_title_gpu_drivers)
+                            val errorMessage =
+                                if (resolution.customDriverFailedReason == "previous-launch-crashed" ||
+                                    resolution.customDriverFailedReason == "probe-crashed"
+                                ) {
+                                    appContext.getString(R.string.game_crash_custom_gpu_driver_crashed, failedName)
+                                } else {
+                                    appContext.getString(
+                                        R.string.game_crash_custom_gpu_driver_failed,
+                                        failedName,
+                                        resolution.customDriverFailedReason,
+                                    )
+                                }
+                            sideEffects.requestFailureFinish(
+                                message = errorMessage,
+                                vulkanBlockedCore = systemCoreConfig.coreID,
+                                customGpuDriverId = resolution.customDriverId ?: resolvedDisplay.gpuDriverId,
+                                customGpuDriverName = failedName,
+                                killProcess =
+                                    resolution.customDriverFailedReason == VulkanDeviceState.PROBE_TIMED_OUT_REASON,
+                            )
+                            return@collect
+                        }
                         if (!useVulkan && VulkanCoreRegistry.isVulkanOnly(systemCoreConfig.coreID)) {
                             requestVulkanOnlyFailure()
                             return@collect
@@ -354,7 +392,8 @@ class GameViewModelRetroGameView(
                         }
                         if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
                             val disablePerfQueries =
-                                useVulkan && VulkanDeviceState.isProprietaryAdreno(applicationContext)
+                                useVulkan &&
+                                    VulkanDeviceState.isProprietaryAdreno(applicationContext, sessionDriverKey)
                             withContext(Dispatchers.IO) {
                                 DolphinAssetsManager.syncPerfQueriesWorkaround(
                                     loadingState.gameData.savesDirectory,
@@ -362,15 +401,35 @@ class GameViewModelRetroGameView(
                                 )
                             }
                         }
-                        if (systemCoreConfig.coreID == CoreID.ARMSX2 &&
-                            useVulkan &&
-                            VulkanDeviceState.isOlderProprietaryAdreno(applicationContext)
-                        ) {
-                            withContext(Dispatchers.IO) {
-                                Armsx2AssetsManager.clearPipelineCache(loadingState.gameData.systemDirectory)
+                        if (useVulkan) {
+                            val coreId = systemCoreConfig.coreID
+                            val previousDriverKey =
+                                withContext(Dispatchers.IO) {
+                                    VulkanDeviceState.lastVulkanDriverKey(applicationContext, coreId)
+                                }
+                            val driverChanged = previousDriverKey != sessionDriverKey
+                            if (driverChanged) {
+                                withContext(Dispatchers.IO) {
+                                    VulkanShaderCacheCleaner.clearForCore(
+                                        coreId,
+                                        loadingState.gameData.systemDirectory,
+                                        loadingState.gameData.savesDirectory,
+                                    )
+                                    VulkanDeviceState.recordVulkanDriverKey(applicationContext, coreId, sessionDriverKey)
+                                }
+                            } else if (coreId == CoreID.ARMSX2 &&
+                                VulkanDeviceState.isOlderProprietaryAdreno(applicationContext, sessionDriverKey)
+                            ) {
+                                withContext(Dispatchers.IO) {
+                                    Armsx2AssetsManager.clearPipelineCache(loadingState.gameData.systemDirectory)
+                                }
                             }
                         }
                         sessionGraphicsApi = graphicsApi
+                        sessionNativeCheatVariables =
+                            loadingState.gameData.coreVariables
+                                .filter { it.key in NativeCheatSyncManager.MANAGED_CORE_OPTION_KEYS }
+                                .associate { it.key to it.value }
                         val retroViewData =
                             buildRetroViewData(
                                 applicationContext,
@@ -454,13 +513,14 @@ class GameViewModelRetroGameView(
 
     private fun watchVulkanLaunch(view: VulkanRetroView) {
         val coreId = systemCoreConfig.coreID
+        val driverKey = sessionDriverKey
         scope.launch {
             view.getGLRetroEvents()
                 .filterIsInstance<GLRetroView.GLRetroEvents.FrameRendered>()
                 .take(VULKAN_LAUNCH_FRAMES)
                 .collect { }
             if (vulkanErrorHandled) return@launch
-            withContext(Dispatchers.IO) { VulkanDeviceState.markLaunchFinished(appContext, coreId) }
+            withContext(Dispatchers.IO) { VulkanDeviceState.markLaunchFinished(appContext, coreId, driverKey) }
             vulkanLaunchFinished = true
         }
     }
@@ -479,14 +539,16 @@ class GameViewModelRetroGameView(
         super.onStart(owner)
         if (!vulkanLaunchFinished || vulkanErrorHandled || !isVulkanSession()) return
         val coreId = systemCoreConfig.coreID
-        scope.launch(Dispatchers.IO) { VulkanDeviceState.markSessionStarted(appContext, coreId) }
+        val driverKey = sessionDriverKey
+        scope.launch(Dispatchers.IO) { VulkanDeviceState.markSessionStarted(appContext, coreId, driverKey) }
     }
 
     override fun onStop(owner: LifecycleOwner) {
         super.onStop(owner)
         if (!vulkanLaunchFinished || !isVulkanSession()) return
         val coreId = systemCoreConfig.coreID
-        scope.launch(Dispatchers.IO) { VulkanDeviceState.clearSessionMarker(appContext, coreId) }
+        val driverKey = sessionDriverKey
+        scope.launch(Dispatchers.IO) { VulkanDeviceState.clearSessionMarker(appContext, coreId, driverKey) }
     }
 
     private fun installStylusTouchHandler(retroView: RetroView) {
@@ -893,13 +955,31 @@ class GameViewModelRetroGameView(
         }
     }
 
-    suspend fun reloadDisplayAndCoreFromProfile(game: Game) {
-        currentGameId = game.id
-        val resolvedDisplay = settingsManager.resolveDisplay(
+    private suspend fun selectedDriverKey(game: Game): String =
+        withContext(Dispatchers.IO) {
+            GpuDriverSupport.driverKeyForScope(
+                appContext,
+                SharedPreferencesHelper.getSharedPreferences(appContext),
+                SettingsScope.GAME,
+                game.id,
+                game.systemId,
+            )
+        }
+
+    private suspend fun resolveDisplay(
+        game: Game,
+        driverKey: String,
+    ): GameProfileConfig.DisplayProfileValues =
+        settingsManager.resolveDisplay(
             game.id,
             game.systemId,
-            VulkanCoreRegistry.defaultGraphicsApi(appContext, systemCoreConfig.coreID),
+            VulkanCoreRegistry.defaultGraphicsApi(appContext, systemCoreConfig.coreID, driverKey),
         )
+
+    suspend fun reloadDisplayAndCoreFromProfile(game: Game) {
+        currentGameId = game.id
+        val driverKey = selectedDriverKey(game)
+        val resolvedDisplay = resolveDisplay(game, driverKey)
         activeHdMode = resolvedDisplay.hdMode
         activeScreenFilter = resolvedDisplay.shader
         activeCasSharpening = resolvedDisplay.casSharpening
@@ -907,7 +987,11 @@ class GameViewModelRetroGameView(
         updateAspectRatioMode(resolvedDisplay.aspectRatioMode)
         updateShowFpsCounter(resolvedDisplay.showFps)
         initializeCoreVariablesFlow()
-        promptRestartIfRendererChanged(sessionGraphicsApiFor(resolvedDisplay.graphicsApi))
+        val graphicsApi = sessionGraphicsApiFor(resolvedDisplay.graphicsApi)
+        val rendererChanged = promptRestartIfRendererChanged(graphicsApi, driverKey)
+        if (!rendererChanged) {
+            promptRestartIfGpuDriverChanged(resolvedDisplay.gpuDriverId)
+        }
     }
 
     private fun sessionGraphicsApiFor(graphicsApi: String): String =
@@ -920,11 +1004,12 @@ class GameViewModelRetroGameView(
     private suspend fun showOpenGlAfterVulkanCrash(graphicsApi: String) {
         val coreId = systemCoreConfig.coreID
         if (coreId != CoreID.ARMSX2 || graphicsApi != GameProfileConfig.GRAPHICS_API_VULKAN) return
+        val driverKey = sessionDriverKey
         val stopped =
             withContext(Dispatchers.IO) {
-                VulkanDeviceState.isBlocked(appContext, coreId) ||
-                    VulkanDeviceState.isVulkanDisabled(appContext) ||
-                    VulkanDeviceState.hasProbeCrashed(appContext)
+                VulkanDeviceState.isBlocked(appContext, coreId, driverKey) ||
+                    (driverKey == VulkanDeviceState.SYSTEM_DRIVER_KEY && VulkanDeviceState.isVulkanDisabled(appContext)) ||
+                    VulkanDeviceState.hasProbeCrashed(appContext, driverKey)
             }
         if (stopped) {
             sideEffects.showToast(appContext.getString(R.string.ps2_opengl_after_vulkan_crash), Toast.LENGTH_LONG)
@@ -933,7 +1018,7 @@ class GameViewModelRetroGameView(
 
     private suspend fun requestVulkanOnlyFailure() {
         val coreId = systemCoreConfig.coreID
-        val blocked = withContext(Dispatchers.IO) { VulkanDeviceState.isBlocked(appContext, coreId) }
+        val blocked = withContext(Dispatchers.IO) { VulkanDeviceState.isBlocked(appContext, coreId, sessionDriverKey) }
         Timber.w("Vulkan is not available for $coreId (blocked=$blocked) and the core has no OpenGL fallback")
         if (blocked) {
             sideEffects.requestFailureFinish(
@@ -945,15 +1030,38 @@ class GameViewModelRetroGameView(
         }
     }
 
-    private fun promptRestartIfRendererChanged(graphicsApi: String) {
-        val previous = sessionGraphicsApi ?: return
-        if (graphicsApi == previous) return
+    private fun promptRestartIfRendererChanged(
+        graphicsApi: String,
+        driverKey: String,
+    ): Boolean {
+        val previous = sessionGraphicsApi ?: return false
+        if (graphicsApi == previous) return false
         sessionGraphicsApi = graphicsApi
         val wantsVulkan =
             graphicsApi == GameProfileConfig.GRAPHICS_API_VULKAN &&
-                VulkanCoreRegistry.isSettingVisible(appContext, systemCoreConfig.coreID)
+                VulkanCoreRegistry.isSettingVisible(appContext, systemCoreConfig.coreID, driverKey)
         if (wantsVulkan != isVulkanSession()) {
             sideEffects.requestVulkanRestartPrompt(R.string.vulkan_restart_required_renderer_message)
+            return true
+        }
+        return false
+    }
+
+    private fun promptRestartIfGpuDriverChanged(gpuDriverId: String) {
+        if (gpuDriverId == promptedGpuDriverId) return
+        promptedGpuDriverId = gpuDriverId
+        if (isVulkanSession() || sessionGraphicsApi == GameProfileConfig.GRAPHICS_API_VULKAN) {
+            sideEffects.requestVulkanRestartPrompt(R.string.restart_required_gpu_driver_message)
+        }
+    }
+
+    fun promptRestartForVulkanRetry(game: Game) {
+        if (isVulkanSession()) return
+        scope.launch {
+            val resolvedDisplay = resolveDisplay(game, selectedDriverKey(game))
+            if (sessionGraphicsApiFor(resolvedDisplay.graphicsApi) == GameProfileConfig.GRAPHICS_API_VULKAN) {
+                sideEffects.requestVulkanRestartPrompt(R.string.vulkan_restart_required_renderer_message)
+            }
         }
     }
 
@@ -1052,9 +1160,18 @@ class GameViewModelRetroGameView(
     }
 
     private fun updateCoreVariables(options: List<CoreVariable>) {
+        val mergedOptions =
+            if (sessionNativeCheatVariables.isEmpty()) {
+                options
+            } else {
+                val map = LinkedHashMap<String, String>(options.size + sessionNativeCheatVariables.size)
+                options.forEach { map[it.key] = it.value }
+                sessionNativeCheatVariables.forEach { (k, v) -> map[k] = v }
+                map.entries.map { CoreVariable(it.key, it.value) }
+            }
         val updatedVariables =
             withGraphicsApiOverrides(
-                JavaGameFiles.withSessionValues(options, javaScreenSize, javaGameNumber).map { Variable(it.key, it.value) },
+                JavaGameFiles.withSessionValues(mergedOptions, javaScreenSize, javaGameNumber).map { Variable(it.key, it.value) },
                 isVulkanSession(),
             )
                 .let { withHardcoreRules(it) }
@@ -1129,6 +1246,11 @@ class GameViewModelRetroGameView(
     }
 
     fun isVulkanSession(): Boolean = retroGameView is VulkanRetroView
+
+    fun activeGpuDriverName(): String? = if (isVulkanSession()) sessionGpuDriverName else null
+
+    fun activeGpuDriverKey(): String =
+        if (isVulkanSession()) sessionDriverKey else VulkanDeviceState.SYSTEM_DRIVER_KEY
 
     fun isVulkanDeviceLost(): Boolean =
         vulkanErrorHandled || (retroGameView as? VulkanRetroView)?.deviceLostReason != null
@@ -1218,7 +1340,14 @@ class GameViewModelRetroGameView(
         useVulkan: Boolean,
     ): List<Variable> {
         val values = variables.mapNotNull { variable -> variable.key?.let { it to (variable.value ?: "") } }.toMap()
-        val overridden = VulkanCoreRegistry.applyOptionOverrides(appContext, systemCoreConfig.coreID, useVulkan, values)
+        val overridden =
+            VulkanCoreRegistry.applyOptionOverrides(
+                appContext,
+                systemCoreConfig.coreID,
+                useVulkan,
+                values,
+                sessionDriverKey,
+            )
         if (overridden === values) return variables
         return overridden.map { Variable(it.key, it.value) }
     }
@@ -1251,6 +1380,9 @@ class GameViewModelRetroGameView(
         if (vulkanErrorHandled) return
         vulkanErrorHandled = true
         val coreId = systemCoreConfig.coreID
+        val activeCustomDriverId =
+            sessionGpuDriverId.takeIf { it != GameProfileConfig.GPU_DRIVER_SYSTEM && sessionDriverKey != VulkanDeviceState.SYSTEM_DRIVER_KEY }
+        val activeCustomDriverName = sessionGpuDriverName
         when (errorCode) {
             RetroView.ERROR_GRAPHICS_API_MISMATCH, RetroView.ERROR_VULKAN_INIT -> {
                 val reason =
@@ -1261,7 +1393,18 @@ class GameViewModelRetroGameView(
                     }
                 scope.launch {
                     blockVulkan(coreId, reason)
-                    if (VulkanCoreRegistry.isVulkanOnly(coreId)) {
+                    if (activeCustomDriverId != null) {
+                        val driverLabel =
+                            activeCustomDriverName ?: appContext.getString(R.string.settings_title_gpu_drivers)
+                        Timber.w("Custom GPU driver $driverLabel failed for $coreId ($reason), closing the game")
+                        sideEffects.requestVulkanFailureFinish(
+                            appContext.getString(R.string.game_crash_custom_gpu_driver_failed, driverLabel, reason),
+                            killProcess = true,
+                            vulkanBlockedCore = coreId,
+                            customGpuDriverId = activeCustomDriverId,
+                            customGpuDriverName = driverLabel,
+                        )
+                    } else if (VulkanCoreRegistry.isVulkanOnly(coreId)) {
                         Timber.w("Vulkan failed for $coreId before the first frame ($reason), closing the game")
                         sideEffects.requestVulkanFailureFinish(
                             appContext.getString(R.string.vulkan_only_blocked_error, coreId.coreDisplayName),
@@ -1279,7 +1422,17 @@ class GameViewModelRetroGameView(
                 scope.launch {
                     blockVulkan(coreId, reason)
                     Timber.w("Vulkan stopped for $coreId ($reason), closing the game")
-                    if (VulkanCoreRegistry.isVulkanOnly(coreId)) {
+                    if (activeCustomDriverId != null) {
+                        val driverLabel =
+                            activeCustomDriverName ?: appContext.getString(R.string.settings_title_gpu_drivers)
+                        sideEffects.requestVulkanFailureFinish(
+                            appContext.getString(R.string.game_crash_custom_gpu_driver_crashed, driverLabel),
+                            killProcess = false,
+                            vulkanBlockedCore = coreId,
+                            customGpuDriverId = activeCustomDriverId,
+                            customGpuDriverName = driverLabel,
+                        )
+                    } else if (VulkanCoreRegistry.isVulkanOnly(coreId)) {
                         sideEffects.requestVulkanFailureFinish(
                             appContext.getString(R.string.vulkan_only_device_lost_error),
                             killProcess = false,
@@ -1302,7 +1455,12 @@ class GameViewModelRetroGameView(
             }
             else -> {
                 Timber.w("Vulkan session for $coreId ended with error $errorCode, closing the game process")
-                sideEffects.requestVulkanFailureFinish(getErrorMessage(gameLoaderError), killProcess = true)
+                sideEffects.requestVulkanFailureFinish(
+                    getErrorMessage(gameLoaderError),
+                    killProcess = true,
+                    customGpuDriverId = activeCustomDriverId,
+                    customGpuDriverName = activeCustomDriverName,
+                )
             }
         }
     }
@@ -1312,14 +1470,15 @@ class GameViewModelRetroGameView(
         reason: String,
     ) {
         withContext(Dispatchers.IO) {
+            val driverKey = sessionDriverKey
             val driverVersion =
                 runCatching { LibretroDroid.queryVulkanSupport().driverVersion }
                     .getOrDefault(0L)
                     .takeIf { it > 0L }
-                    ?: VulkanDeviceState.cachedProbeDriverVersion(appContext)
+                    ?: VulkanDeviceState.cachedProbeDriverVersion(appContext, driverKey)
                     ?: 0L
             val coreIdentity = VulkanDeviceState.coreIdentity(coreLibraryPath, appContext)
-            VulkanDeviceState.block(appContext, coreId, reason, driverVersion, coreIdentity)
+            VulkanDeviceState.block(appContext, coreId, reason, driverVersion, coreIdentity, driverKey)
         }
     }
 

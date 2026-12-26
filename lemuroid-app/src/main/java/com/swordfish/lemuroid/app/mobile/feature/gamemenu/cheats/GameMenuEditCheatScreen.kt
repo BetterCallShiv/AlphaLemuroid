@@ -134,7 +134,7 @@ fun GameMenuEditCheatScreen(
                 }
             },
             label = { Text(stringResource(R.string.cheat_code)) },
-            placeholder = { Text(stringResource(R.string.cheat_code_hint)) },
+            placeholder = { Text(selectedType.formatHint) },
             supportingText =
                 codeError?.let { msg ->
                     {
@@ -145,7 +145,15 @@ fun GameMenuEditCheatScreen(
                     }
                 },
             textStyle = TextStyle(fontFamily = FontFamily.Monospace),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+            keyboardOptions =
+                KeyboardOptions(
+                    capitalization =
+                        if (selectedType == CheatType.PS2_PNACH || selectedType == CheatType.DOLPHIN_PATCH) {
+                            KeyboardCapitalization.None
+                        } else {
+                            KeyboardCapitalization.Characters
+                        },
+                ),
             modifier = Modifier.fillMaxWidth(),
             minLines = 4,
             maxLines = 8,

@@ -13,6 +13,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,18 +21,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -58,6 +63,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +81,8 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.cheats.cht.ChtExportManager
+import com.swordfish.lemuroid.lib.cheats.sync.ThreeDsModEntry
+import com.swordfish.lemuroid.lib.cheats.sync.ThreeDsModKind
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 
@@ -92,8 +100,13 @@ fun GameMenuCheatsScreen(
     val importResult by viewModel.importResult.collectAsState()
     val exportSuccess by viewModel.exportSuccess.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val restartRequired by viewModel.restartRequiredForCheats.collectAsState()
+    val threeDsMods by viewModel.threeDsMods.collectAsState()
+    val threeDsMissingTitleId by viewModel.threeDsMissingTitleId.collectAsState()
+    val modSuccessMessage by viewModel.modSuccessMessage.collectAsState()
 
     var cheatToDelete by remember { mutableStateOf<Cheat?>(null) }
+    var modToDelete by remember { mutableStateOf<ThreeDsModEntry?>(null) }
     var showClearAllConfirmation by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -151,9 +164,29 @@ fun GameMenuCheatsScreen(
             }
         }
 
+    val openThreeDsModLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri: Uri? ->
+            if (uri != null) {
+                val fileName =
+                    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                        val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (cursor.moveToFirst() && nameIndex != -1) cursor.getString(nameIndex) else null
+                    } ?: "mod.ips"
+                viewModel.importThreeDsMod(uri, fileName, context.contentResolver)
+            }
+        }
+
     LaunchedEffect(Unit) {
         viewModel.importTrigger.collect {
             openDocumentLauncher.launch(arrayOf("*/*"))
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.importModTrigger.collect {
+            openThreeDsModLauncher.launch(arrayOf("*/*"))
         }
     }
 
@@ -190,6 +223,13 @@ fun GameMenuCheatsScreen(
         errorMessage?.let { err ->
             Toast.makeText(context, err, Toast.LENGTH_LONG).show()
             viewModel.dismissErrorMessage()
+        }
+    }
+
+    LaunchedEffect(modSuccessMessage) {
+        modSuccessMessage?.let { msg ->
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            viewModel.dismissModSuccessMessage()
         }
     }
 
@@ -235,58 +275,176 @@ fun GameMenuCheatsScreen(
                 }
             }
 
-            if (cheats.isEmpty()) {
-                Box(
+            if (restartRequired && !isHardcoreActive) {
+                Card(
                     modifier =
                         Modifier
-                            .weight(1f)
                             .fillMaxWidth()
-                            .padding(32.dp),
-                    contentAlignment = Alignment.Center,
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        ),
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.game_menu_no_cheats),
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(20.dp),
                         )
-                        Button(onClick = { viewModel.openOnlineSearch() }) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                        Column {
+                            Text(
+                                text = stringResource(R.string.cheat_restart_required_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = stringResource(R.string.cheat_search_online))
-                        }
-                        OutlinedButton(onClick = { viewModel.triggerImport() }) {
-                            Icon(
-                                imageVector = Icons.Default.FileDownload,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                            Text(
+                                text = stringResource(R.string.cheat_restart_required_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = stringResource(importFileLabelRes(viewModel.systemId)))
                         }
                     }
                 }
-            } else {
-                if (cheats.size > 10) {
-                    CompactSearchInput(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
+            }
+
+            if (threeDsMissingTitleId && !isHardcoreActive) {
+                Card(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Column {
+                            Text(
+                                text = stringResource(R.string.cheat_3ds_missing_title_id_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                            Text(
+                                text = stringResource(R.string.cheat_3ds_missing_title_id_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                        }
+                    }
+                }
+            }
+
+            val modsSection: @Composable (Modifier) -> Unit = { modifier ->
+                ThreeDsModsSection(
+                    mods = threeDsMods,
+                    canImport = !threeDsMissingTitleId,
+                    onImportClick = { viewModel.triggerImportThreeDsMod() },
+                    onToggleMod = { viewModel.toggleThreeDsMod(it) },
+                    onDeleteMod = { modToDelete = it },
+                    modifier = modifier,
+                )
+            }
+
+            if (cheats.isEmpty()) {
+                BoxWithConstraints(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                ) {
+                    Column(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                                .verticalScroll(rememberScrollState())
+                                .heightIn(min = maxHeight),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        if (viewModel.isThreeDsSystem) {
+                            modsSection(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                        } else {
+                            Spacer(modifier = Modifier)
+                        }
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.game_menu_no_cheats),
+                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(onClick = { viewModel.openOnlineSearch() }) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(text = stringResource(R.string.cheat_search_online))
+                            }
+                            OutlinedButton(onClick = { viewModel.triggerImport() }) {
+                                Icon(
+                                    imageVector = Icons.Default.FileDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(text = stringResource(importFileLabelRes(viewModel.systemId)))
+                            }
+                        }
+                        Spacer(modifier = Modifier)
+                    }
+                }
+            } else {
+                val searchInput: @Composable (Modifier) -> Unit = { modifier ->
+                    CompactSearchInput(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = modifier.fillMaxWidth(),
+                    )
+                }
+                val noResultsText: @Composable (Modifier) -> Unit = { modifier ->
+                    Text(
+                        text = stringResource(R.string.cheat_search_online_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = modifier,
                     )
                 }
 
-                if (filteredCheats.isEmpty()) {
+                if (cheats.size > 10 && !viewModel.isThreeDsSystem) {
+                    searchInput(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+                }
+
+                if (filteredCheats.isEmpty() && !viewModel.isThreeDsSystem) {
                     Box(
                         modifier =
                             Modifier
@@ -295,12 +453,7 @@ fun GameMenuCheatsScreen(
                                 .padding(32.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = stringResource(R.string.cheat_search_online_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+                        noResultsText(Modifier)
                     }
                 } else {
                     LazyColumn(
@@ -311,6 +464,17 @@ fun GameMenuCheatsScreen(
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (viewModel.isThreeDsSystem) {
+                            item(key = "mods") { modsSection(Modifier.padding(bottom = 6.dp)) }
+                            if (cheats.size > 10) {
+                                item(key = "search") { searchInput(Modifier) }
+                            }
+                            if (filteredCheats.isEmpty()) {
+                                item(key = "no_results") {
+                                    noResultsText(Modifier.fillMaxWidth().padding(32.dp))
+                                }
+                            }
+                        }
                         items(filteredCheats, key = { it.id }) { cheat ->
                             val masterCode =
                                 if (cheat.masterCodeId != null) {
@@ -393,6 +557,29 @@ fun GameMenuCheatsScreen(
             )
         }
 
+        modToDelete?.let { mod ->
+            LemuroidAlertDialog(
+                onDismissRequest = { modToDelete = null },
+                title = { Text(stringResource(R.string.cheat_3ds_mods_delete_title)) },
+                text = { Text(stringResource(R.string.cheat_3ds_mods_delete_message, mod.displayName)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.deleteThreeDsMod(mod)
+                            modToDelete = null
+                        },
+                    ) {
+                        Text(stringResource(R.string.dialog_delete_rom_confirm), color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { modToDelete = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                },
+            )
+        }
+
         if (showClearAllConfirmation) {
             LemuroidAlertDialog(
                 onDismissRequest = { showClearAllConfirmation = false },
@@ -440,11 +627,185 @@ fun GameMenuCheatsScreen(
     }
 
 private fun importFileLabelRes(systemId: String): Int =
-    if (systemId.equals(SystemID.PSP.dbname, ignoreCase = true)) {
-        R.string.cheat_import_file_psp
-    } else {
-        R.string.cheat_import_cht_file
+    when {
+        systemId.equals(SystemID.PS2.dbname, ignoreCase = true) -> R.string.cheat_import_file_ps2
+        systemId.equals(SystemID.PSP.dbname, ignoreCase = true) -> R.string.cheat_import_file_psp
+        systemId.equals(SystemID.GAMECUBE.dbname, ignoreCase = true) ||
+            systemId.equals(SystemID.WII.dbname, ignoreCase = true) -> R.string.cheat_import_file_dolphin
+        systemId.equals(SystemID.NINTENDO_3DS.dbname, ignoreCase = true) -> R.string.cheat_import_file_3ds
+        else -> R.string.cheat_import_cht_file
     }
+
+private fun exportFileLabelRes(systemId: String): Int =
+    when {
+        systemId.equals(SystemID.PS2.dbname, ignoreCase = true) -> R.string.cheat_export_file_ps2
+        systemId.equals(SystemID.GAMECUBE.dbname, ignoreCase = true) ||
+            systemId.equals(SystemID.WII.dbname, ignoreCase = true) -> R.string.cheat_export_file_dolphin
+        systemId.equals(SystemID.NINTENDO_3DS.dbname, ignoreCase = true) -> R.string.cheat_export_file_3ds
+        else -> R.string.cheat_export_cht_file
+    }
+
+@Composable
+private fun ThreeDsModsSection(
+    mods: List<ThreeDsModEntry>,
+    canImport: Boolean,
+    onImportClick: () -> Unit,
+    onToggleMod: (ThreeDsModEntry) -> Unit,
+    onDeleteMod: (ThreeDsModEntry) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by rememberSaveable(mods.isNotEmpty()) { mutableStateOf(mods.isNotEmpty()) }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+            ),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.cheat_3ds_mods_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (mods.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    text = mods.size.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.cheat_3ds_mods_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (mods.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.cheat_3ds_mods_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        mods.forEach { mod ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                            ) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = mod.displayName,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (mod.enabled) FontWeight.SemiBold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        val kindLabel =
+                                            when (mod.kind) {
+                                                ThreeDsModKind.EXEFS_PATCH -> "ExeFS Patch"
+                                                ThreeDsModKind.MOD_ARCHIVE -> "Mod Archive"
+                                                ThreeDsModKind.MANUAL_FILE -> "Manual ExeFS"
+                                            }
+                                        val filesText = stringResource(R.string.cheat_3ds_mods_files_count, mod.fileCount)
+                                        Text(
+                                            text = "$kindLabel • $filesText",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = mod.enabled,
+                                        onCheckedChange = { onToggleMod(mod) },
+                                    )
+                                    IconButton(onClick = { onDeleteMod(mod) }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = stringResource(R.string.dialog_delete_rom_confirm),
+                                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        OutlinedButton(
+                            onClick = onImportClick,
+                            enabled = canImport,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FileDownload,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = stringResource(R.string.cheat_3ds_mods_import))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun CheatsOverflowMenu(
@@ -483,7 +844,7 @@ fun CheatsOverflowMenu(
             )
             if (cheats.isNotEmpty()) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.cheat_export_cht_file)) },
+                    text = { Text(stringResource(exportFileLabelRes(viewModel.systemId))) },
                     leadingIcon = { Icon(Icons.Default.FileUpload, contentDescription = null) },
                     onClick = {
                         expanded = false

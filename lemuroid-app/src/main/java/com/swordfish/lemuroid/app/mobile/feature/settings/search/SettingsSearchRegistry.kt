@@ -52,6 +52,7 @@ object SettingsSearchIds {
     const val REWIND_BUFFER = "rewind_buffer"
 
     // Display & Video
+    const val GPU_DRIVERS = "gpu_drivers"
     const val IMMERSIVE_MODE = "immersive_mode"
     const val HD_MODE = "hd_mode"
     const val HD_QUALITY = "hd_quality"
@@ -429,6 +430,13 @@ object SettingsSearchRegistry {
                 targetRoute = MainRoute.SETTINGS_GAMEPLAY,
             ),
             // Display & Video
+            SettingsSearchEntry(
+                id = SettingsSearchIds.GPU_DRIVERS,
+                titleRes = R.string.settings_title_gpu_drivers,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("driver", "turnip", "mesa", "adreno", "vulkan", "gpu", "custom driver"),
+                targetRoute = MainRoute.SETTINGS_GPU_DRIVERS,
+            ),
             SettingsSearchEntry(
                 id = SettingsSearchIds.IMMERSIVE_MODE,
                 titleRes = R.string.settings_title_immersive_mode,

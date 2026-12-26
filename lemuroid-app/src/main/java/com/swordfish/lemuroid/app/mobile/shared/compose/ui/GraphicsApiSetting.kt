@@ -34,13 +34,15 @@ fun GraphicsApiSetting(
     state: SettingValueState<Int>,
     coreId: CoreID?,
     modifier: Modifier = Modifier,
+    driverKey: String = VulkanDeviceState.SYSTEM_DRIVER_KEY,
     showIcon: Boolean = false,
     onSelected: (String) -> Unit = {},
+    onRetryVulkan: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val available = remember { VulkanDeviceState.cachedProbeAvailable(context) != false }
-    var blocked by remember(coreId) {
-        mutableStateOf(coreId != null && VulkanDeviceState.isBlocked(context, coreId))
+    val available = remember(driverKey) { VulkanDeviceState.cachedProbeAvailable(context, driverKey) != false }
+    var blocked by remember(coreId, driverKey) {
+        mutableStateOf(coreId != null && VulkanDeviceState.isBlocked(context, coreId, driverKey))
     }
     val items =
         listOf(
@@ -85,8 +87,9 @@ fun GraphicsApiSetting(
                     null
                 },
             onClick = {
-                VulkanDeviceState.clearBlock(context, coreId)
+                VulkanDeviceState.clearBlock(context, coreId, driverKey)
                 blocked = false
+                onRetryVulkan()
             },
         )
     }
@@ -128,11 +131,21 @@ fun deviceVulkanVersion(context: Context): Pair<Int, Int>? {
     return decodeVulkanVersion(version)
 }
 
-fun vulkanSessionLabel(context: Context): String {
+fun vulkanSessionLabel(
+    context: Context,
+    driverKey: String = VulkanDeviceState.SYSTEM_DRIVER_KEY,
+): String {
+    val cachedInfo = VulkanDeviceState.cachedProbeDriverInfo(context, driverKey)
     val effectiveVersion =
-        VulkanDeviceState.cachedProbeFeatures(context)
-            ?.effectiveApiVersion
+        cachedInfo?.deviceApiVersion
+            ?.takeIf { it > 0 }
             ?.let(::decodeVulkanVersion)
+            ?: VulkanDeviceState.cachedProbeFeatures(context, driverKey)
+                ?.effectiveApiVersion
+                ?.let(::decodeVulkanVersion)
+            ?: VulkanDeviceState.cachedProbeFeatures(context)
+                ?.effectiveApiVersion
+                ?.let(::decodeVulkanVersion)
             ?: deviceVulkanVersion(context)
             ?: return context.getString(R.string.core_settings_renderer_name_vulkan)
     return context.getString(
@@ -151,16 +164,16 @@ fun activeRendererLabel(
     context: Context,
     useVulkan: Boolean,
     coreId: CoreID? = null,
+    activeGpuDriverName: String? = null,
+    activeDriverKey: String = VulkanDeviceState.SYSTEM_DRIVER_KEY,
 ): String {
     if (coreId != null && !VulkanCoreRegistry.isEnabled(coreId) && coreId !in OPENGL_ONLY_HW_CORES) {
         return context.getString(R.string.core_settings_renderer_badge_sw)
     }
-    if (coreId != null && VulkanCoreRegistry.isVulkanOnly(coreId)) {
-        return vulkanSessionLabel(context)
+    val showVulkan = (coreId != null && VulkanCoreRegistry.isVulkanOnly(coreId)) || useVulkan
+    if (showVulkan) {
+        val base = vulkanSessionLabel(context, activeDriverKey)
+        return if (!activeGpuDriverName.isNullOrBlank()) "$base · $activeGpuDriverName" else base
     }
-    return if (useVulkan) {
-        vulkanSessionLabel(context)
-    } else {
-        context.getString(R.string.settings_graphics_api_device_opengl, deviceGlEsVersion(context))
-    }
+    return context.getString(R.string.settings_graphics_api_device_opengl, deviceGlEsVersion(context))
 }

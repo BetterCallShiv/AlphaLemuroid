@@ -45,6 +45,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,19 +132,19 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         val overscanCrop: OverscanCropConfig,
         val avoidDisplayCutout: Boolean,
         val vulkanSession: Boolean,
+        val activeGpuDriverName: String? = null,
+        val activeGpuDriverKey: String = com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState.SYSTEM_DRIVER_KEY,
     )
 
     private var pendingProfileChanged = false
+    private var pendingCheatsRestartRequired = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingProfileChanged = savedInstanceState?.getBoolean(KEY_PENDING_PROFILE_CHANGED, false) ?: false
-        if (pendingProfileChanged) {
-            setResult(
-                RESULT_OK,
-                Intent().putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true),
-            )
-        }
+        pendingCheatsRestartRequired =
+            savedInstanceState?.getBoolean(KEY_PENDING_CHEATS_RESTART_REQUIRED, false) ?: false
+        updatePendingActivityResult()
 
         enableEdgeToEdge(
             SystemBarStyle.dark(Color.TRANSPARENT),
@@ -215,6 +218,11 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                     ),
                 avoidDisplayCutout = extras?.getBoolean(GameMenuContract.EXTRA_AVOID_DISPLAY_CUTOUT, true) ?: true,
                 vulkanSession = extras?.getBoolean(GameMenuContract.EXTRA_VULKAN_SESSION, false) ?: false,
+                activeGpuDriverName = extras?.getString(GameMenuContract.EXTRA_ACTIVE_GPU_DRIVER_NAME),
+                activeGpuDriverKey =
+                    extras?.getString(GameMenuContract.EXTRA_ACTIVE_GPU_DRIVER_KEY)
+                        ?.takeIf { it.isNotBlank() }
+                        ?: com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState.SYSTEM_DRIVER_KEY,
             )
 
         setContent {
@@ -261,8 +269,19 @@ class GameMenuActivity : RetrogradeComponentActivity() {
             val cheatsViewModel: GameMenuCheatsViewModel =
                 viewModel(
                     viewModelStoreOwner = this@GameMenuActivity,
-                    factory = GameMenuCheatsViewModel.Factory(applicationContext, gameMenuRequest, retrogradeDb.cheatDao()),
+                    factory =
+                        GameMenuCheatsViewModel.Factory(
+                            applicationContext,
+                            gameMenuRequest,
+                            retrogradeDb.cheatDao(),
+                            retrogradeDb.dataFileDao(),
+                        ),
                 )
+
+            val cheatsRestartRequired by cheatsViewModel.restartRequiredForCheats.collectAsState()
+            LaunchedEffect(cheatsRestartRequired) {
+                setCheatsRestartRequired(cheatsRestartRequired)
+            }
 
             SideMenu(onDismiss = { onResult { } }) { isCompactHeight, isLandscape ->
                 val navIcon: @Composable () -> Unit = {
@@ -494,20 +513,42 @@ class GameMenuActivity : RetrogradeComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_PENDING_PROFILE_CHANGED, pendingProfileChanged)
+        outState.putBoolean(KEY_PENDING_CHEATS_RESTART_REQUIRED, pendingCheatsRestartRequired)
+    }
+
+    private fun updatePendingActivityResult() {
+        if (!pendingProfileChanged && !pendingCheatsRestartRequired) {
+            setResult(RESULT_CANCELED)
+            return
+        }
+        val intent = Intent()
+        if (pendingProfileChanged) {
+            intent.putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true)
+        }
+        if (pendingCheatsRestartRequired) {
+            intent.putExtra(GameMenuContract.RESULT_CHEATS_RESTART_REQUIRED, true)
+        }
+        setResult(RESULT_OK, intent)
     }
 
     private fun markProfileChanged() {
         pendingProfileChanged = true
-        setResult(
-            RESULT_OK,
-            Intent().putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true),
-        )
+        updatePendingActivityResult()
+    }
+
+    private fun setCheatsRestartRequired(required: Boolean) {
+        if (pendingCheatsRestartRequired == required) return
+        pendingCheatsRestartRequired = required
+        updatePendingActivityResult()
     }
 
     private fun onResult(block: Intent.() -> Unit) {
         val resultIntent = Intent()
         if (pendingProfileChanged) {
             resultIntent.putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true)
+        }
+        if (pendingCheatsRestartRequired) {
+            resultIntent.putExtra(GameMenuContract.RESULT_CHEATS_RESTART_REQUIRED, true)
         }
         resultIntent.block()
         setResult(RESULT_OK, resultIntent)
@@ -516,6 +557,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
 
     companion object {
         private const val KEY_PENDING_PROFILE_CHANGED = "pending_profile_changed"
+        private const val KEY_PENDING_CHEATS_RESTART_REQUIRED = "pending_cheats_restart_required"
     }
 
     @dagger.Module

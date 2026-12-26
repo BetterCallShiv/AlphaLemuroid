@@ -109,6 +109,8 @@ object SerialScanner {
     private val UDF_DESCRIPTOR_IDS =
         listOf("BEA01", "NSR02", "NSR03", "TEA01").map { it.toByteArray(Charsets.US_ASCII) }
 
+    internal val NINTENDO_DISC_EXTENSIONS = setOf("iso", "gcm", "tgc", "wbfs", "rvz", "wia", "ciso", "gcz")
+    internal val N3DS_EXTENSIONS = setOf("3ds", "cci", "cxi", "app")
     private const val NINTENDO_DISC_HEADER_SIZE = 0x20
     private const val NINTENDO_IMAGE_HEADER_SIZE = 0x80
     private const val NINTENDO_CISO_DISC_OFFSET = 0x8000L
@@ -118,6 +120,12 @@ object SerialScanner {
     private const val GCZ_BLOCK_ENTRY_SIZE = 12L
     private val WBFS_SECTOR_SHIFT_RANGE = 9..16
     private val NINTENDO_GAME_CODE_REGEX = Regex("[A-Z0-9]{4}")
+    private val NINTENDO_GAME_ID6_REGEX = Regex("[A-Z0-9]{6}")
+    private const val N3DS_MAGIC_OFFSET = 0x100L
+    private const val N3DS_NCSD_TITLE_ID_REL = 0x08
+    private const val N3DS_NCSD_PART0_REL = 0x20
+    private const val N3DS_NCCH_PROGRAM_ID_REL = 0x18
+    private const val N3DS_MEDIA_UNIT_BYTES = 0x200L
     private val WII_DISC_MAGIC = byteArrayOf(0x5D, 0x1C, 0x9E.toByte(), 0xA3.toByte())
     private val GAMECUBE_DISC_MAGIC = byteArrayOf(0xC2.toByte(), 0x33, 0x9F.toByte(), 0x3D)
     private val WBFS_MAGIC = "WBFS".toByteArray(Charsets.US_ASCII)
@@ -475,6 +483,149 @@ object SerialScanner {
 
         Timber.d("Found $systemID serial: $serial")
         return DiskInfo(serial, systemID)
+    }
+
+    fun extractNintendoGameId6(
+        fileName: String,
+        inputStream: InputStream,
+    ): String? {
+        val ext = FileUtils.extractExtension(fileName)
+        if (ext !in NINTENDO_DISC_EXTENSIONS) return null
+        return runCatching {
+            inputStream.buffered(READ_BUFFER_SIZE).use { stream ->
+                val discHeader = readNintendoHeaderBytes(ext, stream) ?: return@use null
+                parseNintendoGameId6(discHeader, 0)
+            }
+        }.getOrNull()
+    }
+
+    private fun readNintendoHeaderBytes(
+        ext: String,
+        openedStream: InputStream,
+    ): ByteArray? {
+        if (ext == "iso") {
+            return readByteArray(openedStream, ByteArray(NINTENDO_DISC_HEADER_SIZE))
+        }
+        openedStream.mark(NINTENDO_IMAGE_HEADER_SIZE)
+        val header = readByteArray(openedStream, ByteArray(NINTENDO_IMAGE_HEADER_SIZE))
+        openedStream.reset()
+        if (header.size < NINTENDO_IMAGE_HEADER_SIZE) return null
+
+        return when {
+            header.matchesMagicAt(0, WBFS_MAGIC) -> {
+                val sectorShift = header[0x08].toInt() and 0xFF
+                if (sectorShift in WBFS_SECTOR_SHIFT_RANGE && skipFully(openedStream, 1L shl sectorShift)) {
+                    readByteArray(openedStream, ByteArray(NINTENDO_DISC_HEADER_SIZE))
+                } else {
+                    null
+                }
+            }
+            header.matchesMagicAt(0, WIA_MAGIC) || header.matchesMagicAt(0, RVZ_MAGIC) -> {
+                if (header.size >= WIA_DISC_HEADER_OFFSET + NINTENDO_DISC_HEADER_SIZE) {
+                    header.copyOfRange(WIA_DISC_HEADER_OFFSET, WIA_DISC_HEADER_OFFSET + NINTENDO_DISC_HEADER_SIZE)
+                } else {
+                    null
+                }
+            }
+            header.matchesMagicAt(0, GCZ_MAGIC) -> {
+                val blockCount = readUInt32LE(header, 0x1C)
+                val blockPointer = readUInt64LE(header, GCZ_HEADER_SIZE)
+                val isUncompressed = blockPointer < 0L
+                val blockOffset =
+                    GCZ_HEADER_SIZE + blockCount * GCZ_BLOCK_ENTRY_SIZE + (blockPointer and Long.MAX_VALUE)
+                val inflater = Inflater()
+                try {
+                    when {
+                        isUncompressed && skipFully(openedStream, blockOffset) ->
+                            readByteArray(openedStream, ByteArray(NINTENDO_DISC_HEADER_SIZE))
+                        !isUncompressed && skipFully(openedStream, blockOffset) ->
+                            readByteArray(InflaterInputStream(openedStream, inflater), ByteArray(NINTENDO_DISC_HEADER_SIZE))
+                        else -> null
+                    }
+                } finally {
+                    inflater.end()
+                }
+            }
+            header.matchesMagicAt(0, TGC_MAGIC) -> {
+                val discOffset = readUInt32BE(header, 0x08)
+                if (skipFully(openedStream, discOffset)) {
+                    readByteArray(openedStream, ByteArray(NINTENDO_DISC_HEADER_SIZE))
+                } else {
+                    null
+                }
+            }
+            header.matchesMagicAt(0, CISO_MAGIC) -> {
+                if (skipFully(openedStream, NINTENDO_CISO_DISC_OFFSET)) {
+                    readByteArray(openedStream, ByteArray(NINTENDO_DISC_HEADER_SIZE))
+                } else {
+                    null
+                }
+            }
+            else -> header.copyOfRange(0, minOf(header.size, NINTENDO_DISC_HEADER_SIZE))
+        }
+    }
+
+    private fun parseNintendoGameId6(
+        bytes: ByteArray,
+        offset: Int,
+    ): String? {
+        if (bytes.size < offset + NINTENDO_DISC_HEADER_SIZE) return null
+        val isValidDisc =
+            bytes.matchesMagicAt(offset + 0x18, WII_DISC_MAGIC) ||
+                bytes.matchesMagicAt(offset + 0x1C, GAMECUBE_DISC_MAGIC)
+        if (!isValidDisc) return null
+        val gameId6 = String(bytes, offset, 6, Charsets.US_ASCII)
+        return gameId6.takeIf { NINTENDO_GAME_ID6_REGEX.matches(it) }
+    }
+
+    fun extractThreeDsTitleId(
+        fileName: String,
+        inputStream: InputStream,
+    ): String? {
+        val ext = FileUtils.extractExtension(fileName)
+        if (ext !in N3DS_EXTENSIONS) return null
+        return runCatching {
+            val fileSource = FileDiscSource.from(inputStream)
+            if (fileSource != null) {
+                inputStream.use {
+                    extractThreeDsTitleId { offset, size -> fileSource.read(offset, size) }
+                }
+            } else {
+                inputStream.buffered(READ_BUFFER_SIZE).use { stream ->
+                    val head = readByteArray(stream, ByteArray(READ_BUFFER_SIZE))
+                    extractThreeDsTitleId { offset, size ->
+                        val start = offset.toInt()
+                        if (offset < 0L || offset + size > head.size) null else head.copyOfRange(start, start + size)
+                    }
+                }
+            }
+        }.getOrNull()
+    }
+
+    internal fun extractThreeDsTitleId(
+        readAt: (offset: Long, size: Int) -> ByteArray?,
+    ): String? {
+        val header = readAt(N3DS_MAGIC_OFFSET, 0x30) ?: return null
+        if (header.size < 0x24) return null
+        return when {
+            header.matchesMagicAt(0, NCCH_MAGIC) -> {
+                val programId = readUInt64LE(header, N3DS_NCCH_PROGRAM_ID_REL)
+                if (programId != 0L) "%016X".format(programId) else null
+            }
+            header.matchesMagicAt(0, NCSD_MAGIC) -> {
+                val part0Units = readUInt32LE(header, N3DS_NCSD_PART0_REL)
+                if (part0Units > 0L) {
+                    val partHeader = readAt(part0Units * N3DS_MEDIA_UNIT_BYTES + N3DS_MAGIC_OFFSET, 0x20)
+                    if (partHeader != null && partHeader.size >= 0x20 && partHeader.matchesMagicAt(0, NCCH_MAGIC)) {
+                        val programId = readUInt64LE(partHeader, N3DS_NCCH_PROGRAM_ID_REL)
+                        if (programId != 0L) return "%016X".format(programId)
+                    }
+                }
+                val mediaId = readUInt64LE(header, N3DS_NCSD_TITLE_ID_REL)
+                if (mediaId != 0L) "%016X".format(mediaId) else null
+            }
+            else -> null
+        }
     }
 
     private fun extractInfoForCompressedPS2(fileSource: DiscSource?): DiskInfo? {

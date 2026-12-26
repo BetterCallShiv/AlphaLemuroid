@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.Hd
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -47,6 +48,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -89,7 +91,9 @@ import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.GpuDriverSupport
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
@@ -105,6 +109,7 @@ import com.swordfish.lemuroid.lib.patch.PatchSource
 import com.swordfish.lemuroid.lib.patch.RomPatch
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.vulkan.GpuDriverManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -1354,7 +1359,7 @@ fun GameMenuDisplayScreen(
                 gameId,
                 systemId,
                 globalKeys,
-                menuDefaultGraphicsApi(context, gameMenuRequest, selectedScope),
+                menuDefaultGraphicsApi(context, prefs, gameMenuRequest, selectedScope),
             )
         }
     val statusLabel =
@@ -1619,13 +1624,25 @@ fun GameMenuDisplayScreen(
             )
 
             val graphicsApiCoreId = gameMenuRequest.coreConfig.coreID
+            val selectedDriverKey =
+                remember(profileRevision, scopeValues.gpuDriverId, gameMenuRequest.activeGpuDriverKey) {
+                    if (scopeValues.gpuDriverId == GameProfileConfig.GPU_DRIVER_SYSTEM) {
+                        VulkanDeviceState.SYSTEM_DRIVER_KEY
+                    } else {
+                        GpuDriverManager(context).findDriver(scopeValues.gpuDriverId)?.cacheKey
+                            ?: gameMenuRequest.activeGpuDriverKey
+                    }
+                }
             val graphicsApiVisible =
-                remember(graphicsApiCoreId) { VulkanCoreRegistry.isApiChoiceVisible(context, graphicsApiCoreId) }
+                remember(graphicsApiCoreId, selectedDriverKey) {
+                    VulkanCoreRegistry.isApiChoiceVisible(context, graphicsApiCoreId, selectedDriverKey)
+                }
             if (graphicsApiVisible) {
                 val graphicsApiState = rememberMemoryIntSettingState(graphicsApiIndex(scopeValues.graphicsApi))
                 GraphicsApiSetting(
                     state = graphicsApiState,
                     coreId = graphicsApiCoreId,
+                    driverKey = selectedDriverKey,
                     showIcon = true,
                     onSelected = { value ->
                         GameProfileConfig.saveGraphicsApi(
@@ -1638,7 +1655,70 @@ fun GameMenuDisplayScreen(
                         )
                         onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
                     },
+                    onRetryVulkan = {
+                        onResult { putExtra(GameMenuContract.RESULT_VULKAN_RETRY, true) }
+                    },
                 )
+            }
+
+            if (remember(graphicsApiCoreId) { VulkanCoreRegistry.isEnabled(graphicsApiCoreId) }) {
+                val gpuDriverEligible = remember(context) { GpuDriverSupport.isDeviceEligible(context) }
+                val gpuDriverTitle = stringResource(id = R.string.settings_title_gpu_drivers)
+                if (!gpuDriverEligible) {
+                    LemuroidSettingsMenuLink(
+                        enabled = false,
+                        title = { Text(text = gpuDriverTitle) },
+                        subtitle = { Text(text = stringResource(id = R.string.settings_gpu_driver_requires_adreno_64)) },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Memory,
+                                contentDescription = gpuDriverTitle,
+                            )
+                        },
+                        onClick = {},
+                    )
+                } else {
+                    val installedDrivers = remember(profileRevision) { GpuDriverManager(context).listDrivers() }
+                    val systemDriverLabel = stringResource(id = R.string.settings_gpu_driver_system)
+                    val driverIds = remember(installedDrivers) {
+                        listOf(GameProfileConfig.GPU_DRIVER_SYSTEM) + installedDrivers.map { it.id }
+                    }
+                    val driverLabels = remember(installedDrivers, systemDriverLabel) {
+                        listOf(systemDriverLabel) + installedDrivers.map { it.name }
+                    }
+                    val selectedDriverIndex = driverIds.indexOf(scopeValues.gpuDriverId).coerceAtLeast(0)
+                    val gpuDriverState = rememberMemoryIntSettingState(selectedDriverIndex)
+                    LaunchedEffect(selectedDriverIndex) {
+                        if (gpuDriverState.value != selectedDriverIndex) {
+                            gpuDriverState.value = selectedDriverIndex
+                        }
+                    }
+                    LemuroidSettingsList(
+                        title = { Text(text = gpuDriverTitle) },
+                        items = driverLabels,
+                        state = gpuDriverState,
+                        useSelectedValueAsSubtitle = true,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Memory,
+                                contentDescription = gpuDriverTitle,
+                            )
+                        },
+                        onItemSelected = { index, _ ->
+                            val pickedId = driverIds.getOrElse(index) { GameProfileConfig.GPU_DRIVER_SYSTEM }
+                            GameProfileConfig.saveGpuDriver(
+                                prefs,
+                                selectedScope,
+                                gameId,
+                                systemId,
+                                globalKeys.gpuDriverKey,
+                                pickedId,
+                                commit = true,
+                            )
+                            onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                        },
+                    )
+                }
             }
 
             val fpsState = rememberMemoryBooleanSettingState(scopeValues.showFps)

@@ -18,16 +18,17 @@ fun LemuroidGameImage(
     modifier: Modifier = Modifier,
     game: Game,
 ) {
+    val context = LocalContext.current
     val fallbackDrawable =
         remember(game) {
-            CoverUtils.getFallbackDrawable(game)
+            CoverUtils.getFallbackDrawable(context, game)
         }
 
     val fallbackPainter = rememberDrawablePainter(drawable = fallbackDrawable)
 
     AsyncImage(
         model =
-            ImageRequest.Builder(LocalContext.current)
+            ImageRequest.Builder(context)
                 .data(game.displayCoverUrl())
                 .build(),
         contentDescription = game.displayName(),

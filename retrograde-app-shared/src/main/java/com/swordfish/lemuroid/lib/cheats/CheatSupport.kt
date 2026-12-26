@@ -1,6 +1,8 @@
 package com.swordfish.lemuroid.lib.cheats
 
 import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.library.db.entity.Cheat
+import java.util.Locale
 
 object CheatSupport {
     private val SUPPORTED_SYSTEMS =
@@ -22,11 +24,51 @@ object CheatSupport {
             SystemID.SEGA_32X.dbname,
             SystemID.SG1000.dbname,
             SystemID.SUPERGRAFX.dbname,
+            SystemID.PS2.dbname,
+            SystemID.GAMECUBE.dbname,
+            SystemID.WII.dbname,
+            SystemID.NINTENDO_3DS.dbname,
+        )
+
+    private val FILE_BACKED_SYSTEMS =
+        setOf(
+            SystemID.PS2.dbname,
+            SystemID.GAMECUBE.dbname,
+            SystemID.WII.dbname,
+            SystemID.NINTENDO_3DS.dbname,
         )
 
     fun isSystemSupported(systemId: String): Boolean {
-        return SUPPORTED_SYSTEMS.contains(systemId)
+        return SUPPORTED_SYSTEMS.contains(systemId.lowercase(Locale.ROOT))
     }
 
     fun getSupportedSystems(): Set<String> = SUPPORTED_SYSTEMS
+
+    fun isFileBackedSystem(systemId: String): Boolean =
+        FILE_BACKED_SYSTEMS.contains(systemId.lowercase(Locale.ROOT))
+
+    fun requiresRestartToApply(systemId: String): Boolean =
+        isFileBackedSystem(systemId)
+
+    fun filterApplicableCheats(cheats: List<Cheat>): List<Cheat> {
+        val enabledCheats = cheats.filter { it.enabled }
+        val enabledMasterCodeIds = enabledCheats.filter { it.isMasterCode }.map { it.id }.toSet()
+
+        val validCheats =
+            enabledCheats.filter { cheat ->
+                if (cheat.isMasterCode) {
+                    true
+                } else if (cheat.masterCodeId != null) {
+                    enabledMasterCodeIds.contains(cheat.masterCodeId)
+                } else {
+                    true
+                }
+            }
+
+        return validCheats.sortedWith(
+            compareByDescending<Cheat> { it.isMasterCode }
+                .thenBy { it.orderIndex }
+                .thenBy { it.id },
+        )
+    }
 }

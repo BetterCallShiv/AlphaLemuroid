@@ -26,7 +26,7 @@ import java.io.File
 import java.io.InputStream
 
 private val NON_GAME_EXTENSIONS = setOf(
-    "ips", "ups", "bps", "xdelta", "cht", "sav", "srm", "state",
+    "ips", "ups", "bps", "xdelta", "cht", "pnach", "sav", "srm", "state",
     "txt", "nfo", "xml", "diz", "jpg", "jpeg", "png", "bmp", "gif", "webp", "pdf", "html", "htm",
     "mp4", "mkv", "avi", "mov", "webm", "apk", "rar", "tar", "gz", "bz2", "xz",
     "doc", "docx", "rtf", "log", "md5", "sha1", "sfv", "url", "ini", "cfg", "json",

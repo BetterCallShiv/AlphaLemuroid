@@ -1,15 +1,22 @@
 package com.swordfish.lemuroid.app.mobile.feature.settings.display
 
+import android.content.SharedPreferences
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavController
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
+import com.swordfish.lemuroid.app.mobile.feature.main.navigateToSettingsRoute
 import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.DisplayFilterSheet
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GRAPHICS_API_VALUES
@@ -17,8 +24,14 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GraphicsApiSetting
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.GpuDriverSupport
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
+import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.vulkan.GpuDriverManager
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
@@ -34,13 +47,59 @@ import com.swordfish.lemuroid.app.utils.android.stringListResource
 @Composable
 fun DisplaySettingsScreen(
     modifier: Modifier = Modifier,
+    navController: NavController,
     highlightKey: String? = null,
 ) {
     val context = LocalContext.current
+    val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
+    val gpuDriverKey = stringResource(id = R.string.pref_key_gpu_driver)
     val hdMode = booleanPreferenceState(R.string.pref_key_hd_mode, false)
     val immersiveMode = booleanPreferenceState(R.string.pref_key_enable_immersive_mode, false)
     val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }
-    val graphicsApiVisible = remember(context) { VulkanCoreRegistry.isSettingVisible(context, null) }
+    val gpuDriverEligible = remember(context) { GpuDriverSupport.isDeviceEligible(context) }
+    var gpuDriverRevision by remember { mutableIntStateOf(0) }
+    val graphicsApiDriverKey =
+        remember(context, gpuDriverRevision) {
+            val systemDriverWorks =
+                !VulkanDeviceState.isVulkanDisabled(context) && VulkanDeviceState.cachedProbeAvailable(context) != false
+            if (systemDriverWorks) {
+                VulkanDeviceState.SYSTEM_DRIVER_KEY
+            } else {
+                GpuDriverSupport.driverKeyForScope(context, prefs, SettingsScope.GLOBAL, null, null)
+            }
+        }
+    val graphicsApiVisible =
+        remember(context, graphicsApiDriverKey) {
+            VulkanCoreRegistry.isSettingVisible(context, null, graphicsApiDriverKey)
+        }
+
+    ComposableLifecycle { _, event ->
+        if (event == Lifecycle.Event.ON_RESUME) {
+            gpuDriverRevision++
+        }
+    }
+
+    DisposableEffect(prefs, gpuDriverKey) {
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                if (changedKey == null || changedKey == gpuDriverKey) {
+                    gpuDriverRevision++
+                }
+            }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    val activeGpuDriverLabel =
+        remember(context, gpuDriverEligible, gpuDriverRevision) {
+            if (!gpuDriverEligible) {
+                context.getString(R.string.settings_gpu_driver_requires_adreno_64)
+            } else {
+                val selectedId = prefs.getString(gpuDriverKey, GameProfileConfig.GPU_DRIVER_SYSTEM)
+                val driver = GpuDriverManager(context).findDriver(selectedId)
+                driver?.name ?: context.getString(R.string.settings_gpu_driver_system)
+            }
+        }
 
     LemuroidSettingsPage(modifier = modifier) {
         LemuroidCardSettingsGroup(
@@ -55,8 +114,16 @@ fun DisplaySettingsScreen(
                             GRAPHICS_API_VALUES,
                         ),
                     coreId = null,
+                    driverKey = graphicsApiDriverKey,
                 )
             }
+            LemuroidSettingsMenuLink(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.GPU_DRIVERS, highlightKey),
+                enabled = gpuDriverEligible,
+                title = { Text(text = stringResource(id = R.string.settings_title_gpu_drivers)) },
+                subtitle = { Text(text = activeGpuDriverLabel) },
+                onClick = { navController.navigateToSettingsRoute(MainRoute.SETTINGS_GPU_DRIVERS) },
+            )
             LemuroidSettingsSwitch(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.HD_MODE, highlightKey),
                 state = hdMode,

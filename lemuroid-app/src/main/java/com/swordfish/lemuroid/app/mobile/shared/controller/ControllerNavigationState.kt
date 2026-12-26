@@ -40,6 +40,8 @@ object ControllerInputMath {
     const val TRIGGER_DEDUPE_WINDOW_MS = 60L
     const val NAV_AXIS_PRESS_THRESHOLD = 0.55f
     const val NAV_AXIS_RELEASE_THRESHOLD = 0.35f
+    const val NAV_AXIS_SWITCH_RATIO = 1.35f
+    const val NAV_RETRIGGER_COOLDOWN_MS = 80L
     const val DPAD_HAT_DEDUPE_WINDOW_MS = 60L
 
     fun resolveLeftStickNavDirection(
@@ -49,25 +51,51 @@ object ControllerInputMath {
         val device = event.device
         val xRange = device?.getMotionRange(MotionEvent.AXIS_X, event.source)
         val yRange = device?.getMotionRange(MotionEvent.AXIS_Y, event.source)
-        val x = event.getAxisValue(MotionEvent.AXIS_X)
-        val y = event.getAxisValue(MotionEvent.AXIS_Y)
-        val deadzoneX = max(NAV_AXIS_PRESS_THRESHOLD, xRange?.flat ?: 0f)
-        val deadzoneY = max(NAV_AXIS_PRESS_THRESHOLD, yRange?.flat ?: 0f)
-        val releaseX = max(NAV_AXIS_RELEASE_THRESHOLD, xRange?.flat ?: 0f)
-        val releaseY = max(NAV_AXIS_RELEASE_THRESHOLD, yRange?.flat ?: 0f)
+        return resolveLeftStickNavDirection(
+            x = event.getAxisValue(MotionEvent.AXIS_X),
+            y = event.getAxisValue(MotionEvent.AXIS_Y),
+            flatX = xRange?.flat ?: 0f,
+            flatY = yRange?.flat ?: 0f,
+            currentDirectionKey = currentDirectionKey,
+        )
+    }
+
+    fun resolveLeftStickNavDirection(
+        x: Float,
+        y: Float,
+        flatX: Float = 0f,
+        flatY: Float = 0f,
+        currentDirectionKey: Int = 0,
+    ): Int {
+        val deadzoneX = max(NAV_AXIS_PRESS_THRESHOLD, flatX)
+        val deadzoneY = max(NAV_AXIS_PRESS_THRESHOLD, flatY)
+        val releaseX = max(NAV_AXIS_RELEASE_THRESHOLD, flatX)
+        val releaseY = max(NAV_AXIS_RELEASE_THRESHOLD, flatY)
         val absX = abs(x)
         val absY = abs(y)
 
         if (currentDirectionKey != 0) {
-            val stillHeld =
+            val activeStillAboveRelease =
                 when (currentDirectionKey) {
-                    KeyEvent.KEYCODE_DPAD_LEFT -> x <= -releaseX && absX >= absY
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> x >= releaseX && absX >= absY
-                    KeyEvent.KEYCODE_DPAD_UP -> y <= -releaseY && absY > absX
-                    KeyEvent.KEYCODE_DPAD_DOWN -> y >= releaseY && absY > absX
+                    KeyEvent.KEYCODE_DPAD_LEFT -> x <= -releaseX
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> x >= releaseX
+                    KeyEvent.KEYCODE_DPAD_UP -> y <= -releaseY
+                    KeyEvent.KEYCODE_DPAD_DOWN -> y >= releaseY
                     else -> false
                 }
-            if (stillHeld) return currentDirectionKey
+            if (activeStillAboveRelease) {
+                val switchToPerpendicular =
+                    when (currentDirectionKey) {
+                        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT ->
+                            absY >= deadzoneY && absY >= absX * NAV_AXIS_SWITCH_RATIO
+                        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN ->
+                            absX >= deadzoneX && absX >= absY * NAV_AXIS_SWITCH_RATIO
+                        else -> false
+                    }
+                if (!switchToPerpendicular) {
+                    return currentDirectionKey
+                }
+            }
         }
 
         return when {
@@ -259,7 +287,9 @@ data class LetterOverlayState(
 )
 
 @Stable
-class ControllerNavigationCoordinator {
+class ControllerNavigationCoordinator(
+    private val clockMs: () -> Long = { SystemClock.uptimeMillis() },
+) {
     private class ScrollTargetEntry(
         val token: Long,
         val state: ScrollableState,
@@ -312,10 +342,10 @@ class ControllerNavigationCoordinator {
     private var suppressFocusCenteringUntilMs = 0L
 
     internal fun markProgrammaticFocusJump(durationMs: Long = 300L) {
-        suppressFocusCenteringUntilMs = SystemClock.uptimeMillis() + durationMs
+        suppressFocusCenteringUntilMs = clockMs() + durationMs
     }
 
-    internal fun shouldSuppressFocusCentering(): Boolean = SystemClock.uptimeMillis() < suppressFocusCenteringUntilMs
+    internal fun shouldSuppressFocusCentering(): Boolean = clockMs() < suppressFocusCenteringUntilMs
 
     private val leftTriggerDetector = TriggerEdgeDetector()
     private val rightTriggerDetector = TriggerEdgeDetector()
@@ -323,6 +353,8 @@ class ControllerNavigationCoordinator {
     private val consumedInitialDpadKeys = mutableSetOf<Pair<Int, Int>>()
     private var activeLeftStickNavKey = 0
     private var activeHatNavKey = 0
+    private var lastLeftStickEmitKey = 0
+    private var lastLeftStickEmitMs = Long.MIN_VALUE
     private var lastHardwareDpadDownMs = 0L
     private var textInputFocusCount = 0
 
@@ -398,6 +430,8 @@ class ControllerNavigationCoordinator {
         heldDirectionalKey = 0
         activeLeftStickNavKey = 0
         activeHatNavKey = 0
+        lastLeftStickEmitKey = 0
+        lastLeftStickEmitMs = Long.MIN_VALUE
         lastLeftTriggerDir = 0
         lastRightTriggerDir = 0
         consumedShortcutKeys.clear()
@@ -421,13 +455,30 @@ class ControllerNavigationCoordinator {
         activeLetterOverlay = null
     }
 
-    fun handleKeyEvent(event: KeyEvent): Boolean {
-        val action = event.action
+    fun handleKeyEvent(event: KeyEvent): Boolean =
+        handleKeyEventInternal(
+            action = event.action,
+            keyCode = event.keyCode,
+            source = event.source,
+            flags = event.flags,
+            deviceId = event.deviceId,
+            repeatCount = event.repeatCount,
+            device = event.device,
+        )
+
+    internal fun handleKeyEventInternal(
+        action: Int,
+        keyCode: Int,
+        source: Int,
+        flags: Int,
+        deviceId: Int,
+        repeatCount: Int,
+        device: InputDevice? = null,
+    ): Boolean {
         if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) return false
-        val keyCode = event.keyCode
-        val isGamepad = ControllerInputMath.isGamepadOrJoystick(event.source)
+        val isGamepad = ControllerInputMath.isGamepadOrJoystick(source)
         if (isGamepad) {
-            val shortcutKey = event.deviceId to keyCode
+            val shortcutKey = deviceId to keyCode
             if (shortcutKey in consumedShortcutKeys) {
                 when {
                     action == KeyEvent.ACTION_UP -> {
@@ -435,7 +486,7 @@ class ControllerNavigationCoordinator {
                         return true
                     }
 
-                    event.repeatCount > 0 -> return true
+                    repeatCount > 0 -> return true
 
                     else -> consumedShortcutKeys.remove(shortcutKey)
                 }
@@ -444,17 +495,20 @@ class ControllerNavigationCoordinator {
 
         if (isBlocked) return false
 
-        val nowMs = SystemClock.uptimeMillis()
+        val isDpadKey =
+            keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+                keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
+                keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
 
-        if (isGamepad &&
-            (
-                keyCode == KeyEvent.KEYCODE_DPAD_UP ||
-                    keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
-                    keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
-                    keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
-            )
-        ) {
-            val dpadKey = event.deviceId to keyCode
+        if (isDpadKey && (flags and KeyEvent.FLAG_FALLBACK) != 0) {
+            return true
+        }
+
+        val nowMs = clockMs()
+
+        if (isGamepad && isDpadKey) {
+            val dpadKey = deviceId to keyCode
             if (action == KeyEvent.ACTION_UP) {
                 heldHardwareDpadKeys.remove(dpadKey)
                 if (dpadKey in consumedInitialDpadKeys) {
@@ -467,7 +521,7 @@ class ControllerNavigationCoordinator {
                 heldHardwareDpadKeys.add(dpadKey)
                 lastHardwareDpadDownMs = nowMs
                 onControllerInput?.invoke()
-                if (!isTextInputFocused && event.repeatCount == 0 && onEnsureInitialContentFocus?.invoke() == true) {
+                if (!isTextInputFocused && repeatCount == 0 && onEnsureInitialContentFocus?.invoke() == true) {
                     consumedInitialDpadKeys.add(dpadKey)
                     return true
                 }
@@ -478,22 +532,22 @@ class ControllerNavigationCoordinator {
         val isTriggerKey =
             keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2
         if (isGamepad && action == KeyEvent.ACTION_UP && isTriggerKey) {
-            activeShortcutTriggerKeys.remove(event.deviceId to keyCode)
+            activeShortcutTriggerKeys.remove(deviceId to keyCode)
         }
 
-        if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && isGamepad) {
-            val triggerKey = event.deviceId to keyCode
+        if (action == KeyEvent.ACTION_DOWN && repeatCount == 0 && isGamepad) {
+            val triggerKey = deviceId to keyCode
             if (isTriggerKey && triggerKey in activeShortcutTriggerKeys) {
                 return true
             }
             onControllerInput?.invoke()
-            if (onUiShortcut?.invoke(keyCode, event.device) == true) {
+            if (onUiShortcut?.invoke(keyCode, device) == true) {
                 consumedShortcutKeys.add(triggerKey)
                 if (isTriggerKey) {
                     activeShortcutTriggerKeys.add(triggerKey)
                     val detector =
                         if (keyCode == KeyEvent.KEYCODE_BUTTON_L2) leftTriggerDetector else rightTriggerDetector
-                    detector.onDigitalEvent(isDown = true, repeatCount = event.repeatCount, nowMs = nowMs)
+                    detector.onDigitalEvent(isDown = true, repeatCount = repeatCount, nowMs = nowMs)
                 }
                 return true
             }
@@ -501,7 +555,7 @@ class ControllerNavigationCoordinator {
 
         if (isTextInputFocused || !isGamepad) return false
 
-        val quickJumpDir = onQuickJumpDirection?.invoke(keyCode, event.device) ?: 0
+        val quickJumpDir = onQuickJumpDirection?.invoke(keyCode, device) ?: 0
         if (quickJumpDir != 0) {
             if (!hasLetterJumpHandler) return false
             val isLeft = keyCode == KeyEvent.KEYCODE_BUTTON_L2
@@ -509,7 +563,7 @@ class ControllerNavigationCoordinator {
             val triggerAction =
                 detector.onDigitalEvent(
                     isDown = action == KeyEvent.ACTION_DOWN,
-                    repeatCount = event.repeatCount,
+                    repeatCount = repeatCount,
                     nowMs = nowMs,
                 )
             if (triggerAction == TriggerAction.PRESSED) {
@@ -525,9 +579,9 @@ class ControllerNavigationCoordinator {
     }
 
     fun handleGenericMotionEvent(event: MotionEvent): Boolean {
-        if ((event.source and InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK &&
-            (event.source and InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD
-        ) {
+        val isJoystick = (event.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+        val isGamepad = (event.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+        if (!isJoystick && !isGamepad) {
             return false
         }
         if (event.action == MotionEvent.ACTION_CANCEL) {
@@ -541,41 +595,15 @@ class ControllerNavigationCoordinator {
             return false
         }
 
-        var handled = false
-        val nowMs = SystemClock.uptimeMillis()
-
+        val nowMs = clockMs()
         val nextStickNavKey =
             if (scrollStickMode != ControllerScrollStickMode.LEFT) {
                 ControllerInputMath.resolveLeftStickNavDirection(event, activeLeftStickNavKey)
             } else {
                 0
             }
-        val stickChanged = nextStickNavKey != activeLeftStickNavKey
-        activeLeftStickNavKey = nextStickNavKey
-
         val rawHatKey = ControllerInputMath.resolveHatNavDirection(event)
-        val nextHatNavKey =
-            if (heldHardwareDpadKeys.isNotEmpty() ||
-                nowMs - lastHardwareDpadDownMs < ControllerInputMath.DPAD_HAT_DEDUPE_WINDOW_MS
-            ) {
-                0
-            } else {
-                rawHatKey
-            }
-        val hatChanged = nextHatNavKey != activeHatNavKey
-        activeHatNavKey = nextHatNavKey
-
-        val nextDirectionalKey = if (nextStickNavKey != 0) nextStickNavKey else nextHatNavKey
-        if (nextDirectionalKey != heldDirectionalKey) {
-            heldDirectionalKey = nextDirectionalKey
-            if (nextDirectionalKey != 0) {
-                onControllerInput?.invoke()
-                pendingDirectionalKeys.trySend(nextDirectionalKey)
-            }
-        }
-        if (nextDirectionalKey != 0 || stickChanged || hatChanged) {
-            handled = true
-        }
+        var handled = applyDirectionalAxisStep(isJoystick, nextStickNavKey, rawHatKey, nowMs)
 
         if (isTextInputFocused) {
             rightStickNormalizedY = 0f
@@ -691,6 +719,82 @@ class ControllerNavigationCoordinator {
         }
 
         return handled
+    }
+
+    internal fun applyDirectionalAxisStep(
+        isJoystick: Boolean,
+        nextStickNavKey: Int,
+        rawHatKey: Int,
+        nowMs: Long = clockMs(),
+    ): Boolean {
+        if (isBlocked) {
+            clearTransientInput()
+            return false
+        }
+
+        var handled = isJoystick
+        val stickChanged = nextStickNavKey != activeLeftStickNavKey
+        activeLeftStickNavKey = nextStickNavKey
+
+        val nextHatNavKey =
+            if (heldHardwareDpadKeys.isNotEmpty() ||
+                nowMs - lastHardwareDpadDownMs < ControllerInputMath.DPAD_HAT_DEDUPE_WINDOW_MS
+            ) {
+                0
+            } else {
+                rawHatKey
+            }
+        val hatChanged = nextHatNavKey != activeHatNavKey
+        activeHatNavKey = nextHatNavKey
+
+        val nextDirectionalKey = if (nextStickNavKey != 0) nextStickNavKey else nextHatNavKey
+        if (nextDirectionalKey != heldDirectionalKey) {
+            val suppressedStickBounce =
+                nextStickNavKey != 0 &&
+                    nextStickNavKey == lastLeftStickEmitKey &&
+                    lastLeftStickEmitMs != Long.MIN_VALUE &&
+                    nowMs - lastLeftStickEmitMs < ControllerInputMath.NAV_RETRIGGER_COOLDOWN_MS
+            heldDirectionalKey = nextDirectionalKey
+            if (nextDirectionalKey != 0 && !suppressedStickBounce) {
+                if (nextStickNavKey != 0) {
+                    lastLeftStickEmitKey = nextStickNavKey
+                    lastLeftStickEmitMs = nowMs
+                }
+                onControllerInput?.invoke()
+                pendingDirectionalKeys.trySend(nextDirectionalKey)
+            }
+        }
+        if (nextDirectionalKey != 0 || stickChanged || hatChanged) {
+            handled = true
+        }
+        return handled
+    }
+
+    internal fun handleLeftStickMotionSample(
+        isJoystick: Boolean,
+        x: Float,
+        y: Float,
+        flatX: Float = 0f,
+        flatY: Float = 0f,
+        rawHatKey: Int = 0,
+    ): Boolean {
+        if (isBlocked) {
+            clearTransientInput()
+            return false
+        }
+        val nextStickNavKey =
+            if (scrollStickMode != ControllerScrollStickMode.LEFT) {
+                ControllerInputMath.resolveLeftStickNavDirection(
+                    x = x,
+                    y = y,
+                    flatX = flatX,
+                    flatY = flatY,
+                    currentDirectionKey = activeLeftStickNavKey,
+                )
+            } else {
+                0
+            }
+        return applyDirectionalAxisStep(isJoystick, nextStickNavKey, rawHatKey, clockMs())
     }
 
     private fun handleTriggerTransition(

@@ -160,6 +160,44 @@ enum class CheatType(
         systemIds = setOf(SystemID.SUPERGRAFX.dbname),
         isMultiLineSupported = true,
     ),
+
+    PS2_PNACH(
+        id = "PS2_PNACH",
+        displayName = "PNACH",
+        formatHint = "e.g. patch=1,EE,2028F840,extended,24120052",
+        systemIds = setOf(SystemID.PS2.dbname),
+        isMultiLineSupported = true,
+    ),
+
+    DOLPHIN_GECKO(
+        id = "DOLPHIN_GECKO",
+        displayName = "Gecko",
+        formatHint = "e.g. 041C3374 38030000 (8+8 hex digits)",
+        systemIds = setOf(SystemID.GAMECUBE.dbname, SystemID.WII.dbname),
+        isMultiLineSupported = true,
+    ),
+    DOLPHIN_ACTION_REPLAY(
+        id = "DOLPHIN_ACTION_REPLAY",
+        displayName = "Action Replay",
+        formatHint = "e.g. 04570958 FFFFFFFF or XXXX-XXXX-XXXXX",
+        systemIds = setOf(SystemID.GAMECUBE.dbname, SystemID.WII.dbname),
+        isMultiLineSupported = true,
+    ),
+    DOLPHIN_PATCH(
+        id = "DOLPHIN_PATCH",
+        displayName = "OnFrame Patch",
+        formatHint = "e.g. 0x8003D50C:dword:0x60000000",
+        systemIds = setOf(SystemID.GAMECUBE.dbname, SystemID.WII.dbname),
+        isMultiLineSupported = true,
+    ),
+
+    N3DS_GATEWAY(
+        id = "N3DS_GATEWAY",
+        displayName = "Gateway / AR",
+        formatHint = "e.g. D3000000 30000000 (8+8 hex digits)",
+        systemIds = setOf(SystemID.NINTENDO_3DS.dbname),
+        isMultiLineSupported = true,
+    ),
     ;
 
     companion object {

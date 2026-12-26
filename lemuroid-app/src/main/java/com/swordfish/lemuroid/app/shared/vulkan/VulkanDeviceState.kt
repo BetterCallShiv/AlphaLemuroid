@@ -12,9 +12,11 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 object VulkanDeviceState {
+    const val SYSTEM_DRIVER_KEY = "system"
     const val BLOCK_REASON_MISMATCH = "MISMATCH"
     const val BLOCK_REASON_INIT = "INIT"
     const val BLOCK_REASON_CRASH = "CRASH"
+    const val PROBE_TIMED_OUT_REASON = "timeout"
     private const val BLOCK_REASON_DEVICE_LOST = "DEVICE_LOST"
     private const val BLOCK_REASON_TIMEOUT = "TIMEOUT"
     private const val PREFS_NAME = "vulkan_device_state"
@@ -24,6 +26,7 @@ object VulkanDeviceState {
     private const val BLOCK_PREFIX = "block_"
     private const val PENDING_PREFIX = "pending_"
     private const val SESSION_PREFIX = "session_"
+    private const val LAST_DRIVER_PREFIX = "last_driver_"
     private const val PROBE_CRASHED_REASON = "probe crashed"
     private const val FIELD_SEPARATOR = '|'
     private const val FEATURE_SEPARATOR = ","
@@ -37,6 +40,27 @@ object VulkanDeviceState {
     private const val GAME_PROCESS_SUFFIX = ":game"
     private val TIMEOUT_MAX_AGE_MS = TimeUnit.DAYS.toMillis(7)
 
+    data class CachedProbeDriverInfo(
+        val available: Boolean,
+        val failureReason: String,
+        val deviceName: String,
+        val driverName: String,
+        val driverInfo: String,
+        val vendorId: Int?,
+        val effectiveApiVersion: Int?,
+        val deviceApiVersion: Int?,
+        val customDriverLoaded: Boolean,
+    )
+
+    @Suppress("DEPRECATION")
+    internal var prefsProvider: (Context) -> SharedPreferences = { context ->
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_MULTI_PROCESS)
+    }
+
+    internal var fingerprintProvider: () -> String = { Build.FINGERPRINT }
+    internal var sdkIntProvider: () -> Int = { Build.VERSION.SDK_INT }
+    internal var nowProvider: () -> Long = { System.currentTimeMillis() }
+
     private class BlockRecord(
         val reason: String,
         val fingerprint: String,
@@ -44,6 +68,7 @@ object VulkanDeviceState {
         val coreIdentity: String,
         val timestamp: Long,
         val launches: Int,
+        val driverKey: String = SYSTEM_DRIVER_KEY,
     ) {
         fun serialize(): String =
             listOf(
@@ -53,6 +78,7 @@ object VulkanDeviceState {
                 coreIdentity,
                 timestamp.toString(),
                 launches.toString(),
+                driverKey.replace(FIELD_SEPARATOR, '/'),
             ).joinToString(FIELD_SEPARATOR.toString())
 
         companion object {
@@ -65,6 +91,7 @@ object VulkanDeviceState {
                     coreIdentity = fields.getOrNull(3) ?: "",
                     timestamp = fields.getOrNull(4)?.toLongOrNull() ?: 0L,
                     launches = fields.getOrNull(5)?.toIntOrNull() ?: 0,
+                    driverKey = fields.getOrNull(6)?.takeIf { it.isNotEmpty() } ?: SYSTEM_DRIVER_KEY,
                 )
             }
         }
@@ -74,9 +101,15 @@ object VulkanDeviceState {
         val timestamp: Long,
         val fingerprint: String,
         val strikes: Int,
+        val driverKey: String = SYSTEM_DRIVER_KEY,
     ) {
         fun serialize(): String =
-            listOf(timestamp.toString(), fingerprint, strikes.toString()).joinToString(FIELD_SEPARATOR.toString())
+            listOf(
+                timestamp.toString(),
+                fingerprint,
+                strikes.toString(),
+                driverKey.replace(FIELD_SEPARATOR, '/'),
+            ).joinToString(FIELD_SEPARATOR.toString())
 
         companion object {
             fun parse(record: String): Marker {
@@ -85,16 +118,66 @@ object VulkanDeviceState {
                     timestamp = fields.getOrNull(0)?.toLongOrNull() ?: 0L,
                     fingerprint = fields.getOrNull(1) ?: "",
                     strikes = fields.getOrNull(2)?.toIntOrNull() ?: 0,
+                    driverKey = fields.getOrNull(3)?.takeIf { it.isNotEmpty() } ?: SYSTEM_DRIVER_KEY,
                 )
             }
 
-            fun now(strikes: Int): Marker = Marker(System.currentTimeMillis(), Build.FINGERPRINT, strikes)
+            fun now(
+                strikes: Int,
+                driverKey: String = SYSTEM_DRIVER_KEY,
+            ): Marker = Marker(nowProvider(), fingerprintProvider(), strikes, driverKey)
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun prefs(context: Context): SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_MULTI_PROCESS)
+    private fun prefs(context: Context): SharedPreferences = prefsProvider(context)
+
+    private fun probeKey(driverKey: String = SYSTEM_DRIVER_KEY): String {
+        val fp = fingerprintProvider()
+        return if (driverKey == SYSTEM_DRIVER_KEY) {
+            "$PROBE_PREFIX$fp"
+        } else {
+            "$PROBE_PREFIX${fp}_$driverKey"
+        }
+    }
+
+    private fun pendingProbeKey(driverKey: String = SYSTEM_DRIVER_KEY): String =
+        if (driverKey == SYSTEM_DRIVER_KEY) {
+            KEY_PENDING_PROBE
+        } else {
+            "${KEY_PENDING_PROBE}_$driverKey"
+        }
+
+    private fun blockKey(
+        coreId: CoreID,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): String =
+        if (driverKey == SYSTEM_DRIVER_KEY) {
+            "$BLOCK_PREFIX${coreId.name}"
+        } else {
+            "$BLOCK_PREFIX${coreId.name}_$driverKey"
+        }
+
+    private fun pendingKey(
+        coreId: CoreID,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): String =
+        if (driverKey == SYSTEM_DRIVER_KEY) {
+            "$PENDING_PREFIX${coreId.name}"
+        } else {
+            "$PENDING_PREFIX${coreId.name}_$driverKey"
+        }
+
+    private fun sessionKey(
+        coreId: CoreID,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): String =
+        if (driverKey == SYSTEM_DRIVER_KEY) {
+            "$SESSION_PREFIX${coreId.name}"
+        } else {
+            "$SESSION_PREFIX${coreId.name}_$driverKey"
+        }
+
+    private fun lastDriverKey(coreId: CoreID): String = "$LAST_DRIVER_PREFIX${coreId.name}"
 
     private fun readString(
         context: Context,
@@ -127,12 +210,13 @@ object VulkanDeviceState {
 
     private fun appBinaryIdentity(context: Context?): String? {
         if (context == null) return null
-        val nativeDir = context.applicationInfo?.nativeLibraryDir
+        val nativeDir = runCatching { context.applicationInfo?.nativeLibraryDir }.getOrNull()
         val libretroDroid = nativeDir?.let { File(it, "liblibretrodroid.so") }
+        val sourceDir = runCatching { context.applicationInfo?.sourceDir }.getOrNull()
         val appBinary =
             when {
                 libretroDroid != null && libretroDroid.isFile -> libretroDroid
-                !context.applicationInfo?.sourceDir.isNullOrEmpty() -> File(context.applicationInfo.sourceDir)
+                !sourceDir.isNullOrEmpty() -> File(sourceDir)
                 else -> null
             }
         return appBinary?.let { fileIdentity(it) }?.takeIf { it.isNotEmpty() }
@@ -144,31 +228,81 @@ object VulkanDeviceState {
     fun isVulkanDisabled(context: Context): Boolean =
         runCatching { prefs(context).getBoolean(KEY_VULKAN_DISABLED, false) }.getOrDefault(false)
 
-    private fun probeFields(context: Context): List<String>? =
-        readString(context, "$PROBE_PREFIX${Build.FINGERPRINT}")?.split(FIELD_SEPARATOR)
+    private fun probeFields(
+        context: Context,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): List<String>? = readString(context, probeKey(driverKey))?.split(FIELD_SEPARATOR)
 
-    fun cachedProbeAvailable(context: Context): Boolean? {
-        val fields = probeFields(context) ?: return null
+    fun cachedProbeAvailable(
+        context: Context,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): Boolean? {
+        val fields = probeFields(context, driverKey) ?: return null
         return fields.getOrNull(0) == "1"
     }
 
-    internal fun cachedProbeDriverVersion(context: Context): Long? = probeFields(context)?.getOrNull(2)?.toLongOrNull()
+    internal fun cachedProbeDriverVersion(
+        context: Context,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): Long? = probeFields(context, driverKey)?.getOrNull(2)?.toLongOrNull()
 
-    fun isProprietaryAdreno(context: Context): Boolean {
-        val fields = probeFields(context) ?: return false
+    fun cachedSystemVendorId(context: Context): Int? =
+        probeFields(context, SYSTEM_DRIVER_KEY)?.getOrNull(5)?.toIntOrNull()?.takeIf { it != 0 }
+
+    fun cachedProbeDriverInfo(
+        context: Context,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): CachedProbeDriverInfo? {
+        val fields = probeFields(context, driverKey) ?: return null
+        return CachedProbeDriverInfo(
+            available = fields.getOrNull(0) == "1",
+            failureReason = fields.getOrNull(1).orEmpty(),
+            vendorId = fields.getOrNull(5)?.toIntOrNull(),
+            deviceName = fields.getOrNull(6).orEmpty(),
+            driverName = fields.getOrNull(7).orEmpty(),
+            driverInfo = fields.getOrNull(8).orEmpty(),
+            customDriverLoaded = fields.getOrNull(9) == "1",
+            effectiveApiVersion = fields.getOrNull(3)?.toIntOrNull(),
+            deviceApiVersion = fields.getOrNull(10)?.toIntOrNull(),
+        )
+    }
+
+    fun isProprietaryAdreno(
+        context: Context,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): Boolean {
+        val fields = probeFields(context, driverKey) ?: return false
         if (fields.getOrNull(0) != "1") return false
         val vendorId = fields.getOrNull(5)?.toIntOrNull() ?: return false
         val deviceName = fields.getOrNull(6).orEmpty()
-        return vendorId == QUALCOMM_VENDOR_ID && !deviceName.contains("turnip", ignoreCase = true)
+        val driverName = fields.getOrNull(7).orEmpty()
+        val driverInfo = fields.getOrNull(8).orEmpty()
+        val isTurnip =
+            deviceName.contains("turnip", ignoreCase = true) ||
+                driverName.contains("turnip", ignoreCase = true) ||
+                driverInfo.contains("turnip", ignoreCase = true) ||
+                driverInfo.contains("mesa", ignoreCase = true)
+        return vendorId == QUALCOMM_VENDOR_ID && !isTurnip
     }
 
-    fun isOlderProprietaryAdreno(context: Context): Boolean {
-        val apiVersion = cachedProbeFeatures(context)?.effectiveApiVersion ?: return false
-        return isProprietaryAdreno(context) && apiVersion < VULKAN_1_2
+    fun isOlderProprietaryAdreno(
+        context: Context,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): Boolean {
+        if (!isProprietaryAdreno(context, driverKey)) return false
+        val info = cachedProbeDriverInfo(context, driverKey)
+        val apiVersion =
+            info?.deviceApiVersion?.takeIf { it > 0 }
+                ?: cachedProbeFeatures(context, driverKey)?.effectiveApiVersion
+                ?: return false
+        return apiVersion < VULKAN_1_2
     }
 
-    fun cachedProbeFeatures(context: Context): VulkanCoreRegistry.DeviceFeatures? {
-        val fields = probeFields(context) ?: return null
+    fun cachedProbeFeatures(
+        context: Context,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): VulkanCoreRegistry.DeviceFeatures? {
+        val fields = probeFields(context, driverKey) ?: return null
         if (fields.getOrNull(0) != "1") return null
         val effectiveApiVersion = fields.getOrNull(3)?.toIntOrNull() ?: return null
         val flags = fields.getOrNull(4)?.split(FEATURE_SEPARATOR)?.toSet() ?: return null
@@ -180,9 +314,23 @@ object VulkanDeviceState {
         )
     }
 
-    fun hasProbeCrashed(context: Context): Boolean {
-        val fields = probeFields(context) ?: return false
-        return fields.getOrNull(0) == "0" && fields.getOrNull(1) == PROBE_CRASHED_REASON
+    fun hasProbeCrashed(
+        context: Context,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): Boolean = hasProbeFailedWith(context, driverKey, PROBE_CRASHED_REASON)
+
+    fun hasProbeTimedOut(
+        context: Context,
+        driverKey: String,
+    ): Boolean = hasProbeFailedWith(context, driverKey, PROBE_TIMED_OUT_REASON)
+
+    private fun hasProbeFailedWith(
+        context: Context,
+        driverKey: String,
+        reason: String,
+    ): Boolean {
+        val fields = probeFields(context, driverKey) ?: return false
+        return fields.getOrNull(0) == "0" && fields.getOrNull(1) == reason
     }
 
     fun storeProbe(
@@ -193,6 +341,11 @@ object VulkanDeviceState {
         features: VulkanCoreRegistry.DeviceFeatures?,
         vendorId: Int? = null,
         deviceName: String? = null,
+        driverName: String? = null,
+        driverInfo: String? = null,
+        customDriverLoaded: Boolean = false,
+        deviceApiVersion: Int? = null,
+        driverKey: String = SYSTEM_DRIVER_KEY,
     ) {
         val flags =
             features?.let {
@@ -211,36 +364,105 @@ object VulkanDeviceState {
                 flags ?: "",
                 vendorId?.toString() ?: "",
                 deviceName?.replace(FIELD_SEPARATOR, '/') ?: "",
+                driverName?.replace(FIELD_SEPARATOR, '/') ?: "",
+                driverInfo?.replace(FIELD_SEPARATOR, '/') ?: "",
+                if (customDriverLoaded) "1" else "0",
+                deviceApiVersion?.takeIf { it > 0 }?.toString() ?: "",
             ).joinToString(FIELD_SEPARATOR.toString())
-        edit(context) { putString("$PROBE_PREFIX${Build.FINGERPRINT}", record) }
+        edit(context) { putString(probeKey(driverKey), record) }
     }
 
-    fun beginProbe(context: Context): Boolean {
-        val marker = readString(context, KEY_PENDING_PROBE)?.let { Marker.parse(it) }
+    fun clearProbe(
+        context: Context,
+        driverKey: String,
+    ) {
+        edit(context) {
+            remove(probeKey(driverKey))
+            remove(pendingProbeKey(driverKey))
+        }
+    }
+
+    fun clearDriverState(
+        context: Context,
+        driverKey: String,
+    ) {
+        val allKeys = runCatching { prefs(context).all.keys.toList() }.getOrDefault(emptyList())
+        edit(context) {
+            remove(probeKey(driverKey))
+            remove(pendingProbeKey(driverKey))
+            if (driverKey == SYSTEM_DRIVER_KEY) {
+                CoreID.entries.forEach { coreId ->
+                    remove(blockKey(coreId, SYSTEM_DRIVER_KEY))
+                    remove(pendingKey(coreId, SYSTEM_DRIVER_KEY))
+                    remove(sessionKey(coreId, SYSTEM_DRIVER_KEY))
+                }
+            } else {
+                val suffix = "_$driverKey"
+                allKeys.forEach { key ->
+                    if ((key.startsWith(BLOCK_PREFIX) || key.startsWith(PENDING_PREFIX) || key.startsWith(SESSION_PREFIX)) &&
+                        key.endsWith(suffix)
+                    ) {
+                        remove(key)
+                    }
+                }
+            }
+        }
+    }
+
+    fun lastVulkanDriverKey(
+        context: Context,
+        coreId: CoreID,
+    ): String? = readString(context, lastDriverKey(coreId))
+
+    fun recordVulkanDriverKey(
+        context: Context,
+        coreId: CoreID,
+        driverKey: String,
+    ) {
+        edit(context) { putString(lastDriverKey(coreId), driverKey) }
+    }
+
+    fun beginProbe(
+        context: Context,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ): Boolean {
+        val key = pendingProbeKey(driverKey)
+        val marker = readString(context, key)?.let { Marker.parse(it) }
         var strikes = 0
-        if (marker != null && marker.fingerprint == Build.FINGERPRINT) {
+        val fp = fingerprintProvider()
+        if (marker != null && marker.fingerprint == fp) {
             if (previousRunCrashed(context, marker)) {
-                Timber.w("Vulkan probe did not finish last time and the game process crashed, not probing again")
-                edit(context) { remove(KEY_PENDING_PROBE) }
-                storeProbe(context, false, PROBE_CRASHED_REASON, null, null)
+                Timber.w("Vulkan probe did not finish last time ($driverKey) and the game process crashed, not probing again")
+                edit(context) { remove(key) }
+                storeProbe(context, false, PROBE_CRASHED_REASON, null, null, driverKey = driverKey)
                 return false
             }
             strikes = marker.strikes + 1
         }
-        edit(context) { putString(KEY_PENDING_PROBE, Marker.now(strikes).serialize()) }
+        edit(context) { putString(key, Marker.now(strikes, driverKey).serialize()) }
         return true
     }
 
-    fun endProbe(context: Context) {
-        edit(context) { remove(KEY_PENDING_PROBE) }
+    fun endProbe(
+        context: Context,
+        driverKey: String = SYSTEM_DRIVER_KEY,
+    ) {
+        edit(context) { remove(pendingProbeKey(driverKey)) }
     }
 
     fun isBlocked(
         context: Context,
         coreId: CoreID,
+        activeDriverKey: String = SYSTEM_DRIVER_KEY,
     ): Boolean {
-        val record = readString(context, "$BLOCK_PREFIX${coreId.name}")?.let { BlockRecord.parse(it) } ?: return false
-        return isActive(record, cachedProbeDriverVersion(context), null, appBinaryIdentity(context))
+        val record = readString(context, blockKey(coreId, activeDriverKey))?.let { BlockRecord.parse(it) } ?: return false
+        return isActive(
+            record = record,
+            driverVersion = cachedProbeDriverVersion(context, activeDriverKey),
+            coreIdentity = null,
+            appIdentity = appBinaryIdentity(context),
+            activeDriverKey = activeDriverKey,
+        )
     }
 
     fun checkBlockForLaunch(
@@ -248,11 +470,12 @@ object VulkanDeviceState {
         coreId: CoreID,
         driverVersion: Long,
         coreIdentity: String,
+        activeDriverKey: String = SYSTEM_DRIVER_KEY,
     ): Boolean {
-        val key = "$BLOCK_PREFIX${coreId.name}"
+        val key = blockKey(coreId, activeDriverKey)
         val record = readString(context, key)?.let { BlockRecord.parse(it) } ?: return false
-        if (!isActive(record, driverVersion, coreIdentity, appBinaryIdentity(context))) {
-            Timber.i("Vulkan block for $coreId (${record.reason}) expired, trying Vulkan again")
+        if (!isActive(record, driverVersion, coreIdentity, appBinaryIdentity(context), activeDriverKey)) {
+            Timber.i("Vulkan block for $coreId (${record.reason}, driver=${record.driverKey}) expired, trying Vulkan again")
             edit(context) { remove(key) }
             return false
         }
@@ -265,6 +488,7 @@ object VulkanDeviceState {
                     record.coreIdentity,
                     record.timestamp,
                     record.launches + 1,
+                    record.driverKey,
                 )
             edit(context) { putString(key, updated.serialize()) }
         }
@@ -276,8 +500,10 @@ object VulkanDeviceState {
         driverVersion: Long?,
         coreIdentity: String?,
         appIdentity: String? = null,
+        activeDriverKey: String = SYSTEM_DRIVER_KEY,
     ): Boolean {
-        if (record.fingerprint != Build.FINGERPRINT) return false
+        if (record.fingerprint != fingerprintProvider()) return false
+        if (record.driverKey != activeDriverKey) return false
         if (record.driverVersion != null && driverVersion != null && record.driverVersion != driverVersion) return false
         if (record.coreIdentity.isNotEmpty()) {
             if (!coreIdentity.isNullOrEmpty()) {
@@ -291,7 +517,7 @@ object VulkanDeviceState {
         }
         if (record.reason == BLOCK_REASON_TIMEOUT) {
             if (record.launches >= TIMEOUT_MAX_LAUNCHES) return false
-            if (System.currentTimeMillis() - record.timestamp > TIMEOUT_MAX_AGE_MS) return false
+            if (nowProvider() - record.timestamp > TIMEOUT_MAX_AGE_MS) return false
         }
         return true
     }
@@ -302,29 +528,41 @@ object VulkanDeviceState {
         reason: String,
         driverVersion: Long,
         coreIdentity: String,
+        driverKey: String = SYSTEM_DRIVER_KEY,
     ) {
-        val record = BlockRecord(reason, Build.FINGERPRINT, driverVersion, coreIdentity, System.currentTimeMillis(), 0)
+        val record =
+            BlockRecord(
+                reason = reason,
+                fingerprint = fingerprintProvider(),
+                driverVersion = driverVersion,
+                coreIdentity = coreIdentity,
+                timestamp = nowProvider(),
+                launches = 0,
+                driverKey = driverKey,
+            )
         edit(context) {
-            putString("$BLOCK_PREFIX${coreId.name}", record.serialize())
-            remove("$PENDING_PREFIX${coreId.name}")
-            remove("$SESSION_PREFIX${coreId.name}")
+            putString(blockKey(coreId, driverKey), record.serialize())
+            remove(pendingKey(coreId, driverKey))
+            remove(sessionKey(coreId, driverKey))
         }
-        Timber.w("Vulkan blocked for $coreId ($reason)")
+        Timber.w("Vulkan blocked for $coreId ($reason, driver=$driverKey)")
         updateKillSwitch(context)
     }
 
     private fun updateKillSwitch(context: Context) {
+        val fp = fingerprintProvider()
         val severeBlocks =
             runCatching { prefs(context).all }.getOrDefault(emptyMap<String, Any?>())
                 .filterKeys { it.startsWith(BLOCK_PREFIX) }
                 .values
                 .mapNotNull { (it as? String)?.let { record -> BlockRecord.parse(record) } }
                 .count {
-                    it.fingerprint == Build.FINGERPRINT &&
+                    it.driverKey == SYSTEM_DRIVER_KEY &&
+                        it.fingerprint == fp &&
                         (it.reason == BLOCK_REASON_DEVICE_LOST || it.reason == BLOCK_REASON_CRASH)
                 }
         if (severeBlocks >= KILL_SWITCH_BLOCK_COUNT && !isVulkanDisabled(context)) {
-            Timber.w("Vulkan stopped working for $severeBlocks cores, turning Vulkan off on this device")
+            Timber.w("Vulkan stopped working for $severeBlocks cores on system driver, turning Vulkan off on this device")
             edit(context) { putBoolean(KEY_VULKAN_DISABLED, true) }
         }
     }
@@ -332,77 +570,117 @@ object VulkanDeviceState {
     fun clearBlock(
         context: Context,
         coreId: CoreID,
+        driverKey: String? = null,
     ) {
-        edit(context) { remove("$BLOCK_PREFIX${coreId.name}") }
+        if (driverKey != null) {
+            edit(context) {
+                remove(blockKey(coreId, driverKey))
+                remove(pendingKey(coreId, driverKey))
+                remove(sessionKey(coreId, driverKey))
+            }
+            return
+        }
+        val allKeys = runCatching { prefs(context).all.keys.toList() }.getOrDefault(emptyList())
+        val blockBase = "$BLOCK_PREFIX${coreId.name}"
+        val pendingBase = "$PENDING_PREFIX${coreId.name}"
+        val sessionBase = "$SESSION_PREFIX${coreId.name}"
+        edit(context) {
+            remove(blockBase)
+            remove(pendingBase)
+            remove(sessionBase)
+            allKeys.forEach { key ->
+                if (key.startsWith("${blockBase}_") ||
+                    key.startsWith("${pendingBase}_") ||
+                    key.startsWith("${sessionBase}_")
+                ) {
+                    remove(key)
+                }
+            }
+        }
     }
 
     fun previousLaunchCrashed(
         context: Context,
         coreId: CoreID,
+        activeDriverKey: String = SYSTEM_DRIVER_KEY,
     ): Boolean {
-        val pendingKey = "$PENDING_PREFIX${coreId.name}"
-        val sessionKey = "$SESSION_PREFIX${coreId.name}"
-        val pending = readString(context, pendingKey)?.let { Marker.parse(it) }
-        val session = readString(context, sessionKey)?.let { Marker.parse(it) }
+        val pKey = pendingKey(coreId, activeDriverKey)
+        val sKey = sessionKey(coreId, activeDriverKey)
+        val pending = readString(context, pKey)?.let { Marker.parse(it) }
+        val session = readString(context, sKey)?.let { Marker.parse(it) }
         if (pending == null && session == null) return false
+        val fp = fingerprintProvider()
+        val sdk = sdkIntProvider()
+        val pendingMatchesDriver = pending != null && pending.driverKey == activeDriverKey
+        val sessionMatchesDriver = session != null && session.driverKey == activeDriverKey
         val pendingCrashed =
-            pending != null && pending.fingerprint == Build.FINGERPRINT && previousRunCrashed(context, pending)
+            pendingMatchesDriver && pending!!.fingerprint == fp && previousRunCrashed(context, pending)
         val sessionCrashed =
-            session != null && session.fingerprint == Build.FINGERPRINT &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            sessionMatchesDriver && session!!.fingerprint == fp &&
+                sdk >= Build.VERSION_CODES.R &&
                 gameProcessCrashedAfter(context, session.timestamp)
         val keepPending =
-            pending != null && pending.fingerprint == Build.FINGERPRINT && Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+            pendingMatchesDriver && pending!!.fingerprint == fp && sdk < Build.VERSION_CODES.R
         edit(context) {
-            remove(sessionKey)
-            if (!keepPending) remove(pendingKey)
+            remove(sKey)
+            if (!keepPending) remove(pKey)
         }
-        if (pendingCrashed) Timber.w("Previous Vulkan launch of $coreId did not finish")
-        if (sessionCrashed) Timber.w("Previous Vulkan session of $coreId crashed")
+        if (pendingCrashed) Timber.w("Previous Vulkan launch of $coreId ($activeDriverKey) did not finish")
+        if (sessionCrashed) Timber.w("Previous Vulkan session of $coreId ($activeDriverKey) crashed")
         return pendingCrashed || sessionCrashed
     }
 
     fun markLaunchPending(
         context: Context,
         coreId: CoreID,
+        driverKey: String = SYSTEM_DRIVER_KEY,
     ) {
-        val key = "$PENDING_PREFIX${coreId.name}"
+        val key = pendingKey(coreId, driverKey)
         val previous = readString(context, key)?.let { Marker.parse(it) }
-        val strikes = if (previous != null && previous.fingerprint == Build.FINGERPRINT) previous.strikes + 1 else 0
-        edit(context) { putString(key, Marker.now(strikes).serialize()) }
+        val strikes =
+            if (previous != null && previous.fingerprint == fingerprintProvider() && previous.driverKey == driverKey) {
+                previous.strikes + 1
+            } else {
+                0
+            }
+        edit(context) { putString(key, Marker.now(strikes, driverKey).serialize()) }
     }
 
     fun markLaunchFinished(
         context: Context,
         coreId: CoreID,
+        driverKey: String = SYSTEM_DRIVER_KEY,
     ) {
         edit(context) {
-            remove("$PENDING_PREFIX${coreId.name}")
-            putString("$SESSION_PREFIX${coreId.name}", Marker.now(0).serialize())
+            remove(pendingKey(coreId, driverKey))
+            putString(sessionKey(coreId, driverKey), Marker.now(0, driverKey).serialize())
         }
     }
 
     fun markSessionStarted(
         context: Context,
         coreId: CoreID,
+        driverKey: String = SYSTEM_DRIVER_KEY,
     ) {
-        edit(context) { putString("$SESSION_PREFIX${coreId.name}", Marker.now(0).serialize()) }
+        edit(context) { putString(sessionKey(coreId, driverKey), Marker.now(0, driverKey).serialize()) }
     }
 
     fun clearSessionMarker(
         context: Context,
         coreId: CoreID,
+        driverKey: String = SYSTEM_DRIVER_KEY,
     ) {
-        edit(context) { remove("$SESSION_PREFIX${coreId.name}") }
+        edit(context) { remove(sessionKey(coreId, driverKey)) }
     }
 
     fun clearLaunchMarkers(
         context: Context,
         coreId: CoreID,
+        driverKey: String = SYSTEM_DRIVER_KEY,
     ) {
         edit(context) {
-            remove("$PENDING_PREFIX${coreId.name}")
-            remove("$SESSION_PREFIX${coreId.name}")
+            remove(pendingKey(coreId, driverKey))
+            remove(sessionKey(coreId, driverKey))
         }
     }
 
@@ -410,7 +688,7 @@ object VulkanDeviceState {
         context: Context,
         marker: Marker,
     ): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (sdkIntProvider() >= Build.VERSION_CODES.R) {
             gameProcessCrashedAfter(context, marker.timestamp)
         } else {
             marker.strikes >= 1

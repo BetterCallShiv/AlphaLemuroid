@@ -41,6 +41,7 @@ import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.ImmersiveActivity
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
+import com.swordfish.lemuroid.app.shared.covers.JavaGameIcons
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSideEffects
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
@@ -177,6 +178,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                         .data(coverUrl)
                         .build(),
                 )
+            }
+            if (JavaGameIcons.isJavaGame(game)) {
+                lifecycleScope.launch(Dispatchers.IO) { JavaGameIcons.load(applicationContext, game) }
             }
         }
         waitingForMicPermission = savedInstanceState?.getBoolean(STATE_WAITING_MIC_PERMISSION, false) == true
@@ -427,6 +431,14 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     GameMenuContract.EXTRA_VULKAN_SESSION,
                     baseGameScreenViewModel.retroGameView.isVulkanSession(),
                 )
+                this.putExtra(
+                    GameMenuContract.EXTRA_ACTIVE_GPU_DRIVER_NAME,
+                    baseGameScreenViewModel.retroGameView.activeGpuDriverName(),
+                )
+                this.putExtra(
+                    GameMenuContract.EXTRA_ACTIVE_GPU_DRIVER_KEY,
+                    baseGameScreenViewModel.retroGameView.activeGpuDriverKey(),
+                )
             }
         startActivityForResult(intent, DIALOG_REQUEST)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
@@ -475,14 +487,31 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                         lifecycleScope.launch { baseGameScreenViewModel.reset() }
                     is GameViewModelSideEffects.UiEffect.ToggleAudioMute ->
                         baseGameScreenViewModel.toggleAudioMute()
-                    is GameViewModelSideEffects.UiEffect.FailureFinish ->
-                        performErrorFinish(it.message, it.isMissingBios, it.vulkanBlockedCore)
+                    is GameViewModelSideEffects.UiEffect.FailureFinish -> {
+                        performErrorFinish(
+                            it.message,
+                            it.isMissingBios,
+                            it.vulkanBlockedCore,
+                            it.customGpuDriverId,
+                            it.customGpuDriverName,
+                        )
+                        if (it.killProcess) {
+                            Timber.w("Killing the game process because the custom GPU driver hangs")
+                            Process.killProcess(Process.myPid())
+                        }
+                    }
                     is GameViewModelSideEffects.UiEffect.VulkanFallbackRestart -> performVulkanFallbackRestart()
                     is GameViewModelSideEffects.UiEffect.VulkanRestartPrompt ->
                         if (!baseGameScreenViewModel.isJavaGameRestarting) showVulkanRestartPrompt(it.messageRes)
                     is GameViewModelSideEffects.UiEffect.ReloadGame -> performReloadGame(it.loadSave)
                     is GameViewModelSideEffects.UiEffect.VulkanFailureFinish ->
-                        performVulkanFailureFinish(it.message, it.killProcess, it.vulkanBlockedCore)
+                        performVulkanFailureFinish(
+                            it.message,
+                            it.killProcess,
+                            it.vulkanBlockedCore,
+                            it.customGpuDriverId,
+                            it.customGpuDriverName,
+                        )
                     is GameViewModelSideEffects.UiEffect.SaveQuickSave -> performSaveQuickSave()
                     is GameViewModelSideEffects.UiEffect.LoadQuickSave -> performLoadQuickSave()
                     is GameViewModelSideEffects.UiEffect.ToggleFastForward -> performToggleFastForward()
@@ -627,6 +656,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         message: String,
         isMissingBios: Boolean = false,
         vulkanBlockedCore: CoreID? = null,
+        customGpuDriverId: String? = null,
+        customGpuDriverName: String? = null,
     ) {
         if (finishTriggered) return
         val hasRenderedFrame =
@@ -636,6 +667,12 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 putExtra(PLAY_GAME_RESULT_ERROR, message)
                 putExtra(PLAY_GAME_RESULT_MISSING_BIOS, isMissingBios)
                 putExtra(PLAY_GAME_RESULT_VULKAN_BLOCKED_CORE, vulkanBlockedCore?.name)
+                putExtra(PLAY_GAME_RESULT_CUSTOM_GPU_DRIVER_ID, customGpuDriverId)
+                putExtra(PLAY_GAME_RESULT_CUSTOM_GPU_DRIVER_NAME, customGpuDriverName)
+                if (::game.isInitialized) {
+                    putExtra(PLAY_GAME_RESULT_SYSTEM_ID, game.systemId)
+                    putExtra(PLAY_GAME_RESULT_GAME_ID, game.id)
+                }
                 putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
@@ -743,6 +780,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         message: String,
         killProcess: Boolean,
         vulkanBlockedCore: CoreID? = null,
+        customGpuDriverId: String? = null,
+        customGpuDriverName: String? = null,
     ) {
         if (finishTriggered) return
         lifecycleScope.launch {
@@ -750,7 +789,12 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             if (killProcess) {
                 GameService.killProcessOnExit()
             }
-            performErrorFinish(message, vulkanBlockedCore = vulkanBlockedCore)
+            performErrorFinish(
+                message = message,
+                vulkanBlockedCore = vulkanBlockedCore,
+                customGpuDriverId = customGpuDriverId,
+                customGpuDriverName = customGpuDriverName,
+            )
         }
     }
 
@@ -765,7 +809,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         GameService.setOnTaskRemovedFlush(null)
         if (::baseGameScreenViewModel.isInitialized && baseGameScreenViewModel.retroGameView.isVulkanSession()) {
             val coreId = systemCoreConfig.coreID
-            GameService.schedule { VulkanDeviceState.clearLaunchMarkers(applicationContext, coreId) }
+            val driverKey = baseGameScreenViewModel.retroGameView.activeGpuDriverKey()
+            GameService.schedule { VulkanDeviceState.clearLaunchMarkers(applicationContext, coreId, driverKey) }
         }
     }
 
@@ -930,8 +975,14 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             if (data?.getBooleanExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, false) == true) {
                 baseGameScreenViewModel.reloadFromProfile()
             }
+            if (data?.getBooleanExtra(GameMenuContract.RESULT_VULKAN_RETRY, false) == true) {
+                baseGameScreenViewModel.retroGameView.promptRestartForVulkanRetry(game)
+            }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, false) == true) {
                 baseGameScreenViewModel.resetCoreVariablesToDefaults()
+            }
+            if (data?.getBooleanExtra(GameMenuContract.RESULT_CHEATS_RESTART_REQUIRED, false) == true) {
+                showVulkanRestartPrompt(R.string.cheat_restart_required_dialog_message)
             }
         }
     }
@@ -973,6 +1024,10 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         const val PLAY_GAME_RESULT_ERROR = "PLAY_GAME_RESULT_ERROR"
         const val PLAY_GAME_RESULT_MISSING_BIOS = "PLAY_GAME_RESULT_MISSING_BIOS"
         const val PLAY_GAME_RESULT_VULKAN_BLOCKED_CORE = "PLAY_GAME_RESULT_VULKAN_BLOCKED_CORE"
+        const val PLAY_GAME_RESULT_CUSTOM_GPU_DRIVER_ID = "PLAY_GAME_RESULT_CUSTOM_GPU_DRIVER_ID"
+        const val PLAY_GAME_RESULT_CUSTOM_GPU_DRIVER_NAME = "PLAY_GAME_RESULT_CUSTOM_GPU_DRIVER_NAME"
+        const val PLAY_GAME_RESULT_SYSTEM_ID = "PLAY_GAME_RESULT_SYSTEM_ID"
+        const val PLAY_GAME_RESULT_GAME_ID = "PLAY_GAME_RESULT_GAME_ID"
 
         const val RESULT_ERROR = Activity.RESULT_FIRST_USER + 2
         const val RESULT_UNEXPECTED_ERROR = Activity.RESULT_FIRST_USER + 3

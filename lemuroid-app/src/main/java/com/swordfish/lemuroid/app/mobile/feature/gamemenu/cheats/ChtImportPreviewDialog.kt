@@ -189,6 +189,14 @@ fun ChtImportPreviewDialog(
                     overflow = TextOverflow.Ellipsis,
                 )
 
+                preview.versionMismatch?.let { mismatch ->
+                    Text(
+                        text = stringResource(R.string.cheat_import_other_version, mismatch.cheatsFor, mismatch.game),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+
                 val showSearchInput = preview.candidates.size > 12
                 val hasSelectable = validCount > 0 || (selectedMode == ImportMode.REPLACE && duplicateCount > 0)
                 val chipCount = listOf(validCount > 0, duplicateCount > 0, issuesCount > 0).count { it }
@@ -610,6 +618,16 @@ private fun CandidateRowItem(
                     Spacer(modifier = Modifier.width(6.dp))
                     StatusTag(candidate.status)
                 }
+            }
+            val parsedDesc = ChtImportManager.formatEntryDescription(candidate.entry)
+            if (parsedDesc != null && candidate.status == CandidateStatus.VALID) {
+                Text(
+                    text = parsedDesc,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (candidate.code.isNotEmpty()) {
                 Text(

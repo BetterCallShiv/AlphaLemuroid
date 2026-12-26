@@ -9,9 +9,11 @@ import coil.ImageLoaderFactory
 import com.google.android.material.color.DynamicColors
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
+import com.swordfish.lemuroid.app.shared.startup.DebugInitializer
 import com.swordfish.lemuroid.app.shared.startup.GameProcessInitializer
 import com.swordfish.lemuroid.app.shared.startup.MainProcessInitializer
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
+import com.swordfish.lemuroid.app.utils.android.isGameProcess
 import com.swordfish.lemuroid.app.utils.android.isMainProcess
 import com.swordfish.lemuroid.ext.feature.context.ContextHandler
 import com.swordfish.lemuroid.lib.core.CoresSelection
@@ -31,10 +33,10 @@ class LemuroidApplication : DaggerApplication(), HasWorkerInjector, ImageLoaderF
         super.onCreate()
 
         val initializeComponent =
-            if (isMainProcess()) {
-                MainProcessInitializer::class.java
-            } else {
-                GameProcessInitializer::class.java
+            when {
+                isMainProcess() -> MainProcessInitializer::class.java
+                isGameProcess() -> GameProcessInitializer::class.java
+                else -> DebugInitializer::class.java
             }
 
         AppInitializer.getInstance(this).initializeComponent(initializeComponent)

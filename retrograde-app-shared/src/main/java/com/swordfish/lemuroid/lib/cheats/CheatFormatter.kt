@@ -10,6 +10,13 @@ object CheatFormatter {
     private val PSP_TOKEN_SPLIT_REGEX = Regex("[\\r\\n+;\\s]+")
     private val PC_ENGINE_VALUE_SEPARATOR_REGEX = Regex("[ \\t]*[:=][ \\t]*")
     private val PC_ENGINE_TOKEN_SPLIT_REGEX = Regex("[\\r\\n+;,\\s]+")
+    private val PNACH_NEWLINE_SPLIT_REGEX = Regex("[\\r\\n]+")
+    private val PNACH_PLUS_DIRECTIVE_SPLIT_REGEX =
+        Regex("\\+(?=(?:patch|dpatch|gsaspectratio|gsinterlacemode)\\s*=)", RegexOption.IGNORE_CASE)
+    private val DOLPHIN_PATCH_LINE_REGEX =
+        Regex("""^(?:0x)?([0-9A-Fa-f]{1,8})\s*:\s*(byte|word|dword)\s*:\s*(?:0x)?([0-9A-Fa-f]{1,8})(?:\s*:\s*(?:0x)?([0-9A-Fa-f]{1,8}))?$""", RegexOption.IGNORE_CASE)
+    private val DOLPHIN_ENCRYPTED_AR_REGEX = Regex("""^[0-9A-Za-z]{4}-[0-9A-Za-z]{4}-[0-9A-Za-z]{5}$""")
+    private val DOLPHIN_ENCRYPTED_AR_COMPACT_REGEX = Regex("""^[0-9A-Za-z]{13}$""")
     private val WHITESPACE_REGEX = Regex("\\s+")
     private val GBC_9X_REGEX = Regex("^9[0-7][0-9A-F]{6}$")
 
@@ -39,6 +46,13 @@ object CheatFormatter {
                 normalizeSaturnLines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
             systemId.equals(SystemID.SUPERGRAFX.dbname, ignoreCase = true) ->
                 normalizePcEngineLines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
+            systemId.equals(SystemID.PS2.dbname, ignoreCase = true) ->
+                normalizePs2PnachLines(rawCode).joinToString("\n")
+            systemId.equals(SystemID.GAMECUBE.dbname, ignoreCase = true) ||
+                systemId.equals(SystemID.WII.dbname, ignoreCase = true) ->
+                normalizeDolphinEntryLines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
+            systemId.equals(SystemID.NINTENDO_3DS.dbname, ignoreCase = true) ->
+                normalizeThreeDsLines(rawCode).joinToString("\n").ifEmpty { newlineNormalized }
             else -> newlineNormalized
         }
     }
@@ -139,6 +153,119 @@ object CheatFormatter {
         return result
     }
 
+    internal fun normalizePs2PnachLines(rawCode: String): List<String> {
+        if (rawCode.isBlank()) return emptyList()
+        return rawCode
+            .split(PNACH_NEWLINE_SPLIT_REGEX)
+            .flatMap { it.split(PNACH_PLUS_DIRECTIVE_SPLIT_REGEX) }
+            .map { it.substringBefore("//").trim() }
+            .filter { it.isNotEmpty() }
+            .map { formatPs2PnachLine(it) }
+    }
+
+    internal fun formatPs2PnachLine(rawLine: String): String {
+        val cleaned = rawLine.substringBefore("//").trim()
+        val eqIdx = cleaned.indexOf('=')
+        if (eqIdx <= 0) return cleaned
+        val key = cleaned.substring(0, eqIdx).trim().lowercase()
+        val value = cleaned.substring(eqIdx + 1).trim()
+        return when (key) {
+            "patch" -> {
+                val pieces = value.split(',').map { it.trim() }
+                if (pieces.size == 5) {
+                    val place = pieces[0]
+                    val cpu = pieces[1].uppercase()
+                    val addr = pieces[2].removePrefix("0x").removePrefix("0X").uppercase()
+                    val opType = pieces[3].lowercase()
+                    val data = pieces[4].removePrefix("0x").removePrefix("0X").uppercase()
+                    "patch=$place,$cpu,$addr,$opType,$data"
+                } else {
+                    "patch=$value"
+                }
+            }
+            "dpatch" -> {
+                val pieces = value.split(',').map { it.trim().removePrefix("0x").removePrefix("0X").uppercase() }
+                "dpatch=${pieces.joinToString(",")}"
+            }
+            "gsaspectratio" -> "gsaspectratio=${value.replace(" ", "")}"
+            "gsinterlacemode" -> "gsinterlacemode=$value"
+            else -> cleaned
+        }
+    }
+
+    internal fun normalizeDolphinEntryLines(rawCode: String): List<String> {
+        val rawLines = rawCode.trim().split(LINE_SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
+        if (rawLines.isEmpty()) return emptyList()
+        if (rawLines.all { DOLPHIN_PATCH_LINE_REGEX.matches(it) }) {
+            return rawLines.map { formatDolphinPatchLine(it) }
+        }
+        if (rawLines.all { isDolphinEncryptedArLine(it) }) {
+            return rawLines.map { formatDolphinEncryptedArLine(it) }
+        }
+        return normalizeDolphinGeckoLines(rawCode)
+    }
+
+    internal fun normalizeDolphinGeckoLines(rawCode: String): List<String> =
+        normalizePairedLines(rawCode, SEMICOLON_PAIRED_SPLIT_REGEX, allow16DigitPairs = true)
+
+    internal fun normalizeThreeDsLines(rawCode: String): List<String> =
+        normalizePairedLines(rawCode, SEMICOLON_PAIRED_SPLIT_REGEX, allow16DigitPairs = true)
+
+    internal fun normalizeDolphinActionReplayLines(rawCode: String): List<String> {
+        val rawLines = rawCode.trim().split(LINE_SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
+        if (rawLines.isEmpty()) return emptyList()
+        if (rawLines.any { isDolphinEncryptedArLine(it) }) {
+            return rawLines.map { line ->
+                if (isDolphinEncryptedArLine(line)) {
+                    formatDolphinEncryptedArLine(line)
+                } else {
+                    normalizeDolphinGeckoLines(line).firstOrNull() ?: line
+                }
+            }
+        }
+        return normalizeDolphinGeckoLines(rawCode)
+    }
+
+    internal fun normalizeDolphinPatchLines(rawCode: String): List<String> {
+        if (rawCode.isBlank()) return emptyList()
+        return rawCode
+            .trim()
+            .split(LINE_SPLIT_REGEX)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { formatDolphinPatchLine(it) }
+    }
+
+    internal fun formatDolphinPatchLine(rawLine: String): String {
+        val trimmed = rawLine.trim()
+        val match = DOLPHIN_PATCH_LINE_REGEX.matchEntire(trimmed) ?: return trimmed
+        val addr = match.groupValues[1].uppercase()
+        val opType = match.groupValues[2].lowercase()
+        val value = match.groupValues[3].uppercase()
+        val comparand = match.groupValues[4].uppercase()
+        return if (comparand.isNotEmpty()) {
+            "0x$addr:$opType:0x$value:0x$comparand"
+        } else {
+            "0x$addr:$opType:0x$value"
+        }
+    }
+
+    internal fun isDolphinEncryptedArLine(line: String): Boolean {
+        val trimmed = line.trim()
+        if (DOLPHIN_ENCRYPTED_AR_REGEX.matches(trimmed)) return true
+        val compact = trimmed.replace(" ", "").replace("-", "")
+        return DOLPHIN_ENCRYPTED_AR_COMPACT_REGEX.matches(compact)
+    }
+
+    private fun formatDolphinEncryptedArLine(line: String): String {
+        val compact = line.trim().replace(" ", "").replace("-", "").uppercase()
+        return if (compact.length == 13) {
+            "${compact.substring(0, 4)}-${compact.substring(4, 8)}-${compact.substring(8, 13)}"
+        } else {
+            line.trim().uppercase()
+        }
+    }
+
     private fun normalizePairedLines(
         rawCode: String,
         tokenSplitRegex: Regex,
@@ -198,6 +325,21 @@ object CheatFormatter {
         }
         if (type == CheatType.PC_ENGINE_RAW) {
             return normalizePcEngineLines(rawCode)
+        }
+        if (type == CheatType.PS2_PNACH) {
+            return normalizePs2PnachLines(rawCode)
+        }
+        if (type == CheatType.DOLPHIN_GECKO) {
+            return normalizeDolphinGeckoLines(rawCode)
+        }
+        if (type == CheatType.DOLPHIN_ACTION_REPLAY) {
+            return normalizeDolphinActionReplayLines(rawCode)
+        }
+        if (type == CheatType.DOLPHIN_PATCH) {
+            return normalizeDolphinPatchLines(rawCode)
+        }
+        if (type == CheatType.N3DS_GATEWAY) {
+            return normalizeThreeDsLines(rawCode)
         }
         val rawLines = rawCode.trim().split(LINE_SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
         if (rawLines.isEmpty()) return emptyList()
@@ -307,6 +449,11 @@ object CheatFormatter {
                 CheatType.PSP_CWCHEAT,
                 CheatType.SATURN_ACTION_REPLAY,
                 CheatType.PC_ENGINE_RAW,
+                CheatType.PS2_PNACH,
+                CheatType.DOLPHIN_GECKO,
+                CheatType.DOLPHIN_ACTION_REPLAY,
+                CheatType.DOLPHIN_PATCH,
+                CheatType.N3DS_GATEWAY,
                 -> Unit
             }
         }
@@ -437,6 +584,8 @@ object CheatFormatter {
             }
             CheatType.GBA_ACTION_REPLAY_V3,
             CheatType.NDS_ACTION_REPLAY,
+            CheatType.DOLPHIN_GECKO,
+            CheatType.N3DS_GATEWAY,
             -> {
                 val tokens = line.trim().split(WHITESPACE_REGEX)
                 if (tokens.size == 2) {
@@ -484,6 +633,25 @@ object CheatFormatter {
                     line.trim()
                 }
             }
+            CheatType.PS2_PNACH -> formatPs2PnachLine(line)
+            CheatType.DOLPHIN_ACTION_REPLAY -> {
+                if (isDolphinEncryptedArLine(line)) {
+                    formatDolphinEncryptedArLine(line)
+                } else {
+                    val tokens = line.trim().split(WHITESPACE_REGEX)
+                    if (tokens.size == 2) {
+                        "${tokens[0].uppercase()} ${tokens[1].uppercase()}"
+                    } else {
+                        val cleaned = line.replace(" ", "").replace("-", "").uppercase()
+                        if (cleaned.length == 16) {
+                            "${cleaned.substring(0, 8)} ${cleaned.substring(8)}"
+                        } else {
+                            cleaned
+                        }
+                    }
+                }
+            }
+            CheatType.DOLPHIN_PATCH -> formatDolphinPatchLine(line)
         }
     }
 }

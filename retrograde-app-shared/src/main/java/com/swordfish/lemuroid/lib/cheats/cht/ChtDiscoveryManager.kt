@@ -12,6 +12,8 @@ import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.lib.cheats.CheatFormatter
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.cheats.CheatValidator
+import com.swordfish.lemuroid.lib.cheats.GameIdentity
+import com.swordfish.lemuroid.lib.cheats.GameIdentityResolver
 import com.swordfish.lemuroid.lib.cheats.ValidationResult
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.dao.CheatDao
@@ -20,6 +22,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import com.swordfish.lemuroid.lib.storage.local.LibretroDroidSevenZipBackend
+import com.swordfish.lemuroid.lib.storage.scanner.JarReader
 import timber.log.Timber
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -59,7 +62,11 @@ object ChtDiscoveryManager {
         LibretroDroidSevenZipBackend.ensureRegistered()
     }
 
-    fun discoverChtFiles(context: Context, game: Game): List<DiscoveredCht> {
+    fun discoverChtFiles(
+        context: Context,
+        game: Game,
+        identity: GameIdentity? = GameIdentityResolver.getCached(context, game),
+    ): List<DiscoveredCht> {
         val results = mutableListOf<DiscoveredCht>()
         val fileUri = Uri.parse(game.fileUri)
         val archiveFormat = ExternalStorageHelper.getArchiveFormat(context, fileUri, game.fileName)
@@ -113,25 +120,16 @@ object ChtDiscoveryManager {
                         }
                     }
                 } else {
-                    context.openUriInputStream(fileUri)?.use { input ->
-                        input.toBufferedZipInputStream().use { zip ->
-                            var entry = zip.nextEntry
-                            while (entry != null) {
-                                if (!entry.isDirectory && isSupportedCheatFile(entry.name, game.systemId)) {
-                                    val bytes = zip.readBytes()
-                                    val simpleName = File(entry.name).name
-                                    results.add(
-                                        DiscoveredCht(
-                                            id = "zip:${entry.name}",
-                                            name = simpleName,
-                                            source = ChtSource.IN_ZIP,
-                                            content = bytes,
-                                        ),
-                                    )
-                                }
-                                entry = zip.nextEntry
-                            }
-                        }
+                    val cheatFiles =
+                        readZippedCheatFiles(context, fileUri, game.systemId)
+                            ?: streamZippedCheatFiles(context, fileUri, game.systemId)
+                    cheatFiles.mapTo(results) { (entryName, bytes) ->
+                        DiscoveredCht(
+                            id = "zip:$entryName",
+                            name = File(entryName).name,
+                            source = ChtSource.IN_ZIP,
+                            content = bytes,
+                        )
                     }
                 }
             }.onFailure {
@@ -170,7 +168,7 @@ object ChtDiscoveryManager {
                                     val childName = cursor.getString(1)
                                     if (childName != null && isSupportedCheatFile(childName, game.systemId)) {
                                         val childBase = childName.substringBeforeLast('.')
-                                        if (matchesRomBaseName(childBase, romBaseName)) {
+                                        if (matchesGameCheatFile(childBase, romBaseName, identity)) {
                                             val childUri = DocumentsContract.buildDocumentUriUsingTree(rootUri, childDocId)
                                             val bytes = context.contentResolver.openInputStream(childUri)?.use { it.readBytes() }
                                             if (bytes != null && bytes.isNotEmpty()) {
@@ -202,7 +200,7 @@ object ChtDiscoveryManager {
                 if (parent != null && parent.isDirectory) {
                     parent.listFiles()?.filter { it.isFile && isSupportedCheatFile(it.name, game.systemId) }?.forEach { child ->
                         val childBase = child.nameWithoutExtension
-                        if (matchesRomBaseName(childBase, romBaseName)) {
+                        if (matchesGameCheatFile(childBase, romBaseName, identity)) {
                             val bytes = child.readBytes()
                             if (bytes.isNotEmpty()) {
                                 results.add(
@@ -225,6 +223,37 @@ object ChtDiscoveryManager {
         return results.distinctBy { it.id }
     }
 
+    private fun readZippedCheatFiles(
+        context: Context,
+        uri: Uri,
+        systemId: String,
+    ): List<Pair<String, ByteArray>>? =
+        runCatching {
+            JarReader.use(context, uri) { reader ->
+                reader.entries
+                    .filter { it.size > 0L && isSupportedCheatFile(it.name, systemId) }
+                    .map { it.name to (reader.read(it, MAX_IN_ARCHIVE_CHT_BYTES) ?: return@use null) }
+            }
+        }.getOrNull()
+
+    private fun streamZippedCheatFiles(
+        context: Context,
+        uri: Uri,
+        systemId: String,
+    ): List<Pair<String, ByteArray>> {
+        val cheatFiles = mutableListOf<Pair<String, ByteArray>>()
+        context.openUriInputStream(uri)?.toBufferedZipInputStream()?.use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory && isSupportedCheatFile(entry.name, systemId)) {
+                    cheatFiles.add(entry.name to zip.readBytes())
+                }
+                entry = zip.nextEntry
+            }
+        }
+        return cheatFiles
+    }
+
     suspend fun syncDiscoveredCheats(
         context: Context,
         game: Game,
@@ -234,7 +263,13 @@ object ChtDiscoveryManager {
             return 0
         }
 
-        val discovered = discoverChtFiles(context, game)
+        val identity =
+            if (CheatSupport.isFileBackedSystem(game.systemId)) {
+                runCatching { GameIdentityResolver.resolve(context, game) }.getOrNull()
+            } else {
+                GameIdentityResolver.getCached(context, game)
+            }
+        val discovered = discoverChtFiles(context, game, identity)
         if (discovered.isEmpty()) {
             return 0
         }
@@ -262,7 +297,9 @@ object ChtDiscoveryManager {
 
         for (discoveredFile in discovered) {
             val chtFile = runCatching {
-                ChtParser.parse(ByteArrayInputStream(discoveredFile.content))
+                val text = discoveredFile.content.toString(Charsets.UTF_8)
+                val preferredFormat = inferFormatForDiscoveredFile(game.systemId, discoveredFile.name, text)
+                ChtParser.parse(text, preferredFormat)
             }.getOrNull() ?: continue
 
             for (entry in chtFile.entries) {
@@ -274,7 +311,11 @@ object ChtDiscoveryManager {
                     continue
                 }
 
-                val detectedType = CheatValidator.detectType(game.systemId, formattedCode) ?: continue
+                val hintedType =
+                    entry.extraFields[EXTRA_CHEAT_TYPE_HINT]
+                        ?.let { com.swordfish.lemuroid.lib.cheats.CheatType.findById(it) }
+                        ?.takeIf { it.systemIds.contains(game.systemId.lowercase()) }
+                val detectedType = hintedType ?: CheatValidator.detectType(game.systemId, formattedCode) ?: continue
                 val validation = CheatValidator.validate(detectedType, formattedCode, game.systemId)
                 if (validation !is ValidationResult.Valid) continue
 
@@ -282,11 +323,13 @@ object ChtDiscoveryManager {
                 val isMaster = MASTER_CODE_REGEX.containsMatchIn(title)
 
                 seenCodesInBatch.add(normalized)
+                val parsedDesc = ChtImportManager.formatEntryDescription(entry)
+                val autoDesc = context.getString(com.swordfish.lemuroid.lib.R.string.cheat_auto_discovered_desc, discoveredFile.name)
                 newCheatsToInsert.add(
                     Cheat(
                         gameId = game.id,
                         title = title,
-                        description = context.getString(com.swordfish.lemuroid.lib.R.string.cheat_auto_discovered_desc, discoveredFile.name),
+                        description = parsedDesc ?: autoDesc,
                         systemId = game.systemId,
                         cheatType = detectedType.id,
                         code = formattedCode,
@@ -313,9 +356,66 @@ object ChtDiscoveryManager {
         prefs.edit().remove("$PREFS_AUTO_CHT_HASH_PREFIX$gameId").apply()
     }
 
+    private fun inferFormatForDiscoveredFile(
+        systemId: String,
+        fileName: String,
+        content: String,
+    ): CheatEntryFormat? {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        return when {
+            systemId.equals(SystemID.PS2.dbname, ignoreCase = true) && ext == "pnach" ->
+                CheatEntryFormat.PS2_PNACH
+            systemId.equals(SystemID.GAMECUBE.dbname, ignoreCase = true) ||
+                systemId.equals(SystemID.WII.dbname, ignoreCase = true) -> {
+                when {
+                    ext == "ini" || DolphinIniParser.looksLikeDolphinIni(content) -> CheatEntryFormat.DOLPHIN_INI
+                    ext == "txt" -> CheatEntryFormat.DOLPHIN_WIIRD_TXT
+                    else -> null
+                }
+            }
+            systemId.equals(SystemID.NINTENDO_3DS.dbname, ignoreCase = true) && ext == "txt" ->
+                CheatEntryFormat.N3DS_GATEWAY_TXT
+            else -> null
+        }
+    }
+
     private fun isSupportedCheatFile(fileName: String, systemId: String): Boolean {
         return fileName.endsWith(".cht", ignoreCase = true) ||
-            (systemId.equals(SystemID.PSP.dbname, ignoreCase = true) && fileName.endsWith(".ini", ignoreCase = true))
+            (systemId.equals(SystemID.PSP.dbname, ignoreCase = true) && fileName.endsWith(".ini", ignoreCase = true)) ||
+            (systemId.equals(SystemID.PS2.dbname, ignoreCase = true) && fileName.endsWith(".pnach", ignoreCase = true)) ||
+            ((systemId.equals(SystemID.GAMECUBE.dbname, ignoreCase = true) ||
+                systemId.equals(SystemID.WII.dbname, ignoreCase = true)) &&
+                (fileName.endsWith(".ini", ignoreCase = true) || fileName.endsWith(".txt", ignoreCase = true))) ||
+            (systemId.equals(SystemID.NINTENDO_3DS.dbname, ignoreCase = true) && fileName.endsWith(".txt", ignoreCase = true))
+    }
+
+    private fun matchesGameCheatFile(
+        childBase: String,
+        romBaseName: String,
+        identity: GameIdentity?,
+    ): Boolean {
+        if (matchesRomBaseName(childBase, romBaseName)) return true
+        val serial = identity?.serial?.takeIf { it.isNotBlank() }
+        if (serial != null && matchesRomBaseName(childBase, serial)) return true
+        val crc = identity?.ps2ElfCrc?.takeIf { it.isNotBlank() }
+        if (crc != null &&
+            (childBase.equals(crc, ignoreCase = true) || childBase.endsWith("_$crc", ignoreCase = true))
+        ) {
+            return true
+        }
+        val nintendoId6 = identity?.nintendoGameId6?.takeIf { it.length == 6 }
+        if (nintendoId6 != null &&
+            (childBase.equals(nintendoId6, ignoreCase = true) ||
+                childBase.equals(nintendoId6.take(4), ignoreCase = true) ||
+                childBase.equals(nintendoId6.take(3), ignoreCase = true))
+        ) {
+            return true
+        }
+        val threeDsTitleId = identity?.threeDsTitleId?.takeIf { it.length == 16 }
+        if (threeDsTitleId != null && childBase.equals(threeDsTitleId, ignoreCase = true)) {
+            return true
+        }
+        return false
     }
 
     private fun matchesRomBaseName(childBase: String, romBaseName: String): Boolean {

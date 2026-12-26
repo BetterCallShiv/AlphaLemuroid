@@ -808,13 +808,15 @@ class BaseGameScreenViewModel(
     private var captureScreenshotJob: Job? = null
 
     fun restartGameForPendingOptions() {
+        val messageRes = showVulkanRestartDialog.value
         showVulkanRestartDialog.value = null
         if (leaveInProgress) return
         if (systemCoreConfig.coreID == CoreID.NANO_J2ME) {
             viewModelScope.launch { restartJavaGame() }
             return
         }
-        reloadGame(loadSave = true)
+        val keepState = messageRes != R.string.cheat_restart_required_dialog_message
+        reloadGame(loadSave = keepState)
     }
 
     private suspend fun restartJavaGame() {

@@ -14,6 +14,11 @@ internal object PlayStationDisc {
         val serial: String?,
     )
 
+    data class Ps2Identity(
+        val serial: String?,
+        val elfCrc: String?,
+    )
+
     private class Layout(
         val sectorSize: Int,
         val dataOffset: Int,
@@ -22,15 +27,21 @@ internal object PlayStationDisc {
     private class FileEntry(
         val name: String,
         val sector: Long,
+        val size: Long,
+        val isDirectory: Boolean,
     )
 
     private const val DATA_SIZE = 2048
     private const val VOLUME_SECTOR = 16L
     private const val ROOT_RECORD_OFFSET = 156
     private const val MIN_RECORD_SIZE = 34
+    private const val FLAGS_OFFSET = 25
+    private const val DIR_FLAG = 0x02
     private const val NAME_LENGTH_OFFSET = 32
     private const val NAME_OFFSET = 33
-    private const val MAX_ROOT_SECTORS = 32
+    private const val MAX_DIR_SECTORS = 32
+    private const val MAX_ELF_BYTES = 64L * 1024L * 1024L
+    private const val ELF_CHUNK_SECTORS = 32
     private const val CONFIG_FILE_NAME = "SYSTEM.CNF"
     private val VOLUME_MAGIC = byteArrayOf(1) + "CD001".toByteArray(Charsets.US_ASCII)
     private val LAYOUTS =
@@ -70,11 +81,103 @@ internal object PlayStationDisc {
         }
     }
 
+    fun readPs2Identity(source: DiscSource): Ps2Identity? {
+        val layout = LAYOUTS.firstOrNull { isVolumeDescriptor(readSector(source, it, VOLUME_SECTOR)) } ?: return null
+        val volume = readSector(source, layout, VOLUME_SECTOR) ?: return null
+        val files = readRootFiles(source, layout, volume)
+        val rootSerial = files.firstNotNullOfOrNull { parseSerial(it.name) }
+
+        val configEntry =
+            files.firstOrNull { it.name.substringBefore(';').equals(CONFIG_FILE_NAME, ignoreCase = true) }
+        val configBytes = configEntry?.let { readSector(source, layout, it.sector) }
+        val bootPath = configBytes?.let { parsePs2BootPath(it) }
+        val serial = bootPath?.let { parseSerial(it) } ?: rootSerial
+        val elfCrc = bootPath?.let { computeElfCrc(source, layout, volume, it) }
+        if (serial == null && elfCrc == null) return null
+        return Ps2Identity(serial = serial, elfCrc = elfCrc)
+    }
+
+    fun readPs2ElfCrc(source: DiscSource): String? = readPs2Identity(source)?.elfCrc
+
     private fun parseConfig(bytes: ByteArray): Boot? {
         val text = String(bytes, Charsets.ISO_8859_1).substringBefore('\u0000')
         PS2_BOOT_REGEX.find(text)?.let { return Boot(Kind.PS2, parseSerial(it.groupValues[1])) }
         PS1_BOOT_REGEX.find(text)?.let { return Boot(Kind.PS1, parseSerial(it.groupValues[1])) }
         return null
+    }
+
+    private fun parsePs2BootPath(bytes: ByteArray): String? {
+        val text = String(bytes, Charsets.ISO_8859_1).substringBefore('\u0000')
+        return PS2_BOOT_REGEX.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun computeElfCrc(
+        source: DiscSource,
+        layout: Layout,
+        volume: ByteArray,
+        bootPath: String,
+    ): String? {
+        val entry = resolveIsoFile(source, layout, volume, bootPath) ?: return null
+        if (entry.isDirectory || entry.size <= 0L || entry.size > MAX_ELF_BYTES) return null
+
+        var crc = 0
+        var remaining = entry.size
+        var sector = entry.sector
+        val canBatch = layout.sectorSize == DATA_SIZE && layout.dataOffset == 0
+
+        while (remaining >= 4L) {
+            val sectorsNeeded = ((remaining + DATA_SIZE - 1L) / DATA_SIZE).toInt()
+            val batchCount = if (canBatch) minOf(sectorsNeeded, ELF_CHUNK_SECTORS) else 1
+            val block =
+                if (batchCount > 1) {
+                    source.read(sector * DATA_SIZE.toLong(), batchCount * DATA_SIZE)
+                        ?: readSector(source, layout, sector)
+                } else {
+                    readSector(source, layout, sector)
+                } ?: return null
+
+            val sectorsRead = maxOf(1, block.size / DATA_SIZE)
+            val usable = minOf(remaining, block.size.toLong()).toInt() and 0x7FFFFFFC
+            var i = 0
+            while (i < usable) {
+                val word =
+                    (block[i].toInt() and 0xFF) or
+                        ((block[i + 1].toInt() and 0xFF) shl 8) or
+                        ((block[i + 2].toInt() and 0xFF) shl 16) or
+                        ((block[i + 3].toInt() and 0xFF) shl 24)
+                crc = crc xor word
+                i += 4
+            }
+            sector += sectorsRead
+            remaining -= block.size.toLong()
+        }
+        return "%08X".format(crc)
+    }
+
+    private fun resolveIsoFile(
+        source: DiscSource,
+        layout: Layout,
+        volume: ByteArray,
+        bootPath: String,
+    ): FileEntry? {
+        val relativePath = bootPath.substringAfter(':', bootPath).replace('\\', '/')
+        val segments = relativePath.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+        if (segments.isEmpty()) return null
+
+        var currentEntries = readRootFiles(source, layout, volume)
+        for (segmentIndex in 0 until segments.lastIndex) {
+            val dirName = segments[segmentIndex].substringBefore(';')
+            val dirEntry =
+                currentEntries.firstOrNull {
+                    it.isDirectory && it.name.substringBefore(';').equals(dirName, ignoreCase = true)
+                } ?: return null
+            currentEntries = readDirectoryFiles(source, layout, dirEntry.sector, dirEntry.size)
+        }
+
+        val targetName = segments.last().substringBefore(';')
+        return currentEntries.firstOrNull {
+            !it.isDirectory && it.name.substringBefore(';').equals(targetName, ignoreCase = true)
+        }
     }
 
     private fun parseSerial(path: String): String? {
@@ -90,7 +193,16 @@ internal object PlayStationDisc {
     ): List<FileEntry> {
         val firstSector = volume.readLittleEndianInt(ROOT_RECORD_OFFSET + 2)
         val size = volume.readLittleEndianInt(ROOT_RECORD_OFFSET + 10)
-        val sectorCount = minOf((size + DATA_SIZE - 1) / DATA_SIZE, MAX_ROOT_SECTORS.toLong()).toInt()
+        return readDirectoryFiles(source, layout, firstSector, size)
+    }
+
+    private fun readDirectoryFiles(
+        source: DiscSource,
+        layout: Layout,
+        firstSector: Long,
+        size: Long,
+    ): List<FileEntry> {
+        val sectorCount = minOf((size + DATA_SIZE - 1) / DATA_SIZE, MAX_DIR_SECTORS.toLong()).toInt()
         val files = mutableListOf<FileEntry>()
         for (index in 0 until sectorCount) {
             val sector = readSector(source, layout, firstSector + index) ?: break
@@ -101,7 +213,10 @@ internal object PlayStationDisc {
                 if (recordSize < NAME_OFFSET + nameLength || position + recordSize > sector.size) break
                 val nameStart = position + NAME_OFFSET
                 val name = String(sector, nameStart, nameLength, Charsets.ISO_8859_1)
-                files.add(FileEntry(name, sector.readLittleEndianInt(position + 2)))
+                val entrySector = sector.readLittleEndianInt(position + 2)
+                val entrySize = sector.readLittleEndianInt(position + 10)
+                val isDir = (sector[position + FLAGS_OFFSET].toInt() and DIR_FLAG) != 0
+                files.add(FileEntry(name, entrySector, entrySize, isDir))
                 position += recordSize
             }
         }

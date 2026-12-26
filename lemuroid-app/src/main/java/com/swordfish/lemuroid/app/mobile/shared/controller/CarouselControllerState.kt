@@ -53,6 +53,22 @@ class CarouselControllerState(
 
     internal var activeBucketIndexHint: Int? = null
     internal var scrollJob: Job? = null
+    private var programmaticScrollGeneration: Long = 0L
+
+    internal fun beginProgrammaticScroll(): Long {
+        val generation = ++programmaticScrollGeneration
+        isProgrammaticScroll = true
+        return generation
+    }
+
+    internal fun endProgrammaticScroll(generation: Long) {
+        if (programmaticScrollGeneration == generation) {
+            isProgrammaticScroll = false
+        }
+    }
+
+    internal fun isCurrentProgrammaticScroll(generation: Long): Boolean =
+        programmaticScrollGeneration == generation
 
     fun itemFocusModifier(page: Int): Modifier =
         if (page == targetPage) {
@@ -125,14 +141,14 @@ fun <T> rememberCarouselControllerNavigation(
                 !pagerState.isScrollInProgress &&
                 pagerState.currentPageOffsetFraction != 0f
             ) {
-                controllerState.isProgrammaticScroll = true
+                val scrollGen = controllerState.beginProgrammaticScroll()
                 try {
                     pagerState.animateScrollToPage(
                         page = targetSnapPage,
                         animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
                     )
                 } finally {
-                    controllerState.isProgrammaticScroll = false
+                    controllerState.endProgrammaticScroll(scrollGen)
                 }
             }
             controllerState.pendingFocusToken += 1
@@ -177,11 +193,11 @@ fun <T> rememberCarouselControllerNavigation(
         controllerState.activeBucketIndexHint = target.bucketIndex
         controllerState.scrollJob?.cancel()
         controllerState.targetPage = target.firstItemIndex
-        controllerState.isProgrammaticScroll = true
+        val scrollGen = controllerState.beginProgrammaticScroll()
         try {
             pagerState.scrollToPage(target.firstItemIndex)
         } finally {
-            controllerState.isProgrammaticScroll = false
+            controllerState.endProgrammaticScroll(scrollGen)
         }
         controllerState.pendingFocusToken += 1
 
@@ -241,9 +257,9 @@ fun Modifier.carouselDirectionalNavigation(
         controllerState.activeBucketIndexHint = null
         controllerState.targetPage = nextPage
         controllerState.scrollJob?.cancel()
+        val scrollGen = controllerState.beginProgrammaticScroll()
         controllerState.scrollJob =
             scope.launch {
-                controllerState.isProgrammaticScroll = true
                 try {
                     if (abs(pagerState.currentPage - nextPage) > 2) {
                         pagerState.scrollToPage(nextPage)
@@ -254,9 +270,11 @@ fun Modifier.carouselDirectionalNavigation(
                         )
                     }
                 } finally {
-                    controllerState.isProgrammaticScroll = false
+                    controllerState.endProgrammaticScroll(scrollGen)
                 }
-                controllerState.pendingFocusToken += 1
+                if (controllerState.isCurrentProgrammaticScroll(scrollGen)) {
+                    controllerState.pendingFocusToken += 1
+                }
             }
         true
     }

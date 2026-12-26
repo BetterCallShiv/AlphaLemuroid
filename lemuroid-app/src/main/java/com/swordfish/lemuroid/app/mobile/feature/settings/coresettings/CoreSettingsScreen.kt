@@ -80,6 +80,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.defaultGra
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.rememberVitaInstalled
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.rendererOptionLocksForCore
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
+import com.swordfish.lemuroid.app.mobile.feature.main.navigateToSettingsRoute
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
 import com.swordfish.lemuroid.app.mobile.feature.settings.threeds.ThreeDsSystemSettingsSection
@@ -91,6 +92,7 @@ import com.swordfish.lemuroid.app.shared.coreoptions.HardcoreOptions
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.GpuDriverSupport
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
@@ -102,6 +104,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.settingsHighlightTarget
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.vulkan.GpuDriverManager
 import kotlinx.coroutines.delay
 
 @Composable
@@ -422,6 +425,7 @@ fun CoreSettingsDetailScreen(
     systemId: String,
     initialCoreName: String? = null,
     viewModel: CoreSettingsViewModel,
+    navController: NavController? = null,
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
@@ -515,6 +519,7 @@ fun CoreSettingsDetailScreen(
     var showResetConfirm by remember { mutableStateOf(false) }
     var includeGameOverridesInReset by remember { mutableStateOf(true) }
     var vulkanBlockRevision by remember { mutableIntStateOf(0) }
+    var gpuDriversRevision by remember { mutableIntStateOf(0) }
     val isTransferOperating by viewModel.isTransferOperating.collectAsState()
     val transferController =
         rememberCoreSettingsTransferController(
@@ -528,48 +533,67 @@ fun CoreSettingsDetailScreen(
         )
 
     ComposableLifecycle { _, event ->
-        if (event == Lifecycle.Event.ON_RESUME && system.id == SystemID.NINTENDO_3DS) {
-            viewModel.refreshThreeDsState()
+        if (event == Lifecycle.Event.ON_RESUME) {
+            gpuDriversRevision++
+            if (system.id == SystemID.NINTENDO_3DS) {
+                viewModel.refreshThreeDsState()
+            }
         }
     }
 
     val globalDisplayKeys = remember(context) { SettingsManager.globalDisplayKeys(context) }
-    val showVulkanSetting =
-        remember(context, selectedCore.coreID) {
-            VulkanCoreRegistry.isSettingVisible(context, selectedCore.coreID)
+    val gpuDriverEligible = remember(context) { GpuDriverSupport.isDeviceEligible(context) }
+    val installedGpuDrivers =
+        remember(context, gpuDriverEligible, gpuDriversRevision, prefRevision, resetRevision) {
+            if (gpuDriverEligible) GpuDriverManager(context).listDrivers() else emptyList()
         }
-    val vulkanAvailable =
-        remember(context) {
-            VulkanDeviceState.cachedProbeAvailable(context) != false
+    val activeDriverKey =
+        remember(prefRevision, resetRevision, selectedScope, effectiveGameId, installedGpuDrivers) {
+            GpuDriverSupport.driverKeyForScope(context, prefs, selectedScope, effectiveGameId, systemDbName)
         }
-    val vulkanBlocked =
-        remember(context, selectedCore.coreID, vulkanBlockRevision, resetRevision) {
-            VulkanDeviceState.isBlocked(context, selectedCore.coreID)
-        }
-    val vulkanOnly = remember(selectedCore.coreID) { VulkanCoreRegistry.isVulkanOnly(selectedCore.coreID) }
-    val resolvedGraphicsApi =
-        remember(prefRevision, resetRevision, selectedScope, effectiveGameId, selectedCore.coreID) {
-            if (vulkanOnly) return@remember GameProfileConfig.GRAPHICS_API_VULKAN
+    val resolvedDisplayProfile =
+        remember(prefRevision, resetRevision, selectedScope, effectiveGameId, selectedCore.coreID, activeDriverKey) {
             GameProfileConfig.resolveDisplay(
                 prefs = prefs,
                 scope = selectedScope,
                 gameId = effectiveGameId,
                 systemId = systemDbName,
                 globalKeys = globalDisplayKeys,
-                defaultGraphicsApi = defaultGraphicsApiForScope(context, selectedCore.coreID, selectedScope),
-            ).graphicsApi
+                defaultGraphicsApi =
+                    defaultGraphicsApiForScope(context, selectedCore.coreID, selectedScope, activeDriverKey),
+            )
         }
+    val activeGpuDriver =
+        remember(resolvedDisplayProfile.gpuDriverId, installedGpuDrivers) {
+            installedGpuDrivers.firstOrNull { it.id == resolvedDisplayProfile.gpuDriverId }
+        }
+    val showVulkanSetting =
+        remember(context, selectedCore.coreID, activeDriverKey) {
+            VulkanCoreRegistry.isSettingVisible(context, selectedCore.coreID, activeDriverKey)
+        }
+    val vulkanAvailable =
+        remember(context, activeDriverKey) {
+            VulkanDeviceState.cachedProbeAvailable(context, activeDriverKey) != false
+        }
+    val vulkanBlocked =
+        remember(context, selectedCore.coreID, activeDriverKey, vulkanBlockRevision, resetRevision) {
+            VulkanDeviceState.isBlocked(context, selectedCore.coreID, activeDriverKey)
+        }
+    val vulkanOnly = remember(selectedCore.coreID) { VulkanCoreRegistry.isVulkanOnly(selectedCore.coreID) }
+    val resolvedGraphicsApi =
+        if (vulkanOnly) GameProfileConfig.GRAPHICS_API_VULKAN else resolvedDisplayProfile.graphicsApi
     val useVulkanSessionLabel =
         showVulkanSetting &&
             vulkanAvailable &&
             !vulkanBlocked &&
             resolvedGraphicsApi == GameProfileConfig.GRAPHICS_API_VULKAN
     val graphicsApiLockedKey =
-        remember(selectedScope, effectiveGameId, selectedCore.coreID, useVulkanSessionLabel) {
+        remember(selectedScope, effectiveGameId, selectedCore.coreID, useVulkanSessionLabel, activeDriverKey) {
             VulkanCoreRegistry.lockedOptionKey(
                 context,
                 selectedCore.coreID,
                 useVulkanSessionLabel,
+                activeDriverKey,
             )
         }
     val rendererLocks =
@@ -581,6 +605,7 @@ fun CoreSettingsDetailScreen(
             effectiveGameId,
             selectedCore,
             detailState.bundle,
+            activeDriverKey,
         ) {
             rendererOptionLocksForCore(
                 context = context,
@@ -591,6 +616,7 @@ fun CoreSettingsDetailScreen(
                 scope = selectedScope,
                 curatedOptions = curatedOptions,
                 allCoreOptions = extraOptions,
+                driverKey = activeDriverKey,
             )
         }
 
@@ -661,10 +687,23 @@ fun CoreSettingsDetailScreen(
         ActiveCoreBanner(
             coreDisplayName = activeCoreTitle,
             rendererLabel =
-                remember(context, useVulkanSessionLabel, selectedCore.coreID, vulkanBlockRevision, resetRevision) {
-                    activeRendererLabel(context, useVulkanSessionLabel, selectedCore.coreID)
+                remember(
+                    context,
+                    useVulkanSessionLabel,
+                    selectedCore.coreID,
+                    activeDriverKey,
+                    vulkanBlockRevision,
+                    resetRevision,
+                ) {
+                    activeRendererLabel(
+                        context = context,
+                        useVulkan = useVulkanSessionLabel,
+                        coreId = selectedCore.coreID,
+                        activeDriverKey = activeDriverKey,
+                    )
                 },
             bannerLabel = bannerLabel,
+            gpuDriverLabel = if (useVulkanSessionLabel) activeGpuDriver?.name else null,
         )
 
         if (detailState.isProbingOptions) {
@@ -783,7 +822,7 @@ fun CoreSettingsDetailScreen(
             val inheritedScope =
                 if (selectedScope == SettingsScope.GAME) SettingsScope.SYSTEM else SettingsScope.GLOBAL
             val inheritedGraphicsApi =
-                remember(prefRevision, resetRevision, inheritedScope, selectedCore.coreID) {
+                remember(prefRevision, resetRevision, inheritedScope, selectedCore.coreID, activeDriverKey) {
                     GameProfileConfig.resolveDisplay(
                         prefs = prefs,
                         scope = inheritedScope,
@@ -791,7 +830,7 @@ fun CoreSettingsDetailScreen(
                         systemId = systemDbName,
                         globalKeys = globalDisplayKeys,
                         defaultGraphicsApi =
-                            VulkanCoreRegistry.defaultGraphicsApi(context, selectedCore.coreID),
+                            VulkanCoreRegistry.defaultGraphicsApi(context, selectedCore.coreID, activeDriverKey),
                     ).graphicsApi
                 }
             val inheritedApiLabel =
@@ -912,10 +951,118 @@ fun CoreSettingsDetailScreen(
                 title = { Text(text = tryAgainTitle) },
                 subtitle = blockedSubtitle?.let { text -> { Text(text = text) } },
                 onClick = {
-                    VulkanDeviceState.clearBlock(context, selectedCore.coreID)
+                    VulkanDeviceState.clearBlock(context, selectedCore.coreID, activeDriverKey)
                     vulkanBlockRevision++
                 },
             )
+        }
+
+        if (VulkanCoreRegistry.isEnabled(selectedCore.coreID)) {
+            if (!gpuDriverEligible) {
+                LemuroidSettingsMenuLink(
+                    enabled = false,
+                    title = { Text(text = stringResource(R.string.settings_title_gpu_drivers)) },
+                    subtitle = { Text(text = stringResource(R.string.settings_gpu_driver_requires_adreno_64)) },
+                    onClick = {},
+                )
+            } else {
+                val inheritedScope =
+                    if (selectedScope == SettingsScope.GAME) SettingsScope.SYSTEM else SettingsScope.GLOBAL
+                val inheritedDriverId =
+                    remember(prefRevision, resetRevision, inheritedScope, systemDbName) {
+                        GameProfileConfig.resolveDisplay(
+                            prefs = prefs,
+                            scope = inheritedScope,
+                            gameId = null,
+                            systemId = systemDbName,
+                            globalKeys = globalDisplayKeys,
+                        ).gpuDriverId
+                    }
+                val systemDriverName = stringResource(R.string.settings_gpu_driver_system)
+                val inheritedDriverLabel =
+                    installedGpuDrivers.firstOrNull { it.id == inheritedDriverId }?.name ?: systemDriverName
+                val inheritChoiceLabel =
+                    if (selectedScope == SettingsScope.SYSTEM) {
+                        stringResource(R.string.settings_gpu_driver_inherit_global_label, inheritedDriverLabel)
+                    } else {
+                        stringResource(R.string.settings_gpu_driver_inherit_label, inheritedDriverLabel)
+                    }
+                val hasExplicitDriverOverride =
+                    remember(prefRevision, resetRevision, selectedScope, effectiveGameId, systemDbName) {
+                        GameProfileConfig.hasGpuDriverOverride(
+                            prefs,
+                            selectedScope,
+                            effectiveGameId,
+                            systemDbName,
+                        )
+                    }
+                val driverChoiceValues =
+                    remember(installedGpuDrivers) {
+                        listOf("default", GameProfileConfig.GPU_DRIVER_SYSTEM) + installedGpuDrivers.map { it.id }
+                    }
+                val driverChoiceLabels =
+                    remember(installedGpuDrivers, inheritChoiceLabel, systemDriverName) {
+                        listOf(inheritChoiceLabel, systemDriverName) + installedGpuDrivers.map { it.name }
+                    }
+                val currentDriverChoice =
+                    if (!hasExplicitDriverOverride) {
+                        "default"
+                    } else {
+                        resolvedDisplayProfile.gpuDriverId.takeIf { it in driverChoiceValues }
+                            ?: GameProfileConfig.GPU_DRIVER_SYSTEM
+                    }
+                val selectedDriverIndex = driverChoiceValues.indexOf(currentDriverChoice).coerceAtLeast(0)
+                key(
+                    systemDbName,
+                    effectiveGameId,
+                    selectedScope,
+                    resetRevision,
+                    gpuDriversRevision,
+                    inheritChoiceLabel,
+                ) {
+                    val driverState = rememberMemoryIntSettingState(selectedDriverIndex)
+                    LaunchedEffect(selectedDriverIndex) {
+                        if (driverState.value != selectedDriverIndex) {
+                            driverState.value = selectedDriverIndex
+                        }
+                    }
+                    LemuroidSettingsList(
+                        title = { Text(text = stringResource(R.string.settings_title_gpu_drivers)) },
+                        items = driverChoiceLabels,
+                        state = driverState,
+                        useSelectedValueAsSubtitle = true,
+                        onItemSelected = { index, _ ->
+                            val picked = driverChoiceValues.getOrElse(index) { "default" }
+                            if (picked == "default") {
+                                GameProfileConfig.clearGpuDriverOverride(
+                                    prefs,
+                                    selectedScope,
+                                    effectiveGameId,
+                                    systemDbName,
+                                    commit = true,
+                                )
+                            } else {
+                                GameProfileConfig.saveGpuDriver(
+                                    prefs,
+                                    selectedScope,
+                                    effectiveGameId,
+                                    systemDbName,
+                                    globalDisplayKeys.gpuDriverKey,
+                                    picked,
+                                    commit = true,
+                                )
+                            }
+                            prefRevision++
+                        },
+                    )
+                }
+                if (navController != null) {
+                    LemuroidSettingsMenuLink(
+                        title = { Text(text = stringResource(R.string.settings_gpu_driver_manage_link)) },
+                        onClick = { navController.navigateToSettingsRoute(MainRoute.SETTINGS_GPU_DRIVERS) },
+                    )
+                }
+            }
         }
 
         val vitaInstalled =
@@ -1235,5 +1382,7 @@ private fun isCoreRelatedPrefKey(key: String): Boolean =
         key.startsWith("profile_display_") ||
         key.startsWith("pref_key_controller_type_") ||
         key.startsWith("pref_key_core_selection_") ||
+        key == "graphics_api" ||
+        key == "gpu_driver" ||
         key == "psx_left_joystick" ||
         key == "swap_3ds_dpad_joystick"

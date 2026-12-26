@@ -38,6 +38,8 @@ data class ImportPreview(
     val systemId: String,
     val totalEntries: Int,
     val candidates: List<ImportCandidate>,
+    val gameCode: String? = null,
+    val versionMismatch: CheatVersionMismatch? = null,
 ) {
     val validEntries: List<ImportCandidate> get() = candidates.filter { it.status == CandidateStatus.VALID }
     val duplicateEntries: List<ImportCandidate> get() = candidates.filter { it.status == CandidateStatus.DUPLICATE }
@@ -62,6 +64,17 @@ class ChtImportManager(
 
         fun normalizeCode(code: String): String {
             return code.replace(NON_ALNUM_REGEX, "").uppercase()
+        }
+
+        fun formatEntryDescription(entry: ChtEntry): String? {
+            val note = entry.extraFields["note"]?.trim()?.takeIf { it.isNotEmpty() }
+            val author = entry.extraFields["author"]?.trim()?.takeIf { it.isNotEmpty() }
+            return when {
+                note != null && author != null -> "$note — by $author"
+                note != null -> note
+                author != null -> "by $author"
+                else -> null
+            }
         }
 
         fun filterImportableCandidates(
@@ -92,9 +105,35 @@ class ChtImportManager(
         fileName: String,
         game: Game,
         existingCheats: List<Cheat>,
+        preferredFormat: CheatEntryFormat? = null,
     ): ImportPreview {
-        val chtFile = ChtParser.parse(content)
+        val effectiveFormat =
+            preferredFormat ?: inferFormatForSystemAndFile(game.systemId, fileName, content)
+        val chtFile = ChtParser.parse(content, effectiveFormat)
         return generatePreview(chtFile, fileName, game, existingCheats)
+    }
+
+    private fun inferFormatForSystemAndFile(
+        systemId: String,
+        fileName: String,
+        content: String,
+    ): CheatEntryFormat? {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        return when {
+            systemId.equals(com.swordfish.lemuroid.lib.library.SystemID.PS2.dbname, ignoreCase = true) && ext == "pnach" ->
+                CheatEntryFormat.PS2_PNACH
+            (systemId.equals(com.swordfish.lemuroid.lib.library.SystemID.GAMECUBE.dbname, ignoreCase = true) ||
+                systemId.equals(com.swordfish.lemuroid.lib.library.SystemID.WII.dbname, ignoreCase = true)) -> {
+                when {
+                    ext == "ini" || DolphinIniParser.looksLikeDolphinIni(content) -> CheatEntryFormat.DOLPHIN_INI
+                    ext == "txt" -> CheatEntryFormat.DOLPHIN_WIIRD_TXT
+                    else -> null
+                }
+            }
+            systemId.equals(com.swordfish.lemuroid.lib.library.SystemID.NINTENDO_3DS.dbname, ignoreCase = true) && ext == "txt" ->
+                CheatEntryFormat.N3DS_GATEWAY_TXT
+            else -> null
+        }
     }
 
     fun generatePreview(
@@ -164,7 +203,11 @@ class ChtImportManager(
 
                 val normalized = normalizeCode(formattedCode)
 
-                val detectedType = CheatValidator.detectType(game.systemId, formattedCode)
+                val hintedType =
+                    entry.extraFields[EXTRA_CHEAT_TYPE_HINT]
+                        ?.let { CheatType.findById(it) }
+                        ?.takeIf { it.systemIds.contains(game.systemId.lowercase()) }
+                val detectedType = hintedType ?: CheatValidator.detectType(game.systemId, formattedCode)
                 if (detectedType == null) {
                     return@map ImportCandidate(
                         entry = entry,
@@ -255,6 +298,7 @@ class ChtImportManager(
                 Cheat(
                     gameId = game.id,
                     title = candidate.title,
+                    description = formatEntryDescription(candidate.entry),
                     systemId = game.systemId,
                     cheatType = candidate.detectedType?.id ?: "",
                     code = candidate.code,

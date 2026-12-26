@@ -31,6 +31,25 @@ object CheatValidator {
             SystemID.SG1000.dbname,
             SystemID.SUPERGRAFX.dbname,
         )
+    private val PS2_PNACH_PLACES = setOf("0", "1", "2", "3")
+    private val PS2_PNACH_CPUS = setOf("EE", "IOP")
+    private val PS2_PNACH_STRETCH_NAMES = setOf("stretch", "strech")
+    private val PS2_PNACH_TYPES =
+        setOf(
+            "byte",
+            "short",
+            "word",
+            "double",
+            "extended",
+            "beshort",
+            "beword",
+            "bedouble",
+            "bytes",
+        )
+    private val PS2_DIRECTIVE_PREFIXES = listOf("patch=", "dpatch=", "gsaspectratio=", "gsinterlacemode=")
+    private val DOLPHIN_PATCH_REGEX =
+        Regex("""^(?:0x)?[0-9A-Fa-f]{1,8}\s*:\s*(?:byte|word|dword)\s*:\s*(?:0x)?[0-9A-Fa-f]{1,8}(?:\s*:\s*(?:0x)?[0-9A-Fa-f]{1,8})?$""", RegexOption.IGNORE_CASE)
+    private val DOLPHIN_ENCRYPTED_AR_REGEX = Regex("""^[0-9A-Za-z]{4}-[0-9A-Za-z]{4}-[0-9A-Za-z]{5}$""")
     private val HEX_CHARS = "0123456789ABCDEFabcdef"
     private val LINE_SPLIT_REGEX = Regex("[\\r\\n+]+")
     private val WHITESPACE_REGEX = Regex("\\s+")
@@ -216,6 +235,34 @@ object CheatValidator {
             }
             SystemID.SATURN.dbname -> CheatType.SATURN_ACTION_REPLAY
             SystemID.SUPERGRAFX.dbname -> CheatType.PC_ENGINE_RAW
+            SystemID.PS2.dbname -> {
+                val pnachLines = CheatFormatter.normalizePs2PnachLines(code)
+                val first = pnachLines.firstOrNull()?.lowercase() ?: return null
+                if (PS2_DIRECTIVE_PREFIXES.any { first.startsWith(it) }) {
+                    CheatType.PS2_PNACH
+                } else {
+                    null
+                }
+            }
+            SystemID.GAMECUBE.dbname,
+            SystemID.WII.dbname,
+            -> {
+                val normalized = CheatFormatter.normalizeDolphinEntryLines(code)
+                val first = normalized.firstOrNull() ?: return null
+                when {
+                    DOLPHIN_PATCH_REGEX.matches(first) -> CheatType.DOLPHIN_PATCH
+                    CheatFormatter.isDolphinEncryptedArLine(first) -> CheatType.DOLPHIN_ACTION_REPLAY
+                    is8Plus8Pair(normalized) -> CheatType.DOLPHIN_GECKO
+                    else -> null
+                }
+            }
+            SystemID.NINTENDO_3DS.dbname -> {
+                if (is8Plus8Pair(CheatFormatter.normalizeThreeDsLines(code))) {
+                    CheatType.N3DS_GATEWAY
+                } else {
+                    null
+                }
+            }
             else -> null
         }
     }
@@ -384,6 +431,99 @@ object CheatValidator {
             CheatType.PSP_CWCHEAT -> validatePspCwCheat(line)
             CheatType.SATURN_ACTION_REPLAY -> validate8Plus4Hex(line, "Saturn code must be 12 hex characters (XXXXXXXX YYYY)")
             CheatType.PC_ENGINE_RAW -> validatePcEngineRaw(line)
+            CheatType.PS2_PNACH -> validatePs2Pnach(line)
+            CheatType.DOLPHIN_GECKO -> validateCompleteLine(line, "Dolphin Gecko code must be 16 hex characters (XXXXXXXX YYYYYYYY)")
+            CheatType.DOLPHIN_ACTION_REPLAY -> validateDolphinActionReplay(line)
+            CheatType.DOLPHIN_PATCH -> validateDolphinPatch(line)
+            CheatType.N3DS_GATEWAY -> validateCompleteLine(line, "3DS Gateway / AR code must be 16 hex characters (XXXXXXXX YYYYYYYY)")
+        }
+    }
+
+    private fun validatePs2Pnach(line: String): ValidationResult {
+        val cleaned = line.substringBefore("//").trim()
+        val eqIdx = cleaned.indexOf('=')
+        if (eqIdx <= 0) {
+            return ValidationResult.Invalid("PS2 PNACH line must be a directive like patch=1,EE,2028F840,extended,24120052")
+        }
+        val key = cleaned.substring(0, eqIdx).trim().lowercase()
+        val value = cleaned.substring(eqIdx + 1).trim()
+        return when (key) {
+            "patch" -> {
+                val pieces = value.split(',').map { it.trim() }
+                if (pieces.size != 5) {
+                    return ValidationResult.Invalid("PNACH patch= requires 5 comma-separated fields: place,cpu,addr,type,data")
+                }
+                val place = pieces[0]
+                val cpu = pieces[1].uppercase()
+                val addr = pieces[2].removePrefix("0x").removePrefix("0X")
+                val opType = pieces[3].lowercase()
+                val data = pieces[4].removePrefix("0x").removePrefix("0X")
+
+                if (place !in PS2_PNACH_PLACES) {
+                    return ValidationResult.Invalid("Invalid PNACH place '$place' (expected 0, 1, 2, or 3)")
+                }
+                if (cpu !in PS2_PNACH_CPUS) {
+                    return ValidationResult.Invalid("Invalid PNACH CPU '$cpu' (expected EE or IOP)")
+                }
+                if (addr.isEmpty() || addr.length > 8 || !addr.all { it in HEX_CHARS }) {
+                    return ValidationResult.Invalid("Invalid PNACH address '${pieces[2]}' (expected 1-8 hex digits)")
+                }
+                if (opType !in PS2_PNACH_TYPES) {
+                    return ValidationResult.Invalid("Invalid PNACH operand type '${pieces[3]}'")
+                }
+                if (opType == "bytes") {
+                    if (data.isEmpty() || data.length % 2 != 0 || !data.all { it in HEX_CHARS }) {
+                        return ValidationResult.Invalid("PNACH bytes data must be an even-length hex string")
+                    }
+                } else {
+                    if (data.isEmpty() || data.length > 16 || !data.all { it in HEX_CHARS }) {
+                        return ValidationResult.Invalid("Invalid PNACH data '${pieces[4]}' (expected 1-16 hex digits)")
+                    }
+                }
+                ValidationResult.Valid
+            }
+            "dpatch" -> {
+                val pieces = value.split(',').map { it.trim().removePrefix("0x").removePrefix("0X") }
+                if (pieces.size < 3 || pieces[0] != "0") {
+                    return ValidationResult.Invalid("Invalid PNACH dpatch= format (expected dpatch=0,patterns,replacements,...)")
+                }
+                val numPatterns = pieces[1].toIntOrNull(16)
+                val numReplacements = pieces[2].toIntOrNull(16)
+                if (numPatterns == null || numReplacements == null || numPatterns < 0 || numReplacements < 0) {
+                    return ValidationResult.Invalid("Invalid PNACH dpatch pattern/replacement count")
+                }
+                val expectedSize = (numPatterns * 2) + (numReplacements * 2) + 3
+                if (pieces.size != expectedSize) {
+                    return ValidationResult.Invalid("PNACH dpatch expected $expectedSize fields, got ${pieces.size}")
+                }
+                for (i in 3 until pieces.size) {
+                    if (pieces[i].isEmpty() || pieces[i].length > 8 || !pieces[i].all { it in HEX_CHARS }) {
+                        return ValidationResult.Invalid("Invalid hex token '${pieces[i]}' in PNACH dpatch")
+                    }
+                }
+                ValidationResult.Valid
+            }
+            "gsaspectratio" -> {
+                val parts = value.split(':')
+                val w = parts.getOrNull(0)?.trim()?.toFloatOrNull()
+                val h = parts.getOrNull(1)?.trim()?.toFloatOrNull()
+                val isRatio =
+                    parts.size == 2 && w != null && h != null && w > 0f && h > 0f && w.isFinite() && h.isFinite()
+                if (isRatio || value.lowercase() in PS2_PNACH_STRETCH_NAMES) {
+                    ValidationResult.Valid
+                } else {
+                    ValidationResult.Invalid("Invalid gsaspectratio value '$value' (expected e.g. 16:9 or Stretch)")
+                }
+            }
+            "gsinterlacemode" -> {
+                val mode = value.toIntOrNull()
+                if (mode != null && mode in 0..7) {
+                    ValidationResult.Valid
+                } else {
+                    ValidationResult.Invalid("Invalid gsinterlacemode value '$value' (expected 0-7)")
+                }
+            }
+            else -> ValidationResult.Invalid("Unsupported PNACH directive '$key=' (expected patch=, dpatch=, gsaspectratio=, or gsinterlacemode=)")
         }
     }
 
@@ -396,6 +536,39 @@ object CheatValidator {
             return ValidationResult.Valid
         }
         return ValidationResult.Invalid("SuperGrafx code must be XXXXXX:YY (e.g. 1F0820:03)")
+    }
+
+    private fun validateDolphinActionReplay(line: String): ValidationResult {
+        val trimmed = line.trim()
+        if (DOLPHIN_ENCRYPTED_AR_REGEX.matches(trimmed)) {
+            return ValidationResult.Valid
+        }
+        val compact = trimmed.replace(" ", "").replace("-", "")
+        if (compact.length == 13 && compact.all { it.isLetterOrDigit() }) {
+            return ValidationResult.Valid
+        }
+        return validateCompleteLine(
+            trimmed,
+            "Dolphin Action Replay code must be XXXXXXXX YYYYYYYY or XXXX-XXXX-XXXXX",
+        )
+    }
+
+    private fun validateCompleteLine(
+        line: String,
+        errorMessage: String,
+    ): ValidationResult {
+        val placeholder = CheatCodeLine.placeholderIn(line) ?: return validate8Plus8Hex(line, errorMessage)
+        return ValidationResult.Invalid("This code needs your own value. Replace every $placeholder with a hex digit")
+    }
+
+    private fun validateDolphinPatch(line: String): ValidationResult {
+        val trimmed = line.trim()
+        if (DOLPHIN_PATCH_REGEX.matches(trimmed)) {
+            return ValidationResult.Valid
+        }
+        return ValidationResult.Invalid(
+            "Dolphin OnFrame patch must be 0xXXXXXXXX:(byte|word|dword):0xYYYYYYYY",
+        )
     }
 
     private fun validateNesGameGenie(line: String): ValidationResult {

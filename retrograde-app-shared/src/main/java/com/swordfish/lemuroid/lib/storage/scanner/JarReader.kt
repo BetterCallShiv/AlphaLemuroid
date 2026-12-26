@@ -1,7 +1,10 @@
 package com.swordfish.lemuroid.lib.storage.scanner
 
+import android.content.Context
+import android.net.Uri
 import com.swordfish.lemuroid.common.kotlin.ZipDirectoryEntry
 import com.swordfish.lemuroid.common.kotlin.readZipDirectory
+import java.io.FileInputStream
 import java.nio.channels.FileChannel
 import java.util.zip.Inflater
 
@@ -67,5 +70,14 @@ internal class JarReader private constructor(
             val entries = readZipDirectory(channel)?.takeIf { it.isNotEmpty() } ?: return null
             return JarReader(FileDiscSource(channel), channel.size(), entries)
         }
+
+        fun <T> use(
+            context: Context,
+            uri: Uri,
+            block: (JarReader) -> T?,
+        ): T? =
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                FileInputStream(descriptor.fileDescriptor).use { stream -> open(stream.channel)?.let(block) }
+            }
     }
 }

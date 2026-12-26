@@ -1,14 +1,17 @@
 package com.swordfish.lemuroid.lib.storage.scanner
 
+import com.swordfish.lemuroid.common.kotlin.toStringCRC32
 import java.io.File
 import java.io.FileInputStream
 import java.nio.channels.FileChannel
+import java.util.zip.CRC32
 
 object JavaScanner {
     const val JAR_EXTENSION = "jar"
     const val JAD_EXTENSION = "jad"
     const val MAX_JAR_SIZE = 64L * 1024L * 1024L
 
+    private const val MAX_ICON_BYTES = 256 * 1024
     private const val FORBIDDEN_URL_CHARS = "/\\:?#"
 
     private val WHITESPACE_REGEX = Regex("\\s+")
@@ -61,6 +64,29 @@ object JavaScanner {
             val className = classEntry.substringAfterLast('/').removeSuffix(".class")
             Midlet(number, manifest.nameOf(number)?.let { cleanText(it) }?.takeIf { it.isNotEmpty() } ?: className)
         }
+    }
+
+    fun readIcon(channel: FileChannel): ByteArray? {
+        val jar = JarReader.open(channel) ?: return null
+        val manifest = readManifest(jar) ?: return null
+        val icon =
+            manifest.iconEntries.firstNotNullOfOrNull { name ->
+                jar.findEntry(name)?.takeIf { it.size <= MAX_ICON_BYTES }?.let { jar.read(it, MAX_ICON_BYTES) }
+            }
+        return icon ?: ByteArray(0)
+    }
+
+    fun readProgram(channel: FileChannel): String? {
+        val jar = JarReader.open(channel) ?: return null
+        val manifest = readManifest(jar) ?: return null
+        if (!hasMainClass(jar, manifest)) return null
+        val checksum = CRC32()
+        jar.entries
+            .filter { it.name.endsWith(".class") }
+            .map { "${it.name} ${it.size} ${it.crc}\n" }
+            .sorted()
+            .forEach { checksum.update(it.toByteArray()) }
+        return checksum.value.toStringCRC32()
     }
 
     internal fun isDescriptorOf(

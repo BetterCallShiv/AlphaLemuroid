@@ -19,9 +19,11 @@ object GameProfileConfig {
     private const val FIELD_SHOW_FPS = "show_fps"
     private const val FIELD_AVOID_CUTOUT = "avoid_cutout"
     private const val FIELD_GRAPHICS_API = "graphics_api"
+    private const val FIELD_GPU_DRIVER = "gpu_driver"
 
     const val GRAPHICS_API_OPENGL = "opengl"
     const val GRAPHICS_API_VULKAN = "vulkan"
+    const val GPU_DRIVER_SYSTEM = "system"
 
     private const val FIELD_FF_SPEED = "ff_speed"
     private const val FIELD_REWIND_ENABLED = "rewind_enabled"
@@ -37,6 +39,7 @@ object GameProfileConfig {
             FIELD_SHOW_FPS,
             FIELD_AVOID_CUTOUT,
             FIELD_GRAPHICS_API,
+            FIELD_GPU_DRIVER,
         )
 
     private val GAMEPLAY_FIELDS =
@@ -56,6 +59,7 @@ object GameProfileConfig {
         val showFpsKey: String,
         val avoidCutoutKey: String,
         val graphicsApiKey: String,
+        val gpuDriverKey: String = "",
     )
 
     data class DisplayProfileValues(
@@ -66,6 +70,7 @@ object GameProfileConfig {
         val showFps: Boolean,
         val avoidDisplayCutout: Boolean,
         val graphicsApi: String = GRAPHICS_API_OPENGL,
+        val gpuDriverId: String = GPU_DRIVER_SYSTEM,
     )
 
     data class GlobalGameplayKeys(
@@ -185,6 +190,11 @@ object GameProfileConfig {
         val fpsKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_SHOW_FPS, globalKeys.showFpsKey) }
         val cutoutKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_AVOID_CUTOUT, globalKeys.avoidCutoutKey) }
         val graphicsApiKeys = tiers.map { scopedDisplayKey(it, gameId, systemId, FIELD_GRAPHICS_API, globalKeys.graphicsApiKey) }
+        val gpuDriverKeys =
+            tiers.mapNotNull { tier ->
+                val key = scopedDisplayKey(tier, gameId, systemId, FIELD_GPU_DRIVER, globalKeys.gpuDriverKey)
+                key.takeIf { it.isNotBlank() }
+            }
 
         return DisplayProfileValues(
             shader = readStringChain(prefs, shaderKeys, globalKeys.defaultShader),
@@ -194,6 +204,7 @@ object GameProfileConfig {
             showFps = readBooleanChain(prefs, fpsKeys, false),
             avoidDisplayCutout = readBooleanChain(prefs, cutoutKeys, true),
             graphicsApi = readStringChain(prefs, graphicsApiKeys, defaultGraphicsApi).takeIf { it == GRAPHICS_API_VULKAN } ?: GRAPHICS_API_OPENGL,
+            gpuDriverId = readStringChain(prefs, gpuDriverKeys, GPU_DRIVER_SYSTEM),
         )
     }
 
@@ -297,6 +308,22 @@ object GameProfileConfig {
         if (commit) editor.commit() else editor.apply()
     }
 
+    fun saveGpuDriver(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        driverId: String,
+        commit: Boolean = false,
+    ) {
+        val key = scopedDisplayKey(scope, gameId, systemId, FIELD_GPU_DRIVER, globalKey)
+        if (key.isBlank()) return
+        val normalized = driverId.ifBlank { GPU_DRIVER_SYSTEM }
+        val editor = prefs.edit().putString(key, normalized)
+        if (commit) editor.commit() else editor.apply()
+    }
+
     fun saveFastForwardSpeed(
         prefs: SharedPreferences,
         scope: SettingsScope,
@@ -365,6 +392,10 @@ object GameProfileConfig {
             putBoolean(scopedDisplayKey(targetScope, null, systemId, FIELD_SHOW_FPS, globalKeys.showFpsKey), values.showFps)
             putBoolean(scopedDisplayKey(targetScope, null, systemId, FIELD_AVOID_CUTOUT, globalKeys.avoidCutoutKey), values.avoidDisplayCutout)
             putString(scopedDisplayKey(targetScope, null, systemId, FIELD_GRAPHICS_API, globalKeys.graphicsApiKey), values.graphicsApi)
+            val gpuDriverKey = scopedDisplayKey(targetScope, null, systemId, FIELD_GPU_DRIVER, globalKeys.gpuDriverKey)
+            if (gpuDriverKey.isNotBlank()) {
+                putString(gpuDriverKey, values.gpuDriverId.ifBlank { GPU_DRIVER_SYSTEM })
+            }
         }.apply()
     }
 
@@ -547,5 +578,132 @@ object GameProfileConfig {
             idStr.toIntOrNull()?.let { ids.add(it) }
         }
         return ids
+    }
+
+    fun hasGpuDriverOverride(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+    ): Boolean {
+        val prefix = displayPrefix(scope, gameId, systemId) ?: return false
+        return prefs.contains("$prefix$FIELD_GPU_DRIVER")
+    }
+
+    fun clearGpuDriverOverride(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        commit: Boolean = false,
+    ) {
+        val prefix = displayPrefix(scope, gameId, systemId) ?: return
+        val key = "$prefix$FIELD_GPU_DRIVER"
+        if (prefs.contains(key)) {
+            val editor = prefs.edit().remove(key)
+            if (commit) editor.commit() else editor.apply()
+        }
+    }
+
+    fun clearGpuDriverOverridesMatching(
+        prefs: SharedPreferences,
+        globalKey: String,
+        deletedDriverId: String,
+        commit: Boolean = true,
+    ): Int {
+        if (deletedDriverId.isBlank() || deletedDriverId == GPU_DRIVER_SYSTEM) return 0
+        val suffix = "_$FIELD_GPU_DRIVER"
+        val editor = prefs.edit()
+        var affected = 0
+        if (globalKey.isNotBlank() && prefs.getString(globalKey, null) == deletedDriverId) {
+            editor.putString(globalKey, GPU_DRIVER_SYSTEM)
+            affected++
+        }
+        prefs.all.forEach { (key, value) ->
+            if ((key.startsWith(DISPLAY_SYSTEM_PREFIX) || key.startsWith(DISPLAY_GAME_PREFIX)) &&
+                key.endsWith(suffix) &&
+                value == deletedDriverId
+            ) {
+                editor.remove(key)
+                affected++
+            }
+        }
+        if (affected > 0) {
+            if (commit) editor.commit() else editor.apply()
+        }
+        return affected
+    }
+
+    fun countGpuDriverReferences(
+        prefs: SharedPreferences,
+        globalKey: String,
+        driverId: String,
+    ): Int {
+        if (driverId.isBlank() || driverId == GPU_DRIVER_SYSTEM) return 0
+        val suffix = "_$FIELD_GPU_DRIVER"
+        var count = 0
+        if (globalKey.isNotBlank() && prefs.getString(globalKey, null) == driverId) {
+            count++
+        }
+        prefs.all.forEach { (key, value) ->
+            if ((key.startsWith(DISPLAY_SYSTEM_PREFIX) || key.startsWith(DISPLAY_GAME_PREFIX)) &&
+                key.endsWith(suffix) &&
+                value == driverId
+            ) {
+                count++
+            }
+        }
+        return count
+    }
+
+    fun resetEffectiveGpuDriverToSystem(
+        prefs: SharedPreferences,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        failingDriverId: String,
+        commit: Boolean = true,
+    ) {
+        val gameKey = gameId?.let { "$DISPLAY_GAME_PREFIX${it}_$FIELD_GPU_DRIVER" }
+        val systemKey = systemId?.let { "$DISPLAY_SYSTEM_PREFIX${it}_$FIELD_GPU_DRIVER" }
+        val editor = prefs.edit()
+        var clearedGame = false
+        var clearedSystem = false
+
+        if (gameKey != null && prefs.getString(gameKey, null) == failingDriverId) {
+            editor.remove(gameKey)
+            clearedGame = true
+        }
+        if (systemKey != null && prefs.getString(systemKey, null) == failingDriverId) {
+            editor.remove(systemKey)
+            clearedSystem = true
+        }
+        if (globalKey.isNotBlank() && prefs.getString(globalKey, null) == failingDriverId) {
+            editor.putString(globalKey, GPU_DRIVER_SYSTEM)
+        }
+        if (commit) editor.commit() else editor.apply()
+
+        val resolvedKeys =
+            listOfNotNull(
+                gameKey,
+                systemKey,
+                globalKey.takeIf { it.isNotBlank() },
+            )
+        val effective = readStringChain(prefs, resolvedKeys, GPU_DRIVER_SYSTEM)
+        if (effective != GPU_DRIVER_SYSTEM) {
+            val pinKey =
+                when {
+                    clearedGame && gameKey != null -> gameKey
+                    clearedSystem && systemKey != null -> systemKey
+                    gameKey != null -> gameKey
+                    systemKey != null -> systemKey
+                    globalKey.isNotBlank() -> globalKey
+                    else -> null
+                }
+            if (pinKey != null) {
+                val pinEditor = prefs.edit().putString(pinKey, GPU_DRIVER_SYSTEM)
+                if (commit) pinEditor.commit() else pinEditor.apply()
+            }
+        }
     }
 }

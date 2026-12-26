@@ -21,8 +21,25 @@ object ChtParser {
             "repeat_add_to_address",
         )
 
-    fun parse(content: String): ChtFile {
+    fun parse(
+        content: String,
+        preferredFormat: CheatEntryFormat? = null,
+    ): ChtFile {
         val cleanContent = if (content.startsWith("\uFEFF")) content.substring(1) else content
+
+        when (preferredFormat) {
+            CheatEntryFormat.PS2_PNACH -> return PnachParser.parse(cleanContent)
+            CheatEntryFormat.DOLPHIN_INI -> return DolphinIniParser.parse(cleanContent)
+            CheatEntryFormat.DOLPHIN_WIIRD_TXT -> return WiiRdTxtParser.parse(cleanContent)
+            CheatEntryFormat.N3DS_GATEWAY_TXT -> return GatewayCheatParser.parse(cleanContent)
+            CheatEntryFormat.CWCHEAT_INI -> {
+                val cw = parseCwCheatIni(cleanContent)
+                if (cw.isNotEmpty()) {
+                    return ChtFile(cheatCountHeader = cw.size, entries = cw)
+                }
+            }
+            CheatEntryFormat.LIBRETRO_CHT, null -> Unit
+        }
 
         var declaredCount: Int? = null
         val entriesByIndex = mutableMapOf<Int, MutableMap<String, String>>()
@@ -96,6 +113,30 @@ object ChtParser {
                     cheatCountHeader = cwCheatEntries.size,
                     entries = cwCheatEntries,
                 )
+            }
+            if (PnachParser.isLikelyPnach(cleanContent)) {
+                val pnachFile = PnachParser.parse(cleanContent)
+                if (pnachFile.entries.isNotEmpty()) {
+                    return pnachFile
+                }
+            }
+            if (DolphinIniParser.looksLikeDolphinIni(cleanContent)) {
+                val iniFile = DolphinIniParser.parse(cleanContent)
+                if (iniFile.entries.isNotEmpty()) {
+                    return iniFile
+                }
+            }
+            if (GatewayCheatParser.looksLikeGatewayTxt(cleanContent)) {
+                val gatewayFile = GatewayCheatParser.parse(cleanContent)
+                if (gatewayFile.entries.isNotEmpty()) {
+                    return gatewayFile
+                }
+            }
+            if (WiiRdTxtParser.looksLikeWiiRdTxt(cleanContent)) {
+                val wiirdFile = WiiRdTxtParser.parse(cleanContent)
+                if (wiirdFile.entries.isNotEmpty()) {
+                    return wiirdFile
+                }
             }
         }
 

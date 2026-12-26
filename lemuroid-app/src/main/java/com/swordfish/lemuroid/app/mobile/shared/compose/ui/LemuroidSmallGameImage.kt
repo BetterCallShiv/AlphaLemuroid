@@ -27,7 +27,7 @@ fun LemuroidSmallGameImage(
 
     val fallbackDrawable =
         remember(game.id, game.title, game.customName) {
-            CoverUtils.getFallbackDrawable(game)
+            CoverUtils.getFallbackDrawable(context, game)
         }
 
     val fallbackPainter = rememberDrawablePainter(fallbackDrawable)

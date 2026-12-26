@@ -22,6 +22,7 @@ package com.swordfish.lemuroid.lib.game
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import com.swordfish.lemuroid.lib.bios.BiosManager
+import com.swordfish.lemuroid.lib.cheats.sync.NativeCheatSyncManager
 import com.swordfish.lemuroid.lib.core.CoreUpdater
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.core.CoreVariable
@@ -39,6 +40,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.migration.DesmumeMigrationHandler
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.saves.JavaGameSaveOwners
+import com.swordfish.lemuroid.lib.saves.JavaGameSavePrograms
 import com.swordfish.lemuroid.lib.saves.Ps2MemoryCards
 import com.swordfish.lemuroid.lib.saves.SaveState
 import com.swordfish.lemuroid.lib.saves.SavesCoherencyEngine
@@ -122,10 +124,11 @@ class GameLoader(
                     throw GameLoaderException(GameLoaderError.NotEnoughSpace(required, available))
                 }
 
+                val dataFiles = retrogradeDatabase.dataFileDao().selectDataFilesForGame(game.id)
+
                 val gameFiles =
                     runCatching {
                         val useVFS = systemCoreConfig.supportsLibretroVFS && directLoad
-                        val dataFiles = retrogradeDatabase.dataFileDao().selectDataFilesForGame(game.id)
                         val romFiles = lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
                         when (systemCoreConfig.coreID) {
                             CoreID.ARMSX2 -> Ps2DiscFiles.resolve(romFiles)
@@ -155,6 +158,7 @@ class GameLoader(
 
                     val javaSaveTimestamp =
                         if (systemCoreConfig.coreID == CoreID.NANO_J2ME) {
+                            JavaGameSavePrograms.remember(appContext, game)
                             JavaGameSaveOwners.startSession(
                                 SharedPreferencesHelper.getSharedPreferences(appContext),
                                 directoriesManager.getSavesDirectory(),
@@ -188,7 +192,7 @@ class GameLoader(
                         } else {
                             null
                         }
-                    val coreVariables =
+                    var coreVariables =
                         coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig, gameId = game.id)
                             .plus(listOfNotNull(ps2BiosName?.let { CoreVariable("armsx2_bios", it) }))
                             .let { JavaGameFiles.withSessionValues(it, javaScreenSize, game.javaGameNumber) }
@@ -199,6 +203,21 @@ class GameLoader(
 
                     if (is3dsCore) {
                         seed3dsUserData(savesDirectory, systemCoreConfig.coreID)
+                        val cheats = retrogradeDatabase.cheatDao().getCheatsForGameSync(game.id)
+                        val hardcoreActive = NativeCheatSyncManager.isRetroAchievementsHardcoreActive(appContext)
+                        val syncResult =
+                            NativeCheatSyncManager.syncForGame(
+                                context = appContext,
+                                game = game,
+                                coreId = systemCoreConfig.coreID,
+                                systemDir = systemDirectory,
+                                savesDir = savesDirectory,
+                                cheats = cheats,
+                                hardcoreActive = hardcoreActive,
+                                dataFiles = dataFiles,
+                                romFiles = gameFiles,
+                            )
+                        coreVariables = NativeCheatSyncManager.mergeCoreVariables(coreVariables, syncResult.extraCoreVariables)
                     }
 
                     if (systemCoreConfig.coreID == CoreID.BLUEMSX) {
@@ -207,6 +226,21 @@ class GameLoader(
 
                     if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
                         DolphinAssetsManager.ensureInstalled(appContext, systemDirectory)
+                        val cheats = retrogradeDatabase.cheatDao().getCheatsForGameSync(game.id)
+                        val hardcoreActive = NativeCheatSyncManager.isRetroAchievementsHardcoreActive(appContext)
+                        val syncResult =
+                            NativeCheatSyncManager.syncForGame(
+                                context = appContext,
+                                game = game,
+                                coreId = systemCoreConfig.coreID,
+                                systemDir = systemDirectory,
+                                savesDir = savesDirectory,
+                                cheats = cheats,
+                                hardcoreActive = hardcoreActive,
+                                dataFiles = dataFiles,
+                                romFiles = gameFiles,
+                            )
+                        coreVariables = NativeCheatSyncManager.mergeCoreVariables(coreVariables, syncResult.extraCoreVariables)
                     }
 
                     if (systemCoreConfig.coreID == CoreID.ARMSX2) {
@@ -218,6 +252,21 @@ class GameLoader(
                             Timber.e(it, "Failed to insert the PS2 memory card")
                             throw GameLoaderException(GameLoaderError.Saves)
                         }
+                        val cheats = retrogradeDatabase.cheatDao().getCheatsForGameSync(game.id)
+                        val hardcoreActive = NativeCheatSyncManager.isRetroAchievementsHardcoreActive(appContext)
+                        val syncResult =
+                            NativeCheatSyncManager.syncForGame(
+                                context = appContext,
+                                game = game,
+                                coreId = systemCoreConfig.coreID,
+                                systemDir = systemDirectory,
+                                savesDir = savesDirectory,
+                                cheats = cheats,
+                                hardcoreActive = hardcoreActive,
+                                dataFiles = dataFiles,
+                                romFiles = gameFiles,
+                            )
+                        coreVariables = NativeCheatSyncManager.mergeCoreVariables(coreVariables, syncResult.extraCoreVariables)
                     }
 
                     if (systemCoreConfig.coreID == CoreID.PPSSPP) {

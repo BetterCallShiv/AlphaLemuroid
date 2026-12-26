@@ -12,6 +12,7 @@ import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.GpuDriverSupport
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
@@ -720,7 +721,8 @@ class CoreSettingsViewModel(
         if (!GameProfileConfig.hasGraphicsApiOverride(prefs, SettingsScope.SYSTEM, null, systemId)) {
             return false
         }
-        val appDefaultApi = VulkanCoreRegistry.defaultGraphicsApi(appContext, coreID)
+        val driverKey = GpuDriverSupport.driverKeyForScope(appContext, prefs, SettingsScope.SYSTEM, null, systemId)
+        val appDefaultApi = VulkanCoreRegistry.defaultGraphicsApi(appContext, coreID, driverKey)
         val resolvedSystemApi =
             GameProfileConfig.resolveDisplay(
                 prefs = prefs,
@@ -752,7 +754,8 @@ class CoreSettingsViewModel(
             GameProfileConfig.clearGraphicsApiOverride(prefs, SettingsScope.SYSTEM, null, systemId, commit = true)
             return
         }
-        val appDefaultApi = VulkanCoreRegistry.defaultGraphicsApi(appContext, coreID)
+        val driverKey = GpuDriverSupport.driverKeyForScope(appContext, prefs, SettingsScope.SYSTEM, null, systemId)
+        val appDefaultApi = VulkanCoreRegistry.defaultGraphicsApi(appContext, coreID, driverKey)
         val globalOverride = prefs.getString(globalGraphicsApiKey, null)
         if (globalOverride != null && globalOverride != appDefaultApi) {
             GameProfileConfig.saveGraphicsApi(

@@ -122,6 +122,11 @@ internal object ChdScanner {
             copyOfRange(offset, offset + expected.size).contentEquals(expected)
     }
 
+    fun readPs2Identity(reader: SectorReader): PlayStationDisc.Ps2Identity? {
+        val head = reader.read(0, 0, HEAD_SECTORS) ?: return null
+        return PlayStationDisc.readPs2Identity(ChdDiscSource(head, reader))
+    }
+
     private class ChdDiscSource(
         private val head: ByteArray,
         private val reader: SectorReader,
@@ -130,11 +135,12 @@ internal object ChdScanner {
             offset: Long,
             size: Int,
         ): ByteArray? {
-            if (offset < 0L || offset % SECTOR_SIZE != 0L || size != SECTOR_SIZE) return null
+            if (offset < 0L || offset % SECTOR_SIZE != 0L || size <= 0 || size % SECTOR_SIZE != 0) return null
             if (offset + size <= head.size) return head.copyOfRange(offset.toInt(), offset.toInt() + size)
             val sector = offset / SECTOR_SIZE
+            val sectorCount = size / SECTOR_SIZE
             if (sector > Int.MAX_VALUE) return null
-            return reader.read(0, sector.toInt(), 1)
+            return reader.read(0, sector.toInt(), sectorCount)
         }
     }
 }

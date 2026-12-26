@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.lemuroid.lib.storage.scanner.ChdScanner
+import com.swordfish.lemuroid.lib.storage.scanner.PlayStationDisc
 import com.swordfish.lemuroid.lib.storage.scanner.SerialScanner
 import com.swordfish.libretrodroid.LibretroDroid
 
@@ -19,6 +20,29 @@ internal object LibretroDroidChdReader {
                 ChdScanner.extractInfo { dataTrack, firstSector, sectorCount ->
                     LibretroDroid.readChdDataSectors(descriptor.fd, dataTrack, firstSector, sectorCount)
                 }
+            }
+        }.getOrNull()
+    }
+
+    fun readPs2Identity(
+        context: Context,
+        uri: Uri,
+    ): PlayStationDisc.Ps2Identity? {
+        return runCatching {
+            openDescriptor(context, uri)?.use { descriptor ->
+                AppLoggingManager.ensureNativeLoggingConfigured()
+                ChdScanner.readPs2Identity { dataTrack, firstSector, sectorCount ->
+                    LibretroDroid.readChdDataSectors(descriptor.fd, dataTrack, firstSector, sectorCount)
+                }
+            }
+        }.getOrNull()
+    }
+
+    fun readPs2Identity(descriptor: ParcelFileDescriptor): PlayStationDisc.Ps2Identity? {
+        return runCatching {
+            AppLoggingManager.ensureNativeLoggingConfigured()
+            ChdScanner.readPs2Identity { dataTrack, firstSector, sectorCount ->
+                LibretroDroid.readChdDataSectors(descriptor.fd, dataTrack, firstSector, sectorCount)
             }
         }.getOrNull()
     }

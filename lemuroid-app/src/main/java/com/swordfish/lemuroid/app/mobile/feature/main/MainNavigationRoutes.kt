@@ -177,6 +177,13 @@ enum class MainRoute(
         arguments = highlightRouteArguments,
         showBottomNavigation = false,
     ),
+    SETTINGS_GPU_DRIVERS(
+        route = "settings/gpu-drivers?highlight={highlight}",
+        titleId = R.string.settings_title_gpu_drivers,
+        parent = SETTINGS_DISPLAY,
+        arguments = highlightRouteArguments,
+        showBottomNavigation = false,
+    ),
     SETTINGS_CONTROLS(
         route = "settings/controls?highlight={highlight}",
         titleId = R.string.settings_category_controls,

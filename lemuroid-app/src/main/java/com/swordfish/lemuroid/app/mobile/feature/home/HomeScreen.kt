@@ -615,7 +615,7 @@ private fun ContinuePlayingHeroCard(
     val heroPadding = if (isCompactWidth) 12.dp else 14.dp
     val coverWidth = if (isCompactWidth) 96.dp else 112.dp
     val buttonGap = if (isCompactWidth) 6.dp else 8.dp
-    val fallbackDrawable = remember(game) { CoverUtils.getFallbackDrawable(game) }
+    val fallbackDrawable = remember(game) { CoverUtils.getFallbackDrawable(context, game) }
     val fallbackPainter = rememberDrawablePainter(drawable = fallbackDrawable)
     val coverUrl = game.displayCoverUrl()
     val relativePlayed = remember(game.lastPlayedAt) {

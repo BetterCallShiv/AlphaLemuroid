@@ -73,6 +73,7 @@
     <string name="pref_key_aspect_ratio_mode" translatable="false">aspect_ratio_mode</string>
     <string name="pref_key_avoid_display_cutout" translatable="false">avoid_display_cutout</string>
     <string name="pref_key_graphics_api" translatable="false">graphics_api</string>
+    <string name="pref_key_gpu_driver" translatable="false">gpu_driver</string>
 
     <string-array translatable="false" name="pref_key_haptic_feedback_mode_values">
         <item>none</item>

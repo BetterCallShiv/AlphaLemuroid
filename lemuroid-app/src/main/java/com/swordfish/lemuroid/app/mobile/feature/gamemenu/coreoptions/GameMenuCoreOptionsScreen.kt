@@ -147,6 +147,7 @@ fun GameMenuCoreOptionsScreen(
                 context,
                 gameMenuRequest.coreConfig.coreID,
                 isVulkanSelectedForMenu(context, prefs, gameMenuRequest, selectedScope),
+                gameMenuRequest.activeGpuDriverKey,
             )
         }
     val rendererLocks =
@@ -162,13 +163,20 @@ fun GameMenuCoreOptionsScreen(
         ActiveCoreBanner(
             coreDisplayName = gameMenuRequest.coreConfig.coreID.coreDisplayName,
             rendererLabel =
-                remember(context, gameMenuRequest.vulkanSession, gameMenuRequest.coreConfig.coreID) {
+                remember(
+                    context,
+                    gameMenuRequest.vulkanSession,
+                    gameMenuRequest.coreConfig.coreID,
+                    gameMenuRequest.activeGpuDriverKey,
+                ) {
                     activeRendererLabel(
-                        context,
-                        gameMenuRequest.vulkanSession,
-                        gameMenuRequest.coreConfig.coreID,
+                        context = context,
+                        useVulkan = gameMenuRequest.vulkanSession,
+                        coreId = gameMenuRequest.coreConfig.coreID,
+                        activeDriverKey = gameMenuRequest.activeGpuDriverKey,
                     )
                 },
+            gpuDriverLabel = if (gameMenuRequest.vulkanSession) gameMenuRequest.activeGpuDriverName else null,
         )
 
         if (curatedOptions.isNotEmpty() || extraOptions.isNotEmpty() || hasControllerChoice) {

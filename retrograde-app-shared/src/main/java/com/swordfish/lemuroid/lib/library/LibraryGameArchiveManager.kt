@@ -8,6 +8,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollectionCrossRef
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
+import com.swordfish.lemuroid.lib.saves.JavaGameSavePrograms
 import com.swordfish.lemuroid.lib.saves.JavaGameSaves
 import com.swordfish.lemuroid.lib.saves.Ps2MemoryCards
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -234,6 +235,12 @@ class LibraryGameArchiveManager(
             return
         }
 
+        val isJavaGame = oldSystemId == SystemID.J2ME.dbname
+        if (isJavaGame && !JavaGameSavePrograms.isSameProgram(appContext, oldFileName, targetGame)) {
+            Timber.i("Saves of $oldFileName not used for ${targetGame.fileName}: not known to be the same program")
+            return
+        }
+
         val oldBase = oldFileName.substringBeforeLast(".", oldFileName)
         val newBase = targetGame.fileName.substringBeforeLast(".", targetGame.fileName)
         val savesDir = directoriesManager.getSavesDirectory()
@@ -258,9 +265,10 @@ class LibraryGameArchiveManager(
             }
         }
 
-        if (oldSystemId == SystemID.J2ME.dbname) {
+        if (isJavaGame) {
             runCatching {
                 JavaGameSaves.copyForRenamedGame(savesDir, oldFileName, targetGame.fileName)
+                JavaGameSavePrograms.remember(appContext, targetGame)
             }.onFailure {
                 Timber.w(it, "Failed migrating Java save $oldFileName -> ${targetGame.fileName}")
             }

@@ -10,6 +10,10 @@ fun Context.isMainProcess(): Boolean {
     return retrieveProcessName(this) == this.packageName
 }
 
+fun Context.isGameProcess(): Boolean {
+    return retrieveProcessName(this) == "$packageName:game"
+}
+
 private fun retrieveProcessName(context: Context): String? {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         return DaggerApplication.getProcessName()

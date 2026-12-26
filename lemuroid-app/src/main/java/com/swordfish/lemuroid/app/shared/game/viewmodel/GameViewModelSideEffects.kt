@@ -37,6 +37,9 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
             val message: String,
             val isMissingBios: Boolean = false,
             val vulkanBlockedCore: CoreID? = null,
+            val customGpuDriverId: String? = null,
+            val customGpuDriverName: String? = null,
+            val killProcess: Boolean = false,
         ) : UiEffect
 
         data object VulkanFallbackRestart : UiEffect
@@ -53,6 +56,8 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
             val message: String,
             val killProcess: Boolean,
             val vulkanBlockedCore: CoreID? = null,
+            val customGpuDriverId: String? = null,
+            val customGpuDriverName: String? = null,
         ) : UiEffect
 
         data object LoadQuickSave : UiEffect
@@ -145,10 +150,22 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         message: String,
         isMissingBios: Boolean = false,
         vulkanBlockedCore: CoreID? = null,
+        customGpuDriverId: String? = null,
+        customGpuDriverName: String? = null,
+        killProcess: Boolean = false,
     ) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.send(UiEffect.FailureFinish(message, isMissingBios, vulkanBlockedCore))
+                uiEffects.send(
+                    UiEffect.FailureFinish(
+                        message = message,
+                        isMissingBios = isMissingBios,
+                        vulkanBlockedCore = vulkanBlockedCore,
+                        customGpuDriverId = customGpuDriverId,
+                        customGpuDriverName = customGpuDriverName,
+                        killProcess = killProcess,
+                    ),
+                )
             }
         }
     }
@@ -183,10 +200,20 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         message: String,
         killProcess: Boolean,
         vulkanBlockedCore: CoreID? = null,
+        customGpuDriverId: String? = null,
+        customGpuDriverName: String? = null,
     ) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.send(UiEffect.VulkanFailureFinish(message, killProcess, vulkanBlockedCore))
+                uiEffects.send(
+                    UiEffect.VulkanFailureFinish(
+                        message = message,
+                        killProcess = killProcess,
+                        vulkanBlockedCore = vulkanBlockedCore,
+                        customGpuDriverId = customGpuDriverId,
+                        customGpuDriverName = customGpuDriverName,
+                    ),
+                )
             }
         }
     }
