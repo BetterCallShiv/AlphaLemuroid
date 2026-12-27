@@ -39,6 +39,13 @@ object VulkanDeviceState {
     private const val KILL_SWITCH_BLOCK_COUNT = 3
     private const val GAME_PROCESS_SUFFIX = ":game"
     private val TIMEOUT_MAX_AGE_MS = TimeUnit.DAYS.toMillis(7)
+    private val sessionCrashReasons = setOf(ApplicationExitInfo.REASON_CRASH_NATIVE)
+    private val launchCrashReasons =
+        setOf(
+            ApplicationExitInfo.REASON_CRASH,
+            ApplicationExitInfo.REASON_CRASH_NATIVE,
+            ApplicationExitInfo.REASON_ANR,
+        )
 
     data class CachedProbeDriverInfo(
         val available: Boolean,
@@ -618,7 +625,7 @@ object VulkanDeviceState {
         val sessionCrashed =
             sessionMatchesDriver && session!!.fingerprint == fp &&
                 sdk >= Build.VERSION_CODES.R &&
-                gameProcessCrashedAfter(context, session.timestamp)
+                gameProcessCrashedAfter(context, session.timestamp, sessionCrashReasons)
         val keepPending =
             pendingMatchesDriver && pending!!.fingerprint == fp && sdk < Build.VERSION_CODES.R
         edit(context) {
@@ -689,7 +696,7 @@ object VulkanDeviceState {
         marker: Marker,
     ): Boolean =
         if (sdkIntProvider() >= Build.VERSION_CODES.R) {
-            gameProcessCrashedAfter(context, marker.timestamp)
+            gameProcessCrashedAfter(context, marker.timestamp, launchCrashReasons)
         } else {
             marker.strikes >= 1
         }
@@ -698,15 +705,10 @@ object VulkanDeviceState {
     private fun gameProcessCrashedAfter(
         context: Context,
         timestamp: Long,
+        crashReasons: Set<Int>,
     ): Boolean {
         val activityManager = context.getSystemService(ActivityManager::class.java) ?: return false
         val processName = context.packageName + GAME_PROCESS_SUFFIX
-        val crashReasons =
-            setOf(
-                ApplicationExitInfo.REASON_CRASH,
-                ApplicationExitInfo.REASON_CRASH_NATIVE,
-                ApplicationExitInfo.REASON_ANR,
-            )
         return runCatching {
             activityManager.getHistoricalProcessExitReasons(context.packageName, 0, 0).any {
                 it.processName == processName && it.timestamp > timestamp && it.reason in crashReasons

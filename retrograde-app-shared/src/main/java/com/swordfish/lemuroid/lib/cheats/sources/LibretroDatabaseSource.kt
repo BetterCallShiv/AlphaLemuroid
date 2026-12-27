@@ -215,7 +215,7 @@ class LibretroDatabaseSource(
         for (fileName in allFileNames) {
             val noExt = fileName.removeSuffix(".cht")
             val cleanedTitle = ScreenScraperClient.cleanSearchTitle(noExt)
-            val normTitle = ScreenScraperClient.normalizeComparable(noExt)
+            val normTitle = ComparableTitles.of(noExt)
             val fullLower = noExt.lowercase(Locale.ROOT)
 
             var score =

@@ -124,6 +124,7 @@ import com.swordfish.touchinput.radial.layouts.FpsCounterHudBadge
 import com.swordfish.touchinput.radial.layouts.RewindHudButton
 import com.swordfish.touchinput.radial.layouts.hudLayoutDirection
 import com.swordfish.touchinput.radial.layouts.resolveHudControlBounds
+import com.swordfish.touchinput.radial.layouts.shared.rememberIsPortraitScreen
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.LocalHudControlBoundsRecorder
@@ -732,7 +733,23 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                     Modifier.layoutId(GameScreenLayout.CONSTRAINTS_CENTER_PAD),
                                     appliedSettings,
                                 )
-                                if (isRewindFeatureEnabled) {
+                                val controllerId = currentControllerConfig.touchControllerID
+                                val isRewindHandledByLayout =
+                                    rememberIsPortraitScreen() && (
+                                        controllerId == TouchControllerID.PSX_DUALSHOCK ||
+                                            controllerId == TouchControllerID.PS2 ||
+                                            controllerId == TouchControllerID.ATARI800 ||
+                                            controllerId == TouchControllerID.PSX ||
+                                            controllerId == TouchControllerID.ARCADE_4 ||
+                                            controllerId == TouchControllerID.ARCADE_6 ||
+                                            controllerId == TouchControllerID.GENESIS_3 ||
+                                            controllerId == TouchControllerID.GENESIS_6 ||
+                                            controllerId == TouchControllerID.ATARI2600 ||
+                                            controllerId == TouchControllerID.VECTREX ||
+                                            controllerId == TouchControllerID.WS_LANDSCAPE ||
+                                            controllerId == TouchControllerID.WS_PORTRAIT
+                                        )
+                                if (isRewindFeatureEnabled && !isRewindHandledByLayout) {
                                     val dialScale =
                                         lerp(
                                             TouchControllerSettingsManager.MIN_SCALE,
@@ -755,12 +772,10 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                             TouchControllerSettingsManager.MAX_MARGINS.dp * appliedSettings.marginY
                                         }
                                     val bottomPadding = marginBottom + 12.dp * normScale
-                                    val controllerId = currentControllerConfig.touchControllerID
                                     val (offsetX, offsetY) =
                                         when {
                                             isLandscape && (
                                                 controllerId == TouchControllerID.PSX_DUALSHOCK ||
-                                                    controllerId == TouchControllerID.LYNX ||
                                                     controllerId == TouchControllerID.POKEMINI ||
                                                     controllerId == TouchControllerID.VB
                                                 ) -> -(rewindButtonSize + 12.dp * normScale) to 0.dp

@@ -1,10 +1,14 @@
 package com.swordfish.touchinput.radial.layouts
 
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import com.swordfish.touchinput.controller.R
+import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalRewindActive
+import com.swordfish.touchinput.radial.LocalRewindEnabled
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
@@ -19,6 +23,7 @@ import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonR1
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonR2
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonSelect
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonStart
+import com.swordfish.touchinput.radial.layouts.shared.rememberIsPortraitScreen
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import gg.padkit.PadKitScope
@@ -31,9 +36,30 @@ fun PadKitScope.PSXDualShockLeft(
     modifier: Modifier = Modifier,
     settings: TouchControllerSettingsManager.Settings,
 ) {
+    val showPortraitRewind = rememberIsPortraitScreen() && LocalRewindEnabled.current
+    val isRewindActive = LocalRewindActive.current
+    val isFlat = LocalLemuroidPadTheme.current.isFlat
+
     BaseLayoutLeft(
         settings = settings,
         modifier = modifier,
+        bottomCornerDials =
+            if (showPortraitRewind) {
+                dualAnalogRadialDials(settings = settings, isLeft = true, isFlat = isFlat)
+            } else {
+                emptyList()
+            },
+        bottomCornerOverlay =
+            if (showPortraitRewind) {
+                {
+                    RewindHudButton(
+                        modifier = Modifier.fillMaxSize(),
+                        active = isRewindActive,
+                    )
+                }
+            } else {
+                null
+            },
         primaryDial = { LemuroidControlCross(id = Id.DiscreteDirection(ComposeTouchLayouts.MOTION_SOURCE_DPAD)) },
         secondaryDials = {
             SecondaryButtonL1()
@@ -106,8 +132,11 @@ fun PadKitScope.PSXDualShockCenter(
     modifier: Modifier = Modifier,
     settings: TouchControllerSettingsManager.Settings,
 ) {
+    val isFlat = LocalLemuroidPadTheme.current.isFlat
     RadialCenterScreenshotButton(
         modifier = modifier,
         settings = settings,
+        portraitCenterFractionOfPrimary = 0.736f,
+        dials = dualAnalogRadialDials(settings = settings, isLeft = false, isFlat = isFlat),
     )
 }

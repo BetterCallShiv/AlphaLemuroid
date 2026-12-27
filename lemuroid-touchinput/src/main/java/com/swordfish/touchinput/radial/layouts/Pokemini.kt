@@ -109,8 +109,11 @@ fun PadKitScope.PokeminiCenter(
                 icon = R.drawable.button_menu,
             )
             Box(
-                modifier = Modifier.height(dims.primarySize + POKEMINI_TOP_GAP * dims.normScale),
-                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .height(dims.primarySize + POKEMINI_TOP_GAP * dims.normScale)
+                        .padding(top = POKEMINI_TOP_GAP * dims.normScale),
+                contentAlignment = Alignment.TopCenter,
             ) {
                 if (!LocalHideScreenshotButton.current) {
                     LemuroidControlButton(

@@ -3,9 +3,9 @@ package com.swordfish.touchinput.radial.layouts
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -79,22 +79,38 @@ private fun rememberN64PortraitDimensions(
     val view = LocalView.current
     val rootH = if (view.height > 0) with(density) { view.height.toDp().value } else 0f
     val screenH = maxOf(configuration.screenHeightDp.toFloat(), rootH).coerceAtLeast(360f)
-    val screenW = (halfWidthDp.value * 2f).coerceAtLeast(configuration.screenWidthDp.toFloat())
+    val halfW = halfWidthDp.value
+    val screenW = (halfW * 2f).coerceAtLeast(configuration.screenWidthDp.toFloat())
 
-    val buttonSize = minOf(62.9f * normScale, screenW * 0.175f).coerceAtLeast(36f).dp
-    val primarySize = minOf(156.2f * normScale, (halfWidthDp.value - 8f).coerceAtLeast(96f)).dp
-    val stickSize = minOf(145.2f * normScale, (halfWidthDp.value - 10f).coerceAtLeast(90f)).dp
-    val cPadSize = minOf(149.3f * normScale, (halfWidthDp.value - 10f).coerceAtLeast(90f)).dp
+    val rawBtn = minOf(60f * normScale, screenW * 0.17f).coerceAtLeast(36f)
+    val rawPrim = minOf(154f * normScale, (halfW - 10f).coerceAtLeast(96f))
+    val rawStick = minOf(142f * normScale, (halfW - 12f).coerceAtLeast(90f))
+    val rawCPad = minOf(144f * normScale, (halfW - 12f).coerceAtLeast(90f))
+    val rawTopPad = 4f * normScale
+    val rawGap1 = (screenH * 0.010f).coerceIn(4f, 8f) * normScale
+    val rawGap2 = (screenH * 0.010f).coerceIn(4f, 8f) * normScale
+    val rawBotClear = (screenH * 0.012f).coerceIn(4f, 10f) * normScale
+    val rawLower = maxOf(rawStick, rawCPad)
+    val rawContentH = rawTopPad + rawBtn + rawGap1 + rawPrim + rawGap2 + rawLower + rawBotClear
+
+    val maxContentH = screenH * 0.555f
+    val scaleFit = if (rawContentH > maxContentH) maxContentH / rawContentH else 1f
+
+    val buttonSize = (rawBtn * scaleFit).dp
+    val primarySize = (rawPrim * scaleFit).dp
+    val stickSize = (rawStick * scaleFit).dp
+    val cPadSize = (rawCPad * scaleFit).dp
+    val topPad = (rawTopPad * scaleFit).dp
+    val gap1 = (rawGap1 * scaleFit).dp
+    val gap2 = (rawGap2 * scaleFit).dp
+    val lowerSize = (rawLower * scaleFit).dp
     val bottomInset = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginY
+    val totalHeight = (rawContentH * scaleFit).dp + bottomInset
 
-    val rawHeight = (screenH * 0.4542f).dp + buttonSize / 2f + 6.dp + bottomInset
-    val minHeight = bottomInset + maxOf(stickSize, cPadSize) + primarySize + buttonSize + 24.dp
-    val totalHeight = maxOf(rawHeight, minHeight)
-
-    fun localY(fraction: Float, size: Dp): Dp {
-        val raw = totalHeight - (screenH * (1f - fraction)).dp - bottomInset
-        return raw.coerceIn(size / 2f, (totalHeight - size / 2f).coerceAtLeast(size / 2f))
-    }
+    val topRowCenterY = topPad + buttonSize / 2f
+    val primaryCenterY = topPad + buttonSize + gap1 + primarySize / 2f
+    val lowerCenterY = topPad + buttonSize + gap1 + primarySize + gap2 + lowerSize / 2f
+    val ffCenterY = (primaryCenterY + lowerCenterY) / 2f
 
     return N64PortraitDimensions(
         totalHeight = totalHeight,
@@ -102,11 +118,11 @@ private fun rememberN64PortraitDimensions(
         primarySize = primarySize,
         stickSize = stickSize,
         cPadSize = cPadSize,
-        topRowCenterY = localY(0.5458f, buttonSize),
-        primaryCenterY = localY(0.6833f, primarySize),
-        stickCenterY = localY(0.8896f, stickSize),
-        cPadCenterY = localY(0.8667f, cPadSize),
-        ffCenterY = localY(0.7979f, buttonSize),
+        topRowCenterY = topRowCenterY,
+        primaryCenterY = primaryCenterY,
+        stickCenterY = lowerCenterY,
+        cPadCenterY = lowerCenterY,
+        ffCenterY = ffCenterY,
     )
 }
 
@@ -119,7 +135,7 @@ private fun Modifier.n64PortraitPlacement(
 ): Modifier {
     val x = (centerX - controlSize / 2f).coerceIn(0.dp, (containerWidth - controlSize).coerceAtLeast(0.dp))
     val y = (centerY - controlSize / 2f).coerceIn(0.dp, (containerHeight - controlSize).coerceAtLeast(0.dp))
-    return this.offset(x = x, y = y).size(controlSize)
+    return this.absoluteOffset(x = x, y = y).size(controlSize)
 }
 
 @Composable
@@ -201,8 +217,8 @@ fun PadKitScope.N64Left(
                 id = Id.Key(KeyEvent.KEYCODE_BUTTON_L1),
                 label = "L",
                 isLeft = true,
-                widthScale = 1.42f,
-                heightScale = 0.82f,
+                widthScale = 1.26f,
+                heightScale = 0.80f,
                 controlId = HudControlIds.BTN_L,
             )
             LemuroidControlButton(
@@ -348,7 +364,7 @@ fun PadKitScope.N64Right(
                                 halfW,
                                 dims.totalHeight,
                                 halfW * 0.6022f - marginShift,
-                                dims.primaryCenterY - 5.dp,
+                                dims.primaryCenterY,
                                 dims.primarySize,
                             )
                             .trackHudBounds(HudControlIds.RIGHT_FACE),
@@ -399,8 +415,8 @@ fun PadKitScope.N64Right(
                 id = Id.Key(KeyEvent.KEYCODE_BUTTON_R1),
                 label = "R",
                 isLeft = false,
-                widthScale = 1.42f,
-                heightScale = 0.82f,
+                widthScale = 1.26f,
+                heightScale = 0.80f,
                 controlId = HudControlIds.BTN_R,
             )
             LemuroidControlFaceButtons(

@@ -1,18 +1,20 @@
 package com.swordfish.touchinput.radial.layouts
 
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import com.swordfish.touchinput.controller.R
+import com.swordfish.touchinput.radial.LocalFastForwardEnabled
+import com.swordfish.touchinput.radial.LocalHideScreenshotButton
+import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
-import com.swordfish.touchinput.radial.layouts.shared.RadialCenterScreenshotButton
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryAnalogLeft
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryAnalogRight
-import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonFastForwardRight
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonL1
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonL2
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenu
@@ -34,9 +36,20 @@ fun PadKitScope.DOSLeft(
     modifier: Modifier = Modifier,
     settings: TouchControllerSettingsManager.Settings,
 ) {
+    val isFfEnabled = LocalFastForwardEnabled.current
+    val isFlat = LocalLemuroidPadTheme.current.isFlat
     BaseLayoutLeft(
         settings = settings,
         modifier = modifier,
+        bottomCornerDials = dualAnalogRadialDials(settings = settings, isLeft = true, isFlat = isFlat),
+        bottomCornerOverlay = {
+            LemuroidControlButton(
+                modifier = Modifier.fillMaxSize().trackHudBounds(HudControlIds.BTN_FAST_FORWARD),
+                id = Id.Key(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD),
+                icon = R.drawable.button_fast_forward,
+                active = isFfEnabled,
+            )
+        },
         primaryDial = { LemuroidControlCross(id = Id.DiscreteDirection(ComposeTouchLayouts.MOTION_SOURCE_DPAD)) },
         secondaryDials = {
             SecondaryButtonL1()
@@ -62,9 +75,21 @@ fun PadKitScope.DOSRight(
     modifier: Modifier = Modifier,
     settings: TouchControllerSettingsManager.Settings,
 ) {
+    val hideScreenshot = LocalHideScreenshotButton.current
+    val isFlat = LocalLemuroidPadTheme.current.isFlat
     BaseLayoutRight(
         settings = settings,
         modifier = modifier,
+        bottomCornerDials = dualAnalogRadialDials(settings = settings, isLeft = false, isFlat = isFlat),
+        bottomCornerOverlay = {
+            if (!hideScreenshot) {
+                LemuroidControlButton(
+                    modifier = Modifier.fillMaxSize().trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                    id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                    icon = R.drawable.button_screenshot,
+                )
+            }
+        },
         primaryDial = {
             LemuroidControlFaceButtons(
                 ids =
@@ -89,18 +114,6 @@ fun PadKitScope.DOSRight(
             SecondaryButtonStart(position = 2)
             SecondaryAnalogRight()
             SecondaryButtonMenu(settings)
-            SecondaryButtonFastForwardRight(settings)
         },
-    )
-}
-
-@Composable
-fun PadKitScope.DOSCenter(
-    modifier: Modifier = Modifier,
-    settings: TouchControllerSettingsManager.Settings,
-) {
-    RadialCenterScreenshotButton(
-        modifier = modifier,
-        settings = settings,
     )
 }

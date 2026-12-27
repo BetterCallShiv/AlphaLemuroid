@@ -300,7 +300,7 @@ fun getHudControlSpecs(
 
             TouchControllerID.J2ME_PHONE -> screenshotButtonSpec(defaultX = 0.7770f, defaultY = 0.6334f)
 
-            TouchControllerID.J2ME_KEYPAD -> screenshotButtonSpec(defaultX = 0.62f, defaultY = 0.61f)
+            TouchControllerID.J2ME_KEYPAD -> screenshotButtonSpec(defaultX = 0.62f, defaultY = 0.615f)
 
             TouchControllerID.THREE_DO -> screenshotButtonSpec(defaultX = 0.70f, defaultY = 0.575f)
 
@@ -1387,10 +1387,11 @@ private fun keypadConsoleSpecs(
                 label = "Keypad (0-9, *, #)",
                 baseSizeDp = 140f,
                 defaultXFraction = 0.50f,
-                defaultYFraction = 0.5917f,
+                defaultYFraction = 0.60f,
                 canHide = true,
                 widthAspect = 1.0f,
                 heightAspect = 1.30f,
+                maxPortraitHeightFraction = if (keypadId == HudControlIds.COLECO_KEYPAD) 0.215f else 0.268f,
                 content = keypadContent,
             ),
         )
@@ -1553,9 +1554,9 @@ private fun phoneKeypadToggleMembers(): List<HudToggleableMember> =
 
 private fun j2meKeypadSpecs(settings: TouchControllerSettingsManager.Settings): List<HudControlSpec> =
     listOf(
-        menuButtonSpec(defaultX = 0.14f, defaultY = 0.61f),
-        fastForwardButtonSpec(defaultX = 0.38f, defaultY = 0.61f),
-        textButtonSpec(HudControlIds.BTN_CLEAR, "Clear", KeyEvent.KEYCODE_BUTTON_X, "C", 0.86f, 0.61f),
+        textButtonSpec(HudControlIds.BTN_CLEAR, "Clear", KeyEvent.KEYCODE_BUTTON_X, "C", 0.14f, 0.615f),
+        fastForwardButtonSpec(defaultX = 0.38f, defaultY = 0.615f),
+        menuButtonSpec(defaultX = 0.86f, defaultY = 0.615f),
     ) +
         j2meKeypadBlockSpecs(ungrouped = settings.ungroupKeypad) +
         j2meArrowsBlockSpecs(ungrouped = settings.ungroupDpad)

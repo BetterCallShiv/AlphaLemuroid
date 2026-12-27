@@ -34,8 +34,10 @@ import gg.padkit.PadKitScope
 import gg.padkit.ids.Id
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
+import kotlin.math.abs
+import kotlin.math.sqrt
 
-private fun Dp.coerceInSafe(min: Dp, max: Dp): Dp {
+internal fun Dp.coerceInSafe(min: Dp, max: Dp): Dp {
     val safeMax = max.coerceAtLeast(0.dp)
     val safeMin = min.coerceAtMost(safeMax)
     return coerceIn(safeMin, safeMax)
@@ -58,7 +60,7 @@ internal data class PortraitSplitDimensions(
 )
 
 @Composable
-internal fun rememberIsPortraitScreen(): Boolean {
+fun rememberIsPortraitScreen(): Boolean {
     val configuration = LocalConfiguration.current
     return configuration.orientation != Configuration.ORIENTATION_LANDSCAPE &&
         configuration.screenWidthDp <= configuration.screenHeightDp
@@ -360,15 +362,13 @@ internal fun PadKitScope.LandscapeTwoButtonSideLeft(
             .coerceInSafe(0.dp, sideW - dims.primarySize)
 
     if (includeSelect) {
+        val ffCenterY = maxOf(halfH * 0.097f, dims.topOffset + dims.buttonSize * 0.5f)
         val triRowCenterY =
-            (halfH * 0.398f)
-                .coerceInSafe(dims.topOffset + dims.buttonSize * 1.85f, halfH - dims.primarySize - dims.buttonSize * 0.65f)
-        val ffCenterY =
-            minOf(halfH * 0.207f, triRowCenterY - dims.buttonSize * 1.32f)
-                .coerceAtLeast(dims.topOffset + dims.buttonSize * 0.5f)
+            minOf(halfH * 0.296f, halfH - dims.primarySize - dims.buttonSize * 0.65f)
+                .coerceAtLeast(ffCenterY + dims.buttonSize * 1.15f)
         val dpadY =
-            (halfH * 0.704f - dims.primarySize / 2f - dims.bottomOffset)
-                .coerceInSafe(triRowCenterY + dims.buttonSize * 0.5f + 8.dp, halfH - dims.primarySize)
+            (halfH * 0.653f - dims.primarySize / 2f - dims.bottomOffset)
+                .coerceInSafe(triRowCenterY + dims.buttonSize * 0.5f + 10.dp, halfH - dims.primarySize)
         val startCenterX = (sideW * 0.45f).coerceAtLeast(dims.buttonSize * 0.5f)
         val selectCenterX = (sideW * 0.80f).coerceAtMost(sideW - dims.buttonSize * 0.5f)
         val ffCenterX = (startCenterX + selectCenterX) * 0.5f
@@ -838,6 +838,153 @@ internal fun PadKitScope.LandscapeCompactShoulderSideRight(
             ids = faceIds,
             idsForegrounds = faceForegrounds,
         )
+    }
+}
+
+internal data class TopRowPortraitDimensions(
+    val buttonSize: Dp,
+    val primarySize: Dp,
+    val stickSize: Dp,
+    val row1CenterY: Dp,
+    val row2CenterY: Dp,
+    val primaryCenterY: Dp,
+    val stickCenterY: Dp,
+    val totalHeight: Dp,
+    val bottomInset: Dp,
+)
+
+@Composable
+internal fun rememberTopRowPortraitDimensions(
+    settings: TouchControllerSettingsManager.Settings,
+    halfWidthDp: Dp,
+    row1Count: Int,
+    row2Count: Int = 0,
+    hasLeftStick: Boolean = false,
+): TopRowPortraitDimensions {
+    val normScale = rememberNormalizedPadScale(settings.scale)
+    val configuration = LocalConfiguration.current
+    val halfW = halfWidthDp.value
+    val screenW = (halfW * 2f).coerceAtLeast(configuration.screenWidthDp.toFloat())
+    val screenH = configuration.screenHeightDp.toFloat().coerceAtLeast(320f)
+    val s = screenW / 360f
+    val hasR2 = row2Count > 0
+    val maxBtnR1 = (screenW - 6f * (row1Count + 1)) / row1Count
+
+    val rawBtn: Float
+    val rawPrim: Float
+    val rawStick: Float
+    val rawRowGap: Float
+    val rawStickGap: Float
+    val rawBotClear: Float
+    when {
+        hasLeftStick && hasR2 -> {
+            rawBtn = minOf(46f * s * normScale, 51f * normScale, maxBtnR1).coerceAtLeast(36f)
+            rawPrim = minOf(146f * s * normScale, (halfW - 10f).coerceAtLeast(100f), 160f * normScale)
+            rawStick = minOf(102f * s * normScale, rawPrim * 0.70f, 112f * normScale)
+            rawRowGap = 2f * normScale
+            rawStickGap = 3f * normScale
+            rawBotClear = 5f * normScale
+        }
+        hasLeftStick -> {
+            rawBtn = minOf(50f * s * normScale, 54f * normScale, maxBtnR1).coerceAtLeast(36f)
+            rawPrim = minOf(152f * s * normScale, (halfW - 10f).coerceAtLeast(100f), 165f * normScale)
+            rawStick = minOf(106f * s * normScale, rawPrim * 0.70f, 116f * normScale)
+            rawRowGap = 5f * normScale
+            rawStickGap = 4f * normScale
+            rawBotClear = 6f * normScale
+        }
+        hasR2 -> {
+            rawBtn = minOf(48f * s * normScale, 52f * normScale, maxBtnR1).coerceAtLeast(36f)
+            rawPrim = minOf(162f * s * normScale, (halfW - 10f).coerceAtLeast(100f), 174f * normScale)
+            rawStick = 0f
+            rawRowGap = 4f * normScale
+            rawStickGap = 0f
+            rawBotClear = 12f * normScale
+        }
+        else -> {
+            rawBtn = minOf(50f * s * normScale, 54f * normScale, maxBtnR1).coerceAtLeast(36f)
+            rawPrim = minOf(162f * s * normScale, (halfW - 10f).coerceAtLeast(100f), 174f * normScale)
+            rawStick = 0f
+            rawRowGap = 6f * normScale
+            rawStickGap = 0f
+            rawBotClear = 24f * normScale
+        }
+    }
+
+    val dpadCenterX = halfW * 0.49f
+    val rawR1Y = rawBtn / 2f
+    val rawR2Y = if (hasR2) rawR1Y + rawBtn + rawRowGap else rawR1Y
+    val primR = rawPrim / 2f
+    val btnR = rawBtn / 2f
+    val minFromR1 = rawR1Y + btnR + primR + (if (hasR2) 2f else rawRowGap)
+    val rawPrimY =
+        if (hasR2) {
+            val need = primR + btnR + 2f
+            val outX = if (row2Count == 2) rawBtn * 0.58f + 4f else rawBtn * 0.56f + 4f
+            val effDxOut = (abs(outX - dpadCenterX) - rawBtn * 0.18f).coerceAtLeast(0f)
+            var minFromR2 = rawR2Y + sqrt((need * need - effDxOut * effDxOut).coerceAtLeast(0f))
+            if (row2Count >= 4) {
+                val inX = halfW - rawBtn * 0.56f - 2f
+                val effDxIn = abs(inX - dpadCenterX)
+                minFromR2 = maxOf(minFromR2, rawR2Y + sqrt((need * need - effDxIn * effDxIn).coerceAtLeast(0f)))
+            }
+            maxOf(minFromR1, minFromR2)
+        } else {
+            minFromR1
+        }
+    val rawStickY = if (hasLeftStick) rawPrimY + primR + rawStickGap + rawStick / 2f else rawPrimY
+    val rawContentH = (if (hasLeftStick) rawStickY + rawStick / 2f else rawPrimY + primR) + rawBotClear
+    val maxContentH = screenH * 0.56f
+    val scaleFit = if (rawContentH > maxContentH) maxContentH / rawContentH else 1f
+    val bottomInset = TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginY
+
+    return TopRowPortraitDimensions(
+        buttonSize = (rawBtn * scaleFit).dp,
+        primarySize = (rawPrim * scaleFit).dp,
+        stickSize = (rawStick * scaleFit).dp,
+        row1CenterY = (rawR1Y * scaleFit).dp,
+        row2CenterY = (rawR2Y * scaleFit).dp,
+        primaryCenterY = (rawPrimY * scaleFit).dp,
+        stickCenterY = (rawStickY * scaleFit).dp,
+        totalHeight = (rawContentH * scaleFit).dp + bottomInset,
+        bottomInset = bottomInset,
+    )
+}
+
+@Composable
+internal fun PadKitScope.TopRowPortraitStartCenter(
+    modifier: Modifier = Modifier,
+    settings: TouchControllerSettingsManager.Settings,
+    row1Count: Int = 5,
+    row2Count: Int = 0,
+    hasLeftStick: Boolean = false,
+) {
+    if (!rememberIsPortraitScreen()) return
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        val dims =
+            rememberTopRowPortraitDimensions(
+                settings = settings,
+                halfWidthDp = maxWidth / 2f,
+                row1Count = row1Count,
+                row2Count = row2Count,
+                hasLeftStick = hasLeftStick,
+            )
+        Box(
+            modifier =
+                Modifier
+                    .absolutePadding(bottom = (dims.totalHeight - dims.buttonSize).coerceAtLeast(0.dp))
+                    .size(dims.buttonSize),
+            contentAlignment = Alignment.Center,
+        ) {
+            LemuroidControlButton(
+                modifier = Modifier.fillMaxSize().trackHudBounds(HudControlIds.BTN_START),
+                id = Id.Key(KeyEvent.KEYCODE_BUTTON_START),
+                icon = R.drawable.button_start,
+            )
+        }
     }
 }
 

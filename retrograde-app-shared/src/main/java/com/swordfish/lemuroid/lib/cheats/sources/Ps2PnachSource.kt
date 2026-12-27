@@ -499,8 +499,8 @@ class OnlinePs2PnachSource internal constructor(
 
                 val searchable = repoPath.removePrefix(spec.pathPrefix).removeSuffix(".pnach")
                 val metaTitle = catalogMeta?.gameTitle.orEmpty()
-                val normMetaTitle = ScreenScraperClient.normalizeComparable(metaTitle)
-                val normSearchable = ScreenScraperClient.normalizeComparable(searchable)
+                val normMetaTitle = ComparableTitles.of(metaTitle)
+                val normSearchable = ComparableTitles.of(searchable)
                 val combinedLower = "$pathLower ${metaTitle.lowercase(Locale.ROOT)}"
 
                 var score =

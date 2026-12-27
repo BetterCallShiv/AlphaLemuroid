@@ -270,7 +270,7 @@ class PspCwCheatDatabaseSource(
         for (entry in entries) {
             val isExactGameSerial = targetNormSerial != null && entry.normalizedSerial == targetNormSerial
             val isQuerySerial = queryNormSerial.length >= 6 && entry.normalizedSerial == queryNormSerial
-            val normTitle = ScreenScraperClient.normalizeComparable(entry.title)
+            val normTitle = ComparableTitles.of(entry.title)
             val titleLower = entry.title.lowercase(Locale.ROOT)
 
             var score =

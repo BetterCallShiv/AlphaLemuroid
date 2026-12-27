@@ -22,6 +22,7 @@ import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.ResponsivePadContainer
+import com.swordfish.touchinput.radial.layouts.shared.rememberIsPortraitScreen
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.trackHudBounds
@@ -162,6 +163,7 @@ fun PadKitScope.VBCenter(
     modifier: Modifier = Modifier,
     settings: TouchControllerSettingsManager.Settings,
 ) {
+    val isPortrait = rememberIsPortraitScreen()
     ResponsivePadContainer(
         modifier = modifier,
         settings = settings,
@@ -171,11 +173,24 @@ fun PadKitScope.VBCenter(
         isCenterFullWidthPortrait = true,
     ) { dims ->
         if (!LocalHideScreenshotButton.current) {
-            LemuroidControlButton(
-                modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_SCREENSHOT),
-                id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
-                icon = R.drawable.button_screenshot,
-            )
+            if (isPortrait) {
+                Box(
+                    modifier = Modifier.height(dims.buttonSize + 12.dp * dims.normScale + dims.primarySize),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    LemuroidControlButton(
+                        modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                        id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                        icon = R.drawable.button_screenshot,
+                    )
+                }
+            } else {
+                LemuroidControlButton(
+                    modifier = Modifier.size(dims.buttonSize).aspectRatio(1f).trackHudBounds(HudControlIds.BTN_SCREENSHOT),
+                    id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
+                    icon = R.drawable.button_screenshot,
+                )
+            }
         }
     }
 }

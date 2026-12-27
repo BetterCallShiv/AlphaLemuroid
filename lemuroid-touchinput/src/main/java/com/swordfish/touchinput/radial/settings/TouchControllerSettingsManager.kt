@@ -288,7 +288,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
             keypadId: String,
             showStartAndSelect: Boolean,
             keypadVisibleByDefault: Boolean = true,
-            keypadY: Float = 0.5917f,
+            keypadY: Float = 0.60f,
             keypadScale: Float = 1.5f,
         ): Settings =
             colecoDefaultPreset(
@@ -355,6 +355,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                         HudControlIds.RIGHT_FACE to HudControlOverride(0.9125f, 0.8056f, scale = 1.0f),
                         HudControlIds.BTN_SELECT to HudControlOverride(0.1563f, 0.3981f, scale = 1.0f),
                         HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.1563f, 0.0926f, scale = 1.0f),
+                        HudControlIds.BTN_REWIND to HudControlOverride(0.056f, 0.0926f, scale = 1.0f),
                         HudControlIds.BTN_KEYPAD_TOGGLE to HudControlOverride(0.1563f, 0.2454f, scale = 1.0f),
                         HudControlIds.BTN_MENU to HudControlOverride(0.8896f, 0.0926f, scale = 1.0f),
                         HudControlIds.BTN_START to HudControlOverride(0.8896f, 0.3981f, scale = 1.0f),
@@ -468,10 +469,10 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                     ),
                 controls =
                     mapOf(
-                        HudControlIds.BTN_MENU to HudControlOverride(0.14f, 0.61f, scale = 0.8f),
-                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.38f, 0.61f, scale = 0.8f),
-                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.62f, 0.61f, scale = 0.8f),
-                        HudControlIds.BTN_CLEAR to HudControlOverride(0.86f, 0.61f, scale = 0.8f),
+                        HudControlIds.BTN_CLEAR to HudControlOverride(0.14f, 0.615f, scale = 1.0f),
+                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.38f, 0.615f, scale = 1.0f),
+                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.62f, 0.615f, scale = 1.0f),
+                        HudControlIds.BTN_MENU to HudControlOverride(0.86f, 0.615f, scale = 1.0f),
                         HudControlIds.J2ME_KEYPAD to HudControlOverride(0.25f, 0.835f, scale = 1.0f),
                         HudControlIds.J2ME_ARROWS to HudControlOverride(0.75f, 0.835f, scale = 1.0f),
                     ),
@@ -483,10 +484,10 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                 viewport = J2ME_LANDSCAPE_VIEWPORT,
                 controls =
                     mapOf(
-                        HudControlIds.BTN_MENU to HudControlOverride(0.0859f, 0.1247f, scale = 0.8f),
-                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.1924f, 0.1247f, scale = 0.8f),
-                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.8064f, 0.1247f, scale = 0.8f),
-                        HudControlIds.BTN_CLEAR to HudControlOverride(0.9141f, 0.1247f, scale = 0.8f),
+                        HudControlIds.BTN_CLEAR to HudControlOverride(0.0859f, 0.1247f, scale = 1.0f),
+                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.1924f, 0.1247f, scale = 1.0f),
+                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.8064f, 0.1247f, scale = 1.0f),
+                        HudControlIds.BTN_MENU to HudControlOverride(0.9141f, 0.1247f, scale = 1.0f),
                         HudControlIds.J2ME_KEYPAD to HudControlOverride(0.1350f, 0.6500f, scale = 0.9f),
                         HudControlIds.J2ME_ARROWS to HudControlOverride(0.8650f, 0.6500f, scale = 0.9f),
                     ),

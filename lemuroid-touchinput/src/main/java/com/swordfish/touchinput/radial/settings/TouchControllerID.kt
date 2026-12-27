@@ -23,9 +23,9 @@ import com.swordfish.touchinput.radial.layouts.Atari800Right
 import com.swordfish.touchinput.radial.layouts.ColecoCenter
 import com.swordfish.touchinput.radial.layouts.ColecoLeft
 import com.swordfish.touchinput.radial.layouts.ColecoRight
-import com.swordfish.touchinput.radial.layouts.DOSCenter
 import com.swordfish.touchinput.radial.layouts.DOSLeft
 import com.swordfish.touchinput.radial.layouts.DOSRight
+import com.swordfish.touchinput.radial.layouts.DesmumeCenter
 import com.swordfish.touchinput.radial.layouts.DesmumeLeft
 import com.swordfish.touchinput.radial.layouts.DesmumeRight
 import com.swordfish.touchinput.radial.layouts.DreamcastLeft
@@ -42,7 +42,6 @@ import com.swordfish.touchinput.radial.layouts.Genesis3Left
 import com.swordfish.touchinput.radial.layouts.Genesis3Right
 import com.swordfish.touchinput.radial.layouts.Genesis6Left
 import com.swordfish.touchinput.radial.layouts.Genesis6Right
-import com.swordfish.touchinput.radial.layouts.LynxCenter
 import com.swordfish.touchinput.radial.layouts.J2meCenter
 import com.swordfish.touchinput.radial.layouts.J2meLeft
 import com.swordfish.touchinput.radial.layouts.J2meRight
@@ -51,6 +50,7 @@ import com.swordfish.touchinput.radial.layouts.LynxRight
 import com.swordfish.touchinput.radial.layouts.MSXCenter
 import com.swordfish.touchinput.radial.layouts.MSXLeft
 import com.swordfish.touchinput.radial.layouts.MSXRight
+import com.swordfish.touchinput.radial.layouts.MelonDSCenter
 import com.swordfish.touchinput.radial.layouts.MelonDSLeft
 import com.swordfish.touchinput.radial.layouts.MelonDSRight
 import com.swordfish.touchinput.radial.layouts.N64Center
@@ -61,11 +61,13 @@ import com.swordfish.touchinput.radial.layouts.NESLeft
 import com.swordfish.touchinput.radial.layouts.NESRight
 import com.swordfish.touchinput.radial.layouts.NGPLeft
 import com.swordfish.touchinput.radial.layouts.NGPRight
+import com.swordfish.touchinput.radial.layouts.Nintendo3DSCenter
 import com.swordfish.touchinput.radial.layouts.Nintendo3DSLeft
 import com.swordfish.touchinput.radial.layouts.Nintendo3DSRight
 import com.swordfish.touchinput.radial.layouts.PCECenter
 import com.swordfish.touchinput.radial.layouts.PCELeft
 import com.swordfish.touchinput.radial.layouts.PCERight
+import com.swordfish.touchinput.radial.layouts.PSPCenter
 import com.swordfish.touchinput.radial.layouts.PSPLeft
 import com.swordfish.touchinput.radial.layouts.PSPRight
 import com.swordfish.touchinput.radial.layouts.PSVitaLeft
@@ -200,12 +202,14 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> DesmumeLeft(modifier, settings) },
                         { modifier, settings -> DesmumeRight(modifier, settings) },
+                        { modifier, settings -> DesmumeCenter(modifier, settings) },
                     )
 
                 MELONDS ->
                     Config(
                         { modifier, settings -> MelonDSLeft(modifier, settings) },
                         { modifier, settings -> MelonDSRight(modifier, settings) },
+                        { modifier, settings -> MelonDSCenter(modifier, settings) },
                     )
 
                 PSX ->
@@ -234,6 +238,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> PSPLeft(modifier, settings) },
                         { modifier, settings -> PSPRight(modifier, settings) },
+                        { modifier, settings -> PSPCenter(modifier, settings) },
                     )
 
                 SNES ->
@@ -296,7 +301,6 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> LynxLeft(modifier, settings) },
                         { modifier, settings -> LynxRight(modifier, settings) },
-                        { modifier, settings -> LynxCenter(modifier, settings) },
                     )
 
                 ATARI7800 ->
@@ -323,7 +327,6 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> DOSLeft(modifier, settings) },
                         { modifier, settings -> DOSRight(modifier, settings) },
-                        { modifier, settings -> DOSCenter(modifier, settings) },
                     )
 
                 WS_LANDSCAPE ->
@@ -342,6 +345,7 @@ enum class TouchControllerID {
                     Config(
                         { modifier, settings -> Nintendo3DSLeft(modifier, settings) },
                         { modifier, settings -> Nintendo3DSRight(modifier, settings) },
+                        { modifier, settings -> Nintendo3DSCenter(modifier, settings) },
                     )
 
                 VB ->
@@ -373,13 +377,13 @@ enum class TouchControllerID {
                 SATURN ->
                     Config(
                         { modifier, settings -> SaturnLeft(modifier, settings) },
-                        { modifier, settings -> SaturnRight(modifier, settings) },
+                        { modifier, settings -> SaturnRight(modifier, settings, is3D = false) },
                     )
 
                 SATURN_3D ->
                     Config(
                         { modifier, settings -> Saturn3DLeft(modifier, settings) },
-                        { modifier, settings -> SaturnRight(modifier, settings) },
+                        { modifier, settings -> SaturnRight(modifier, settings, is3D = true) },
                     )
 
                 COLECOVISION ->
@@ -426,16 +430,15 @@ enum class TouchControllerID {
 
                 MSX ->
                     Config(
-                        { modifier, settings -> MSXLeft(modifier, settings) },
+                        { modifier, settings -> MSXLeft(modifier, settings, isKeyboardMap = false) },
                         { modifier, settings -> MSXRight(modifier, settings, isKeyboardMap = false) },
                         { modifier, settings -> MSXCenter(modifier, settings) },
                     )
 
                 MSX_KEYBOARD ->
                     Config(
-                        { modifier, settings -> MSXLeft(modifier, settings) },
+                        { modifier, settings -> MSXLeft(modifier, settings, isKeyboardMap = true) },
                         { modifier, settings -> MSXRight(modifier, settings, isKeyboardMap = true) },
-                        { modifier, settings -> MSXCenter(modifier, settings) },
                     )
 
                 GAMECUBE ->

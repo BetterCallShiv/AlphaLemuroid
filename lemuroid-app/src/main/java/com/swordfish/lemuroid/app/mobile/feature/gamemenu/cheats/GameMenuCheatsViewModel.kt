@@ -38,6 +38,9 @@ import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -46,6 +49,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.io.InputStream
@@ -281,34 +285,23 @@ class GameMenuCheatsViewModel(
     private val onlineCheatRepository = OnlineCheatRepository(context.applicationContext)
     private var onlineIndexLoaded: Boolean = false
     private var onlineSearchJob: Job? = null
+    private var onlineFilterJob: Job? = null
 
     fun openOnlineSearch() {
         val initialQuery =
             ScreenScraperClient.cleanSearchTitle(game.customName ?: game.title)
                 .ifBlank { game.fileName.substringBeforeLast('.') }
-        if (onlineIndexLoaded) {
-            val results =
-                onlineCheatRepository.search(
-                    systemId = game.systemId,
-                    query = initialQuery,
-                    game = game,
-                    identity = _resolvedIdentity.value,
-                )
-            _onlineSearchState.value =
-                OnlineCheatSearchState(
-                    isVisible = true,
-                    query = initialQuery,
-                    results = results,
-                )
-            return
-        }
         _onlineSearchState.value =
             OnlineCheatSearchState(
                 isVisible = true,
                 query = initialQuery,
                 isLoadingIndex = true,
             )
-        loadOnlineIndex(forceRefresh = false)
+        if (onlineIndexLoaded) {
+            filterOnlineResults(delayMs = 0L)
+        } else {
+            loadOnlineIndex(forceRefresh = false)
+        }
     }
 
     fun refreshOnlineSearch() {
@@ -316,7 +309,7 @@ class GameMenuCheatsViewModel(
     }
 
     private fun loadOnlineIndex(forceRefresh: Boolean) {
-        onlineSearchJob?.cancel()
+        cancelOnlineJobs()
         onlineSearchJob =
             viewModelScope.launch(Dispatchers.IO) {
                 if (!onlineCheatRepository.hasSourcesForSystem(game.systemId)) {
@@ -349,14 +342,7 @@ class GameMenuCheatsViewModel(
                             forceRefresh = forceRefresh,
                         )
                     if (offlineReady) {
-                        val query = _onlineSearchState.value.query
-                        val offlineResults =
-                            onlineCheatRepository.search(
-                                systemId = game.systemId,
-                                query = query,
-                                game = game,
-                                identity = identity,
-                            )
+                        val offlineResults = searchCurrentQuery(identity)
                         hasOfflineResults = offlineResults.isNotEmpty()
                         if (hasOfflineResults) {
                             _onlineSearchState.value =
@@ -379,14 +365,7 @@ class GameMenuCheatsViewModel(
                             forceRefresh = forceRefresh,
                         )
                     onlineIndexLoaded = onlineReady || hasOfflineResults
-                    val query = _onlineSearchState.value.query
-                    val combinedResults =
-                        onlineCheatRepository.search(
-                            systemId = game.systemId,
-                            query = query,
-                            game = game,
-                            identity = identity,
-                        )
+                    val combinedResults = searchCurrentQuery(identity)
                     _onlineSearchState.value =
                         _onlineSearchState.value.copy(
                             isLoadingIndex = false,
@@ -435,23 +414,45 @@ class GameMenuCheatsViewModel(
     }
 
     fun updateOnlineSearchQuery(query: String) {
-        val results =
-            onlineCheatRepository.search(
-                systemId = game.systemId,
-                query = query,
-                game = game,
-                identity = _resolvedIdentity.value,
-            )
-        _onlineSearchState.value =
-            _onlineSearchState.value.copy(
-                query = query,
-                results = results,
-            )
+        _onlineSearchState.update { it.copy(query = query) }
+        if (!_onlineSearchState.value.isLoadingIndex) filterOnlineResults(delayMs = ONLINE_FILTER_DELAY_MS)
+    }
+
+    private fun filterOnlineResults(delayMs: Long) {
+        onlineFilterJob?.cancel()
+        onlineFilterJob =
+            viewModelScope.launch(Dispatchers.Default) {
+                delay(delayMs)
+                val results = searchCurrentQuery(_resolvedIdentity.value)
+                _onlineSearchState.update { it.copy(isLoadingIndex = false, results = results) }
+            }
+    }
+
+    private suspend fun searchCurrentQuery(identity: GameIdentity?): List<OnlineCheatEntry> {
+        while (true) {
+            val query = _onlineSearchState.value.query
+            val results =
+                onlineCheatRepository.search(
+                    systemId = game.systemId,
+                    query = query,
+                    game = game,
+                    identity = identity,
+                )
+            currentCoroutineContext().ensureActive()
+            if (query == _onlineSearchState.value.query) return results
+        }
+    }
+
+    private fun cancelOnlineJobs() {
+        onlineSearchJob?.cancel()
+        onlineSearchJob = null
+        onlineFilterJob?.cancel()
+        onlineFilterJob = null
     }
 
     fun selectOnlineCheat(entry: OnlineCheatEntry) {
         if (_onlineSearchState.value.isDownloading) return
-        onlineSearchJob?.cancel()
+        cancelOnlineJobs()
         onlineSearchJob =
             viewModelScope.launch(Dispatchers.IO) {
                 _onlineSearchState.value =
@@ -502,8 +503,7 @@ class GameMenuCheatsViewModel(
     }
 
     fun closeOnlineSearch() {
-        onlineSearchJob?.cancel()
-        onlineSearchJob = null
+        cancelOnlineJobs()
         _onlineSearchState.value = OnlineCheatSearchState()
     }
 
@@ -773,6 +773,10 @@ class GameMenuCheatsViewModel(
         }.onFailure {
             Timber.e(it, "Failed to sync native cheat file for game %d", game.id)
         }
+    }
+
+    private companion object {
+        const val ONLINE_FILTER_DELAY_MS = 200L
     }
 
     class Factory(

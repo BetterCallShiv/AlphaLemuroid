@@ -7,25 +7,26 @@ import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LocalFastForwardEnabled
 import com.swordfish.touchinput.radial.LocalHideScreenshotButton
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalRewindActive
+import com.swordfish.touchinput.radial.LocalRewindEnabled
 import com.swordfish.touchinput.radial.controls.LemuroidControlAnalog
 import com.swordfish.touchinput.radial.controls.LemuroidControlButton
+import com.swordfish.touchinput.radial.layouts.RADIAL_SECONDARY_SCALE
+import com.swordfish.touchinput.radial.layouts.RadialDialSpec
+import com.swordfish.touchinput.radial.layouts.computeRadialPrimarySize
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.trackHudBounds
 import gg.padkit.PadKitScope
 import gg.padkit.ids.Id
 import gg.padkit.layouts.radial.secondarydials.LayoutRadialSecondaryDialsScope
-import kotlin.math.cos
-import kotlin.math.sin
 
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
@@ -106,7 +107,11 @@ context(PadKitScope, LayoutRadialSecondaryDialsScope)
 fun SecondaryButtonL() {
     com.swordfish.touchinput.radial.controls.LemuroidSecondaryShoulderButton(
         normalAngleDegrees = 120f,
-        beanAngleDegrees = 135f,
+        beanAngleDegrees = 128f,
+        flatAngleDegrees = 126f,
+        flatWidthScale = 1.12f,
+        flatHeightScale = 0.70f,
+        flatInwardShiftFraction = 0f,
         controlId = HudControlIds.BTN_L,
         id = Id.Key(KeyEvent.KEYCODE_BUTTON_L1),
         label = "L",
@@ -118,7 +123,11 @@ context(PadKitScope, LayoutRadialSecondaryDialsScope)
 fun SecondaryButtonR() {
     com.swordfish.touchinput.radial.controls.LemuroidSecondaryShoulderButton(
         normalAngleDegrees = 60f,
-        beanAngleDegrees = 45f,
+        beanAngleDegrees = 52f,
+        flatAngleDegrees = 54f,
+        flatWidthScale = 1.12f,
+        flatHeightScale = 0.70f,
+        flatInwardShiftFraction = 0f,
         controlId = HudControlIds.BTN_R,
         id = Id.Key(KeyEvent.KEYCODE_BUTTON_R1),
         label = "R",
@@ -173,6 +182,21 @@ context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
 fun SecondaryButtonMenuPlaceholder(settings: TouchControllerSettingsManager.Settings) {
     SecondaryButtonFastForward(settings)
+}
+
+context(PadKitScope, LayoutRadialSecondaryDialsScope)
+@Composable
+fun SecondaryButtonPortraitRewind(settings: TouchControllerSettingsManager.Settings) {
+    if (!rememberIsPortraitScreen() || !LocalRewindEnabled.current) return
+    LemuroidControlButton(
+        modifier =
+            Modifier
+                .radialPosition(-60f - 2f * settings.rotation * TouchControllerSettingsManager.MAX_ROTATION)
+                .trackHudBounds(HudControlIds.BTN_REWIND),
+        id = Id.Key(KeyEvent.KEYCODE_MEDIA_REWIND),
+        icon = R.drawable.button_rewind,
+        active = LocalRewindActive.current,
+    )
 }
 
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
@@ -241,18 +265,11 @@ fun SecondaryButtonScreenshot(
 fun PadKitScope.RadialCenterScreenshotButton(
     modifier: Modifier = Modifier,
     settings: TouchControllerSettingsManager.Settings,
-    portraitBottomFractionOfPrimary: Float = 0.85f,
+    portraitCenterFractionOfPrimary: Float = 0.736f,
+    dials: List<RadialDialSpec> = emptyList(),
 ) {
     if (LocalHideScreenshotButton.current) return
     val theme = LocalLemuroidPadTheme.current
-    val interpolatedDialSize =
-        remember(settings.scale) {
-            lerp(
-                TouchControllerSettingsManager.MIN_SCALE,
-                TouchControllerSettingsManager.MAX_SCALE,
-                settings.scale,
-            )
-        }
 
     BoxWithConstraints(
         modifier = modifier,
@@ -266,49 +283,27 @@ fun PadKitScope.RadialCenterScreenshotButton(
         val radialAvailableHeight =
             (maxHeight - TouchControllerSettingsManager.MAX_MARGINS.dp * settings.marginY - theme.padding * 2)
                 .coerceAtLeast(0.dp)
-
-        val secondaryScale =
-            remember {
-                val sinVal = sin(Math.PI / 12.0).toFloat()
-                sinVal / (1f - sinVal)
+        val effectiveDials =
+            if (dials.isNotEmpty()) {
+                dials
+            } else {
+                listOf(
+                    RadialDialSpec(60f),
+                    RadialDialSpec(-60f + 2f * settings.rotation * TouchControllerSettingsManager.MAX_ROTATION),
+                )
             }
-        val (relativeWidth, relativeHeight) =
-            remember(settings.rotation, secondaryScale) {
-                val baseRotation = -settings.rotation * TouchControllerSettingsManager.MAX_ROTATION
-                val angles =
-                    listOf(
-                        60f + baseRotation,
-                        -60f + 2f * settings.rotation * TouchControllerSettingsManager.MAX_ROTATION + baseRotation,
-                    )
-                val distance = 0.5f * (1f + secondaryScale)
-                val halfSecondary = secondaryScale / 2f
-                var left = -0.5f
-                var top = -0.5f
-                var right = 0.5f
-                var bottom = 0.5f
-                angles.forEach { deg ->
-                    val rad = Math.toRadians(-deg.toDouble())
-                    val cx = cos(rad).toFloat() * distance
-                    val cy = sin(rad).toFloat() * distance
-                    left = minOf(left, cx - halfSecondary)
-                    top = minOf(top, cy - halfSecondary)
-                    right = maxOf(right, cx + halfSecondary)
-                    bottom = maxOf(bottom, cy + halfSecondary)
-                }
-                (right - left) to (bottom - top)
-            }
-
-        val maxPrimaryDialSize = 160.dp * interpolatedDialSize
         val clampedPrimarySize =
-            minOf(
-                maxPrimaryDialSize,
-                radialAvailableWidth / relativeWidth,
-                radialAvailableHeight / relativeHeight,
+            computeRadialPrimarySize(
+                settings = settings,
+                availableWidth = radialAvailableWidth,
+                availableHeight = radialAvailableHeight,
+                baseRotationDegrees = -settings.rotation * TouchControllerSettingsManager.MAX_ROTATION,
+                dials = effectiveDials,
             )
-        val buttonSize = clampedPrimarySize * secondaryScale
+        val buttonSize = clampedPrimarySize * RADIAL_SECONDARY_SCALE
         val extraBottom =
             if (isPortrait) {
-                clampedPrimarySize * portraitBottomFractionOfPrimary
+                theme.padding + clampedPrimarySize * (portraitCenterFractionOfPrimary - RADIAL_SECONDARY_SCALE / 2f)
             } else {
                 12.dp
             }

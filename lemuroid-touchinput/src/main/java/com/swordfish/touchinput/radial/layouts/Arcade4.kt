@@ -10,6 +10,7 @@ import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonCoin
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenu
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenuPlaceholder
+import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonPortraitRewind
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonScreenshot
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonStart
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
@@ -33,6 +34,7 @@ fun PadKitScope.Arcade4Left(
         secondaryDials = {
             SecondaryButtonCoin()
             SecondaryButtonMenuPlaceholder(settings)
+            SecondaryButtonPortraitRewind(settings)
         },
     )
 }

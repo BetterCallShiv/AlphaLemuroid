@@ -9,6 +9,7 @@ import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenu
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenuPlaceholder
+import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonPortraitRewind
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonScreenshot
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
@@ -35,6 +36,7 @@ fun PadKitScope.VectrexLeft(
         },
         secondaryDials = {
             SecondaryButtonMenuPlaceholder(settings)
+            SecondaryButtonPortraitRewind(settings)
         },
     )
 }

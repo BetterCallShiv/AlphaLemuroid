@@ -14,6 +14,7 @@ import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonL1
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonL2
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenu
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenuPlaceholder
+import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonPortraitRewind
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonR1
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonR2
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonScreenshot
@@ -48,6 +49,7 @@ fun PadKitScope.PSXLeft(
             SecondaryButtonL2()
             SecondaryButtonSelect(position = 2)
             SecondaryButtonMenuPlaceholder(settings)
+            SecondaryButtonPortraitRewind(settings)
         },
     )
 }

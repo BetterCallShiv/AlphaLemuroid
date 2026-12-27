@@ -3,8 +3,8 @@ package com.swordfish.touchinput.radial.controls
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.MaterialTheme
@@ -269,7 +269,7 @@ fun LemuroidShoulderButton(
         LemuroidControlButton(
             modifier =
                 Modifier
-                    .offset(x = shiftX)
+                    .absoluteOffset(x = shiftX)
                     .requiredSize(
                         width = baseSize * widthScale,
                         height = baseSize * if (isFlat && !isBean) minOf(heightScale, 0.80f) else heightScale,
@@ -292,10 +292,10 @@ fun LemuroidSecondaryShoulderButton(
     id: Id.Key,
     label: String,
     flatAngleDegrees: Float = beanAngleDegrees,
-    flatWidthScale: Float = 1.36f,
-    flatHeightScale: Float = 0.76f,
+    flatWidthScale: Float = 1.12f,
+    flatHeightScale: Float = 0.70f,
     flatOnly: Boolean = false,
-    flatInwardShiftFraction: Float = if (flatOnly) 0f else 0.18f,
+    flatInwardShiftFraction: Float = 0f,
 ) {
     val isFlat = LocalLemuroidPadTheme.current.isFlat
     val isBean = !flatOnly && LocalBeanShoulderButtons.current
@@ -320,14 +320,15 @@ fun LemuroidSecondaryShoulderButton(
                 angleDegrees < 85f -> -1f
                 else -> 0f
             }
-        val shiftX = if (useFlatRect) dialSize * flatInwardShiftFraction * shiftDirection else 0.dp
+        val shiftX = dialSize * (if (useFlatRect) flatInwardShiftFraction else 0.12f) * shiftDirection
+        val shiftY = if (useFlatRect) 0.dp else -dialSize * 0.06f
         LemuroidControlButton(
             modifier =
                 Modifier
-                    .offset(x = shiftX)
+                    .absoluteOffset(x = shiftX, y = shiftY)
                     .requiredSize(
-                        width = dialSize * if (useFlatRect) flatWidthScale else 1.54f,
-                        height = dialSize * if (useFlatRect) flatHeightScale else 0.86f,
+                        width = dialSize * if (useFlatRect) flatWidthScale else 1.28f,
+                        height = dialSize * if (useFlatRect) flatHeightScale else 0.80f,
                     )
                     .trackHudBounds(controlId),
             id = id,
