@@ -210,11 +210,12 @@
 * **Custom Combo & Macro Buttons:** Add up to 8 custom on-screen combo buttons per console in the Advanced HUD Editor binding 2–4 inputs.
 * **Turbo (Rapid-Fire) & Trigger Modes:** Configure **Hold** or **Toggle** trigger modes alongside a **Turbo (Rapid-fire)** toggle for any buttons with 5 customizable rapid-fire speeds (`5`, `10`, `15`, `20`, `30 taps/sec`).
 * **Button Toggle / Latch & Analog Stick Hold-to-Lock:** Lock any gameplay button, D-Pad / C-Button direction, or analog stick direction held down hands-free.
-  * **How to use — Standalone buttons (`L`, `R`, `Z`, `ZL`, `ZR`, `Rear Touch`, `Start`, `Select`, `Mic`, `Close Lid`, `Shake`, ungrouped buttons):** Open **Pause Menu → Edit HUD**, tap the button, switch **`Hold` → `Toggle`** (shows a **`T`** badge), and tap **Save**. In-game, quick taps still work normally; hold for **1.5 seconds** until the ring fills and vibrates to latch it held down, and tap once to release.
-  * **How to use — Grouped Face Buttons & D-Pad / C-Buttons:** Tap the Face Button cluster or D-Pad in **Edit HUD**, tap the button(s) or direction(s) you want under **`Toggle:`** (e.g., `B` or `Right` — shows **`T·B`** / **`T·→`** / **`T·2`**), and tap **Save**. In-game, hold that button or direction for **1.5 seconds** to latch it and tap it again to release. Your picks sync automatically if you later **Split** or merge the group.
-  * **How to use — Analog Stick Hold-to-Lock (1.5s):** Tap **Left Analog** or **Right Analog** in **Edit HUD**, enable **`Hold-to-lock (1.5s)`** (shows an **`L·1.5s`** badge), and tap **Save**. In-game, push and hold the stick steadily past center at any angle for **1.5 seconds** until the progress ring fills and vibrates, then lift your thumb — it stays locked at that exact position. Touch the stick again anytime to unlock immediately.
-  * **Safety:** Opening the pause menu, rotating the screen, opening **Edit HUD**, hiding the control, or connecting a physical gamepad automatically releases all latched buttons, directions and sticks.
+  * **How to use — Standalone buttons (`L`, `R`, `Z`, `ZL`, `ZR`, `Rear Touch`, `Start`, `Select`, `Mic`, `Close Lid`, `Shake`, ungrouped buttons):** Open **Pause Menu → Edit Controls → Advanced HUD Editor**, tap the button, switch **`Hold` → `Toggle`** (shows a **`T`** badge), and tap **Save**. In-game, quick taps still work normally; hold for **1.5 seconds** until the ring fills and vibrates to latch it held down, and tap once to release.
+  * **How to use — Grouped Face Buttons & D-Pad / C-Buttons:** Tap the Face Button cluster or D-Pad in the **Advanced HUD Editor**, tap the button(s) or direction(s) you want under **`Toggle:`** (e.g., `B` or `Right` — shows **`T·B`** / **`T·→`** / **`T·2`**), and tap **Save**. In-game, hold that button or direction for **1.5 seconds** to latch it and tap it again to release. Your picks sync automatically if you later **Split** or merge the group.
+  * **How to use — Analog Stick Hold-to-Lock (1.5s):** Tap **Left Analog** or **Right Analog** in the **Advanced HUD Editor**, enable **`Hold-to-lock (1.5s)`** (shows an **`L·1.5s`** badge), and tap **Save**. In-game, push and hold the stick steadily past center at any angle for **1.5 seconds** until the progress ring fills and vibrates, then lift your thumb — it stays locked at that exact position. Touch the stick again anytime to unlock immediately.
+  * **Safety:** Opening the pause menu, rotating the screen, opening the **Advanced HUD Editor**, hiding the control, or connecting a physical gamepad automatically releases all latched buttons, directions and sticks.
 * **Move, Resize & Hide Buttons:** Drag individual buttons and sticks anywhere on screen, split D-Pad/face button groups, resize controls (`0.5x`–`2.2x`) or hide ones you don't need.
+* **Java Phone Touch Layouts:** Choose between **Phone** and **Keypad + Arrows** (number keys on the left, arrows with diagonals and OK on the right) under **Controller 1** in the in-game **Settings** and split the keypad and arrows of both layouts into single buttons.
 * **Custom HUD Opacity:** Adjust overall or per-control button transparency (`5%`–`100%`) per console and orientation from the Edit Controls dialog or Advanced HUD Editor.
 * **Movable & Resizable Game Screen:** Move the game screen anywhere you want and resize it by dragging the corner or using the Width/Height sliders.
 * **Alignment Grid & Snap / Free Move:** Turn on the grid to line controls up evenly across the center line and toggle between Snap and Free move right from the toolbar.
@@ -349,7 +350,7 @@
 ### 🔥 13. Vulkan Renderer
 
 * **Vulkan Graphics Backend:** Switch between OpenGL and Vulkan globally, per system or per game with full support for all shaders, HD Mode, CAS sharpening and automatic OpenGL fallback.
-* **Custom GPU Drivers (AdrenoTools):** Import, manage and select custom `.zip` Vulkan GPU drivers (such as Mesa Turnip) globally, per system or per game via **GPU Drivers** in **Display Settings** and **Core Settings**, with isolated `:vkprobe` testing, per-driver crash isolation, automatic Vulkan shader cache clearing on driver switch and automatic fallback to **System Driver**.
+* **Custom GPU Drivers (AdrenoTools):** Import, manage and select custom `.zip` Vulkan GPU drivers (such as Mesa Turnip) globally, per system or per game via **Custom GPU Driver** in **Display Settings**, **Core Settings** and the in-game menu, with isolated `:vkprobe` testing, per-driver crash isolation, automatic Vulkan shader cache clearing on driver switch and a one-tap **Switch back to System Driver** if a driver fails.
 * **Supported Vulkan Cores:** PPSSPP, SwanStation, Flycast, Mupen64Plus-Next / ParaLLEl-RDP, Azahar, Dolphin, Vita3K and ARMSX2.
 * **Dolphin GameCube & Wii Core (64-bit):** Downloadable on demand (`arm64-v8a` & `x86_64`) with Vulkan & OpenGL rendering, `1x`–`6x` internal resolution scaling (up to 4K), Ubershaders & async shader compilation modes, CPU clock override, `.m3u` multi-disc support, save states, rumble and 6 Wii controller profiles (**Wiimote + Nunchuk**, **Sideways / Upright Wiimote**, **Classic Controller / Pro**, **GameCube Pad**) with touch & stick **Wiimote IR Pointer** support.
 * **Vita3K PS Vita Core (64-bit):** Downloadable on demand (`arm64-v8a` & `x86_64`), Vulkan 1.1 only (Android 9+). Needs your own PS Vita firmware (system, preinstalled and font `.pup` files, imported from **Settings → System & Cores → BIOS**) and All files access. Runs `.vpk`, NoNpDrm `.zip`, `.pkg` (with its license next to it) and extracted game folders, straight from the file or installed. No save states: save inside the game. Multi-touch, rear touch (hold **Rear**) and motion controls.
@@ -365,6 +366,7 @@
 * **Core Manager & In-App Core Updater:** Switch cores per system and update any of the 40 managed cores directly from **Settings → System & Cores → Core Manager** (**Switch Cores** & **Updates** tabs), backed by `AlphaLemuroidCores` with SHA-256 verification, **What's new** upstream changelogs, **Update all**, **Revert** to bundled, **Delete** for downloadable cores and automatic stale-override cleanup on app upgrades.
 * **On-Demand Core Downloads:** All 40 cores are downloaded on demand from `AlphaLemuroidCores` GitHub Releases instead of being bundled inside the APK, reducing the app from 95 MB (`arm64-v8a`) to a single universal APK of 34.3 MB (32.7 MiB). Open the app once with internet after installing or updating to download the cores your games need from the **Download cores** dialog or the **All cores** tab in Core Manager.
 * **Core Settings:** Inspect and edit options for any installed core directly from **Settings → System & Cores → Core Settings** without launching a game.
+* **nano_j2me Java Phone Core:** `2x`–`4x` upscaling with Smooth, Pixel art and FSR filters, screen sizes from `128x128` to `480x800` or a custom size, 11 phone models (Nokia, Sony Ericsson, Motorola, Samsung and Siemens), the Android keyboard for text fields and optional **Soft key names** that show the left and right key below the game and assign them like J2ME Loader.
 * **Core Settings Export & Import:** Export per-core or all-core configurations (core variables, controller layouts, renderer presets, per-game overrides and 3DS nickname) to `.json` files and restore them with **Replace** or **Merge** modes.
 * **Per-Core Factory Reset:** Reset any core (or all cores) back to factory defaults—clearing core options, controller configs and renderer overrides—without losing saves or app data.
 
@@ -380,9 +382,57 @@
 
 ## 🕹️ Supported Systems (46)
 
-If you organize ROMs by folder, name each folder using the Folder column under **Folders & File Types** below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
+If you organize ROMs by folder, name each folder using the Folder column under **Systems & File Types** below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
 
 > **Tip:** For faster loading of big size ROMS like GameCube, Wii, PS2, Dreamcast, Saturn, PSX, PSP and Sega CD games, keep ROMs in uncompressed or native disc formats (.rvz, .wbfs, .gcz, .chd, .iso, .pbp, .cue/.bin, .gdi) rather than .zip or .7z archives to skip extraction and also save cache space.
+
+### Systems & File Types
+
+| System | Folder | Extensions |
+|:---|:---|:---|
+| **Nintendo Entertainment System (NES)** | `nes` | `.nes`, `.zip`, `.7z` |
+| **Super Nintendo (SNES)** | `snes` | `.sfc`, `.smc`, `.fig`, `.bs`, `.zip`, `.7z` |
+| **Game Boy (GB)** | `gb` | `.gb`, `.zip`, `.7z` |
+| **Game Boy Color (GBC)** | `gbc` | `.gbc`, `.zip`, `.7z` |
+| **Game Boy Advance (GBA)** | `gba` | `.gba`, `.zip`, `.7z` |
+| **Nintendo 64 (N64)** | `n64` | `.n64`, `.z64`, `.zip`, `.7z` |
+| **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip`, `.7z` |
+| **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.cci`, `.cxi`, `.zip`, `.7z` |
+| **Nintendo GameCube (GC)** | `gamecube` / `gc` | `.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, `.ciso`, `.tgc`, `.dol`, `.elf`, `.m3u`, `.zip`, `.7z` |
+| **Nintendo Wii** | `wii` | `.iso`, `.wbfs`, `.rvz`, `.wia`, `.gcz`, `.ciso`, `.wad`, `.dol`, `.elf`, `.m3u`, `.zip`, `.7z` |
+| **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip`, `.7z` |
+| **Sega 32X** | `32x` | `.32x`, `.bin`, `.md`, `.zip`, `.7z` |
+| **Sega Master System (SMS)** | `sms` | `.sms`, `.zip`, `.7z` |
+| **Sega SG-1000** | `sg1000` | `.sg`, `.bin`, `.rom`, `.zip`, `.7z` |
+| **Sega Game Gear (GG)** | `gg` | `.gg`, `.zip`, `.7z` |
+| **Sega CD (SCD)** | `scd` | `.cue`, `.iso`, `.chd`, `.zip`, `.7z` |
+| **Sega Saturn** | `saturn` | `.chd`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` |
+| **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u`, `.zip`, `.7z` |
+| **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` |
+| **Sony PlayStation 2 (PS2)** | `ps2` | `.iso`, `.chd`, `.cso`, `.zso`, `.cue`/`.bin`, `.img`, `.mdf`, `.m3u`, `.elf`, `.zip`, `.7z` |
+| **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.chd`, `.zip`, `.7z` |
+| **Sony PlayStation Vita** | `psvita` | `.vpk`, `.zip`, `.pkg`, game folder (`eboot.bin`) |
+| **Arcade (FBNeo)** | `fbneo` | `.zip` |
+| **Arcade (MAME 2003-Plus)** | `mame2003plus` | `.zip` |
+| **Atari 2600** | `atari2600` | `.a26`, `.zip`, `.7z` |
+| **Atari 5200** | `atari5200` | `.a52`, `.bin`, `.zip`, `.7z` |
+| **Atari 7800** | `atari7800` | `.a78`, `.bin`, `.zip`, `.7z` |
+| **Atari 8-bit** | `atari800` | `.atr`, `.atx`, `.xfd`, `.dcm`, `.xex`, `.car`, `.cas`, `.com`, `.bin`, `.rom`, `.m3u`, `.zip`, `.7z` |
+| **Atari Lynx** | `lynx` | `.lnx`, `.zip`, `.7z` |
+| **PC Engine / TurboGrafx-16** | `pce` | `.pce`, `.bin`, `.zip`, `.7z` |
+| **PC Engine CD / TurboGrafx-CD** | `pcecd` | `.chd`, `.cue`, `.ccd`, `.m3u`, `.zip`, `.7z` |
+| **PC Engine SuperGrafx** | `sgx` | `.sgx`, `.pce`, `.zip`, `.7z` |
+| **Neo Geo Pocket / Color** | `ngp` / `ngc` | `.ngp`, `.ngc`, `.npc`, `.zip`, `.7z` |
+| **WonderSwan / Color** | `ws` / `wsc` | `.ws`, `.wsc`, `.zip`, `.7z` |
+| **Virtual Boy** | `vb` | `.vb`, `.vboy`, `.bin`, `.zip`, `.7z` |
+| **Pokémon mini** | `pokemini` | `.min`, `.zip`, `.7z` |
+| **Vectrex** | `vectrex` | `.vec`, `.bin`, `.zip`, `.7z` |
+| **ColecoVision** | `coleco` | `.col`, `.cv`, `.bin`, `.rom`, `.zip`, `.7z` |
+| **3DO Interactive Multiplayer** | `3do` | `.chd`, `.iso`, `.cue`, `.bin`, `.zip`, `.7z` |
+| **Atari Jaguar** | `atarijaguar` | `.j64`, `.jag`, `.abs`, `.cof`, `.rom`, `.bin`, `.prg`, `.cue`, `.cdi`, `.chd`, `.zip`, `.7z` |
+| **MSX / MSX2** | `msx` / `msx2` | `.mx1`, `.mx2`, `.ri`, `.rom`, `.dsk`, `.cas`, `.m3u`, `.zip`, `.7z` |
+| **MS-DOS** | `dos` | `.dosz` |
+| **Java Phones (J2ME)** | `j2me` | `.jar`, `.zip`, `.7z` (optional companion `.jad`) |
 
 ### Cores & Features
 
@@ -435,60 +485,6 @@ If you organize ROMs by folder, name each folder using the Folder column under *
 \* PCSX-ReARMed only.
 
 Achievements need a [RetroAchievements](https://retroachievements.org) account. Rewind and cheats are off in Hardcore Mode.
-
-
-### Folders & File Types
-
-<details>
-<summary><b>Show folder names and file types for all systems</b></summary>
-
-| System | Folder | Extensions |
-|:---|:---|:---|
-| **Nintendo Entertainment System (NES)** | `nes` | `.nes`, `.zip`, `.7z` |
-| **Super Nintendo (SNES)** | `snes` | `.sfc`, `.smc`, `.fig`, `.bs`, `.zip`, `.7z` |
-| **Game Boy (GB)** | `gb` | `.gb`, `.zip`, `.7z` |
-| **Game Boy Color (GBC)** | `gbc` | `.gbc`, `.zip`, `.7z` |
-| **Game Boy Advance (GBA)** | `gba` | `.gba`, `.zip`, `.7z` |
-| **Nintendo 64 (N64)** | `n64` | `.n64`, `.z64`, `.zip`, `.7z` |
-| **Nintendo DS (NDS)** | `nds` | `.nds`, `.zip`, `.7z` |
-| **Nintendo 3DS (3DS)** | `3ds` | `.3ds`, `.cci`, `.cxi`, `.zip`, `.7z` |
-| **Nintendo GameCube (GC)** | `gamecube` / `gc` | `.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, `.ciso`, `.tgc`, `.dol`, `.elf`, `.m3u`, `.zip`, `.7z` |
-| **Nintendo Wii** | `wii` | `.iso`, `.wbfs`, `.rvz`, `.wia`, `.gcz`, `.ciso`, `.wad`, `.dol`, `.elf`, `.m3u`, `.zip`, `.7z` |
-| **Sega Genesis / Mega Drive** | `md` | `.gen`, `.smd`, `.md`, `.zip`, `.7z` |
-| **Sega 32X** | `32x` | `.32x`, `.bin`, `.md`, `.zip`, `.7z` |
-| **Sega Master System (SMS)** | `sms` | `.sms`, `.zip`, `.7z` |
-| **Sega SG-1000** | `sg1000` | `.sg`, `.bin`, `.rom`, `.zip`, `.7z` |
-| **Sega Game Gear (GG)** | `gg` | `.gg`, `.zip`, `.7z` |
-| **Sega CD (SCD)** | `scd` | `.cue`, `.iso`, `.chd`, `.zip`, `.7z` |
-| **Sega Saturn** | `saturn` | `.chd`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` |
-| **Sega Dreamcast** | `dreamcast` | `.chd`, `.cdi`, `.gdi`, `.cue`, `.m3u`, `.zip`, `.7z` |
-| **Sony PlayStation (PSX)** | `psx` | `.chd`, `.pbp`, `.cue`, `.iso`, `.m3u`, `.zip`, `.7z` |
-| **Sony PlayStation 2 (PS2)** | `ps2` | `.iso`, `.chd`, `.cso`, `.zso`, `.cue`/`.bin`, `.img`, `.mdf`, `.m3u`, `.elf`, `.zip`, `.7z` |
-| **Sony PlayStation Portable (PSP)** | `psp` | `.iso`, `.cso`, `.pbp`, `.chd`, `.zip`, `.7z` |
-| **Sony PlayStation Vita** | `psvita` | `.vpk`, `.zip`, `.pkg`, game folder (`eboot.bin`) |
-| **Arcade (FBNeo)** | `fbneo` | `.zip` |
-| **Arcade (MAME 2003-Plus)** | `mame2003plus` | `.zip` |
-| **Atari 2600** | `atari2600` | `.a26`, `.zip`, `.7z` |
-| **Atari 5200** | `atari5200` | `.a52`, `.bin`, `.zip`, `.7z` |
-| **Atari 7800** | `atari7800` | `.a78`, `.bin`, `.zip`, `.7z` |
-| **Atari 8-bit** | `atari800` | `.atr`, `.atx`, `.xfd`, `.dcm`, `.xex`, `.car`, `.cas`, `.com`, `.bin`, `.rom`, `.m3u`, `.zip`, `.7z` |
-| **Atari Lynx** | `lynx` | `.lnx`, `.zip`, `.7z` |
-| **PC Engine / TurboGrafx-16** | `pce` | `.pce`, `.bin`, `.zip`, `.7z` |
-| **PC Engine CD / TurboGrafx-CD** | `pcecd` | `.chd`, `.cue`, `.ccd`, `.m3u`, `.zip`, `.7z` |
-| **PC Engine SuperGrafx** | `sgx` | `.sgx`, `.pce`, `.zip`, `.7z` |
-| **Neo Geo Pocket / Color** | `ngp` / `ngc` | `.ngp`, `.ngc`, `.npc`, `.zip`, `.7z` |
-| **WonderSwan / Color** | `ws` / `wsc` | `.ws`, `.wsc`, `.zip`, `.7z` |
-| **Virtual Boy** | `vb` | `.vb`, `.vboy`, `.bin`, `.zip`, `.7z` |
-| **Pokémon mini** | `pokemini` | `.min`, `.zip`, `.7z` |
-| **Vectrex** | `vectrex` | `.vec`, `.bin`, `.zip`, `.7z` |
-| **ColecoVision** | `coleco` | `.col`, `.cv`, `.bin`, `.rom`, `.zip`, `.7z` |
-| **3DO Interactive Multiplayer** | `3do` | `.chd`, `.iso`, `.cue`, `.bin`, `.zip`, `.7z` |
-| **Atari Jaguar** | `atarijaguar` | `.j64`, `.jag`, `.abs`, `.cof`, `.rom`, `.bin`, `.prg`, `.cue`, `.cdi`, `.chd`, `.zip`, `.7z` |
-| **MSX / MSX2** | `msx` / `msx2` | `.mx1`, `.mx2`, `.ri`, `.rom`, `.dsk`, `.cas`, `.m3u`, `.zip`, `.7z` |
-| **MS-DOS** | `dos` | `.dosz` |
-| **Java Phones (J2ME)** | `j2me` | `.jar`, `.zip`, `.7z` (optional companion `.jad`) |
-
-</details>
 
 ---
 
