@@ -40,6 +40,7 @@ import com.swordfish.lemuroid.app.shared.core.CoreDownloadMessages
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.tv.shared.TVDialogHelper
 import com.swordfish.lemuroid.app.tv.shared.TVHelper
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.bios.VitaFirmware
@@ -118,7 +119,12 @@ class GameLauncher(
                     rejectedInvoked = true
                     withContext(Dispatchers.Main) {
                         if (!activity.isFinishing && !activity.isDestroyed) {
-                            showDataFolderErrorDialog(activity, dataRootStatus, configuredPath)
+                            showDataFolderErrorDialog(
+                                activity = activity,
+                                status = dataRootStatus,
+                                configuredPath = configuredPath,
+                                useTvDialog = leanback || TVHelper.isTV(appContext),
+                            )
                         }
                         onLaunchRejected?.invoke()
                     }
@@ -142,11 +148,9 @@ class GameLauncher(
 
                 val system = GameSystem.findById(game.systemId)
                 val coreConfig = coresSelection.getCoreConfigForSystem(system)
-                val shouldCheckMissingCore =
-                    !leanback &&
-                        !TVHelper.isTV(appContext) &&
-                        CoresSelection.isCoreConfigSupportedOnDevice(coreConfig)
-                if (shouldCheckMissingCore && !ensureCoreInstalled(activity, coreConfig)) {
+                val useTvDialog = leanback || TVHelper.isTV(appContext)
+                val shouldCheckMissingCore = CoresSelection.isCoreConfigSupportedOnDevice(coreConfig)
+                if (shouldCheckMissingCore && !ensureCoreInstalled(activity, coreConfig, useTvDialog)) {
                     rejectedInvoked = true
                     withContext(Dispatchers.Main) {
                         onLaunchRejected?.invoke()
@@ -214,6 +218,7 @@ class GameLauncher(
     private suspend fun ensureCoreInstalled(
         activity: Activity,
         coreConfig: SystemCoreConfig,
+        useTvDialog: Boolean,
     ): Boolean {
         val appContext = activity.applicationContext
         val coreID = coreConfig.coreID
@@ -226,11 +231,11 @@ class GameLauncher(
         val cachedManifest = CoreUpdateStorage.loadCachedManifest(appContext, directoriesManager)?.first
         val abi = CoreUpdater.resolveProcessAbi()
         val sizeBytes = cachedManifest?.cores?.get(coreID.coreName)?.abis?.get(abi)?.downloadSize ?: 0L
-        val confirmed = askDownloadCore(activity, coreID.coreDisplayName, sizeBytes)
+        val confirmed = askDownloadCore(activity, coreID.coreDisplayName, sizeBytes, useTvDialog)
         if (!confirmed) return false
 
         while (true) {
-            val outcome = downloadCoreWithProgressDialog(activity, coreConfig)
+            val outcome = downloadCoreWithProgressDialog(activity, coreConfig, useTvDialog)
             if (outcome == null) {
                 return false
             }
@@ -240,7 +245,7 @@ class GameLauncher(
             }
             val error = outcome.exceptionOrNull()?.let { CoreDownloadMessages.errorFromThrowable(it) }
                 ?: CoreDownloadError.SERVER
-            val retry = askRetryCoreDownload(activity, coreID.coreDisplayName, error)
+            val retry = askRetryCoreDownload(activity, coreID.coreDisplayName, error, useTvDialog)
             if (!retry) return false
         }
     }
@@ -249,23 +254,43 @@ class GameLauncher(
         activity: Activity,
         coreName: String,
         sizeBytes: Long,
+        useTvDialog: Boolean,
     ): Boolean =
         showLaunchDialog(activity) { resume ->
+            val message =
+                if (sizeBytes > 0L) {
+                    activity.getString(
+                        R.string.core_download_prompt_message_size,
+                        coreName,
+                        Formatter.formatShortFileSize(activity, sizeBytes),
+                    )
+                } else {
+                    activity.getString(R.string.core_download_prompt_message, coreName)
+                }
+
+            if (useTvDialog) {
+                val dialog =
+                    TVDialogHelper.showConfirmDialog(
+                        activity = activity,
+                        title = activity.getString(R.string.core_download_prompt_title, coreName),
+                        message = message,
+                        positiveLabel = activity.getString(R.string.missing_cores_dialog_action_download),
+                        negativeLabel = activity.getString(R.string.cancel),
+                        defaultFocusPositive = true,
+                        onConfirm = { resume(true) },
+                        onCancel = { resume(false) },
+                    )
+                if (dialog == null) {
+                    resume(false)
+                }
+                return@showLaunchDialog
+            }
+
             var accepted = false
             activity.showMaterialDialog(
                 onDismiss = { resume(accepted) },
                 title = { Text(text = stringResource(R.string.core_download_prompt_title, coreName)) },
                 text = {
-                    val message =
-                        if (sizeBytes > 0L) {
-                            stringResource(
-                                R.string.core_download_prompt_message_size,
-                                coreName,
-                                Formatter.formatShortFileSize(activity, sizeBytes),
-                            )
-                        } else {
-                            stringResource(R.string.core_download_prompt_message, coreName)
-                        }
                     Text(
                         text = message,
                         style = MaterialTheme.typography.bodyMedium,
@@ -295,6 +320,7 @@ class GameLauncher(
     private suspend fun downloadCoreWithProgressDialog(
         activity: Activity,
         coreConfig: SystemCoreConfig,
+        useTvDialog: Boolean,
     ): Result<Unit>? {
         val appContext = activity.applicationContext
         val coreID = coreConfig.coreID
@@ -303,59 +329,87 @@ class GameLauncher(
         var downloadFinished = false
         var dismissedBeforeStart = false
         var downloadJob: Job? = null
+        var tvHandle: TVDialogHelper.ProgressDialogHandle? = null
 
-        val dialog =
+        val dialog: android.app.Dialog =
             withContext(Dispatchers.Main) {
                 if (activity.isFinishing || activity.isDestroyed) {
                     return@withContext null
                 }
                 launchDialogOpenState.value = true
-                activity.showMaterialDialog(
-                    cancelable = false,
-                    onDismiss = {
-                        if (!downloadFinished) {
-                            cancelledByUser = true
-                            if (downloadJob != null) {
-                                downloadJob?.cancel()
-                            } else {
-                                dismissedBeforeStart = true
-                            }
-                        }
-                    },
-                    title = { Text(text = stringResource(R.string.core_download_progress_title, coreID.coreDisplayName)) },
-                    text = {
-                        val percent by percentState.collectAsState()
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (percent in 0..100) {
-                                LinearProgressIndicator(
-                                    progress = { percent / 100f },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Text(
-                                    text = stringResource(R.string.core_download_progress_percent, percent),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            } else {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            }
-                        }
-                    },
-                    dismissButton = { dismiss ->
-                        TextButton(
-                            onClick = {
-                                cancelledByUser = true
-                                downloadJob?.cancel()
-                                dismiss()
+                if (useTvDialog) {
+                    val handle =
+                        TVDialogHelper.showProgressDialog(
+                            activity = activity,
+                            title = activity.getString(R.string.core_download_progress_title, coreID.coreDisplayName),
+                            initialMessage = coreID.coreDisplayName,
+                            cancelLabel = activity.getString(R.string.cancel),
+                            cancelable = false,
+                            dismissOnCancelClick = true,
+                            onCancelRequested = {
+                                if (!downloadFinished) {
+                                    cancelledByUser = true
+                                    if (downloadJob != null) {
+                                        downloadJob?.cancel()
+                                    } else {
+                                        dismissedBeforeStart = true
+                                    }
+                                }
                             },
-                        ) {
-                            Text(text = stringResource(R.string.cancel))
-                        }
-                    },
-                )
+                        ) ?: return@withContext null
+                    tvHandle = handle
+                    handle.dialog
+                } else {
+                    activity.showMaterialDialog(
+                        cancelable = false,
+                        onDismiss = {
+                            if (!downloadFinished) {
+                                cancelledByUser = true
+                                if (downloadJob != null) {
+                                    downloadJob?.cancel()
+                                } else {
+                                    dismissedBeforeStart = true
+                                }
+                            }
+                        },
+                        title = { Text(text = stringResource(R.string.core_download_progress_title, coreID.coreDisplayName)) },
+                        text = {
+                            val percent by percentState.collectAsState()
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (percent in 0..100) {
+                                    LinearProgressIndicator(
+                                        progress = { percent / 100f },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.core_download_progress_percent, percent),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                }
+                            }
+                        },
+                        dismissButton = { dismiss ->
+                            val cancelFocus = remember { FocusRequester() }
+                            LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
+                            TextButton(
+                                modifier = Modifier.focusRequester(cancelFocus),
+                                onClick = {
+                                    cancelledByUser = true
+                                    downloadJob?.cancel()
+                                    dismiss()
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.cancel))
+                            }
+                        },
+                    )
+                }
             } ?: return null
 
         return try {
@@ -370,6 +424,23 @@ class GameLauncher(
                             val result =
                                 coreUpdater.downloadCores(appContext, listOf(coreID)) { download ->
                                     percentState.value = download.percent
+                                    tvHandle?.let { handle ->
+                                        activity.runOnUiThread {
+                                            if (!activity.isFinishing && !activity.isDestroyed && handle.dialog.isShowing) {
+                                                val p = download.percent
+                                                if (p in 0..100) {
+                                                    handle.updateProgress(
+                                                        indeterminate = false,
+                                                        progress = p,
+                                                        max = 100,
+                                                        detail = activity.getString(R.string.core_download_progress_percent, p),
+                                                    )
+                                                } else {
+                                                    handle.updateProgress(indeterminate = true, detail = null)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             val failure = result.failures.firstOrNull()
                             if (failure != null) {
@@ -403,7 +474,7 @@ class GameLauncher(
             downloadFinished = true
             withContext(Dispatchers.Main) {
                 launchDialogOpenState.value = false
-                if (dialog.isShowing) {
+                if (!activity.isFinishing && !activity.isDestroyed && dialog.isShowing) {
                     dialog.dismiss()
                 }
             }
@@ -414,15 +485,35 @@ class GameLauncher(
         activity: Activity,
         coreName: String,
         error: CoreDownloadError,
+        useTvDialog: Boolean,
     ): Boolean =
         showLaunchDialog(activity) { resume ->
+            val message = "$coreName\n${CoreDownloadMessages.messageForError(activity, error)}"
+            if (useTvDialog) {
+                val dialog =
+                    TVDialogHelper.showConfirmDialog(
+                        activity = activity,
+                        title = activity.getString(R.string.core_download_failed_title),
+                        message = message,
+                        positiveLabel = activity.getString(R.string.retry),
+                        negativeLabel = activity.getString(R.string.cancel),
+                        defaultFocusPositive = true,
+                        onConfirm = { resume(true) },
+                        onCancel = { resume(false) },
+                    )
+                if (dialog == null) {
+                    resume(false)
+                }
+                return@showLaunchDialog
+            }
+
             var retry = false
             activity.showMaterialDialog(
                 onDismiss = { resume(retry) },
                 title = { Text(text = stringResource(R.string.core_download_failed_title)) },
                 text = {
                     Text(
-                        text = "$coreName\n${CoreDownloadMessages.messageForError(activity, error)}",
+                        text = message,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 },
@@ -913,6 +1004,7 @@ class GameLauncher(
         activity: Activity,
         status: DirectoriesManager.DataRootStatus,
         configuredPath: String,
+        useTvDialog: Boolean,
     ) {
         val message =
             if (status == DirectoriesManager.DataRootStatus.CUSTOM_MISSING_ALL_FILES_ACCESS) {
@@ -921,6 +1013,41 @@ class GameLauncher(
                 activity.getString(R.string.game_data_folder_unavailable, configuredPath)
             }
         val missingPermission = status == DirectoriesManager.DataRootStatus.CUSTOM_MISSING_ALL_FILES_ACCESS
+
+        if (useTvDialog) {
+            if (missingPermission) {
+                if (TVHelper.hasManageAllFilesAccessScreen(activity)) {
+                    TVDialogHelper.showConfirmDialog(
+                        activity = activity,
+                        title = activity.getString(R.string.settings_title_data_folder),
+                        message = message,
+                        positiveLabel = activity.getString(R.string.data_folder_grant_permission),
+                        negativeLabel = activity.getString(R.string.cancel),
+                        defaultFocusPositive = true,
+                        onConfirm = {
+                            if (!TVDialogHelper.openAllFilesAccessSettings(activity)) {
+                                TVDialogHelper.showAllFilesAccessUnavailableDialog(
+                                    activity = activity,
+                                    internalRomsPath = directoriesManager.getInternalRomsDirectory().absolutePath,
+                                )
+                            }
+                        },
+                    )
+                } else {
+                    TVDialogHelper.showAllFilesAccessUnavailableDialog(
+                        activity = activity,
+                        internalRomsPath = directoriesManager.getInternalRomsDirectory().absolutePath,
+                    )
+                }
+            } else {
+                TVDialogHelper.showMessageDialog(
+                    activity = activity,
+                    title = activity.getString(R.string.settings_title_data_folder),
+                    message = message,
+                )
+            }
+            return
+        }
 
         activity.showMaterialDialog(
             title = { Text(text = stringResource(R.string.settings_title_data_folder)) },

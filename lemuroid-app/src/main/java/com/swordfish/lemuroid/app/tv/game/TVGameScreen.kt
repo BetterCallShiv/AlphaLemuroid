@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,9 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.game.overlay.RetroArchOverlayLayer
 import com.swordfish.lemuroid.app.mobile.feature.game.overlay.computePageRectPx
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
@@ -149,6 +156,32 @@ fun TVGameScreen(viewModel: BaseGameScreenViewModel) {
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator()
+            }
+        }
+
+        val isRewindingNow = viewModel.isRewindActive.collectAsState().value
+        val activeRewindSpeed = viewModel.rewindSpeedState.collectAsState().value
+        if (isRewindingNow) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
+                tonalElevation = 4.dp,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 16.dp),
+            ) {
+                Text(
+                    text =
+                        stringResource(
+                            id = R.string.game_badge_rewinding,
+                            activeRewindSpeed,
+                        ),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                )
             }
         }
 

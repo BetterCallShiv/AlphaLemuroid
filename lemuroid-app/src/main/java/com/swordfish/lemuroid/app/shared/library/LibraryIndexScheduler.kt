@@ -19,16 +19,6 @@ object LibraryIndexScheduler {
             .enqueue()
     }
 
-    fun scheduleCoreUpdate(applicationContext: Context) {
-        WorkManager.getInstance(applicationContext)
-            .beginUniqueWork(
-                CORE_UPDATE_WORK_ID,
-                ExistingWorkPolicy.APPEND_OR_REPLACE,
-                OneTimeWorkRequestBuilder<CoreUpdateWork>().build(),
-            )
-            .enqueue()
-    }
-
     fun cancelLibrarySync(applicationContext: Context) {
         WorkManager.getInstance(applicationContext).cancelUniqueWork(LIBRARY_INDEX_WORK_ID)
     }

@@ -40,6 +40,17 @@ object ExternalStorageHelper {
         }
     }
 
+    fun hasReadExternalStorage(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
     fun createManageAllFilesIntent(context: Context): Intent {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             return Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
@@ -63,19 +74,43 @@ object ExternalStorageHelper {
 
     fun getConfiguredExternalFolders(context: Context): List<String> {
         val prefString = context.getString(R.string.pref_key_external_folders)
+        val legacyKey = context.getString(R.string.pref_key_legacy_external_folder)
         val preferenceManager = SharedPreferencesHelper.getLegacySharedPreferences(context)
-        val folders = preferenceManager.getStringSet(prefString, emptySet()) ?: emptySet()
+        val storedFolders = preferenceManager.getStringSet(prefString, emptySet()) ?: emptySet()
+        val mergedFolders = storedFolders.toMutableSet()
+        var changed = false
 
-        if (folders.isEmpty()) {
+        if (mergedFolders.isEmpty()) {
             val singleKey = context.getString(R.string.pref_key_extenral_folder)
             val oldFolder = preferenceManager.getString(singleKey, null)
             if (!oldFolder.isNullOrBlank()) {
-                val migrated = setOf(oldFolder)
-                preferenceManager.edit().putStringSet(prefString, migrated).apply()
-                return migrated.toList()
+                mergedFolders.add(oldFolder)
+                changed = true
             }
         }
-        return folders.toList()
+
+        val legacyFolder = preferenceManager.getString(legacyKey, null)
+        if (!legacyFolder.isNullOrBlank()) {
+            val normalized =
+                if (legacyFolder.startsWith("file://", ignoreCase = true) ||
+                    legacyFolder.startsWith("content://", ignoreCase = true)
+                ) {
+                    legacyFolder
+                } else {
+                    Uri.fromFile(File(legacyFolder)).toString()
+                }
+            mergedFolders.add(normalized)
+            changed = true
+        }
+
+        if (changed) {
+            preferenceManager.edit()
+                .putStringSet(prefString, mergedFolders)
+                .remove(legacyKey)
+                .apply()
+        }
+
+        return mergedFolders.toList()
     }
 
     fun resolveUriToFile(uri: Uri?): File? {
@@ -115,7 +150,14 @@ object ExternalStorageHelper {
     ): File? {
         val directFile = resolveTreeUriRawDirectory(context, folderUriString) ?: return null
 
-        if (!hasAllFilesAccess(context) && !isAppOwnedDirectory(context, directFile)) {
+        val isDirectFileEntry =
+            folderUriString.startsWith("/") || folderUriString.startsWith("file://", ignoreCase = true)
+        val hasDirectReadAccess =
+            hasAllFilesAccess(context) ||
+                isAppOwnedDirectory(context, directFile) ||
+                (isDirectFileEntry && Build.VERSION.SDK_INT < Build.VERSION_CODES.R && hasReadExternalStorage(context))
+
+        if (!hasDirectReadAccess) {
             return null
         }
 

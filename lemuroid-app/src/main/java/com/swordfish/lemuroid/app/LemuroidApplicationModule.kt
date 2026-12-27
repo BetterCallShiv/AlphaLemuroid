@@ -349,7 +349,6 @@ abstract class LemuroidApplicationModule {
         ) = CoresSelection(sharedPreferences, desmumeMigrationHandler)
 
         @Provides
-        @PerApp
         @JvmStatic
         fun coreSelectionPreferences() = CoresSelectionPreferences()
 

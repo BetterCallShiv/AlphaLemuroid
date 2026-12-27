@@ -41,8 +41,6 @@
     <string name="settings_gamepad_category_general">Cài đặt chung</string>
     <string name="settings_gamepad_title_reset_bindings">Đặt lại các liên kết</string>
     <string name="settings_gamepad_title_game_menu">Menu</string>
-    <string name="settings_title_open_cores_selection">Đổi lõi</string>
-    <string name="settings_description_open_cores_selection">Chọn xem lõi nào được liên kết với một hệ thống</string>
     <string name="settings_title_display_bios_info">BIOS</string>
     <string name="settings_description_display_bios_info">Hiển thị các tệp BIOS được phát hiện và được hỗ trợ</string>
     <string name="settings_bios_category_detected">Đã phát hiện</string>

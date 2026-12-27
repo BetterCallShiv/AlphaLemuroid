@@ -8,9 +8,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.core.CoreDownloadMessages
 import com.swordfish.lemuroid.app.shared.core.MissingCoresPrefs
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
-import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
-import com.swordfish.lemuroid.app.tv.shared.TVHelper
 import com.swordfish.lemuroid.lib.core.CoreAbiArtifact
 import com.swordfish.lemuroid.lib.core.CoreDownloadError
 import com.swordfish.lemuroid.lib.core.CoreDownloadException
@@ -204,9 +202,6 @@ class CoresSelectionViewModel(
                     }
                 }
             }
-            if (TVHelper.isTV(context)) {
-                LibraryIndexScheduler.scheduleCoreUpdate(context)
-            }
         }
     }
 
@@ -313,7 +308,7 @@ class CoresSelectionViewModel(
         if (!ensureGameNotRunning()) return
         viewModelScope.launch {
             val deleted = CoreUpdater.deleteDownloadedCore(directoriesManager, coreID, appContext)
-            if (deleted && !TVHelper.isTV(appContext)) {
+            if (deleted) {
                 MissingCoresPrefs.addDismissedDialogCores(appContext, listOf(coreID.coreName))
             }
             Timber.i("Deleted remote core %s (deleted=%s)", coreID.coreName, deleted)

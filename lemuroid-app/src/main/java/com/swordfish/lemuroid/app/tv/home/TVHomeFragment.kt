@@ -2,10 +2,13 @@ package com.swordfish.lemuroid.app.tv.home
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.leanback.app.BrowseSupportFragment
 import androidx.leanback.widget.ArrayObjectAdapter
 import androidx.leanback.widget.ClassPresenterSelector
@@ -27,11 +30,14 @@ import com.swordfish.lemuroid.app.shared.systems.MetaSystemInfo
 import com.swordfish.lemuroid.app.tv.folderpicker.TVFolderPickerLauncher
 import com.swordfish.lemuroid.app.tv.settings.TVSettingsActivity
 import com.swordfish.lemuroid.app.tv.shared.GamePresenter
+import com.swordfish.lemuroid.app.tv.shared.TVDialogHelper
 import com.swordfish.lemuroid.app.tv.shared.TVHelper
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import dagger.android.support.AndroidSupportInjection
 import javax.inject.Inject
 
@@ -44,6 +50,33 @@ class TVHomeFragment : BrowseSupportFragment() {
 
     @Inject
     lateinit var saveSyncManager: SaveSyncManager
+
+    @Inject
+    lateinit var directoriesManager: DirectoriesManager
+
+    private var allFilesSettingsLaunchedAtMs: Long = 0L
+
+    private val allFilesSettingsLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            val elapsed = SystemClock.elapsedRealtime() - allFilesSettingsLaunchedAtMs
+            val hadLaunchTimestamp = allFilesSettingsLaunchedAtMs > 0L
+            allFilesSettingsLaunchedAtMs = 0L
+
+            val ctx = context ?: return@registerForActivityResult
+            if (ExternalStorageHelper.consumePermissionTransitionRequiringRescan(ctx)) {
+                LibraryIndexScheduler.scheduleLibrarySync(ctx.applicationContext)
+            } else if (hadLaunchTimestamp &&
+                elapsed < IMMEDIATE_CANCEL_THRESHOLD_MS &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                !ExternalStorageHelper.hasAllFilesAccess(ctx)
+            ) {
+                val hostActivity = activity ?: return@registerForActivityResult
+                TVDialogHelper.showAllFilesAccessUnavailableDialog(
+                    activity = hostActivity,
+                    internalRomsPath = directoriesManager.getInternalRomsDirectory().absolutePath,
+                )
+            }
+        }
 
     override fun onAttach(context: Context) {
         AndroidSupportInjection.inject(this)
@@ -233,10 +266,40 @@ class TVHomeFragment : BrowseSupportFragment() {
     }
 
     private fun launchFolderPicker() {
-        if (TVHelper.isSAFSupported(requireContext())) {
-            StorageFrameworkPickerLauncher.pickFolder(requireContext())
-        } else {
-            TVFolderPickerLauncher.pickFolder(requireContext())
+        val context = requireContext()
+        when {
+            TVHelper.canLaunchSAFPicker(context) ->
+                StorageFrameworkPickerLauncher.pickFolder(context)
+            !TVHelper.isSAFSupported(context) || ExternalStorageHelper.hasAllFilesAccess(context) ->
+                TVFolderPickerLauncher.pickFolder(context)
+            else -> {
+                val hostActivity = activity ?: return
+                val internalRomsPath = directoriesManager.getInternalRomsDirectory().absolutePath
+                if (TVHelper.hasManageAllFilesAccessScreen(context)) {
+                    TVDialogHelper.showRomFolderAllFilesRequiredDialog(
+                        activity = hostActivity,
+                        onGrantPermission = {
+                            allFilesSettingsLaunchedAtMs = SystemClock.elapsedRealtime()
+                            val launched =
+                                TVDialogHelper.openAllFilesAccessSettings(hostActivity) { intent ->
+                                    allFilesSettingsLauncher.launch(intent)
+                                }
+                            if (!launched) {
+                                allFilesSettingsLaunchedAtMs = 0L
+                                TVDialogHelper.showAllFilesAccessUnavailableDialog(
+                                    activity = hostActivity,
+                                    internalRomsPath = internalRomsPath,
+                                )
+                            }
+                        },
+                    )
+                } else {
+                    TVDialogHelper.showAllFilesAccessUnavailableDialog(
+                        activity = hostActivity,
+                        internalRomsPath = internalRomsPath,
+                    )
+                }
+            }
         }
     }
 
@@ -253,6 +316,7 @@ class TVHomeFragment : BrowseSupportFragment() {
         const val SYSTEM_ADAPTER = 2L
         const val SETTINGS_ADAPTER = 3L
         const val FAVORITES_ADAPTER = 4L
+        private const val IMMEDIATE_CANCEL_THRESHOLD_MS = 200L
 
         val LEANBACK_MULTI_DIFF_CALLBACK =
             object : DiffCallback<Any>() {

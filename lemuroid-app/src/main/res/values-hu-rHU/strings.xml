@@ -33,8 +33,6 @@
     <string name="settings_gamepad_category_general">Általános</string>
     <string name="settings_gamepad_title_reset_bindings">Alaphelyzetbe állítás</string>
     <string name="settings_gamepad_title_game_menu">Menü</string>
-    <string name="settings_title_open_cores_selection">Váltás a Core-ok között</string>
-    <string name="settings_description_open_cores_selection">Core társítása egyes konzolokhoz</string>
     <string name="settings_title_display_bios_info">BIOS</string>
     <string name="haptic_feedback_mode_names_none">Semmi</string>
     <string name="haptic_feedback_mode_names_press">Nyomd</string>

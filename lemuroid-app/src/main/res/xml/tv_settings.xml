@@ -4,6 +4,68 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory
+        android:title="@string/settings_category_library_storage"
+        app:iconSpaceReserved="false">
+
+        <PreferenceScreen
+            android:key="@string/pref_key_open_storage_settings"
+            android:title="@string/settings_tv_storage_data_folder"
+            app:iconSpaceReserved="false">
+
+            <PreferenceCategory
+                android:key="@string/pref_key_tv_rom_folders_category"
+                android:title="@string/rom_folders"
+                app:iconSpaceReserved="false">
+
+                <Preference
+                    android:key="@string/pref_key_tv_add_rom_folder"
+                    android:title="@string/add_rom_folder"
+                    android:order="1000"
+                    app:iconSpaceReserved="false"/>
+
+                <Preference
+                    android:key="@string/pref_key_tv_all_files_access"
+                    android:title="@string/settings_title_all_files_access"
+                    android:order="1001"
+                    app:iconSpaceReserved="false"/>
+
+                <Preference
+                    android:key="@string/pref_key_rescan"
+                    android:title="@string/rescan"
+                    android:order="1002"
+                    app:iconSpaceReserved="false"/>
+
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                android:key="@string/pref_key_tv_data_folder_category"
+                android:title="@string/settings_category_data_folder"
+                app:iconSpaceReserved="false">
+
+                <Preference
+                    android:key="@string/pref_key_tv_data_folder_status"
+                    android:title="@string/settings_title_data_folder"
+                    app:iconSpaceReserved="false"/>
+
+                <Preference
+                    android:key="@string/pref_key_tv_change_data_folder"
+                    android:title="@string/settings_data_folder_change"
+                    android:summary="@string/settings_data_folder_change_subtitle"
+                    app:iconSpaceReserved="false"/>
+
+                <Preference
+                    android:key="@string/pref_key_tv_reset_data_folder"
+                    android:title="@string/settings_data_folder_reset"
+                    android:summary="@string/settings_data_folder_reset_subtitle"
+                    app:iconSpaceReserved="false"/>
+
+            </PreferenceCategory>
+
+        </PreferenceScreen>
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:title="@string/settings_category_general"
         app:iconSpaceReserved="false">
 
@@ -20,6 +82,16 @@
             android:summary="@string/settings_description_vita_exit_warning"
             app:iconSpaceReserved="false"
             android:defaultValue="true"/>
+
+        <ListPreference
+            android:key="@string/pref_key_fast_forward_speed"
+            android:title="@string/settings_title_fast_forward_speed"
+            android:persistent="false"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true"
+            android:entries="@array/pref_key_fast_forward_speed_display_names"
+            android:entryValues="@array/pref_key_fast_forward_speed_values"
+            android:defaultValue="2"/>
 
         <SwitchPreference
             android:key="@string/pref_key_enable_immersive_mode"
@@ -81,6 +153,51 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:title="@string/settings_group_rewind"
+        app:iconSpaceReserved="false">
+
+        <SwitchPreference
+            android:key="@string/pref_key_rewind_enabled"
+            android:title="@string/settings_title_enable_rewind"
+            android:summary="@string/settings_description_enable_rewind"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false"/>
+
+        <ListPreference
+            android:key="@string/pref_key_rewind_mode"
+            android:title="@string/settings_title_rewind_mode"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true"
+            android:entries="@array/pref_key_rewind_mode_display_names"
+            android:entryValues="@array/pref_key_rewind_mode_values"
+            app:dependency="@string/pref_key_rewind_enabled"
+            android:defaultValue="hold"/>
+
+        <ListPreference
+            android:key="@string/pref_key_rewind_speed"
+            android:title="@string/settings_title_rewind_speed"
+            android:persistent="false"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true"
+            android:entries="@array/pref_key_rewind_speed_display_names"
+            android:entryValues="@array/pref_key_rewind_speed_values"
+            app:dependency="@string/pref_key_rewind_enabled"
+            android:defaultValue="1"/>
+
+        <ListPreference
+            android:key="@string/pref_key_rewind_buffer_mb"
+            android:title="@string/settings_title_rewind_buffer"
+            android:persistent="false"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true"
+            android:entries="@array/pref_key_rewind_buffer_display_names"
+            android:entryValues="@array/pref_key_rewind_buffer_values"
+            app:dependency="@string/pref_key_rewind_enabled"
+            android:defaultValue="64"/>
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:title="@string/settings_category_input"
         app:iconSpaceReserved="false">
 
@@ -104,9 +221,17 @@
 
         <PreferenceScreen
             android:key="@string/pref_key_open_cores_selection"
-            android:title="@string/settings_title_open_cores_selection"
-            app:summary="@string/settings_description_open_cores_selection"
-            app:iconSpaceReserved="false"/>
+            android:title="@string/settings_title_core_manager"
+            app:summary="@string/settings_description_core_manager"
+            app:iconSpaceReserved="false">
+
+            <Preference
+                android:key="tv_core_mgr_check_updates"
+                android:title="@string/settings_core_action_check_updates"
+                android:order="0"
+                app:iconSpaceReserved="false"/>
+
+        </PreferenceScreen>
 
         <PreferenceScreen
             android:key="@string/pref_key_display_bios_info"

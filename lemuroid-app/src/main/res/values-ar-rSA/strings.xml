@@ -43,8 +43,6 @@
     <string name="settings_gamepad_category_general">عام</string>
     <string name="settings_gamepad_title_reset_bindings">إعادة ضبط الارتباطات</string>
     <string name="settings_gamepad_title_game_menu">القائمة</string>
-    <string name="settings_title_open_cores_selection">تغيير النواة</string>
-    <string name="settings_description_open_cores_selection">حدد أي نواة مرتبطة بنظام</string>
     <string name="settings_title_display_bios_info">BIOS</string>
     <string name="settings_description_display_bios_info">عرض ملفات BIOS المكتشفة والمدعومة</string>
     <string name="settings_bios_category_detected">تم الكشف</string>

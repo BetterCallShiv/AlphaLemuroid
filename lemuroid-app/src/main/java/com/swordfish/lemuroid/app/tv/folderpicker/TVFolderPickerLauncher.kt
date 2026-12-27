@@ -3,18 +3,21 @@ package com.swordfish.lemuroid.app.tv.folderpicker
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
-import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.ImmersiveActivity
-import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
-import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.app.shared.settings.StorageFrameworkPickerLauncher
+import java.io.File
 
 class TVFolderPickerLauncher : ImmersiveActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         if (savedInstanceState == null) {
-            startActivityForResult(Intent(this, TVFolderPickerActivity::class.java), REQUEST_CODE_PICK_FOLDER)
+            startActivityForResult(
+                TVFolderPickerActivity.createIntent(this),
+                REQUEST_CODE_PICK_FOLDER,
+            )
         }
     }
 
@@ -26,26 +29,14 @@ class TVFolderPickerLauncher : ImmersiveActivity() {
         super.onActivityResult(requestCode, resultCode, resultData)
 
         if (requestCode == REQUEST_CODE_PICK_FOLDER && resultCode == Activity.RESULT_OK) {
-            val sharedPreferences = SharedPreferencesHelper.getLegacySharedPreferences(this)
-            val preferenceKey = getString(com.swordfish.lemuroid.lib.R.string.pref_key_legacy_external_folder)
-
-            val currentValue: String? = sharedPreferences.getString(preferenceKey, null)
-            val newValue = resultData?.extras?.getString(TVFolderPickerActivity.RESULT_DIRECTORY_PATH)
-
-            if (newValue.toString() != currentValue) {
-                sharedPreferences.edit().apply {
-                    this.putString(preferenceKey, newValue.toString())
-                    this.commit()
-                }
+            val newPath = resultData?.getStringExtra(TVFolderPickerActivity.RESULT_DIRECTORY_PATH)
+            if (!newPath.isNullOrBlank()) {
+                val resolvedDir = runCatching { File(newPath).canonicalFile }.getOrElse { File(newPath) }
+                val folderUri = Uri.fromFile(resolvedDir).toString()
+                StorageFrameworkPickerLauncher.addFolder(this, folderUri)
             }
-
-            startLibraryIndexWork()
         }
         finish()
-    }
-
-    private fun startLibraryIndexWork() {
-        LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
     }
 
     companion object {

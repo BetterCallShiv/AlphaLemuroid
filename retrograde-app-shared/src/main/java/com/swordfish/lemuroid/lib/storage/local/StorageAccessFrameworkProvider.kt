@@ -75,6 +75,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
 
     private fun getExternalFolders(): List<String> {
         return ExternalStorageHelper.getConfiguredExternalFolders(context)
+            .filter { it.startsWith("content://", ignoreCase = true) }
             .filter { ExternalStorageHelper.resolveTreeUriToDirectory(context, it) == null }
     }
 

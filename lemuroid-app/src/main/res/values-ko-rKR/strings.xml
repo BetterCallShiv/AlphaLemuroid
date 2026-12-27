@@ -43,8 +43,6 @@
     <string name="settings_gamepad_category_general">일반</string>
     <string name="settings_gamepad_title_reset_bindings">매핑 초기화</string>
     <string name="settings_gamepad_title_game_menu">메뉴</string>
-    <string name="settings_title_open_cores_selection">코어 변경</string>
-    <string name="settings_description_open_cores_selection">시스템에 연결된 코어를 변경합니다</string>
     <string name="settings_title_display_bios_info">BIOS</string>
     <string name="settings_description_display_bios_info">인식된 BIOS 파일을 표시합니다</string>
     <string name="settings_bios_category_detected">감지됨</string>

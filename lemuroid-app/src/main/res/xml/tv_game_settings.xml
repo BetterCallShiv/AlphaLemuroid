@@ -39,6 +39,43 @@
         android:persistent="false"
         app:useSimpleSummaryProvider="true"/>
 
+    <ListPreference
+        android:key="pref_game_fast_forward_speed"
+        android:title="@string/settings_title_fast_forward_speed"
+        android:persistent="false"
+        app:useSimpleSummaryProvider="true"
+        android:entries="@array/pref_key_fast_forward_speed_display_names"
+        android:entryValues="@array/pref_key_fast_forward_speed_values"
+        android:defaultValue="2"
+        app:isPreferenceVisible="false"/>
+
+    <SwitchPreference
+        android:key="pref_game_rewind"
+        android:title="@string/game_menu_rewind"
+        android:persistent="false"
+        app:icon="@drawable/ic_menu_rewind"
+        app:isPreferenceVisible="false"/>
+
+    <ListPreference
+        android:key="pref_game_rewind_mode"
+        android:title="@string/settings_title_rewind_mode"
+        android:persistent="false"
+        app:useSimpleSummaryProvider="true"
+        android:entries="@array/pref_key_rewind_mode_display_names"
+        android:entryValues="@array/pref_key_rewind_mode_values"
+        android:defaultValue="hold"
+        app:isPreferenceVisible="false"/>
+
+    <ListPreference
+        android:key="pref_game_rewind_speed"
+        android:title="@string/settings_title_rewind_speed"
+        android:persistent="false"
+        app:useSimpleSummaryProvider="true"
+        android:entries="@array/pref_key_rewind_speed_display_names"
+        android:entryValues="@array/pref_key_rewind_speed_values"
+        android:defaultValue="1"
+        app:isPreferenceVisible="false"/>
+
     <SwitchPreference
         android:key="@string/pref_key_hd_mode"
         android:title="@string/settings_title_hd_mode"
@@ -52,7 +89,7 @@
         android:persistent="false"
         app:useSimpleSummaryProvider="true"
         android:entries="@array/pref_key_shader_filter_display_names"
-        app:entryValues="@array/pref_key_shader_filter_values"
+        android:entryValues="@array/pref_key_shader_filter_values"
         android:defaultValue="auto"/>
 
     <SwitchPreference
@@ -73,8 +110,20 @@
         android:persistent="false"
         app:useSimpleSummaryProvider="true"
         android:entries="@array/pref_key_aspect_ratio_mode_display_names"
-        app:entryValues="@array/pref_key_aspect_ratio_mode_values"
+        android:entryValues="@array/pref_key_aspect_ratio_mode_values"
         android:defaultValue="original"/>
+
+    <ListPreference
+        android:key="@string/pref_key_graphics_api"
+        android:title="@string/settings_title_graphics_api"
+        android:persistent="false"
+        app:isPreferenceVisible="false"/>
+
+    <Preference
+        android:key="pref_game_vulkan_try_again"
+        android:title="@string/settings_graphics_api_try_again"
+        android:persistent="false"
+        app:isPreferenceVisible="false"/>
 
     <Preference
         android:key="pref_game_display_clear"
@@ -96,6 +145,13 @@
     <PreferenceScreen
         android:key="pref_game_section_core_options"
         android:title="@string/game_menu_settings"
-        app:icon="@drawable/ic_menu_settings"/>
+        app:icon="@drawable/ic_menu_settings">
+
+        <PreferenceScreen
+            android:key="pref_game_section_all_core_options"
+            android:title="@string/core_settings_all_options_subtitle"
+            app:iconSpaceReserved="false"/>
+
+    </PreferenceScreen>
 
 </PreferenceScreen>

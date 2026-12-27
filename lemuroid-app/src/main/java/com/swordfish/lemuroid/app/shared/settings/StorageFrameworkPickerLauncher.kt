@@ -8,10 +8,13 @@ import android.os.Bundle
 import android.os.SystemClock
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import com.swordfish.lemuroid.app.tv.folderpicker.TVFolderPickerLauncher
+import com.swordfish.lemuroid.app.tv.shared.TVHelper
 import com.swordfish.lemuroid.app.utils.android.displayErrorDialog
 import com.swordfish.lemuroid.lib.android.RetrogradeActivity
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.local.ExternalStorageHelper
 import javax.inject.Inject
 
 class StorageFrameworkPickerLauncher : RetrogradeActivity() {
@@ -31,18 +34,11 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
             return
         }
 
-        val intent =
-            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                this.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                this.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                this.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                this.addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
-                this.putExtra(Intent.EXTRA_LOCAL_ONLY, true)
-            }
+        val intent = TVHelper.createOpenDocumentTreeIntent()
 
         val resolved = intent.resolveActivityInfo(packageManager, 0)
-        if (resolved != null && (!resolved.exported || isStubDocumentsUiPackage(resolved.packageName))) {
-            showStorageAccessFrameworkNotSupportedDialog()
+        if (resolved != null && (!resolved.exported || TVHelper.isStubDocumentsUiPackage(resolved.packageName))) {
+            handleSafPickerUnavailable()
             return
         }
 
@@ -50,7 +46,7 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
             pickerLaunchedAtElapsedMs = SystemClock.elapsedRealtime()
             startActivityForResult(intent, REQUEST_CODE_PICK_FOLDER)
         } catch (e: Exception) {
-            showStorageAccessFrameworkNotSupportedDialog()
+            handleSafPickerUnavailable()
         }
     }
 
@@ -59,10 +55,15 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
         super.onSaveInstanceState(outState)
     }
 
-    private fun isStubDocumentsUiPackage(packageName: String?): Boolean {
-        if (packageName.isNullOrBlank()) return true
-        return packageName.contains("frameworkpackagestubs", ignoreCase = true) ||
-            packageName.endsWith(".stubs", ignoreCase = true)
+    private fun handleSafPickerUnavailable() {
+        if (TVHelper.isTV(this) &&
+            (!TVHelper.isSAFSupported(this) || ExternalStorageHelper.hasAllFilesAccess(this))
+        ) {
+            TVFolderPickerLauncher.pickFolder(this)
+            finish()
+            return
+        }
+        showStorageAccessFrameworkNotSupportedDialog()
     }
 
     private fun showStorageAccessFrameworkNotSupportedDialog() {
@@ -88,11 +89,11 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
 
             if (newValue != null) {
                 takePersistableUriPermission(newValue)
-                addFolderToPreferences(newValue)
-                migrateOldSingleFolder()
+                addFolder(this, newValue.toString())
+            } else {
+                startLibraryIndexWork()
             }
 
-            startLibraryIndexWork()
             finish()
             return
         }
@@ -108,7 +109,7 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
             pickerLaunchedAtElapsedMs > 0L &&
             elapsedSinceLaunchMs < IMMEDIATE_CANCEL_THRESHOLD_MS
         ) {
-            showStorageAccessFrameworkNotSupportedDialog()
+            handleSafPickerUnavailable()
             return
         }
 
@@ -126,33 +127,6 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
         }
     }
 
-    private fun addFolderToPreferences(uri: Uri) {
-        val sharedPreferences = SharedPreferencesHelper.getLegacySharedPreferences(this)
-        val foldersKey = getString(com.swordfish.lemuroid.lib.R.string.pref_key_external_folders)
-        val currentFolders = sharedPreferences.getStringSet(foldersKey, emptySet()) ?: emptySet()
-        val updatedFolders = currentFolders.toMutableSet().apply { add(uri.toString()) }
-        sharedPreferences.edit().putStringSet(foldersKey, updatedFolders).apply()
-
-        val singleKey = getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder)
-        sharedPreferences.edit().putString(singleKey, uri.toString()).apply()
-    }
-
-
-    private fun migrateOldSingleFolder() {
-        val sharedPreferences = SharedPreferencesHelper.getLegacySharedPreferences(this)
-        val singleKey = getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder)
-        val foldersKey = getString(com.swordfish.lemuroid.lib.R.string.pref_key_external_folders)
-
-        val oldFolder = sharedPreferences.getString(singleKey, null)
-        if (!oldFolder.isNullOrBlank()) {
-            val currentFolders = sharedPreferences.getStringSet(foldersKey, emptySet()) ?: emptySet()
-            if (!currentFolders.contains(oldFolder)) {
-                val updatedFolders = currentFolders.toMutableSet().apply { add(oldFolder) }
-                sharedPreferences.edit().putStringSet(foldersKey, updatedFolders).apply()
-            }
-        }
-    }
-
     private fun startLibraryIndexWork() {
         LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
     }
@@ -166,45 +140,59 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
             context.startActivity(Intent(context, StorageFrameworkPickerLauncher::class.java))
         }
 
+        fun addFolder(context: Context, folderUri: String) {
+            val sharedPreferences = SharedPreferencesHelper.getLegacySharedPreferences(context)
+            val foldersKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_external_folders)
+            val singleKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder)
+            val legacyKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_legacy_external_folder)
+
+            val updatedFolders =
+                ExternalStorageHelper.getConfiguredExternalFolders(context)
+                    .toMutableSet()
+                    .apply { add(folderUri) }
+
+            sharedPreferences.edit()
+                .putStringSet(foldersKey, updatedFolders)
+                .putString(singleKey, folderUri)
+                .remove(legacyKey)
+                .apply()
+
+            LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
+        }
 
         fun removeFolder(context: Context, folderUri: String) {
             val sharedPreferences = SharedPreferencesHelper.getLegacySharedPreferences(context)
             val foldersKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_external_folders)
-            val currentFolders = sharedPreferences.getStringSet(foldersKey, emptySet()) ?: emptySet()
-            val updatedFolders = currentFolders.toMutableSet().apply { remove(folderUri) }
-            sharedPreferences.edit().putStringSet(foldersKey, updatedFolders).apply()
-
             val singleKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder)
+            val legacyKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_legacy_external_folder)
+
+            val updatedFolders =
+                ExternalStorageHelper.getConfiguredExternalFolders(context)
+                    .toMutableSet()
+                    .apply { remove(folderUri) }
+
             val newSingle = updatedFolders.firstOrNull() ?: ""
-            sharedPreferences.edit().putString(singleKey, newSingle).apply()
+            sharedPreferences.edit()
+                .putStringSet(foldersKey, updatedFolders)
+                .putString(singleKey, newSingle)
+                .remove(legacyKey)
+                .apply()
 
             runCatching {
                 val uri = Uri.parse(folderUri)
-                context.contentResolver.releasePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
+                if (uri.scheme.equals("content", ignoreCase = true)) {
+                    context.contentResolver.releasePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
+                }
             }
 
             LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
         }
 
-
         fun getFolders(context: Context): Set<String> {
-            val sharedPreferences = SharedPreferencesHelper.getLegacySharedPreferences(context)
-            val foldersKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_external_folders)
-            val folders = sharedPreferences.getStringSet(foldersKey, emptySet()) ?: emptySet()
-
-            if (folders.isEmpty()) {
-                val singleKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder)
-                val oldFolder = sharedPreferences.getString(singleKey, null)
-                if (!oldFolder.isNullOrBlank()) {
-                    val migrated = setOf(oldFolder)
-                    sharedPreferences.edit().putStringSet(foldersKey, migrated).apply()
-                    return migrated
-                }
-            }
-            return folders
+            return ExternalStorageHelper.getConfiguredExternalFolders(context).toSet()
         }
     }
 }

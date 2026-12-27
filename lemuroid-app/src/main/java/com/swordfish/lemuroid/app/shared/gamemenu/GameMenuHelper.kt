@@ -5,17 +5,24 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import android.widget.Toast
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreference
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.gamemenu.coreoptions.defaultGraphicsApiForScope
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.vulkanUnavailableRes
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.GpuDriverSupport
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanCoreRegistry
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.graphics.GraphicsUtils
 import com.swordfish.lemuroid.lib.library.CoreID
@@ -42,10 +49,17 @@ object GameMenuHelper {
         screen: PreferenceScreen,
         fastForwardEnabled: Boolean,
         fastForwardSupported: Boolean,
+        fastForwardSpeed: Int = 2,
     ) {
         val preference = screen.findPreference<SwitchPreference>(FAST_FORWARD)
         preference?.isChecked = fastForwardEnabled
         preference?.isVisible = fastForwardSupported
+        preference?.summary =
+            if (fastForwardSupported) {
+                "${fastForwardSpeed.coerceIn(2, 10)}x"
+            } else {
+                null
+            }
     }
 
     fun setupDisplayOptions(
@@ -58,26 +72,66 @@ object GameMenuHelper {
         aspectRatioMode: String = "original",
         overscanCrop: OverscanCropConfig = OverscanCropConfig(),
         game: Game? = null,
+        systemCoreConfig: SystemCoreConfig? = null,
+        activeGpuDriverKey: String = VulkanDeviceState.SYSTEM_DRIVER_KEY,
+        fastForwardSupported: Boolean = false,
+        fastForwardSpeed: Int = 2,
+        rewindSupported: Boolean = false,
+        rewindEnabled: Boolean = false,
+        rewindSpeed: Int = 1,
+        rewindMode: String = "hold",
     ) {
         val context = screen.context
         val isGles3 = context.getGLSLVersion() >= 3
         val prefs = SharedPreferencesHelper.getSharedPreferences(context)
         val globalKeys = SettingsManager.globalDisplayKeys(context)
+        val gameplayKeys = SettingsManager.globalGameplayKeys(context)
+        val isHardcore =
+            game != null &&
+                RetroAchievementsPreferences(context).isHardcoreActiveFor(game.systemId)
 
+        val ffSpeedPref = screen.findPreference<ListPreference>(PREF_FAST_FORWARD_SPEED)
+        val rewindPref = screen.findPreference<SwitchPreference>(PREF_REWIND)
+        val rewindModePref = screen.findPreference<ListPreference>(PREF_REWIND_MODE)
+        val rewindSpeedPref = screen.findPreference<ListPreference>(PREF_REWIND_SPEED)
         val hdModePref = screen.findPreference<SwitchPreference>(context.getString(R.string.pref_key_hd_mode))
         val filterPref = screen.findPreference<ListPreference>(context.getString(R.string.pref_key_shader_filter))
         val casPref = screen.findPreference<SwitchPreference>(context.getString(R.string.pref_key_cas_sharpening))
         val fpsPref = screen.findPreference<SwitchPreference>(context.getString(R.string.pref_key_show_fps))
         val aspectPref = screen.findPreference<ListPreference>(context.getString(R.string.pref_key_aspect_ratio_mode))
+        val graphicsApiPref = screen.findPreference<ListPreference>(context.getString(R.string.pref_key_graphics_api))
+        val vulkanRetryPref = screen.findPreference<Preference>(PREF_VULKAN_TRY_AGAIN)
         val scopePref = screen.findPreference<ListPreference>("pref_game_display_scope")
         val clearPref = screen.findPreference<Preference>("pref_game_display_clear")
 
-        var selectedScope = SettingsScope.GAME
+        var selectedScope =
+            SettingsScope.entries.firstOrNull { it.name == scopePref?.value } ?: SettingsScope.GAME
+        var currentDriverKey = activeGpuDriverKey
+        val coreId = systemCoreConfig?.coreID
 
         fun syncPrefsForScope(scope: SettingsScope) {
+            currentDriverKey =
+                if (game != null) {
+                    GpuDriverSupport.driverKeyForScope(context, prefs, scope, game.id, game.systemId)
+                } else {
+                    activeGpuDriverKey
+                }
+            val defaultGraphicsApi =
+                if (coreId != null) {
+                    defaultGraphicsApiForScope(context, coreId, scope, currentDriverKey)
+                } else {
+                    GameProfileConfig.GRAPHICS_API_OPENGL
+                }
             val values =
                 if (game != null) {
-                    GameProfileConfig.resolveDisplay(prefs, scope, game.id, game.systemId, globalKeys)
+                    GameProfileConfig.resolveDisplay(
+                        prefs = prefs,
+                        scope = scope,
+                        gameId = game.id,
+                        systemId = game.systemId,
+                        globalKeys = globalKeys,
+                        defaultGraphicsApi = defaultGraphicsApi,
+                    )
                 } else {
                     GameProfileConfig.DisplayProfileValues(
                         shader = screenFilter,
@@ -86,8 +140,81 @@ object GameMenuHelper {
                         aspectRatioMode = aspectRatioMode,
                         showFps = showFps,
                         avoidDisplayCutout = true,
+                        graphicsApi = defaultGraphicsApi,
                     )
                 }
+
+            val gameplayValues =
+                if (game != null) {
+                    GameProfileConfig.resolveGameplay(
+                        prefs = prefs,
+                        scope = scope,
+                        gameId = game.id,
+                        systemId = game.systemId,
+                        globalKeys = gameplayKeys,
+                    )
+                } else {
+                    GameProfileConfig.GameplayProfileValues(
+                        fastForwardSpeed = fastForwardSpeed,
+                        rewindEnabled = rewindEnabled,
+                        rewindSpeed = rewindSpeed,
+                        rewindMode = rewindMode,
+                    )
+                }
+
+            ffSpeedPref?.let {
+                it.isPersistent = false
+                it.isVisible = fastForwardSupported
+                val resolvedSpeed =
+                    if (gameplayValues.fastForwardSpeed in FAST_FORWARD_SPEED_OPTIONS) {
+                        gameplayValues.fastForwardSpeed
+                    } else {
+                        FAST_FORWARD_SPEED_OPTIONS.minByOrNull { opt ->
+                            kotlin.math.abs(opt - gameplayValues.fastForwardSpeed)
+                        } ?: 2
+                    }
+                it.value = resolvedSpeed.toString()
+            }
+            rewindPref?.let {
+                it.isPersistent = false
+                it.isVisible = rewindSupported
+                it.isEnabled = !isHardcore
+                it.isChecked = gameplayValues.rewindEnabled && !isHardcore
+                it.summary =
+                    if (isHardcore) {
+                        context.getString(R.string.game_menu_disabled_in_hardcore)
+                    } else {
+                        null
+                    }
+            }
+            rewindModePref?.let {
+                it.isPersistent = false
+                it.isVisible = rewindSupported
+                it.isEnabled = !isHardcore
+                it.value = if (gameplayValues.rewindMode == "toggle") "toggle" else "hold"
+                it.summaryProvider =
+                    if (isHardcore) {
+                        Preference.SummaryProvider<ListPreference> {
+                            context.getString(R.string.game_menu_disabled_in_hardcore)
+                        }
+                    } else {
+                        ListPreference.SimpleSummaryProvider.getInstance()
+                    }
+            }
+            rewindSpeedPref?.let {
+                it.isPersistent = false
+                it.isVisible = rewindSupported
+                it.isEnabled = !isHardcore
+                it.value = gameplayValues.rewindSpeed.coerceIn(1, 3).toString()
+                it.summaryProvider =
+                    if (isHardcore) {
+                        Preference.SummaryProvider<ListPreference> {
+                            context.getString(R.string.game_menu_disabled_in_hardcore)
+                        }
+                    } else {
+                        ListPreference.SimpleSummaryProvider.getInstance()
+                    }
+            }
 
             hdModePref?.let {
                 it.isPersistent = false
@@ -120,12 +247,112 @@ object GameMenuHelper {
                 it.isPersistent = false
                 it.value = values.aspectRatioMode
             }
+            graphicsApiPref?.let { pref ->
+                pref.isPersistent = false
+                if (game != null && coreId != null && VulkanCoreRegistry.isApiChoiceVisible(context, coreId, currentDriverKey)) {
+                    pref.isVisible = true
+                    val vulkanAvailable =
+                        VulkanDeviceState.cachedProbeAvailable(context, currentDriverKey) != false
+                    val vulkanBlocked = VulkanDeviceState.isBlocked(context, coreId, currentDriverKey)
+                    val entries: Array<CharSequence>
+                    val entryValues: Array<CharSequence>
+                    val currentChoice: String
+
+                    if (scope == SettingsScope.GLOBAL) {
+                        entries =
+                            arrayOf(
+                                context.getString(R.string.settings_graphics_api_opengl),
+                                context.getString(R.string.settings_graphics_api_vulkan),
+                            )
+                        entryValues =
+                            arrayOf(
+                                GameProfileConfig.GRAPHICS_API_OPENGL,
+                                GameProfileConfig.GRAPHICS_API_VULKAN,
+                            )
+                        currentChoice = values.graphicsApi
+                    } else {
+                        val inheritedScope =
+                            if (scope == SettingsScope.GAME) SettingsScope.SYSTEM else SettingsScope.GLOBAL
+                        val inheritedApi =
+                            GameProfileConfig.resolveDisplay(
+                                prefs = prefs,
+                                scope = inheritedScope,
+                                gameId = null,
+                                systemId = game.systemId,
+                                globalKeys = globalKeys,
+                                defaultGraphicsApi =
+                                    VulkanCoreRegistry.defaultGraphicsApi(context, coreId, currentDriverKey),
+                            ).graphicsApi
+                        val inheritedLabel =
+                            context.getString(
+                                if (inheritedApi == GameProfileConfig.GRAPHICS_API_VULKAN) {
+                                    R.string.core_settings_renderer_name_vulkan
+                                } else {
+                                    R.string.core_settings_renderer_name_opengl
+                                },
+                            )
+                        val hasGlobalOverride =
+                            scope == SettingsScope.SYSTEM &&
+                                prefs.getString(globalKeys.graphicsApiKey, null) != null
+                        val defaultLabel =
+                            if (hasGlobalOverride) {
+                                context.getString(R.string.core_settings_renderer_global_label, inheritedLabel)
+                            } else {
+                                context.getString(R.string.core_settings_renderer_default_label, inheritedLabel)
+                            }
+                        val hasExplicitOverride =
+                            GameProfileConfig.hasGraphicsApiOverride(prefs, scope, game.id, game.systemId)
+
+                        entries =
+                            arrayOf(
+                                defaultLabel,
+                                context.getString(R.string.core_settings_renderer_name_opengl),
+                                context.getString(R.string.core_settings_renderer_name_vulkan),
+                            )
+                        entryValues =
+                            arrayOf(
+                                GRAPHICS_API_DEFAULT_CHOICE,
+                                GameProfileConfig.GRAPHICS_API_OPENGL,
+                                GameProfileConfig.GRAPHICS_API_VULKAN,
+                            )
+                        currentChoice = if (!hasExplicitOverride) GRAPHICS_API_DEFAULT_CHOICE else values.graphicsApi
+                    }
+
+                    pref.isEnabled = vulkanAvailable
+                    pref.entries = entries
+                    pref.entryValues = entryValues
+                    pref.value = currentChoice
+                    pref.summaryProvider =
+                        Preference.SummaryProvider<ListPreference> { listPref ->
+                            when {
+                                !vulkanAvailable -> context.getString(vulkanUnavailableRes(currentDriverKey))
+                                vulkanBlocked ->
+                                    context.getString(R.string.settings_graphics_api_blocked, coreId.coreDisplayName)
+                                else ->
+                                    ListPreference.SimpleSummaryProvider.getInstance().provideSummary(listPref)
+                            }
+                        }
+
+                    vulkanRetryPref?.let { retryPref ->
+                        retryPref.isPersistent = false
+                        retryPref.isVisible = vulkanAvailable && vulkanBlocked
+                    }
+                } else {
+                    pref.isVisible = false
+                    vulkanRetryPref?.isVisible = false
+                }
+            } ?: run {
+                vulkanRetryPref?.isVisible = false
+            }
             clearPref?.let {
                 it.isPersistent = false
                 it.isVisible =
                     game != null &&
                     scope != SettingsScope.GLOBAL &&
-                    GameProfileConfig.hasAnyDisplayOverride(prefs, scope, game.id, game.systemId)
+                    (
+                        GameProfileConfig.hasAnyDisplayOverride(prefs, scope, game.id, game.systemId) ||
+                            GameProfileConfig.hasAnyGameplayOverride(prefs, scope, game.id, game.systemId)
+                    )
             }
         }
 
@@ -165,12 +392,109 @@ object GameMenuHelper {
         clearPref?.setOnPreferenceClickListener {
             if (game != null && selectedScope != SettingsScope.GLOBAL) {
                 GameProfileConfig.clearDisplayOverrides(prefs, selectedScope, game.id, game.systemId)
+                GameProfileConfig.clearGameplayOverrides(prefs, selectedScope, game.id, game.systemId)
                 val resultIntent =
                     Intent().apply {
                         putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true)
                     }
                 setResultAndFinish(activity, resultIntent)
             }
+            true
+        }
+
+        ffSpeedPref?.setOnPreferenceChangeListener { _, newValue ->
+            val chosenSpeed = (newValue as? String)?.toIntOrNull()?.coerceIn(2, 10) ?: 2
+            val resultIntent =
+                if (game != null) {
+                    GameProfileConfig.saveFastForwardSpeed(
+                        prefs,
+                        selectedScope,
+                        game.id,
+                        game.systemId,
+                        gameplayKeys.fastForwardSpeedKey,
+                        chosenSpeed,
+                    )
+                    Intent().apply { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                } else {
+                    Intent().apply { putExtra(GameMenuContract.RESULT_CHANGE_FAST_FORWARD_SPEED, chosenSpeed) }
+                }
+            setResultAndFinish(activity, resultIntent)
+            true
+        }
+
+        rewindPref?.setOnPreferenceChangeListener { _, newValue ->
+            if (isHardcore) return@setOnPreferenceChangeListener false
+            val enabled = newValue as Boolean
+            val resultIntent =
+                if (game != null) {
+                    GameProfileConfig.saveRewindEnabled(
+                        prefs,
+                        selectedScope,
+                        game.id,
+                        game.systemId,
+                        gameplayKeys.rewindEnabledKey,
+                        enabled,
+                    )
+                    val effectiveEnabled =
+                        GameProfileConfig.resolveGameplay(
+                            prefs,
+                            SettingsScope.GAME,
+                            game.id,
+                            game.systemId,
+                            gameplayKeys,
+                        ).rewindEnabled
+                    if (effectiveEnabled == enabled) {
+                        val msgRes =
+                            if (enabled) R.string.game_toast_rewind_enabled else R.string.game_toast_rewind_disabled
+                        Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
+                    }
+                    Intent().apply { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                } else {
+                    Intent().apply { putExtra(GameMenuContract.RESULT_ENABLE_REWIND, enabled) }
+                }
+            setResultAndFinish(activity, resultIntent)
+            true
+        }
+
+        rewindModePref?.setOnPreferenceChangeListener { _, newValue ->
+            if (isHardcore) return@setOnPreferenceChangeListener false
+            val mode = if (newValue == "toggle") "toggle" else "hold"
+            val resultIntent =
+                if (game != null) {
+                    GameProfileConfig.saveRewindMode(
+                        prefs,
+                        selectedScope,
+                        game.id,
+                        game.systemId,
+                        gameplayKeys.rewindModeKey,
+                        mode,
+                    )
+                    Intent().apply { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                } else {
+                    Intent().apply { putExtra(GameMenuContract.RESULT_CHANGE_REWIND_MODE, mode) }
+                }
+            setResultAndFinish(activity, resultIntent)
+            true
+        }
+
+        rewindSpeedPref?.setOnPreferenceChangeListener { _, newValue ->
+            if (isHardcore) return@setOnPreferenceChangeListener false
+            val speed = (newValue as? String)?.toIntOrNull()?.coerceIn(1, 3) ?: 1
+            val resultIntent =
+                if (game != null) {
+                    GameProfileConfig.saveRewindSpeed(
+                        prefs,
+                        selectedScope,
+                        game.id,
+                        game.systemId,
+                        gameplayKeys.rewindSpeedKey,
+                        speed,
+                    )
+                    Intent().apply { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                } else {
+                    Intent().apply { putExtra(GameMenuContract.RESULT_CHANGE_REWIND_SPEED, speed) }
+                }
+            setResultAndFinish(activity, resultIntent)
             true
         }
 
@@ -270,6 +594,45 @@ object GameMenuHelper {
                     Intent().apply { putExtra(GameMenuContract.RESULT_CHANGE_ASPECT_RATIO_MODE, mode) }
                 }
             setResultAndFinish(activity, resultIntent)
+            true
+        }
+
+        graphicsApiPref?.setOnPreferenceChangeListener { _, newValue ->
+            val chosen = newValue as String
+            if (game != null) {
+                if (chosen == GRAPHICS_API_DEFAULT_CHOICE && selectedScope != SettingsScope.GLOBAL) {
+                    GameProfileConfig.clearGraphicsApiOverride(
+                        prefs,
+                        selectedScope,
+                        game.id,
+                        game.systemId,
+                    )
+                } else {
+                    GameProfileConfig.saveGraphicsApi(
+                        prefs,
+                        selectedScope,
+                        game.id,
+                        game.systemId,
+                        globalKeys.graphicsApiKey,
+                        chosen,
+                    )
+                }
+                setResultAndFinish(
+                    activity,
+                    Intent().apply { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) },
+                )
+            }
+            true
+        }
+
+        vulkanRetryPref?.setOnPreferenceClickListener {
+            if (coreId != null) {
+                VulkanDeviceState.clearBlock(context, coreId, currentDriverKey)
+                setResultAndFinish(
+                    activity,
+                    Intent().apply { putExtra(GameMenuContract.RESULT_VULKAN_RETRY, true) },
+                )
+            }
             true
         }
 
@@ -535,6 +898,9 @@ object GameMenuHelper {
         activity: Activity?,
         resultIntent: Intent,
     ) {
+        if ((activity as? com.swordfish.lemuroid.app.tv.gamemenu.TVGameMenuActivity)?.resetCoreOptionsRequested == true) {
+            resultIntent.putExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, true)
+        }
         activity?.setResult(Activity.RESULT_OK, resultIntent)
         activity?.finish()
     }
@@ -564,7 +930,15 @@ object GameMenuHelper {
     const val FAST_FORWARD = "pref_game_fast_forward"
     const val MUTE = "pref_game_mute"
     const val SECTION_CORE_OPTIONS = "pref_game_section_core_options"
+    const val SECTION_ALL_CORE_OPTIONS = "pref_game_section_all_core_options"
     const val SECTION_CHANGE_DISK = "pref_game_section_change_disk"
     const val SECTION_SAVE_GAME = "pref_game_section_save"
     const val SECTION_LOAD_GAME = "pref_game_section_load"
+    private const val PREF_FAST_FORWARD_SPEED = "pref_game_fast_forward_speed"
+    private const val PREF_REWIND = "pref_game_rewind"
+    private const val PREF_REWIND_MODE = "pref_game_rewind_mode"
+    private const val PREF_REWIND_SPEED = "pref_game_rewind_speed"
+    private const val PREF_VULKAN_TRY_AGAIN = "pref_game_vulkan_try_again"
+    private const val GRAPHICS_API_DEFAULT_CHOICE = "default"
+    private val FAST_FORWARD_SPEED_OPTIONS = listOf(2, 3, 4, 5, 8, 10)
 }

@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.tv.folderpicker
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.os.Environment
 import androidx.annotation.NonNull
 import androidx.leanback.app.GuidedStepSupportFragment
 import androidx.leanback.widget.GuidanceStylist
@@ -17,7 +18,7 @@ class TVFolderPickerFolderFragment : GuidedStepSupportFragment() {
         directory =
             File(
                 arguments?.getString(EXTRA_FOLDER)
-                    ?: throw IllegalArgumentException("EXTRA_FOLODER cannot be null"),
+                    ?: throw IllegalArgumentException("EXTRA_FOLDER cannot be null"),
             )
 
         super.onCreate(savedInstanceState)
@@ -25,9 +26,23 @@ class TVFolderPickerFolderFragment : GuidedStepSupportFragment() {
 
     @NonNull
     override fun onCreateGuidance(savedInstanceState: Bundle?): GuidanceStylist.Guidance {
-        val title = directory.name
-        val description = resources.getString(R.string.tv_folder_picker_title)
-        return GuidanceStylist.Guidance(title, "", description, null)
+        val title = resolveDisplayTitle()
+        val description = directory.absolutePath
+        val breadcrumb = (activity as? TVFolderPickerActivity)?.pickerTitle()
+            ?: resources.getString(R.string.tv_folder_picker_title)
+        return GuidanceStylist.Guidance(title, description, breadcrumb, null)
+    }
+
+    private fun resolveDisplayTitle(): String {
+        arguments?.getString(EXTRA_DISPLAY_TITLE)?.takeIf { it.isNotBlank() }?.let { return it }
+        val primaryRoot =
+            runCatching { Environment.getExternalStorageDirectory().canonicalPath }.getOrNull()
+        val dirCanonical =
+            runCatching { directory.canonicalPath }.getOrElse { directory.absolutePath }
+        if (primaryRoot != null && dirCanonical == primaryRoot) {
+            return resources.getString(R.string.tv_folder_storage_primary)
+        }
+        return directory.name.ifBlank { directory.absolutePath }
     }
 
     override fun onCreateButtonActions(
@@ -58,9 +73,10 @@ class TVFolderPickerFolderFragment : GuidedStepSupportFragment() {
         super.onCreateActions(actions, savedInstanceState)
 
         directory.listFiles()
-            ?.filter { it.isDirectory }
-            ?.forEach {
-                addAction(actions, ACTION_NAVIGATE, it.name, it.absolutePath)
+            ?.filter { it.isDirectory && !it.name.startsWith(".") }
+            ?.sortedBy { it.name.lowercase() }
+            ?.forEachIndexed { index, subDir ->
+                addAction(actions, ACTION_NAVIGATE_BASE + index, subDir.name, subDir.absolutePath)
             }
     }
 
@@ -98,8 +114,9 @@ class TVFolderPickerFolderFragment : GuidedStepSupportFragment() {
     companion object {
         private const val ACTION_CHOOSE = 0L
         private const val ACTION_CANCEL = 1L
-        private const val ACTION_NAVIGATE = 2L
+        private const val ACTION_NAVIGATE_BASE = 100L
 
         const val EXTRA_FOLDER = "EXTRA_FOLDER"
+        const val EXTRA_DISPLAY_TITLE = "EXTRA_DISPLAY_TITLE"
     }
 }

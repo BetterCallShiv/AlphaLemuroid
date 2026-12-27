@@ -43,8 +43,6 @@
     <string name="settings_gamepad_category_general">Γενικά</string>
     <string name="settings_gamepad_title_reset_bindings">Επαναφορά Συντομεύσεων Πληκτρολογίου</string>
     <string name="settings_gamepad_title_game_menu">Μενού</string>
-    <string name="settings_title_open_cores_selection">Αλλαγή Πυρήνων</string>
-    <string name="settings_description_open_cores_selection">Επιλέξτε τον πυρήνα που σχετίζεται με ένα σύστημα</string>
     <string name="settings_title_display_bios_info">BIOS</string>
     <string name="settings_description_display_bios_info">Εμφάνιση εντοπισμένων και υποστηριζόμενων αρχείων BIOS</string>
     <string name="settings_bios_category_detected">Ανιχνεύθηκαν</string>

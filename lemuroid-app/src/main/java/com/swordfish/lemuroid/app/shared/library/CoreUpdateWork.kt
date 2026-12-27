@@ -8,54 +8,35 @@ import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
-import com.swordfish.lemuroid.app.tv.shared.TVHelper
 import com.swordfish.lemuroid.app.utils.android.createSyncForegroundInfo
 import com.swordfish.lemuroid.lib.core.CoreDownload
 import com.swordfish.lemuroid.lib.core.CoreUpdater
-import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.injection.AndroidWorkerInjection
 import com.swordfish.lemuroid.lib.injection.WorkerKey
 import com.swordfish.lemuroid.lib.library.CoreID
-import com.swordfish.lemuroid.lib.library.GameSystem
-import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.findByName
-import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import dagger.Binds
 import dagger.android.AndroidInjector
 import dagger.multibindings.IntoMap
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.asFlow
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.toList
 import timber.log.Timber
 import javax.inject.Inject
 
 class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
     CoroutineWorker(context, workerParams) {
     @Inject
-    lateinit var retrogradeDatabase: RetrogradeDatabase
-
-    @Inject
     lateinit var coreUpdater: CoreUpdater
-
-    @Inject
-    lateinit var coresSelection: CoresSelection
-
-    @Inject
-    lateinit var directoriesManager: DirectoriesManager
 
     override suspend fun doWork(): Result {
         AndroidWorkerInjection.inject(this)
 
-        val isTV = TVHelper.isTV(applicationContext)
         val requestedNames = inputData.getStringArray(INPUT_CORE_NAMES)
-        if (!isTV && requestedNames.isNullOrEmpty()) {
-            Timber.i("Skipping core update work on phone without requested core list")
+        if (requestedNames.isNullOrEmpty()) {
+            Timber.i("Skipping core update work without requested core list")
             return Result.success()
         }
 
-        Timber.i("Starting core update/install work (isTV=%s)", isTV)
+        Timber.i("Starting core update/install work (cores=%d)", requestedNames.size)
 
         val notificationsManager = NotificationsManager(applicationContext)
 
@@ -68,32 +49,7 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
         setForegroundAsync(foregroundInfo)
 
         return try {
-            val cores =
-                if (!requestedNames.isNullOrEmpty()) {
-                    requestedNames.mapNotNull { findByName(it) }.distinct()
-                } else {
-                    val dbCores =
-                        retrogradeDatabase.gameDao().selectSystems()
-                            .asFlow()
-                            .map { GameSystem.findById(it) }
-                            .map { coresSelection.getCoreConfigForSystem(it) }
-                            .filter { CoresSelection.isCoreConfigSupportedOnDevice(it) }
-                            .map { it.coreID }
-                            .toList()
-
-                    val selectedRemoteCores =
-                        GameSystem.all()
-                            .filter { CoresSelection.supportedCoreConfigs(it).size > 1 }
-                            .map { it to coresSelection.getCoreConfigForSystem(it) }
-                            .filter { (_, config) -> CoresSelection.isCoreConfigSupportedOnDevice(config) }
-                            .filter { (system, config) ->
-                                coresSelection.hasExplicitSelection(system) ||
-                                    CoreUpdater.findDownloadedLibrary(directoriesManager, config.coreID) != null
-                            }
-                            .map { (_, config) -> config.coreID }
-
-                    (dbCores + selectedRemoteCores).distinct()
-                }
+            val cores = requestedNames.mapNotNull { findByName(it) }.distinct()
 
             if (cores.isEmpty()) {
                 return Result.success()
@@ -121,13 +77,7 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
                         OUTPUT_FAILED_CORES to result.failures.map { it.coreID.coreName }.toTypedArray(),
                         OUTPUT_FAILED_ERRORS to result.failures.map { it.error.name }.toTypedArray(),
                     )
-                if (isTV && runAttemptCount < 3) {
-                    Result.retry()
-                } else if (isTV) {
-                    Result.failure(failureData)
-                } else {
-                    Result.success(failureData)
-                }
+                Result.success(failureData)
             } else {
                 Result.success()
             }
@@ -135,7 +85,7 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
             throw e
         } catch (e: Throwable) {
             Timber.e(e, "Core update work failed with exception: ${e.message}")
-            if (isTV && runAttemptCount < 3) Result.retry() else Result.failure()
+            Result.failure()
         }
     }
 

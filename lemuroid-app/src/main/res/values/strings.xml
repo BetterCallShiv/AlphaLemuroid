@@ -138,8 +138,6 @@
     <string name="settings_gamepad_title_reset_bindings">Reset bindings</string>
     <string name="settings_gamepad_title_game_menu">Menu</string>
 
-    <string name="settings_title_open_cores_selection">Change Cores</string>
-    <string name="settings_description_open_cores_selection">Select which core is associated to a system</string>
     <string name="settings_title_core_manager">Core Manager</string>
     <string name="settings_description_core_manager">Switch system cores, download and update installed cores</string>
     <string name="settings_core_manager_tab_switch">Switch Cores</string>
@@ -163,6 +161,7 @@
     <string name="settings_core_status_not_downloaded">Not downloaded</string>
     <string name="settings_core_status_bundled">Bundled</string>
     <string name="settings_core_status_updated_override">Updated</string>
+    <string name="settings_core_status_downloading">Downloading…</string>
     <string name="settings_core_status_error">Failed</string>
     <string name="settings_core_updates_summary_available">%1$d core update(s) available</string>
     <string name="settings_core_updates_summary_available_size">%1$d core update(s) available · %2$s</string>
@@ -1702,5 +1701,15 @@
     <string name="game_crash_custom_gpu_driver_crashed">Custom GPU driver \"%1$s\" crashed or lost the Vulkan device during launch. Switch back to the System Driver to recover.</string>
     <string name="game_crash_switch_to_system_driver">Switch back to System Driver</string>
     <string name="game_crash_switched_to_system_driver_done">Switched back to System Driver. Return and launch the game again.</string>
+
+    <string name="settings_tv_storage_data_folder">Storage &amp; Data Folder</string>
+    <string name="tv_rom_folder_all_files_required_message">This TV does not support the system folder picker. Grant All Files Access to browse storage and add ROM folders.</string>
+    <string name="tv_all_files_settings_unavailable">Unable to open system storage permission settings on this device.</string>
+    <string name="tv_all_files_unavailable_title">All Files Access Unavailable</string>
+    <string name="tv_all_files_unavailable_summary">Not available in TV Settings — select for setup instructions</string>
+    <string name="tv_all_files_unavailable_message">This Android TV does not have an All Files Access settings screen.\n\nCopy your ROM files into:\n%1$s\nand select Rescan.\n\nTo grant All Files Access for custom ROM and Data folders, run this command via ADB:\n%2$s</string>
+    <string name="tv_storage_denied_title">Storage Access Needed</string>
+    <string name="tv_storage_denied_message">AlphaLemuroid needs storage access to find your games. Open the app settings, select Permissions and allow Storage.</string>
+    <string name="tv_storage_denied_open_settings">Open Settings</string>
 
 </resources>

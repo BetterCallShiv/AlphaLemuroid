@@ -13,13 +13,36 @@
         app:defaultNavHost="true"
         app:navGraph="@navigation/tv_navigation" />
 
-    <ProgressBar
-        android:id="@+id/tv_loading"
-        android:layout_margin="@dimen/grid_unit_3x"
+    <LinearLayout
+        android:id="@+id/tv_loading_container"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:indeterminate="true"
-        android:indeterminateTint="@color/main_color"/>
+        android:layout_margin="@dimen/grid_unit_3x"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_loading_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/grid_unit_2x"
+            android:focusable="false"
+            android:focusableInTouchMode="false"
+            android:paddingStart="12dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="6dp"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/tv_loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/main_color"
+            android:visibility="gone" />
+    </LinearLayout>
 
 </FrameLayout>

@@ -13,8 +13,9 @@ class TVFolderPickerStorageFragment : GuidedStepSupportFragment() {
     @NonNull
     override fun onCreateGuidance(savedInstanceState: Bundle?): GuidanceStylist.Guidance {
         val title = resources.getString(R.string.tv_folder_storage_title)
-        val description = resources.getString(R.string.tv_folder_picker_title)
-        return GuidanceStylist.Guidance(title, "", description, null)
+        val breadcrumb = (activity as? TVFolderPickerActivity)?.pickerTitle()
+            ?: resources.getString(R.string.tv_folder_picker_title)
+        return GuidanceStylist.Guidance(title, "", breadcrumb, null)
     }
 
     override fun onCreateButtonActions(
@@ -36,7 +37,9 @@ class TVFolderPickerStorageFragment : GuidedStepSupportFragment() {
     ) {
         super.onCreateActions(actions, savedInstanceState)
         val storageRoots =
-            runCatching { retrieveStorageRoots() }.getOrNull()
+            runCatching { retrieveStorageRoots() }
+                .getOrNull()
+                ?.takeIf { it.isNotEmpty() }
                 ?: listOf(Environment.getExternalStorageDirectory())
 
         storageRoots
@@ -47,22 +50,40 @@ class TVFolderPickerStorageFragment : GuidedStepSupportFragment() {
                     } else {
                         resources.getString(R.string.tv_folder_storage_secondary, index.toString())
                     }
-                addAction(actions, ACTION_NAVIGATE, storageName, file.absolutePath)
+                addAction(actions, ACTION_NAVIGATE_BASE + index, storageName, file.absolutePath)
             }
     }
 
     private fun retrieveStorageRoots(): List<File> {
-        return requireContext().getExternalFilesDirs(null)
-            .filterNotNull()
-            .map { it.absolutePath }
-            .map { File(it.substring(0, it.indexOf("/Android/data/"))) }
-            .filter { it.exists() }
+        val discovered =
+            requireContext().getExternalFilesDirs(null)
+                .filterNotNull()
+                .mapNotNull { dir ->
+                    val path = dir.absolutePath
+                    val markerIndex = path.indexOf("/Android/data/")
+                    if (markerIndex > 0) {
+                        File(path.substring(0, markerIndex))
+                    } else {
+                        null
+                    }
+                }
+                .filter { it.exists() && it.isDirectory }
+                .distinctBy { root -> runCatching { root.canonicalPath }.getOrElse { root.absolutePath } }
+
+        if (discovered.isNotEmpty()) {
+            return discovered
+        }
+        return listOf(Environment.getExternalStorageDirectory()).filter { it.exists() && it.isDirectory }
     }
 
     override fun onGuidedActionClicked(action: GuidedAction) {
         when (action.id) {
             ACTION_CANCEL -> activity?.finish()
-            else -> (activity as TVFolderPickerActivity).navigateTo(action.description.toString())
+            else ->
+                (activity as TVFolderPickerActivity).navigateTo(
+                    folder = action.description.toString(),
+                    displayTitle = action.title?.toString(),
+                )
         }
     }
 
@@ -83,6 +104,6 @@ class TVFolderPickerStorageFragment : GuidedStepSupportFragment() {
 
     companion object {
         private const val ACTION_CANCEL = 1L
-        private const val ACTION_NAVIGATE = 2L
+        private const val ACTION_NAVIGATE_BASE = 100L
     }
 }

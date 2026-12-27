@@ -1,11 +1,16 @@
 package com.swordfish.lemuroid.app.tv.gamemenu
 
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import androidx.fragment.app.Fragment
 import com.swordfish.lemuroid.app.shared.GameMenuContract
-import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
+import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
+import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
+import com.swordfish.lemuroid.app.shared.settings.SettingsScope
+import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.app.tv.shared.TVBaseSettingsActivity
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -24,6 +29,18 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
     @Inject
     lateinit var inputDeviceManager: InputDeviceManager
 
+    var coreOptionsScope: SettingsScope = SettingsScope.GAME
+    var coreOptionsRevision: Int = 0
+    var resetCoreOptionsRequested: Boolean = false
+
+    fun markResetCoreOptionsRequested() {
+        resetCoreOptionsRequested = true
+        setResult(
+            Activity.RESULT_OK,
+            Intent().putExtra(GameMenuContract.RESULT_RESET_CORE_OPTIONS, true),
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
@@ -38,16 +55,22 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                     ?: throw InvalidParameterException("Missing EXTRA_SYSTEM_CORE_CONFIG")
 
             val options =
-                intent.extras?.getSerializable(
-                    GameMenuContract.EXTRA_CORE_OPTIONS,
-                ) as Array<LemuroidCoreOption>?
+                (intent.extras?.getSerializable(GameMenuContract.EXTRA_CORE_OPTIONS) as? Array<*>)
+                    ?.filterIsInstance<LemuroidCoreOption>()
+                    ?.toTypedArray()
                     ?: throw InvalidParameterException("Missing EXTRA_CORE_OPTIONS")
 
             val advancedOptions =
-                intent.extras?.getSerializable(
-                    GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS,
-                ) as Array<LemuroidCoreOption>?
+                (intent.extras?.getSerializable(GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS) as? Array<*>)
+                    ?.filterIsInstance<LemuroidCoreOption>()
+                    ?.toTypedArray()
                     ?: throw InvalidParameterException("Missing EXTRA_ADVANCED_CORE_OPTIONS")
+
+            val allCoreOptions =
+                (intent.extras?.getSerializable(GameMenuContract.EXTRA_ALL_CORE_OPTIONS) as? Array<*>)
+                    ?.filterIsInstance<CoreOption>()
+                    ?.toTypedArray()
+                    ?: emptyArray()
 
             val numDisks =
                 intent.extras?.getInt(GameMenuContract.EXTRA_DISKS)
@@ -69,6 +92,21 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                 intent.extras?.getBoolean(GameMenuContract.EXTRA_FAST_FORWARD_SUPPORTED)
                     ?: throw InvalidParameterException("Missing EXTRA_FAST_FORWARD_SUPPORTED")
 
+            val fastForwardSpeed =
+                intent.extras?.getInt(GameMenuContract.EXTRA_FAST_FORWARD_SPEED, 2) ?: 2
+
+            val rewindSupported =
+                intent.extras?.getBoolean(GameMenuContract.EXTRA_REWIND_SUPPORTED, false) ?: false
+
+            val rewindEnabled =
+                intent.extras?.getBoolean(GameMenuContract.EXTRA_REWIND_ENABLED, false) ?: false
+
+            val rewindSpeed =
+                intent.extras?.getInt(GameMenuContract.EXTRA_REWIND_SPEED, 1) ?: 1
+
+            val rewindMode =
+                intent.extras?.getString(GameMenuContract.EXTRA_REWIND_MODE) ?: "hold"
+
             val statesSupported =
                 intent.extras?.getBoolean(
                     GameMenuContract.EXTRA_STATES_SUPPORTED,
@@ -84,6 +122,13 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                 OverscanCropConfig.parse(
                     intent.extras?.getString(GameMenuContract.EXTRA_OVERSCAN_CROP),
                 )
+            val vulkanSession =
+                intent.extras?.getBoolean(GameMenuContract.EXTRA_VULKAN_SESSION, false) ?: false
+            val activeGpuDriverName =
+                intent.extras?.getString(GameMenuContract.EXTRA_ACTIVE_GPU_DRIVER_NAME)
+            val activeGpuDriverKey =
+                intent.extras?.getString(GameMenuContract.EXTRA_ACTIVE_GPU_DRIVER_KEY)
+                    ?: VulkanDeviceState.SYSTEM_DRIVER_KEY
 
             val fragment =
                 TVGameMenuFragmentWrapper(
@@ -95,17 +140,26 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                     statesSupported,
                     options,
                     advancedOptions,
+                    allCoreOptions,
                     numDisks,
                     currentDisk,
                     audioEnabled,
                     fastForwardEnabled,
                     fastForwardSupported,
+                    fastForwardSpeed,
+                    rewindSupported,
+                    rewindEnabled,
+                    rewindSpeed,
+                    rewindMode,
                     hdMode,
                     screenFilter,
                     casSharpening,
                     showFps,
                     aspectRatioMode,
                     overscanCrop,
+                    vulkanSession,
+                    activeGpuDriverName,
+                    activeGpuDriverKey,
                 )
             supportFragmentManager.beginTransaction().replace(android.R.id.content, fragment)
                 .commit()
@@ -126,17 +180,26 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
         private val statesSupported: Boolean,
         private val coreOptions: Array<LemuroidCoreOption>,
         private val advancedCoreOptions: Array<LemuroidCoreOption>,
+        private val allCoreOptions: Array<CoreOption>,
         private val numDisks: Int,
         private val currentDisk: Int,
         private val audioEnabled: Boolean,
         private val fastForwardEnabled: Boolean,
         private val fastForwardSupported: Boolean,
+        private val fastForwardSpeed: Int,
+        private val rewindSupported: Boolean,
+        private val rewindEnabled: Boolean,
+        private val rewindSpeed: Int,
+        private val rewindMode: String,
         private val hdMode: Boolean,
         private val screenFilter: String,
         private val casSharpening: Boolean,
         private val showFps: Boolean,
         private val aspectRatioMode: String,
         private val overscanCrop: OverscanCropConfig,
+        private val vulkanSession: Boolean,
+        private val activeGpuDriverName: String?,
+        private val activeGpuDriverKey: String,
     ) : BaseSettingsFragmentWrapper() {
         override fun createFragment(): Fragment {
             return TVGameMenuFragment(
@@ -148,17 +211,26 @@ class TVGameMenuActivity : TVBaseSettingsActivity() {
                 statesSupported,
                 coreOptions,
                 advancedCoreOptions,
+                allCoreOptions,
                 numDisks,
                 currentDisk,
                 audioEnabled,
                 fastForwardEnabled,
                 fastForwardSupported,
+                fastForwardSpeed,
+                rewindSupported,
+                rewindEnabled,
+                rewindSpeed,
+                rewindMode,
                 hdMode,
                 screenFilter,
                 casSharpening,
                 showFps,
                 aspectRatioMode,
                 overscanCrop,
+                vulkanSession,
+                activeGpuDriverName,
+                activeGpuDriverKey,
             )
         }
     }

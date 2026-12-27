@@ -125,20 +125,16 @@ class SettingsViewModel(
             val prefs = SharedPreferencesHelper.getLegacySharedPreferences(context)
             val foldersKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_external_folders)
             val singleKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder)
+            val legacyKey = context.getString(com.swordfish.lemuroid.lib.R.string.pref_key_legacy_external_folder)
 
             fun currentFolders(): Set<String> {
-                val folders = prefs.getStringSet(foldersKey, emptySet()) ?: emptySet()
-                if (folders.isEmpty()) {
-                    val old = prefs.getString(singleKey, null)
-                    return if (!old.isNullOrBlank()) setOf(old) else emptySet()
-                }
-                return folders
+                return ExternalStorageHelper.getConfiguredExternalFolders(context).toSet()
             }
 
             trySend(currentFolders())
 
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                if (key == foldersKey || key == singleKey) {
+                if (key == foldersKey || key == singleKey || key == legacyKey) {
                     trySend(currentFolders())
                 }
             }

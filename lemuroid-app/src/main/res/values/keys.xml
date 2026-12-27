@@ -5,6 +5,14 @@
     <string name="pref_key_display_bios_info" translatable="false">display_bios_info</string>
     <string name="pref_key_advanced_settings" translatable="false">advanced_settings</string>
     <string name="pref_key_open_cores_selection" translatable="false">open_cores_selection</string>
+    <string name="pref_key_open_storage_settings" translatable="false">open_storage_settings</string>
+    <string name="pref_key_tv_rom_folders_category" translatable="false">tv_rom_folders_category</string>
+    <string name="pref_key_tv_add_rom_folder" translatable="false">tv_add_rom_folder</string>
+    <string name="pref_key_tv_all_files_access" translatable="false">tv_all_files_access</string>
+    <string name="pref_key_tv_data_folder_category" translatable="false">tv_data_folder_category</string>
+    <string name="pref_key_tv_data_folder_status" translatable="false">tv_data_folder_status</string>
+    <string name="pref_key_tv_change_data_folder" translatable="false">tv_change_data_folder</string>
+    <string name="pref_key_tv_reset_data_folder" translatable="false">tv_reset_data_folder</string>
     <string name="pref_key_open_gamepad_settings" translatable="false">open_gamepad_settings</string>
     <string name="pref_key_open_save_sync_settings" translatable="false">open_save_sync_settings</string>
     <string name="pref_key_save_sync_force_refresh" translatable="false">save_sync_force_refresh</string>
@@ -177,6 +185,23 @@
     <string translatable="false" name="pref_key_rewind_mode">pref_key_rewind_mode</string>
     <string translatable="false" name="pref_key_rewind_speed">pref_key_rewind_speed</string>
     <string translatable="false" name="pref_key_rewind_buffer_mb">pref_key_rewind_buffer_mb</string>
+
+    <string-array translatable="false" name="pref_key_fast_forward_speed_values">
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>8</item>
+        <item>10</item>
+    </string-array>
+    <string-array translatable="false" name="pref_key_fast_forward_speed_display_names">
+        <item>@string/fast_forward_speed_2x</item>
+        <item>@string/fast_forward_speed_3x</item>
+        <item>@string/fast_forward_speed_4x</item>
+        <item>@string/fast_forward_speed_5x</item>
+        <item>@string/fast_forward_speed_8x</item>
+        <item>@string/fast_forward_speed_10x</item>
+    </string-array>
 
     <string-array translatable="false" name="pref_key_rewind_mode_values">
         <item>hold</item>

@@ -43,8 +43,6 @@
     <string name="settings_gamepad_category_general">Général</string>
     <string name="settings_gamepad_title_reset_bindings">Remettre par défaut</string>
     <string name="settings_gamepad_title_game_menu">Menu</string>
-    <string name="settings_title_open_cores_selection">Gérer les cœurs</string>
-    <string name="settings_description_open_cores_selection">Sélectionnez quel cœur est associé à un système</string>
     <string name="settings_title_display_bios_info">BIOS</string>
     <string name="settings_description_display_bios_info">Affichage des fichiers BIOS détectés et pris en charge</string>
     <string name="settings_bios_category_detected">Détecté</string>
