@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.mobile.feature.settings.general
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.os.SystemClock
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 class SettingsViewModel(
     private val context: Context,
@@ -89,6 +91,7 @@ class SettingsViewModel(
         val isMigrating: Boolean = false,
         val isCancellingMigration: Boolean = false,
         val migrationProgress: DataFolderMigrationManager.MigrationProgress? = null,
+        val estimatedRemainingSeconds: Long = -1L,
         val errorMessage: String? = null,
         val successMessage: String? = null,
     )
@@ -119,6 +122,7 @@ class SettingsViewModel(
     val isUpdatingPlayHistory: StateFlow<Boolean> = _isUpdatingPlayHistory.asStateFlow()
     private var inspectJob: Job? = null
     private val migrationCancelRequested = AtomicBoolean(false)
+    private val migrationCopyStartElapsedMs = AtomicLong(0L)
 
     private fun observeFolders(): Flow<Set<String>> =
         callbackFlow {
@@ -323,11 +327,13 @@ class SettingsViewModel(
 
     fun confirmUnreachableSwitch() {
         val pending = _dataFolderUiState.value.pendingUnreachableSwitch ?: return
+        migrationCopyStartElapsedMs.set(0L)
         _dataFolderUiState.value =
             _dataFolderUiState.value.copy(
                 pendingUnreachableSwitch = null,
                 isMigrating = true,
                 migrationProgress = DataFolderMigrationManager.MigrationProgress(DataFolderMigrationManager.MigrationPhase.PREPARING),
+                estimatedRemainingSeconds = -1L,
                 errorMessage = null,
             )
 
@@ -337,6 +343,7 @@ class SettingsViewModel(
                     _dataFolderUiState.value.copy(
                         isMigrating = false,
                         migrationProgress = null,
+                        estimatedRemainingSeconds = -1L,
                         errorMessage = context.getString(R.string.data_folder_error_busy),
                     )
                 return@launch
@@ -356,6 +363,7 @@ class SettingsViewModel(
                             isMigrating = false,
                             isCancellingMigration = false,
                             migrationProgress = null,
+                            estimatedRemainingSeconds = -1L,
                             successMessage = context.getString(R.string.data_folder_success_empty_toast),
                         )
                     }
@@ -367,6 +375,7 @@ class SettingsViewModel(
                             isMigrating = false,
                             isCancellingMigration = false,
                             migrationProgress = null,
+                            estimatedRemainingSeconds = -1L,
                         )
                     }
                 }
@@ -377,6 +386,7 @@ class SettingsViewModel(
                             isMigrating = false,
                             isCancellingMigration = false,
                             migrationProgress = null,
+                            estimatedRemainingSeconds = -1L,
                             errorMessage = context.getString(R.string.data_folder_error_generic, result.message),
                         )
                     }
@@ -390,7 +400,10 @@ class SettingsViewModel(
         migrationCancelRequested.set(true)
         _dataFolderUiState.update { state ->
             if (state.isMigrating) {
-                state.copy(isCancellingMigration = true)
+                state.copy(
+                    isCancellingMigration = true,
+                    estimatedRemainingSeconds = -1L,
+                )
             } else {
                 state
             }
@@ -400,12 +413,14 @@ class SettingsViewModel(
     fun confirmPendingMigration(conflictResolution: DataFolderMigrationManager.ConflictResolution) {
         val plan = _dataFolderUiState.value.pendingPlan ?: return
         migrationCancelRequested.set(false)
+        migrationCopyStartElapsedMs.set(0L)
         _dataFolderUiState.update { state ->
             state.copy(
                 pendingPlan = null,
                 isMigrating = true,
                 isCancellingMigration = false,
                 migrationProgress = DataFolderMigrationManager.MigrationProgress(DataFolderMigrationManager.MigrationPhase.PREPARING),
+                estimatedRemainingSeconds = -1L,
                 errorMessage = null,
             )
         }
@@ -417,6 +432,7 @@ class SettingsViewModel(
                         isMigrating = false,
                         isCancellingMigration = false,
                         migrationProgress = null,
+                        estimatedRemainingSeconds = -1L,
                         errorMessage = context.getString(R.string.data_folder_error_busy),
                     )
                 }
@@ -437,11 +453,35 @@ class SettingsViewModel(
                     },
                     isCancelled = { migrationCancelRequested.get() },
                     onProgress = { progress ->
+                        val remainingSeconds =
+                            if (progress.phase == DataFolderMigrationManager.MigrationPhase.COPYING &&
+                                !migrationCancelRequested.get() &&
+                                progress.totalBytes > 0L
+                            ) {
+                                val now = SystemClock.elapsedRealtime()
+                                migrationCopyStartElapsedMs.compareAndSet(0L, now)
+                                val startedAt = migrationCopyStartElapsedMs.get()
+                                val elapsedSeconds = (now - startedAt) / 1000.0
+                                if (elapsedSeconds > 1.5 && progress.fraction > 0f && progress.fraction < 1f) {
+                                    (elapsedSeconds * (1f - progress.fraction) / progress.fraction)
+                                        .toLong()
+                                        .coerceIn(1L, 3600L)
+                                } else {
+                                    -1L
+                                }
+                            } else {
+                                -1L
+                            }
                         _dataFolderUiState.update { state ->
-                            state.copy(migrationProgress = progress)
+                            state.copy(
+                                migrationProgress = progress,
+                                estimatedRemainingSeconds = remainingSeconds,
+                            )
                         }
                     },
                 )
+
+            migrationCopyStartElapsedMs.set(0L)
 
             when (result) {
                 is DataFolderMigrationManager.MigrationResult.Success -> {
@@ -464,6 +504,7 @@ class SettingsViewModel(
                             isMigrating = false,
                             isCancellingMigration = false,
                             migrationProgress = null,
+                            estimatedRemainingSeconds = -1L,
                             successMessage = successMsg,
                         )
                     }
@@ -477,6 +518,7 @@ class SettingsViewModel(
                             isMigrating = false,
                             isCancellingMigration = false,
                             migrationProgress = null,
+                            estimatedRemainingSeconds = -1L,
                             successMessage = context.getString(R.string.data_folder_cancelled_toast),
                         )
                     }
@@ -488,6 +530,7 @@ class SettingsViewModel(
                             isMigrating = false,
                             isCancellingMigration = false,
                             migrationProgress = null,
+                            estimatedRemainingSeconds = -1L,
                             errorMessage = context.getString(R.string.data_folder_error_generic, result.message),
                         )
                     }

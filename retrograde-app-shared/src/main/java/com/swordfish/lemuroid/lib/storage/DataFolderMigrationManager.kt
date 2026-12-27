@@ -105,6 +105,7 @@ class DataFolderMigrationManager(
         val totalFiles: Int = 0,
         val copiedBytes: Long = 0L,
         val totalBytes: Long = 0L,
+        val fraction: Float = 0f,
     )
 
     sealed class MigrationResult {
@@ -353,6 +354,10 @@ class DataFolderMigrationManager(
                         }
                     }
 
+                    if (destRoot != null && NomediaManager.ensureNomediaInDirectory(destRoot)) {
+                        newDestFilesCreated.add(File(destRoot, NomediaManager.NOMEDIA_FILE_NAME))
+                    }
+
                     checkCancelled(isCancelled)
 
                     val cached = lastCachedScan
@@ -388,14 +393,12 @@ class DataFolderMigrationManager(
                             }
                         }
 
-                    val bytesRequiredForCopies =
-                        plannedCopies.sumOf { item ->
-                            if (item.existsAtDestination && conflictResolution == ConflictResolution.KEEP_EXISTING) {
-                                0L
-                            } else {
-                                item.sizeBytes
-                            }
+                    val filesToCopy =
+                        plannedCopies.filterNot { item ->
+                            item.existsAtDestination && conflictResolution == ConflictResolution.KEEP_EXISTING
                         }
+                    val bytesRequiredForCopies = filesToCopy.sumOf { it.sizeBytes }
+                    val totalWork = copyWorkOf(filesToCopy.size, bytesRequiredForCopies)
 
                     val lostPs2Cards = findLostPs2Cards(plan, plannedCopies, conflictResolution)
                     val bytesRequired =
@@ -425,9 +428,12 @@ class DataFolderMigrationManager(
                     val replacedJavaSaves = JavaGameSaves.ReplacedSaves(plan.destinationDirectories.savesDir)
                     lostJavaSaves.forEach { replacedJavaSaves.keepCopy(it) }
 
+                    val unfinishedCopies = rememberUnfinishedCopies(plannedCopies.filterNot { it.existsAtDestination })
+
                     val totalItems = plannedCopies.size
                     val nextCopyIndex = AtomicInteger(0)
                     val processedCount = AtomicInteger(0)
+                    val copiedCountSoFar = AtomicInteger(0)
                     val lastProgressMs = AtomicLong(0L)
                     val progressLock = Any()
 
@@ -451,6 +457,7 @@ class DataFolderMigrationManager(
                                         totalFiles = totalItems,
                                         copiedBytes = copiedBytesSoFar.get(),
                                         totalBytes = totalCopyBytes,
+                                        fraction = copyWorkOf(copiedCountSoFar.get(), copiedBytesSoFar.get()) / totalWork,
                                     ),
                                 )
                             }
@@ -477,7 +484,7 @@ class DataFolderMigrationManager(
                                             reportCopyProgress(item.sourceFile.name)
                                             continue
                                         }
-                                        copyFileAtomically(
+                                        copyPlannedFile(
                                             item = item,
                                             tempFilesCreated = tempFilesCreated,
                                             newDestFilesCreated = newDestFilesCreated,
@@ -488,6 +495,7 @@ class DataFolderMigrationManager(
                                         )
                                         localCopied.add(item)
                                         copiedBytesSoFar.addAndGet(item.sizeBytes)
+                                        copiedCountSoFar.incrementAndGet()
                                         processedCount.incrementAndGet()
                                         reportCopyProgress(item.sourceFile.name)
                                     }
@@ -556,7 +564,9 @@ class DataFolderMigrationManager(
                         }
                     }
 
+                    writeCachesToDisk()
                     checkCancelled(isCancelled)
+                    unfinishedCopies.delete()
 
                     if (conflictResolution == ConflictResolution.OVERWRITE_FROM_SOURCE) {
                         javaConflicts.forEach { it.deleteLeftoverFiles() }
@@ -581,6 +591,7 @@ class DataFolderMigrationManager(
 
                     commitConfiguredPath(plan.targetCustomPath)
                     prefCommitted = true
+                    writeCachesToDisk()
 
                     val previousNomediaPaths =
                         buildList {
@@ -687,6 +698,7 @@ class DataFolderMigrationManager(
                             targetCustomPath?.let { File(it) },
                         )
                     DataFolderCleanupWork.awaitAndCleanOverlapping(appContext, destManaged)
+                    deleteUnfinishedCopies()
                     destManaged.root?.let { root ->
                         if (!root.exists() && !root.mkdirs()) {
                             throw IllegalStateException("Unable to create target Data Folder: ${root.absolutePath}")
@@ -721,6 +733,7 @@ class DataFolderMigrationManager(
         onScanProgress: (Int) -> Unit = {},
     ): PreflightResult {
         DataFolderCleanupWork.awaitAndCleanOverlapping(appContext, destManaged)
+        deleteUnfinishedCopies()
         runCatching {
             Ps2MemoryCards.ejectCard(sourceManaged.systemDir)
             Ps2MemoryCards.ejectCard(destManaged.systemDir)
@@ -983,6 +996,11 @@ class DataFolderMigrationManager(
             }
             .map { (sourceFolder, destFolder) -> JavaSaveConflict(sourceFolder, destFolder) }
 
+    private fun copyWorkOf(
+        fileCount: Int,
+        bytes: Long,
+    ): Float = (fileCount * WORK_BYTES_PER_FILE + bytes).toFloat()
+
     private fun checkCancelled(isCancelled: () -> Boolean) {
         if (isCancelled()) {
             throw MigrationCancelledException()
@@ -1030,7 +1048,7 @@ class DataFolderMigrationManager(
         return false
     }
 
-    private fun copyFileAtomically(
+    private fun copyPlannedFile(
         item: PlannedCopy,
         tempFilesCreated: MutableList<File>,
         newDestFilesCreated: MutableList<File>,
@@ -1045,11 +1063,15 @@ class DataFolderMigrationManager(
         val parent = destFile.parentFile ?: throw IllegalStateException("Missing parent for ${destFile.path}")
         ensureParentDir(parent, ensuredDirs, createdDirs)
 
-        val tmpFile = File(parent, "${destFile.name}$TEMP_SUFFIX")
-        tempFilesCreated.add(tmpFile)
+        val writtenFile =
+            if (item.existsAtDestination) {
+                File(parent, "${destFile.name}$TEMP_SUFFIX").also { tempFilesCreated.add(it) }
+            } else {
+                destFile.also { newDestFilesCreated.add(it) }
+            }
 
         FileInputStream(sourceFile).use { input ->
-            FileOutputStream(tmpFile, false).use { output ->
+            FileOutputStream(writtenFile, false).use { output ->
                 var chunk = 0
                 while (true) {
                     if ((chunk++ and 7) == 0 && isCancelled()) {
@@ -1068,20 +1090,32 @@ class DataFolderMigrationManager(
 
         checkCancelled(isCancelled)
 
-        if (!item.existsAtDestination) {
-            newDestFilesCreated.add(destFile)
+        if (item.existsAtDestination) {
+            replaceDestinationFile(item, writtenFile, buffer, isCancelled)
         }
 
-        var renamed = tmpFile.renameTo(destFile)
+        if (item.preserveModifiedTime && item.lastModifiedMs > 0L) {
+            runCatching { destFile.setLastModified(item.lastModifiedMs) }
+        }
+    }
+
+    private fun replaceDestinationFile(
+        item: PlannedCopy,
+        writtenFile: File,
+        buffer: ByteArray,
+        isCancelled: () -> Boolean,
+    ) {
+        val destFile = item.destFile
+        var renamed = writtenFile.renameTo(destFile)
         if (!renamed && destFile.exists()) {
             if (!destFile.delete()) {
                 throw IllegalStateException("Cannot replace existing file ${destFile.absolutePath}")
             }
-            renamed = tmpFile.renameTo(destFile)
+            renamed = writtenFile.renameTo(destFile)
         }
 
         if (!renamed) {
-            FileInputStream(tmpFile).use { input ->
+            FileInputStream(writtenFile).use { input ->
                 FileOutputStream(destFile, false).use { output ->
                     var chunk = 0
                     while (true) {
@@ -1098,12 +1132,45 @@ class DataFolderMigrationManager(
                     }
                 }
             }
-            tmpFile.delete()
+            writtenFile.delete()
         }
+    }
 
-        if (item.preserveModifiedTime && item.lastModifiedMs > 0L) {
-            runCatching { destFile.setLastModified(item.lastModifiedMs) }
+    private fun rememberUnfinishedCopies(copies: List<PlannedCopy>): File {
+        val listsDir = File(appContext.filesDir, UNFINISHED_COPIES_DIR_NAME)
+        listsDir.mkdirs()
+        val list = File(listsDir, System.currentTimeMillis().toString())
+        FileOutputStream(list, false).use { output ->
+            val entries = copies.joinToString("") { "${it.sizeBytes}|${it.destFile.path}$UNFINISHED_COPIES_SEPARATOR" }
+            output.write(entries.toByteArray())
+            output.fd.sync()
         }
+        return list
+    }
+
+    private fun deleteUnfinishedCopies() {
+        val lists = File(appContext.filesDir, UNFINISHED_COPIES_DIR_NAME).listFiles() ?: return
+        val activeDirs = directoriesManager.getActiveManagedDirectories().allDirs
+        lists.forEach { list ->
+            val remaining =
+                list.readText().split(UNFINISHED_COPIES_SEPARATOR).dropLast(1).count { entry ->
+                    val file = File(entry.substringAfter('|'))
+                    val isActive = activeDirs.any { isAncestorOf(it, file) }
+                    !isActive && !deleteIfUnfinished(file, entry.substringBefore('|').toLong())
+                }
+            if (remaining == 0) {
+                list.delete()
+            }
+        }
+    }
+
+    private fun deleteIfUnfinished(
+        file: File,
+        expectedBytes: Long,
+    ): Boolean {
+        val isReachable = generateSequence(file.parentFile) { it.parentFile }.first { it.exists() }.canWrite()
+        if (!isReachable) return false
+        return !file.isFile || file.length() >= expectedBytes || file.delete()
     }
 
     private suspend fun remapDatabaseAndArchiveUris(
@@ -1185,6 +1252,11 @@ class DataFolderMigrationManager(
         }
     }
 
+    private fun writeCachesToDisk() {
+        runCatching { Runtime.getRuntime().exec("sync").waitFor() }
+            .onFailure { Timber.w(it, "Failed writing caches to disk") }
+    }
+
     private suspend fun deleteFilesInParallel(
         count: Int,
         fileAt: (Int) -> File,
@@ -1223,6 +1295,8 @@ class DataFolderMigrationManager(
                 }
             }
         }
+        runCatching { deleteUnfinishedCopies() }
+            .onFailure { Timber.w(it, "Failed deleting unfinished copies") }
     }
 
     private fun scheduleBackgroundCleanupOfOldManagedDirectories(
@@ -1447,6 +1521,9 @@ class DataFolderMigrationManager(
         private const val AUTO_SUBFOLDER_NAME = "AlphaLemuroid"
         private const val CLEANUP_STAGING_DIR_NAME = "data_folder_cleanup"
         private const val TEMP_SUFFIX = ".migrating.tmp"
+        private const val UNFINISHED_COPIES_DIR_NAME = "unfinished_data_folder_copies"
+        private const val UNFINISHED_COPIES_SEPARATOR = '\u0000'
+        private const val WORK_BYTES_PER_FILE = 2L * 1024L * 1024L
         private const val COPY_BUFFER_BYTES = 128 * 1024
         private const val PARALLEL_WORKERS = 4
         private const val CLEANUP_WORKERS = 4

@@ -1439,7 +1439,7 @@
     <string name="data_folder_checking_title">Checking Data Folder</string>
     <string name="data_folder_checking_message">Scanning saves, states, covers and media files…</string>
     <string name="data_folder_checking_count">Scanning files… (%1$d found)</string>
-    <string name="data_folder_moving_title">Moving Data Folder</string>
+    <string name="data_folder_moving_title">Data Migration</string>
     <string name="data_folder_phase_preparing">Preparing migration…</string>
     <string name="data_folder_phase_copying">Copying (%1$d / %2$d): %3$s</string>
     <string name="data_folder_phase_verifying">Verifying copied files…</string>

@@ -137,13 +137,30 @@ class TVDataFolderDialogController {
             phase == DataFolderMigrationManager.MigrationPhase.COPYING &&
             progress.totalBytes > 0L
         ) {
-            val permille =
-                ((progress.copiedBytes.toDouble() / progress.totalBytes.toDouble()) * PROGRESS_MAX)
-                    .toInt()
-                    .coerceIn(0, PROGRESS_MAX)
+            val permille = (progress.fraction * PROGRESS_MAX).toInt().coerceIn(0, PROGRESS_MAX)
+            val percent = (progress.fraction * 100f).toInt().coerceIn(0, 100)
+            val sizeText = Formatter.formatFileSize(activity, progress.totalBytes)
+            val etaSeconds = uiState.estimatedRemainingSeconds
+            val etaText =
+                if (etaSeconds > 0L) {
+                    if (etaSeconds >= 60L) {
+                        activity.getString(
+                            R.string.backup_remaining_time_minutes,
+                            etaSeconds / 60L,
+                            etaSeconds % 60L,
+                        )
+                    } else {
+                        activity.getString(R.string.backup_remaining_time_seconds, etaSeconds)
+                    }
+                } else {
+                    null
+                }
             val detail =
-                "${Formatter.formatShortFileSize(activity, progress.copiedBytes)} / " +
-                    Formatter.formatShortFileSize(activity, progress.totalBytes)
+                if (etaText != null) {
+                    "$percent%  •  $sizeText  •  $etaText"
+                } else {
+                    "$percent%  •  $sizeText"
+                }
             handle.updateProgress(
                 indeterminate = false,
                 progress = permille,

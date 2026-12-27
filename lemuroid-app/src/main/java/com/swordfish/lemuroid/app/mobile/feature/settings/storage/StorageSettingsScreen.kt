@@ -7,12 +7,22 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -22,16 +32,24 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,11 +60,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.documentfile.provider.DocumentFile
@@ -58,6 +82,9 @@ import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
 import com.swordfish.lemuroid.app.mobile.feature.settings.general.SettingsViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
 import com.swordfish.lemuroid.app.utils.android.rememberAllFilesAccessLauncher
@@ -769,29 +796,25 @@ private fun DataFolderDialogs(
     }
 
     if (uiState.isInspecting) {
-        LemuroidAlertDialog(
-            onDismissRequest = onCancelMove,
-            properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = false),
-            title = { Text(stringResource(R.string.data_folder_checking_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text =
-                            if (uiState.inspectingFileCount > 0) {
-                                stringResource(R.string.data_folder_checking_count, uiState.inspectingFileCount)
-                            } else {
-                                stringResource(R.string.data_folder_checking_message)
-                            },
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onCancelMove) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
+        val statusText =
+            if (uiState.inspectingFileCount > 0) {
+                stringResource(R.string.data_folder_checking_count, uiState.inspectingFileCount)
+            } else {
+                stringResource(R.string.data_folder_checking_message)
+            }
+        DataFolderOperationProgressDialog(
+            title = stringResource(R.string.data_folder_checking_title),
+            subtitle = statusText,
+            icon = Icons.Outlined.FolderOpen,
+            showLinearBar = false,
+            determinateProgress = null,
+            sizeText = null,
+            estimatedRemainingSeconds = -1L,
+            isCancelling = false,
+            showKeepOpenNotice = false,
+            dismissOnBackPress = true,
+            cancelLabel = stringResource(R.string.cancel),
+            onCancel = onCancelMove,
         )
     }
 
@@ -828,50 +851,45 @@ private fun DataFolderDialogs(
                 else ->
                     stringResource(R.string.data_folder_phase_preparing)
             }
+        val phaseIcon =
+            when {
+                isShowingCancelling -> Icons.Outlined.Close
+                phase == DataFolderMigrationManager.MigrationPhase.COPYING -> Icons.Outlined.CreateNewFolder
+                phase == DataFolderMigrationManager.MigrationPhase.VERIFYING -> Icons.Outlined.CheckCircle
+                phase == DataFolderMigrationManager.MigrationPhase.CLEANING_OLD -> Icons.Outlined.DeleteOutline
+                else -> Icons.Outlined.Storage
+            }
+        val copyingProgress =
+            progress?.takeIf {
+                !isShowingCancelling &&
+                    phase == DataFolderMigrationManager.MigrationPhase.COPYING &&
+                    it.totalBytes > 0L
+            }
+        val determinateFraction = copyingProgress?.fraction
+        val sizeText = copyingProgress?.let { Formatter.formatFileSize(context, it.totalBytes) }
 
-        LemuroidAlertDialog(
-            onDismissRequest = {},
-            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-            title = { Text(stringResource(R.string.data_folder_moving_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = phaseLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (progress != null && !isShowingCancelling && phase == DataFolderMigrationManager.MigrationPhase.COPYING && progress.totalBytes > 0L) {
-                        val fraction = (progress.copiedBytes.toFloat() / progress.totalBytes.toFloat()).coerceIn(0f, 1f)
-                        LinearProgressIndicator(
-                            progress = { fraction },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(
-                            text = "${Formatter.formatShortFileSize(context, progress.copiedBytes)} / ${Formatter.formatShortFileSize(context, progress.totalBytes)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            },
-            dismissButton = {
+        DataFolderOperationProgressDialog(
+            title = stringResource(R.string.data_folder_moving_title),
+            subtitle = phaseLabel,
+            icon = phaseIcon,
+            showLinearBar = true,
+            determinateProgress = determinateFraction,
+            sizeText = sizeText,
+            estimatedRemainingSeconds = if (copyingProgress != null) uiState.estimatedRemainingSeconds else -1L,
+            isCancelling = isShowingCancelling,
+            showKeepOpenNotice = true,
+            dismissOnBackPress = false,
+            cancelLabel =
                 if (canCancelPhase || isShowingCancelling) {
-                    TextButton(
-                        onClick = onCancelRunningMigration,
-                        enabled = !isShowingCancelling,
-                    ) {
-                        Text(
-                            text =
-                                if (isShowingCancelling) {
-                                    stringResource(R.string.data_folder_action_cancelling)
-                                } else {
-                                    stringResource(R.string.cancel)
-                                },
-                        )
+                    if (isShowingCancelling) {
+                        stringResource(R.string.data_folder_action_cancelling)
+                    } else {
+                        stringResource(R.string.cancel)
                     }
-                }
-            },
+                } else {
+                    null
+                },
+            onCancel = onCancelRunningMigration,
         )
     }
 
@@ -885,6 +903,325 @@ private fun DataFolderDialogs(
                     Text(stringResource(R.string.ok))
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun DataFolderOperationProgressDialog(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    showLinearBar: Boolean,
+    determinateProgress: Float?,
+    sizeText: String?,
+    estimatedRemainingSeconds: Long,
+    isCancelling: Boolean,
+    showKeepOpenNotice: Boolean,
+    dismissOnBackPress: Boolean,
+    cancelLabel: String?,
+    onCancel: () -> Unit,
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = (determinateProgress ?: 0f).coerceIn(0f, 1f),
+        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        label = "dataFolderMigrationProgress",
+    )
+
+    val isAmoled = LocalAmoledBlack.current
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 480
+
+    LemuroidDialog(
+        onDismissRequest = { if (dismissOnBackPress) onCancel() },
+        properties =
+            DialogProperties(
+                dismissOnBackPress = dismissOnBackPress,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = !isCompactHeight,
+            ),
+    ) {
+        Surface(
+            modifier =
+                if (isCompactHeight) {
+                    Modifier
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth()
+                } else {
+                    Modifier.fillMaxWidth()
+                },
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = if (isAmoled) 0.dp else 8.dp,
+            border = amoledOverlayBorder(),
+        ) {
+            if (isCompactHeight) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DataFolderProgressBadge(
+                        icon = icon,
+                        progress = animatedProgress.takeIf { determinateProgress != null },
+                    )
+
+                    Spacer(modifier = Modifier.width(20.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+
+                        if (subtitle.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
+                        if (showLinearBar) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            DataFolderProgressBar(
+                                progress = animatedProgress.takeIf { determinateProgress != null },
+                                sizeText = sizeText,
+                                centerContent = { DataFolderRemainingTime(estimatedRemainingSeconds) },
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (showKeepOpenNotice) stringResource(R.string.backup_keep_open_notice) else "",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline,
+                            )
+
+                            if (cancelLabel != null) {
+                                TextButton(
+                                    onClick = onCancel,
+                                    enabled = !isCancelling,
+                                ) {
+                                    Text(text = cancelLabel)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    DataFolderProgressBadge(
+                        icon = icon,
+                        progress = animatedProgress.takeIf { determinateProgress != null },
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+
+                    if (subtitle.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            minLines = if (showLinearBar) 2 else 1,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    if (showLinearBar) {
+                        Spacer(modifier = Modifier.height(20.dp))
+                        DataFolderProgressBar(
+                            progress = animatedProgress.takeIf { determinateProgress != null },
+                            sizeText = sizeText,
+                        )
+
+                        if (estimatedRemainingSeconds > 0L) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            DataFolderRemainingTime(estimatedRemainingSeconds)
+                        }
+                    }
+
+                    if (showKeepOpenNotice) {
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        Text(
+                            text = stringResource(R.string.backup_keep_open_notice),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+
+                    if (cancelLabel != null) {
+                        Spacer(modifier = Modifier.height(if (showKeepOpenNotice) 12.dp else 18.dp))
+
+                        TextButton(
+                            onClick = onCancel,
+                            enabled = !isCancelling,
+                        ) {
+                            Text(text = cancelLabel)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DataFolderProgressBadge(
+    icon: ImageVector,
+    progress: Float?,
+) {
+    val accentColor = MaterialTheme.colorScheme.primary
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(72.dp),
+    ) {
+        if (progress != null) {
+            CircularProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.size(72.dp),
+                strokeWidth = 4.dp,
+                color = accentColor,
+                trackColor = accentColor.copy(alpha = 0.2f),
+            )
+        } else {
+            CircularProgressIndicator(
+                modifier = Modifier.size(72.dp),
+                strokeWidth = 4.dp,
+                color = accentColor,
+                trackColor = accentColor.copy(alpha = 0.2f),
+            )
+        }
+        Box(
+            modifier =
+                Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DataFolderProgressBar(
+    progress: Float?,
+    sizeText: String?,
+    centerContent: @Composable () -> Unit = {},
+) {
+    val accentColor = MaterialTheme.colorScheme.primary
+    val barModifier =
+        Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clip(RoundedCornerShape(4.dp))
+
+    if (progress == null) {
+        LinearProgressIndicator(
+            modifier = barModifier,
+            color = accentColor,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        )
+        return
+    }
+
+    LinearProgressIndicator(
+        progress = { progress },
+        modifier = barModifier,
+        color = accentColor,
+        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+    )
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "${(progress * 100).toInt()}%",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = accentColor,
+        )
+
+        centerContent()
+
+        if (sizeText != null) {
+            Text(
+                text = sizeText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DataFolderRemainingTime(estimatedRemainingSeconds: Long) {
+    if (estimatedRemainingSeconds <= 0L) return
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Outlined.Timer,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = MaterialTheme.colorScheme.outline,
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text =
+                if (estimatedRemainingSeconds >= 60L) {
+                    stringResource(
+                        R.string.backup_remaining_time_minutes,
+                        estimatedRemainingSeconds / 60L,
+                        estimatedRemainingSeconds % 60L,
+                    )
+                } else {
+                    stringResource(R.string.backup_remaining_time_seconds, estimatedRemainingSeconds)
+                },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.outline,
         )
     }
 }
