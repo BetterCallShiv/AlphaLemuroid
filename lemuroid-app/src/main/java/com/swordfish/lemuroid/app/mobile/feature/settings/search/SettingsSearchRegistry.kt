@@ -30,6 +30,7 @@ object SettingsSearchIds {
     const val CAROUSEL_VIEW = "carousel_view"
     const val PLATFORM_LAYOUT = "platform_layout"
     const val PLATFORM_GAMES_LAYOUT = "platform_games_layout"
+    const val CAROUSEL_COVER_SIZE = "carousel_cover_size"
     const val AMOLED_SYSTEM_TRAY = "amoled_system_tray"
     const val GRID_COLUMNS_PORTRAIT = "grid_columns_portrait"
     const val GRID_COLUMNS_LANDSCAPE = "grid_columns_landscape"
@@ -290,6 +291,14 @@ object SettingsSearchRegistry {
                         "grid",
                         "list",
                     ),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.CAROUSEL_COVER_SIZE,
+                titleRes = R.string.settings_title_carousel_cover_size,
+                subtitleRes = R.string.settings_description_carousel_cover_size,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("carousel", "coverflow", "covers", "size", "small", "medium", "large", "bigger", "smaller"),
                 targetRoute = MainRoute.SETTINGS_APPEARANCE,
             ),
             SettingsSearchEntry(

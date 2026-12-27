@@ -53,9 +53,41 @@ enum class PlatformGamesLayoutMode(val prefValue: String) {
     }
 }
 
+class PlatformGamesLayouts(
+    private val defaultMode: PlatformGamesLayoutMode,
+    private val ownModes: Map<String, PlatformGamesLayoutMode>,
+) {
+    fun modeOf(platformId: String?): PlatformGamesLayoutMode = ownModes[platformId] ?: defaultMode
+
+    fun hasOwnMode(platformId: String?): Boolean = ownModes.containsKey(platformId)
+
+    companion object {
+        fun parseOwnModes(raw: String): Map<String, PlatformGamesLayoutMode> =
+            raw.split(';').mapNotNull { entry ->
+                val mode = PlatformGamesLayoutMode.entries.firstOrNull { it.prefValue == entry.substringAfter('=', "") }
+                mode?.let { entry.substringBefore('=') to it }
+            }.toMap()
+
+        fun formatOwnModes(ownModes: Map<String, PlatformGamesLayoutMode>): String =
+            ownModes.entries.joinToString(";") { (platformId, mode) -> "$platformId=${mode.prefValue}" }
+    }
+}
+
 enum class CarouselOrientation {
     HORIZONTAL,
     VERTICAL,
+}
+
+enum class CarouselCoverSize(val prefValue: String, val scale: Float) {
+    SMALL("small", 0.75f),
+    MEDIUM("medium", 1f),
+    LARGE("large", 4f / 3f),
+    ;
+
+    companion object {
+        fun parse(raw: String?): CarouselCoverSize =
+            entries.firstOrNull { it.prefValue == raw } ?: MEDIUM
+    }
 }
 
 object LibraryLayoutMigration {

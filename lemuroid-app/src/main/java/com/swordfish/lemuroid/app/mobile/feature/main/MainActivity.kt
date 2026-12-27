@@ -588,9 +588,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val initialPlatformLayoutMode = remember { settingsManager.platformLayoutModeNow() }
             val platformLayoutMode by settingsManager.platformLayoutModeFlow()
                 .collectAsState(initial = initialPlatformLayoutMode)
-            val initialPlatformGamesLayoutMode = remember { settingsManager.platformGamesLayoutModeNow() }
-            val platformGamesLayoutMode by settingsManager.platformGamesLayoutModeFlow()
-                .collectAsState(initial = initialPlatformGamesLayoutMode)
+            val initialPlatformGamesLayouts = remember { settingsManager.platformGamesLayoutsNow() }
+            val platformGamesLayouts by remember { settingsManager.platformGamesLayoutsFlow() }
+                .collectAsState(initial = initialPlatformGamesLayouts)
+            val openPlatformId = tabBackStackEntry.value?.arguments?.getString("metaSystemId")
+            val openPlatformLayoutMode = platformGamesLayouts.modeOf(openPlatformId)
+            val initialCarouselCoverSize = remember { settingsManager.carouselCoverSizeNow() }
+            val carouselCoverSize by remember { settingsManager.carouselCoverSizeFlow() }
+                .collectAsState(initial = initialCarouselCoverSize)
             val initialAmoledSystemTray = remember { settingsManager.isAmoledSystemTrayNow() }
             val amoledSystemTray by settingsManager.amoledSystemTrayFlow()
                 .collectAsState(initial = initialAmoledSystemTray)
@@ -616,7 +621,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 .collectAsState(initial = true)
             val isCarouselActiveInShell =
                 (tabRoute == MainRoute.SYSTEMS && platformLayoutMode.isCarousel) ||
-                    (tabRoute == MainRoute.SYSTEM_GAMES && platformGamesLayoutMode.isCarousel)
+                    (tabRoute == MainRoute.SYSTEM_GAMES && openPlatformLayoutMode.isCarousel)
             val canCollapseTopBar =
                 hideTopBarOnScroll &&
                     tabRoute.showBottomNavigation &&
@@ -1331,10 +1336,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         onSelectPlatformLayoutMode = { mode ->
                                             settingsManager.setPlatformLayoutMode(mode)
                                         },
-                                        platformGamesLayoutMode = platformGamesLayoutMode,
+                                        platformGamesLayoutMode = openPlatformLayoutMode,
                                         onSelectPlatformGamesLayoutMode = { mode ->
-                                            settingsManager.setPlatformGamesLayoutMode(mode)
+                                            openPlatformId?.let { settingsManager.setPlatformGamesLayoutMode(it, mode) }
                                         },
+                                        onUseDefaultPlatformGamesLayoutMode =
+                                            openPlatformId?.takeIf { platformGamesLayouts.hasOwnMode(it) }?.let { platformId ->
+                                                { settingsManager.setPlatformGamesLayoutMode(platformId, null) }
+                                            },
                                         scrollBehavior = topBarScrollBehavior,
                                         showTopNavigationTabs = showTopNavigationTabs,
                                         compactMode = layoutConfig.useCompactTopBar,
@@ -1397,7 +1406,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             val axis =
                                                 TabTransitionSpec.systemGamesTransitionAxis(
                                                     platformLayoutMode,
-                                                    platformGamesLayoutMode,
+                                                    platformGamesLayouts.modeOf(targetState.arguments?.getString("metaSystemId")),
                                                 )
                                             if (axis == SystemGamesTransitionAxis.VERTICAL) {
                                                 slideInVertically(
@@ -1425,7 +1434,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             val axis =
                                                 TabTransitionSpec.systemGamesTransitionAxis(
                                                     platformLayoutMode,
-                                                    platformGamesLayoutMode,
+                                                    platformGamesLayouts.modeOf(targetState.arguments?.getString("metaSystemId")),
                                                 )
                                             if (axis == SystemGamesTransitionAxis.VERTICAL) {
                                                 slideOutVertically(
@@ -1453,7 +1462,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             val axis =
                                                 TabTransitionSpec.systemGamesTransitionAxis(
                                                     platformLayoutMode,
-                                                    platformGamesLayoutMode,
+                                                    platformGamesLayouts.modeOf(initialState.arguments?.getString("metaSystemId")),
                                                 )
                                             if (axis == SystemGamesTransitionAxis.VERTICAL) {
                                                 slideInVertically(
@@ -1481,7 +1490,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             val axis =
                                                 TabTransitionSpec.systemGamesTransitionAxis(
                                                     platformLayoutMode,
-                                                    platformGamesLayoutMode,
+                                                    platformGamesLayouts.modeOf(initialState.arguments?.getString("metaSystemId")),
                                                 )
                                             if (axis == SystemGamesTransitionAxis.VERTICAL) {
                                                 slideOutVertically(
@@ -1596,7 +1605,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                                     metaSystem,
                                                 ),
                                         )
-                                    val carouselOrientation = platformGamesLayoutMode.carouselOrientation
+                                    val gamesLayoutMode = platformGamesLayouts.modeOf(metaSystemIdArg)
+                                    val carouselOrientation = gamesLayoutMode.carouselOrientation
                                     if (carouselOrientation != null) {
                                         val systemTitle =
                                             if (metaSystem == null) {
@@ -1609,6 +1619,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             viewModel = gamesViewModel,
                                             systemTitle = systemTitle,
                                             orientation = carouselOrientation,
+                                            coverSize = carouselCoverSize,
                                             isSearchActive = isSystemSearchActive,
                                             searchQuery = if (isSystemSearchActive) systemSearchQuery else "",
                                             sortOrder = currentSortOrder,
@@ -1642,7 +1653,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             onToggleTopStaff = { selectedSystemTopStaff = !selectedSystemTopStaff },
                                             onClearTopStaff = { selectedSystemTopStaff = false },
                                             sortOrder = currentSortOrder,
-                                            isGridView = platformGamesLayoutMode == PlatformGamesLayoutMode.GRID,
+                                            isGridView = gamesLayoutMode == PlatformGamesLayoutMode.GRID,
                                             showQuickPlayButton = gridQuickPlay,
                                             onGameClick = onGameClick,
                                             onGameQuickPlay = onGameQuickPlay,

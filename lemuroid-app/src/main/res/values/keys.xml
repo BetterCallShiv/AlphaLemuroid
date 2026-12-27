@@ -302,6 +302,8 @@
     <string translatable="false" name="pref_key_carousel_view">carousel_view</string>
     <string translatable="false" name="pref_key_platform_layout_mode">platform_layout_mode</string>
     <string translatable="false" name="pref_key_platform_games_layout_mode">platform_games_layout_mode</string>
+    <string translatable="false" name="pref_key_platform_games_own_layout_modes">platform_games_own_layout_modes</string>
+    <string translatable="false" name="pref_key_carousel_cover_size">carousel_cover_size</string>
     <string translatable="false" name="pref_key_amoled_system_tray">amoled_system_tray</string>
 
     <string-array translatable="false" name="pref_key_platform_layout_mode_values">
@@ -328,6 +330,18 @@
         <item>@string/layout_mode_list</item>
         <item>@string/layout_mode_horizontal_carousel</item>
         <item>@string/layout_mode_vertical_carousel</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_carousel_cover_size_values">
+        <item>small</item>
+        <item>medium</item>
+        <item>large</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_carousel_cover_size_display_names">
+        <item>@string/carousel_cover_size_small</item>
+        <item>@string/carousel_cover_size_medium</item>
+        <item>@string/carousel_cover_size_large</item>
     </string-array>
 
     <string-array translatable="false" name="pref_key_controller_scroll_stick_values">

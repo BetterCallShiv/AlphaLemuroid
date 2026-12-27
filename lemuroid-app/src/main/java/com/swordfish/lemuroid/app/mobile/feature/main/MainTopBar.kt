@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.ViewCarousel
@@ -234,6 +235,7 @@ fun MainTopBar(
     onSelectPlatformLayoutMode: ((PlatformLayoutMode) -> Unit)? = null,
     platformGamesLayoutMode: PlatformGamesLayoutMode = PlatformGamesLayoutMode.GRID,
     onSelectPlatformGamesLayoutMode: ((PlatformGamesLayoutMode) -> Unit)? = null,
+    onUseDefaultPlatformGamesLayoutMode: (() -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     showTopNavigationTabs: Boolean = false,
     compactMode: Boolean = false,
@@ -275,6 +277,7 @@ fun MainTopBar(
             onSelectPlatformLayoutMode = onSelectPlatformLayoutMode,
             platformGamesLayoutMode = platformGamesLayoutMode,
             onSelectPlatformGamesLayoutMode = onSelectPlatformGamesLayoutMode,
+            onUseDefaultPlatformGamesLayoutMode = onUseDefaultPlatformGamesLayoutMode,
             scrollBehavior = scrollBehavior,
             showTopNavigationTabs = showTopNavigationTabs,
             compactMode = compactMode,
@@ -354,6 +357,7 @@ fun LemuroidTopAppBar(
     onSelectPlatformLayoutMode: ((PlatformLayoutMode) -> Unit)? = null,
     platformGamesLayoutMode: PlatformGamesLayoutMode = PlatformGamesLayoutMode.GRID,
     onSelectPlatformGamesLayoutMode: ((PlatformGamesLayoutMode) -> Unit)? = null,
+    onUseDefaultPlatformGamesLayoutMode: (() -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     showTopNavigationTabs: Boolean = false,
     compactMode: Boolean = false,
@@ -640,6 +644,7 @@ fun LemuroidTopAppBar(
             onSelectPlatformLayoutMode = onSelectPlatformLayoutMode,
             platformGamesLayoutMode = platformGamesLayoutMode,
             onSelectPlatformGamesLayoutMode = onSelectPlatformGamesLayoutMode,
+            onUseDefaultPlatformGamesLayoutMode = onUseDefaultPlatformGamesLayoutMode,
             showTopNavigationTabs = useInlineNavTabs,
             isCompactCoverGrid = isCompactCoverGrid,
             onToggleCompactCoverGrid = onToggleCompactCoverGrid,
@@ -794,6 +799,7 @@ fun LemuroidTopBarActions(
     onSelectPlatformLayoutMode: ((PlatformLayoutMode) -> Unit)? = null,
     platformGamesLayoutMode: PlatformGamesLayoutMode = PlatformGamesLayoutMode.GRID,
     onSelectPlatformGamesLayoutMode: ((PlatformGamesLayoutMode) -> Unit)? = null,
+    onUseDefaultPlatformGamesLayoutMode: (() -> Unit)? = null,
     showTopNavigationTabs: Boolean = false,
     isCompactCoverGrid: Boolean = false,
     onToggleCompactCoverGrid: (() -> Unit)? = null,
@@ -1118,6 +1124,17 @@ fun LemuroidTopBarActions(
                                 onSelectPlatformGamesLayoutMode(PlatformGamesLayoutMode.VERTICAL_CAROUSEL)
                             },
                         )
+                        if (onUseDefaultPlatformGamesLayoutMode != null) {
+                            PlatformLayoutMenuItem(
+                                labelRes = R.string.layout_mode_use_default,
+                                icon = Icons.Outlined.RestartAlt,
+                                selected = false,
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onUseDefaultPlatformGamesLayoutMode()
+                                },
+                            )
+                        }
                     } else if (route == MainRoute.FAVORITES) {
                         DropdownMenuItem(
                             text = {

@@ -1361,6 +1361,12 @@
     <string name="layout_mode_list">List</string>
     <string name="layout_mode_horizontal_carousel">Horizontal carousel</string>
     <string name="layout_mode_vertical_carousel">Vertical carousel</string>
+    <string name="layout_mode_use_default">Use default</string>
+    <string name="settings_title_carousel_cover_size">Carousel cover size</string>
+    <string name="settings_description_carousel_cover_size">Choose how big the covers are in the games carousels</string>
+    <string name="carousel_cover_size_small">Small</string>
+    <string name="carousel_cover_size_medium">Medium</string>
+    <string name="carousel_cover_size_large">Large</string>
     <string name="menu_layout_picker">Layout</string>
     <string name="settings_title_amoled_system_tray">AMOLED system tray</string>
     <string name="settings_description_amoled_system_tray">Remove colored card backgrounds on Systems for a clean AMOLED look</string>

@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.GridColumnsHelper
+import com.swordfish.lemuroid.app.mobile.feature.main.CarouselCoverSize
 import com.swordfish.lemuroid.app.mobile.feature.main.LibraryLayoutMigration
 import com.swordfish.lemuroid.app.mobile.feature.main.PlatformGamesLayoutMode
 import com.swordfish.lemuroid.app.mobile.feature.main.PlatformLayoutMode
@@ -202,6 +203,17 @@ fun AppearanceSettingsScreen(
                     items = stringListResource(R.array.pref_key_platform_games_layout_mode_display_names),
                 )
             }
+            LemuroidSettingsList(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.CAROUSEL_COVER_SIZE, highlightKey),
+                state =
+                    indexPreferenceState(
+                        R.string.pref_key_carousel_cover_size,
+                        CarouselCoverSize.MEDIUM.prefValue,
+                        stringListResource(R.array.pref_key_carousel_cover_size_values),
+                    ),
+                title = { Text(text = stringResource(id = R.string.settings_title_carousel_cover_size)) },
+                items = stringListResource(R.array.pref_key_carousel_cover_size_display_names),
+            )
             LemuroidSettingsSwitch(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.AMOLED_SYSTEM_TRAY, highlightKey),
                 state = amoledSystemTrayState,

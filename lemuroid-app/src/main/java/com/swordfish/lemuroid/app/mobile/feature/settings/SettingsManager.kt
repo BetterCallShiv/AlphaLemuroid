@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.main.CarouselCoverSize
 import com.swordfish.lemuroid.app.mobile.feature.main.LibraryLayoutMigration
 import com.swordfish.lemuroid.app.mobile.feature.main.PlatformGamesLayoutMode
+import com.swordfish.lemuroid.app.mobile.feature.main.PlatformGamesLayouts
 import com.swordfish.lemuroid.app.mobile.feature.main.PlatformLayoutMode
 import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStickMode
@@ -265,33 +267,57 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
         )
     }
 
-    fun platformGamesLayoutModeFlow(): Flow<PlatformGamesLayoutMode> {
-        ensureLayoutModesMigrated()
-        return sharedPreferences.getString(
-            getString(R.string.pref_key_platform_games_layout_mode),
-            PlatformGamesLayoutMode.GRID.prefValue,
-        ).asFlow()
-            .map { PlatformGamesLayoutMode.parse(it) }
-    }
-
-    fun setPlatformGamesLayoutMode(mode: PlatformGamesLayoutMode) {
-        ensureLayoutModesMigrated()
+    private fun defaultPlatformGamesLayoutPreference() =
         sharedPreferences.getString(
             getString(R.string.pref_key_platform_games_layout_mode),
             PlatformGamesLayoutMode.GRID.prefValue,
-        ).set(mode.prefValue)
-    }
+        )
 
-    fun platformGamesLayoutModeNow(): PlatformGamesLayoutMode {
+    private fun ownPlatformGamesLayoutsPreference() =
+        sharedPreferences.getString(getString(R.string.pref_key_platform_games_own_layout_modes), "")
+
+    fun platformGamesLayoutsFlow(): Flow<PlatformGamesLayouts> {
         ensureLayoutModesMigrated()
-        return PlatformGamesLayoutMode.parse(
-            SharedPreferencesHelper.getSharedPreferences(context)
-                .safeGetString(
-                    getString(R.string.pref_key_platform_games_layout_mode),
-                    PlatformGamesLayoutMode.GRID.prefValue,
-                ),
+        return combine(
+            defaultPlatformGamesLayoutPreference().asFlow(),
+            ownPlatformGamesLayoutsPreference().asFlow(),
+            ::parsePlatformGamesLayouts,
         )
     }
+
+    fun platformGamesLayoutsNow(): PlatformGamesLayouts {
+        ensureLayoutModesMigrated()
+        return parsePlatformGamesLayouts(
+            defaultPlatformGamesLayoutPreference().get(),
+            ownPlatformGamesLayoutsPreference().get(),
+        )
+    }
+
+    private fun parsePlatformGamesLayouts(
+        defaultMode: String,
+        ownModes: String,
+    ) = PlatformGamesLayouts(PlatformGamesLayoutMode.parse(defaultMode), PlatformGamesLayouts.parseOwnModes(ownModes))
+
+    fun setPlatformGamesLayoutMode(
+        platformId: String,
+        mode: PlatformGamesLayoutMode?,
+    ) {
+        val preference = ownPlatformGamesLayoutsPreference()
+        val otherModes = PlatformGamesLayouts.parseOwnModes(preference.get()) - platformId
+        val ownModes = if (mode != null) otherModes + (platformId to mode) else otherModes
+        preference.set(PlatformGamesLayouts.formatOwnModes(ownModes))
+    }
+
+    private fun carouselCoverSizePreference() =
+        sharedPreferences.getString(
+            getString(R.string.pref_key_carousel_cover_size),
+            CarouselCoverSize.MEDIUM.prefValue,
+        )
+
+    fun carouselCoverSizeFlow(): Flow<CarouselCoverSize> =
+        carouselCoverSizePreference().asFlow().map { CarouselCoverSize.parse(it) }
+
+    fun carouselCoverSizeNow(): CarouselCoverSize = CarouselCoverSize.parse(carouselCoverSizePreference().get())
 
     fun amoledSystemTrayFlow(): Flow<Boolean> =
         callbackFlow {

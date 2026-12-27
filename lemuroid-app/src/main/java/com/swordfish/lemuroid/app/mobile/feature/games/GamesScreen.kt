@@ -121,6 +121,7 @@ import coil.request.ImageRequest
 import coil.size.Scale
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.main.CarouselCoverSize
 import com.swordfish.lemuroid.app.mobile.feature.main.CarouselOrientation
 import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GameQuickPlayBadge
@@ -1045,6 +1046,7 @@ fun GamesCoverflowScreen(
     viewModel: GamesViewModel,
     systemTitle: String,
     orientation: CarouselOrientation = CarouselOrientation.HORIZONTAL,
+    coverSize: CarouselCoverSize = CarouselCoverSize.MEDIUM,
     isSearchActive: Boolean = false,
     searchQuery: String = "",
     sortOrder: GameSortOrder = GameSortOrder.NAME_ASC,
@@ -1058,6 +1060,7 @@ fun GamesCoverflowScreen(
     val layoutConfig = LocalMainLayoutConfig.current
     val scope = rememberCoroutineScope()
     val launchTransition = LocalGameLaunchTransition.current
+    val coverScale = coverSize.scale
 
     val games by viewModel.games.collectAsState()
     val activeBackdropUrl by viewModel.activeBackdropUrl.collectAsState()
@@ -1207,13 +1210,15 @@ fun GamesCoverflowScreen(
                         val isWideViewport = maxWidth >= 520.dp
                         val pageWidth =
                             if (isWideViewport) {
-                                (maxWidth * 0.24f).coerceIn(128.dp, 300.dp)
+                                (maxWidth * 0.24f * coverScale).coerceIn(128.dp * coverScale, 300.dp * coverScale)
                             } else {
-                                (maxWidth * 0.56f).coerceIn(156.dp, 280.dp)
+                                (maxWidth * 0.56f * coverScale).coerceIn(156.dp * coverScale, 280.dp * coverScale)
                             }
                         val sidePadding = ((maxWidth - pageWidth) / 2f).coerceAtLeast(0.dp)
                         val maxSafeHeight = (maxHeight * 0.92f).coerceAtLeast(96.dp)
-                        val pagerHeight = (maxHeight * 0.90f).coerceIn(minOf(136.dp, maxSafeHeight), 460.dp)
+                        val heightScale = coverScale.coerceAtMost(1f)
+                        val pagerHeight =
+                            (maxHeight * 0.90f * heightScale).coerceIn(minOf(136.dp * heightScale, maxSafeHeight), 460.dp)
 
                         HorizontalPager(
                             state = pagerState,
@@ -1316,9 +1321,10 @@ fun GamesCoverflowScreen(
                                         .fillMaxHeight(),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                val pageHeight = (maxHeight * 0.56f).coerceIn(144.dp, 300.dp)
+                                val pageHeight =
+                                    (maxHeight * 0.42f * coverScale).coerceIn(108.dp * coverScale, 225.dp * coverScale)
                                 val verticalSidePadding = ((maxHeight - pageHeight) / 2f).coerceAtLeast(0.dp)
-                                val slotWidth = (maxWidth * 0.80f).coerceAtLeast(110.dp)
+                                val slotWidth = (maxWidth * 0.60f * coverScale).coerceAtLeast(82.5.dp * coverScale)
                                 val slotRatio = slotWidth.value / pageHeight.value
 
                                 VerticalPager(
@@ -1462,9 +1468,11 @@ fun GamesCoverflowScreen(
                                         .fillMaxWidth(),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                val pageHeight = (maxHeight * 0.56f).coerceIn(156.dp, 320.dp)
+                                val pageHeight =
+                                    (maxHeight * 0.42f * coverScale).coerceIn(117.dp * coverScale, 240.dp * coverScale)
                                 val verticalSidePadding = ((maxHeight - pageHeight) / 2f).coerceAtLeast(0.dp)
-                                val slotWidth = (maxWidth * 0.68f).coerceIn(156.dp, 320.dp)
+                                val slotWidth =
+                                    (maxWidth * 0.51f * coverScale).coerceIn(117.dp * coverScale, 240.dp * coverScale)
                                 val slotRatio = slotWidth.value / pageHeight.value
 
                                 VerticalPager(
