@@ -473,6 +473,12 @@ class BaseGameScreenViewModel(
         )
     private val _isInitialLaunchLoading = MutableStateFlow(showLaunchCover)
     val isInitialLaunchLoading: StateFlow<Boolean> = _isInitialLaunchLoading.asStateFlow()
+    var isLaunchCoverReady = !showLaunchCover
+        private set
+
+    fun onLaunchCoverReady() {
+        isLaunchCoverReady = true
+    }
 
     private inline fun withLoading(block: () -> Unit) {
         loadingState.value = true

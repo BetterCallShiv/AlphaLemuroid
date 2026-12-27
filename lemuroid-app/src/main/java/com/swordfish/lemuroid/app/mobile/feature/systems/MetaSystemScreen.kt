@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -124,6 +125,7 @@ fun MetaSystemsScreen(
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun MetaSystemsScreen(
     modifier: Modifier = Modifier,
@@ -161,26 +163,42 @@ private fun MetaSystemsScreen(
 
     val gridState = rememberLazyGridState()
     RegisterControllerScrollTarget(gridState)
+    var returnKey by remember { mutableStateOf(initialCenteredKey) }
+    val returnFocusRequester = remember { FocusRequester() }
     LazyVerticalGrid(
         state = gridState,
-        modifier = modifier.fillMaxSize(),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .onFocusChanged { if (it.hasFocus) returnKey = null }
+                .focusProperties {
+                    enter = {
+                        if (gridState.layoutInfo.visibleItemsInfo.any { it.key == returnKey }) {
+                            returnFocusRequester
+                        } else {
+                            FocusRequester.Default
+                        }
+                    }
+                }.focusGroup(),
         contentPadding = PaddingValues(gridPad),
         columns = GridCells.Adaptive(minCellSize),
         horizontalArrangement = Arrangement.spacedBy(gridPad),
         verticalArrangement = Arrangement.spacedBy(gridPad),
     ) {
         items(metaSystems, key = { it.key }) { item ->
+            val returnModifier =
+                if (item.key == returnKey) Modifier.focusRequester(returnFocusRequester) else Modifier
             when (item) {
                 is MetaSystemGridItem.AllSystems ->
                     LemuroidAllSystemsCard(
-                        modifier = Modifier.animateItem().centerFocusedItemInGrid(gridState, item.key),
+                        modifier = Modifier.animateItem().centerFocusedItemInGrid(gridState, item.key).then(returnModifier),
                         totalCount = item.totalCount,
                         onClick = { onItemClicked(item) },
                     )
 
                 is MetaSystemGridItem.SingleSystem ->
                     LemuroidSystemCard(
-                        modifier = Modifier.animateItem().centerFocusedItemInGrid(gridState, item.key),
+                        modifier = Modifier.animateItem().centerFocusedItemInGrid(gridState, item.key).then(returnModifier),
                         system = item.info,
                         onClick = { onItemClicked(item) },
                     )
@@ -541,7 +559,6 @@ private fun SystemsCarouselShowcase(
                 } else {
                     (pageHeight * 0.50f).coerceIn(72.dp, 128.dp)
                 }
-            val watermarkSize = (shortEdge * 0.62f).coerceIn(124.dp, 260.dp)
 
             Box(
                 modifier =
@@ -604,22 +621,6 @@ private fun SystemsCarouselShowcase(
                             is MetaSystemGridItem.AllSystems -> item.totalCount
                             is MetaSystemGridItem.SingleSystem -> item.info.count
                         }
-                    val watermarkResId =
-                        when (item) {
-                            is MetaSystemGridItem.AllSystems -> LibR.drawable.game_system_all
-                            is MetaSystemGridItem.SingleSystem -> item.info.metaSystem.imageResId
-                        }
-                    val watermarkTint =
-                        if (amoledSystemTray) {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f * centerFactor)
-                        } else {
-                            when (item) {
-                                is MetaSystemGridItem.AllSystems ->
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.11f * centerFactor)
-                                is MetaSystemGridItem.SingleSystem ->
-                                    Color(item.info.metaSystem.color()).copy(alpha = 0.14f * centerFactor)
-                            }
-                        }
                     val cardShape = RoundedCornerShape(22.dp)
 
                     Box(
@@ -677,24 +678,6 @@ private fun SystemsCarouselShowcase(
                                     .padding(horizontal = 18.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (centerFactor > 0.05f) {
-                                val watermarkScale = lerp(0.86f, 1.06f, easedCenter)
-                                Image(
-                                    painter = painterResource(id = watermarkResId),
-                                    contentDescription = null,
-                                    colorFilter = ColorFilter.tint(watermarkTint),
-                                    contentScale = ContentScale.Fit,
-                                    modifier =
-                                        Modifier
-                                            .size(watermarkSize)
-                                            .graphicsLayer {
-                                                scaleX = watermarkScale
-                                                scaleY = watermarkScale
-                                                translationY = signedOffset * -28.dp.toPx()
-                                            },
-                                )
-                            }
-
                             if (isLandscapeViewport) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),

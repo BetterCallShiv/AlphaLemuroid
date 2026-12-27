@@ -975,11 +975,12 @@ fun Modifier.trackControllerTextInputFocus(): Modifier = composed {
     val coordinator = LocalControllerNavigationState.current
     var isFocused by remember { mutableStateOf(false) }
     DisposableEffect(coordinator, isFocused) {
-        if (isFocused) {
+        val isCounted = isFocused
+        if (isCounted) {
             coordinator?.acquireTextInputFocus()
         }
         onDispose {
-            if (isFocused) {
+            if (isCounted) {
                 coordinator?.releaseTextInputFocus()
             }
         }

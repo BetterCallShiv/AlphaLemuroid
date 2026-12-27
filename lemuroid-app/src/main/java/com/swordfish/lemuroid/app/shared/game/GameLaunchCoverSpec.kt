@@ -21,8 +21,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,7 +41,10 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
+import com.swordfish.lemuroid.app.shared.covers.JavaGameIcons
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -106,6 +111,7 @@ fun GameLoadingCoverOverlay(
     initialAspectRatio: Float,
     statusMessage: String? = null,
     modifier: Modifier = Modifier,
+    onCoverReady: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -119,6 +125,15 @@ fun GameLoadingCoverOverlay(
         mutableFloatStateOf(GameLaunchCoverSpec.clampAspectRatio(initialAspectRatio))
     }
     val blockerInteraction = remember { MutableInteractionSource() }
+    var usesFallback by remember(game.id) { mutableStateOf(false) }
+
+    LaunchedEffect(usesFallback) {
+        if (!usesFallback) return@LaunchedEffect
+        if (JavaGameIcons.isJavaGame(game)) {
+            withContext(Dispatchers.IO) { JavaGameIcons.load(context.applicationContext, game) }
+        }
+        onCoverReady()
+    }
 
     BoxWithConstraints(
         modifier =
@@ -191,7 +206,9 @@ fun GameLoadingCoverOverlay(
                     if (w > 0 && h > 0) {
                         resolvedAspectRatio = GameLaunchCoverSpec.clampAspectRatio(w.toFloat() / h.toFloat())
                     }
+                    onCoverReady()
                 },
+                onError = { usesFallback = true },
             )
         }
 

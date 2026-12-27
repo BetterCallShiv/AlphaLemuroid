@@ -27,6 +27,7 @@ class JavaIconDrawable(
     private var isLoading = false
 
     override fun draw(canvas: Canvas) {
+        if (icon == null) icon = JavaGameIcons.getCached(game)
         val bitmap = icon?.bitmap
         when {
             bitmap != null -> drawIcon(canvas, bitmap)

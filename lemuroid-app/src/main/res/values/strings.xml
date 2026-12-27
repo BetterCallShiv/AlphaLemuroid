@@ -100,6 +100,7 @@
     <string name="settings_graphics_api_opengl">OpenGL (default)</string>
     <string name="settings_graphics_api_vulkan">Vulkan</string>
     <string name="settings_graphics_api_not_supported">Vulkan is not supported on this device</string>
+    <string name="settings_graphics_api_driver_not_supported">Vulkan does not work with the selected GPU driver</string>
     <string name="settings_graphics_api_blocked">Vulkan stopped working on this device for %1$s; using OpenGL.</string>
     <string name="settings_graphics_api_try_again">Try Vulkan again</string>
     <string name="settings_graphics_api_device_support">Device supports %1$s and %2$s</string>

@@ -198,6 +198,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import com.swordfish.lemuroid.lib.storage.DataFolderMigrationManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -749,6 +750,12 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 return if (activeRoot == MainRoute.MAIN_SHELL) activeTabRoute() else activeRoot
             }
 
+            fun isActiveDestinationSettled(): Boolean {
+                val navController =
+                    if (activeRootRoute() == MainRoute.MAIN_SHELL) tabNavController else rootNavController
+                return navController.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
+            }
+
             fun activeContentHasFocus(): Boolean =
                 if (activeRootRoute() == MainRoute.MAIN_SHELL) {
                     tabContentHasFocus
@@ -839,11 +846,17 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 }
             }
 
+            var previousRoute by remember { mutableStateOf(currentRoute) }
             LaunchedEffect(currentRoute) {
-                if (!currentRoute.isTopLevelRoute &&
+                val isReturnToTopLevel =
+                    currentRoute.isTopLevelRoute &&
+                        previousRoute != currentRoute &&
+                        (currentRoute != MainRoute.SEARCH || mainUIState.searchQuery.isNotEmpty())
+                previousRoute = currentRoute
+                if ((!currentRoute.isTopLevelRoute || isReturnToTopLevel) &&
                     currentRoute != MainRoute.GAME_DETAILS &&
                     inputModeManager.inputMode != InputMode.Touch &&
-                    pendingFocusTargetRoute == null
+                    (pendingFocusTargetRoute == null || pendingFocusTargetRoute != activeMainRoute())
                 ) {
                     pendingFocusTargetRoute = currentRoute
                     focusDestinationToken++
@@ -854,21 +867,24 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             LaunchedEffect(focusDestinationToken) {
                 val targetRoute = pendingFocusTargetRoute ?: return@LaunchedEffect
                 if (focusDestinationToken == 0) return@LaunchedEffect
-                repeat(15) {
-                    withFrameNanos { }
-                    if (pendingFocusTargetRoute != targetRoute) return@LaunchedEffect
-                    if (activeMainRoute() == targetRoute) {
-                        runCatching {
-                            inputModeManager.requestInputMode(InputMode.Keyboard)
-                            activeContentFocusRequester().requestFocus()
+                withTimeoutOrNull(FOCUS_DESTINATION_TIMEOUT_MS) {
+                    while (pendingFocusTargetRoute == targetRoute) {
+                        withFrameNanos { }
+                        if (activeMainRoute() != targetRoute) break
+                        if (!isActiveDestinationSettled()) continue
+                        withFrameNanos { }
+                        if (!activeContentHasFocus()) {
+                            runCatching {
+                                inputModeManager.requestInputMode(InputMode.Keyboard)
+                                activeContentFocusRequester().requestFocus()
+                            }
                         }
-                        if (activeContentHasFocus()) {
-                            pendingFocusTargetRoute = null
-                            return@LaunchedEffect
-                        }
+                        if (activeContentHasFocus()) break
                     }
                 }
-                pendingFocusTargetRoute = null
+                if (pendingFocusTargetRoute == targetRoute) {
+                    pendingFocusTargetRoute = null
+                }
             }
 
             val scrollStickMode = settingsManager.controllerScrollStickFlow()
@@ -2755,6 +2771,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         }
     }
 }
+
+private const val FOCUS_DESTINATION_TIMEOUT_MS = 1500L
 
 @Composable
 private fun rememberConsumedHighlightKey(entry: NavBackStackEntry): String? {

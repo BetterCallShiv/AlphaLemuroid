@@ -109,6 +109,7 @@ fun BaseGameScreen(
                 game = viewModel.gameForLoading,
                 initialAspectRatio = viewModel.initialCoverAspectRatio,
                 statusMessage = loadingMessage,
+                onCoverReady = viewModel::onLaunchCoverReady,
             )
         }
     }

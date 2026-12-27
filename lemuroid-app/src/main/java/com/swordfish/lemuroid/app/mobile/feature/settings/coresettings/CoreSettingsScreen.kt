@@ -86,6 +86,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchI
 import com.swordfish.lemuroid.app.mobile.feature.settings.threeds.ThreeDsSystemSettingsSection
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.activeRendererLabel
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.vulkanUnavailableRes
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.coreoptions.HardcoreOptions
@@ -890,7 +891,7 @@ fun CoreSettingsDetailScreen(
             val vulkanSubtitle: (@Composable () -> Unit)? =
                 when {
                     !vulkanAvailable -> {
-                        { Text(text = stringResource(R.string.settings_graphics_api_not_supported)) }
+                        { Text(text = stringResource(vulkanUnavailableRes(activeDriverKey))) }
                     }
                     vulkanBlocked -> {
                         { Text(text = blockedMsg) }

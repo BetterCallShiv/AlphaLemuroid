@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.mobile.shared.compose.ui
 import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeveloperBoard
 import androidx.compose.material.icons.outlined.Refresh
@@ -52,7 +53,7 @@ fun GraphicsApiSetting(
     val deviceSupport = remember { deviceGraphicsSupport(context) }
     val note =
         when {
-            !available -> stringResource(R.string.settings_graphics_api_not_supported)
+            !available -> stringResource(vulkanUnavailableRes(driverKey))
             blocked && coreId != null -> stringResource(R.string.settings_graphics_api_blocked, coreId.coreDisplayName)
             else -> deviceSupport
         }
@@ -94,6 +95,14 @@ fun GraphicsApiSetting(
         )
     }
 }
+
+@StringRes
+fun vulkanUnavailableRes(driverKey: String): Int =
+    if (driverKey == VulkanDeviceState.SYSTEM_DRIVER_KEY) {
+        R.string.settings_graphics_api_not_supported
+    } else {
+        R.string.settings_graphics_api_driver_not_supported
+    }
 
 fun deviceGlEsVersion(context: Context): String {
     val configInfo =

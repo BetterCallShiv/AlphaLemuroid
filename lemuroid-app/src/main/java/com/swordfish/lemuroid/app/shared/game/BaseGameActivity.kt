@@ -14,6 +14,8 @@ import android.os.SystemClock
 import android.os.Process
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -226,6 +228,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 }
             }
         }
+        if (showLaunchCover) {
+            holdFirstFrameForLaunchCover()
+        }
 
         initialiseFlows()
 
@@ -248,6 +253,23 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     } else {
                         baseGameScreenViewModel.requestFinish()
                     }
+                }
+            },
+        )
+    }
+
+    private fun holdFirstFrameForLaunchCover() {
+        val content = findViewById<View>(android.R.id.content)
+        val deadline = SystemClock.uptimeMillis() + LAUNCH_COVER_MAX_WAIT_MS
+        content.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    val isReady =
+                        baseGameScreenViewModel.isLaunchCoverReady || SystemClock.uptimeMillis() >= deadline
+                    if (isReady) {
+                        content.viewTreeObserver.removeOnPreDrawListener(this)
+                    }
+                    return isReady
                 }
             },
         )
@@ -996,6 +1018,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         private const val DEBUG_EXTRA_BLUR = "blur"
         private const val FALLBACK_TERMINATION_GRACE_MS = 1000L
         private const val FALLBACK_TERMINATION_MIN_MS = 4000L
+        private const val LAUNCH_COVER_MAX_WAIT_MS = 600L
         const val CORE_CLOSE_TIMEOUT_MS = 20_000L
         private const val CORE_CLOSE_TOAST_DELAY_MS = 600L
         private const val DISK_QUERY_TIMEOUT_MS = 350L
