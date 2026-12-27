@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,9 +22,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -85,18 +88,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -106,6 +117,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -137,10 +149,12 @@ import com.swordfish.touchinput.radial.settings.getBindableButtonsForController
 import com.swordfish.touchinput.radial.settings.getHudControlSpecs
 import com.swordfish.touchinput.radial.settings.groupedControlIdFor
 import com.swordfish.touchinput.radial.settings.isGroupUngrouped
+import com.swordfish.touchinput.radial.settings.isJavaController
 import com.swordfish.touchinput.radial.settings.minMemberKeysForCombo
 import com.swordfish.touchinput.radial.settings.nextAvailableComboId
 import com.swordfish.touchinput.radial.settings.parseHudLayoutImport
 import com.swordfish.touchinput.radial.settings.sanitizeComboLabel
+import com.swordfish.touchinput.radial.settings.splitChildOverrides
 import com.swordfish.touchinput.radial.settings.supportsControlGroup
 import com.swordfish.touchinput.radial.settings.toggleHudControlGroup
 import com.swordfish.touchinput.radial.settings.turboRateHz
@@ -153,6 +167,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.R as AppR
 
 private const val HUD_GRID_STEP_DP = 20f
+private val HUD_CHIP_ROW_FADE = 20.dp
 
 private sealed interface HudSelection {
     data class Control(val spec: HudControlSpec) : HudSelection
@@ -357,7 +372,7 @@ fun finalizeHudEditorSettings(
     psxLeftJoystick: Boolean = false,
     swapThreeDsDpadJoystick: Boolean = false,
 ): TouchControllerSettingsManager.Settings {
-    val anyUngrouped = draft.ungroupDpad || draft.ungroupFaceButtons || draft.ungroupSecondaryDpad
+    val anyUngrouped = HudControlGroupKind.entries.any { isGroupUngrouped(draft, it) }
     val hasComboButtons = draft.comboButtons.isNotEmpty()
     val activeIds =
         controllerId?.let { id ->
@@ -441,6 +456,7 @@ fun AdvancedHudEditorOverlay(
             draft.ungroupDpad,
             draft.ungroupFaceButtons,
             draft.ungroupSecondaryDpad,
+            draft.ungroupKeypad,
             draft.comboButtons,
             includeFpsCounter,
             includeRewind,
@@ -812,16 +828,17 @@ fun AdvancedHudEditorOverlay(
                             !resolved.visible -> Color(0xFFFFB74D).copy(alpha = 0.85f)
                             else -> Color.White.copy(alpha = 0.45f)
                         }
+                    val position = IntOffset(resolved.leftPx.roundToInt(), resolved.topPx.roundToInt())
+                    val positionModifier =
+                        if (isJavaController(controllerId)) {
+                            Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { position }
+                        } else {
+                            Modifier.offset { position }
+                        }
 
                     Box(
                         modifier =
-                            Modifier
-                                .offset {
-                                    IntOffset(
-                                        resolved.leftPx.roundToInt(),
-                                        resolved.topPx.roundToInt(),
-                                    )
-                                }
+                            positionModifier
                                 .size(resolved.widthDp, resolved.heightDp)
                                 .border(
                                     width = if (isControlSelected) 2.5.dp else 1.dp,
@@ -916,6 +933,24 @@ fun AdvancedHudEditorOverlay(
             }
         }
 
+        val splitChildDefault: (String) -> TouchControllerSettingsManager.HudControlOverride? = { controlId ->
+            controlGroupForId(controlId, controllerId)
+                ?.takeIf { isGroupUngrouped(draft, it) }
+                ?.let { kind ->
+                    splitChildOverrides(
+                        settings = draft,
+                        controllerId = controllerId,
+                        kind = kind,
+                        groupOverride =
+                            TouchControllerSettingsManager.defaultPresetFor(controllerId, activeOrientation)
+                                ?.controlOverrides
+                                ?.get(groupedControlIdFor(controllerId, kind)),
+                        canvasWidthPx = widthPx,
+                        canvasHeightPx = heightPx,
+                        densityScale = density.density,
+                    )[controlId]
+                }
+        }
         val toggleGroup: (HudControlGroupKind) -> Unit = { kind ->
             val nextUngrouped = !isGroupUngrouped(latestDraft, kind)
             val updatedDraft =
@@ -978,6 +1013,7 @@ fun AdvancedHudEditorOverlay(
                 showHiddenInEditor = showHiddenInEditor,
                 hideScreenshotGlobally = hideScreenshotGlobally,
                 psxLeftJoystick = psxLeftJoystick,
+                splitChildDefault = splitChildDefault,
                 showGrid = showGrid,
                 snapToGrid = snapToGrid,
                 onToggleDock = { dockOverride = !dockInspectorAtTop },
@@ -1317,7 +1353,6 @@ fun AdvancedHudEditorOverlay(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HudInspectorBar(
     controllerId: TouchControllerID,
@@ -1331,6 +1366,7 @@ private fun HudInspectorBar(
     showHiddenInEditor: Boolean,
     hideScreenshotGlobally: Boolean,
     psxLeftJoystick: Boolean = false,
+    splitChildDefault: (String) -> TouchControllerSettingsManager.HudControlOverride?,
     showGrid: Boolean,
     snapToGrid: Boolean,
     onToggleDock: () -> Unit,
@@ -1516,11 +1552,7 @@ private fun HudInspectorBar(
                 val canAddCombo =
                     supportsCombo && draft.comboButtons.size < ComposeTouchLayouts.MAX_COMBO_BUTTONS
                 if (availableGroups.isNotEmpty() || supportsCombo) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+                    HudChipRow(scrollKey = null) {
                         availableGroups.forEach { kind ->
                             val isUngrouped = isGroupUngrouped(draft, kind)
                             HudGroupToggleChip(
@@ -1638,7 +1670,8 @@ private fun HudInspectorBar(
                     IconButton(
                         onClick = {
                             val baseOverride =
-                                baseline.controlOverrides[spec.id]
+                                splitChildDefault(spec.id)
+                                    ?: baseline.controlOverrides[spec.id]
                                     ?: TouchControllerSettingsManager.HudControlOverride(
                                         xFraction = spec.defaultXFraction,
                                         yFraction = spec.defaultYFraction,
@@ -1759,11 +1792,7 @@ private fun HudInspectorBar(
                                 )
                             }
                         }
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
+                        HudChipRow(scrollKey = spec.id) {
                             HudInspectorActionChip(
                                 label = stringResource(R.string.touch_hud_editor_combo_edit),
                                 icon = Icons.Default.Edit,
@@ -1790,54 +1819,38 @@ private fun HudInspectorBar(
                     }
                 } else if (spec.toggleMembers.isNotEmpty()) {
                     val activeToggleChildIds = currentOverride.toggleChildIds
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+                    HudChipRow(scrollKey = spec.id) {
                         if (selectedGroupKind != null) {
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                val isUngrouped = isGroupUngrouped(draft, selectedGroupKind)
-                                HudGroupToggleChip(
-                                    label = groupToggleLabel(controllerId, selectedGroupKind, isUngrouped),
-                                    isUngrouped = isUngrouped,
-                                    onClick = { onToggleGroup(selectedGroupKind) },
-                                )
-                            }
-                        }
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = "${stringResource(R.string.touch_hud_editor_combo_mode_toggle)}:",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.align(Alignment.CenterVertically),
+                            val isUngrouped = isGroupUngrouped(draft, selectedGroupKind)
+                            HudGroupToggleChip(
+                                label = groupToggleLabel(controllerId, selectedGroupKind, isUngrouped),
+                                isUngrouped = isUngrouped,
+                                onClick = { onToggleGroup(selectedGroupKind) },
                             )
-                            spec.toggleMembers.forEach { member ->
-                                val memberSelected = member.childControlId in activeToggleChildIds
-                                HudToggleMemberChip(
-                                    label = member.label,
-                                    iconRes = member.iconRes,
-                                    selected = memberSelected,
-                                    onClick = {
-                                        val nextChildIds =
-                                            if (memberSelected) {
-                                                activeToggleChildIds - member.childControlId
-                                            } else {
-                                                activeToggleChildIds + member.childControlId
-                                            }
-                                        val updated = draft.controlOverrides.toMutableMap()
-                                        updated[spec.id] = currentOverride.copy(toggleChildIds = nextChildIds)
-                                        onDraftChange(draft.copy(controlOverrides = updated))
-                                    },
-                                )
-                            }
+                        }
+                        Text(
+                            text = "${stringResource(R.string.touch_hud_editor_combo_mode_toggle)}:",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        spec.toggleMembers.forEach { member ->
+                            val memberSelected = member.childControlId in activeToggleChildIds
+                            HudToggleMemberChip(
+                                label = member.label,
+                                iconRes = member.iconRes,
+                                selected = memberSelected,
+                                onClick = {
+                                    val nextChildIds =
+                                        if (memberSelected) {
+                                            activeToggleChildIds - member.childControlId
+                                        } else {
+                                            activeToggleChildIds + member.childControlId
+                                        }
+                                    val updated = draft.controlOverrides.toMutableMap()
+                                    updated[spec.id] = currentOverride.copy(toggleChildIds = nextChildIds)
+                                    onDraftChange(draft.copy(controlOverrides = updated))
+                                },
+                            )
                         }
                     }
                 } else if (spec.toggleKeyCode != null) {
@@ -1848,11 +1861,7 @@ private fun HudInspectorBar(
                         } else {
                             R.string.touch_hud_editor_combo_mode_hold
                         }
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+                    HudChipRow(scrollKey = spec.id) {
                         if (selectedGroupKind != null) {
                             val isUngrouped = isGroupUngrouped(draft, selectedGroupKind)
                             HudGroupToggleChip(
@@ -1876,11 +1885,7 @@ private fun HudInspectorBar(
                     val canToggleGroup =
                         selectedGroupKind != null &&
                             !(controllerId == TouchControllerID.PSX && psxLeftJoystick && selectedGroupKind == HudControlGroupKind.DPAD)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+                    HudChipRow(scrollKey = spec.id) {
                         if (canToggleGroup) {
                             val isUngrouped = isGroupUngrouped(draft, selectedGroupKind!!)
                             HudGroupToggleChip(
@@ -2416,6 +2421,51 @@ private fun HudImportDialog(
 }
 
 @Composable
+private fun HudChipRow(
+    scrollKey: Any?,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val scrollState = remember(scrollKey) { ScrollState(0) }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    val fadeWidth = HUD_CHIP_ROW_FADE.toPx()
+                    val fadeLeft = if (isRtl) scrollState.canScrollForward else scrollState.canScrollBackward
+                    val fadeRight = if (isRtl) scrollState.canScrollBackward else scrollState.canScrollForward
+                    if (fadeLeft) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), endX = fadeWidth),
+                            size = Size(fadeWidth, size.height),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                    if (fadeRight) {
+                        drawRect(
+                            brush =
+                                Brush.horizontalGradient(
+                                    listOf(Color.Black, Color.Transparent),
+                                    startX = size.width - fadeWidth,
+                                    endX = size.width,
+                                ),
+                            topLeft = Offset(size.width - fadeWidth, 0f),
+                            size = Size(fadeWidth, size.height),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                }
+                .horizontalScroll(scrollState),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
 private fun groupToggleLabel(
     controllerId: TouchControllerID,
     kind: HudControlGroupKind,
@@ -2424,7 +2474,13 @@ private fun groupToggleLabel(
     val resId =
         when (kind) {
             HudControlGroupKind.DPAD ->
-                if (isUngrouped) R.string.touch_hud_editor_group_dpad else R.string.touch_hud_editor_split_dpad
+                if (controllerId == TouchControllerID.J2ME_KEYPAD) {
+                    if (isUngrouped) R.string.touch_hud_editor_group_arrows else R.string.touch_hud_editor_split_arrows
+                } else {
+                    if (isUngrouped) R.string.touch_hud_editor_group_dpad else R.string.touch_hud_editor_split_dpad
+                }
+            HudControlGroupKind.KEYPAD ->
+                if (isUngrouped) R.string.touch_hud_editor_group_keypad else R.string.touch_hud_editor_split_keypad
             HudControlGroupKind.FACE_BUTTONS ->
                 if (isUngrouped) R.string.touch_hud_editor_group_buttons else R.string.touch_hud_editor_split_buttons
             HudControlGroupKind.SECONDARY_DPAD ->

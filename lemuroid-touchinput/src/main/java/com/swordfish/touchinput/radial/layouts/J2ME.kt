@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -26,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.swordfish.touchinput.controller.R
@@ -38,6 +40,7 @@ import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.ResponsivePadContainer
 import com.swordfish.touchinput.radial.layouts.shared.TouchKeypadPanel
+import com.swordfish.touchinput.radial.layouts.shared.TouchKeypadSurface
 import com.swordfish.touchinput.radial.settings.HudControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.trackHudBounds
@@ -45,6 +48,8 @@ import com.swordfish.touchinput.radial.ui.GlassSurface
 import com.swordfish.touchinput.radial.ui.GlassSurfaceShape
 import gg.padkit.PadKitScope
 import gg.padkit.ids.Id
+import kotlin.math.PI
+import kotlin.math.atan2
 
 private val J2ME_TOP_GAP = 16.dp
 private val J2ME_BOTTOM_PADDING = 28.dp
@@ -53,7 +58,7 @@ private val J2ME_BUTTON_SIZE = 48.dp
 private val J2ME_KEYPAD_WIDTH = 140.dp
 private val J2ME_KEYPAD_HEIGHT = 182.dp
 
-private const val PHONE_OK_FRACTION = 0.38f
+internal const val PHONE_OK_FRACTION = 0.38f
 private const val PHONE_RING_INNER_FRACTION = 0.42f
 private const val PHONE_RING_ICON_FRACTION = 0.17f
 private const val PHONE_RING_ICON_BIAS = 0.86f
@@ -80,6 +85,25 @@ internal val J2ME_KEYPAD_ROWS =
             "*" to KeyEvent.KEYCODE_STAR,
             "0" to KeyEvent.KEYCODE_0,
             "#" to KeyEvent.KEYCODE_POUND,
+        ),
+    )
+
+internal val J2ME_ARROW_ROWS =
+    listOf(
+        listOf(
+            ComposeTouchLayouts.VIRTUAL_KEY_J2ME_UP_LEFT,
+            KeyEvent.KEYCODE_DPAD_UP,
+            ComposeTouchLayouts.VIRTUAL_KEY_J2ME_UP_RIGHT,
+        ),
+        listOf(
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_BUTTON_B,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+        ),
+        listOf(
+            ComposeTouchLayouts.VIRTUAL_KEY_J2ME_DOWN_LEFT,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            ComposeTouchLayouts.VIRTUAL_KEY_J2ME_DOWN_RIGHT,
         ),
     )
 
@@ -253,6 +277,61 @@ fun PadKitScope.J2meKeypadPanel(modifier: Modifier = Modifier) {
     TouchKeypadPanel(
         rows = J2ME_KEYPAD_ROWS,
         modifier = modifier,
+    )
+}
+
+@Composable
+fun PadKitScope.J2meArrowsPanel(modifier: Modifier = Modifier) {
+    TouchKeypadSurface(modifier = modifier) { cellSize, gridGap ->
+        val gridSize = cellSize * 3 + gridGap * 2
+        Row(
+            modifier = Modifier.width(gridSize),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            LemuroidControlButton(
+                modifier = Modifier.size(cellSize),
+                id = Id.Key(KeyEvent.KEYCODE_BUTTON_Y),
+                label = "L",
+            )
+            LemuroidControlButton(
+                modifier = Modifier.size(cellSize),
+                id = Id.Key(KeyEvent.KEYCODE_BUTTON_A),
+                label = "R",
+            )
+        }
+        val touchSize = cellSize + gridGap
+        Column(modifier = Modifier.size(gridSize).wrapContentSize(unbounded = true)) {
+            J2ME_ARROW_ROWS.forEach { keyCodes ->
+                Row {
+                    keyCodes.forEach { keyCode ->
+                        J2meArrowButton(
+                            keyCode = keyCode,
+                            touchMargin = gridGap / 2,
+                            modifier = Modifier.size(touchSize),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PadKitScope.J2meArrowButton(
+    keyCode: Int,
+    touchMargin: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val isOk = keyCode == KeyEvent.KEYCODE_BUTTON_B
+    val row = J2ME_ARROW_ROWS.indexOfFirst { keyCode in it }
+    val column = J2ME_ARROW_ROWS[row].indexOf(keyCode)
+    LemuroidControlButton(
+        modifier = modifier,
+        id = Id.Key(keyCode),
+        label = if (isOk) "OK" else null,
+        icon = if (isOk) null else R.drawable.direction_arrow_foreground,
+        iconRotationDegrees = atan2(row - 1f, column - 1f) * 180f / PI.toFloat(),
+        touchMargin = touchMargin,
     )
 }
 

@@ -1,6 +1,7 @@
 package com.swordfish.touchinput.radial.settings
 
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -33,13 +34,18 @@ import com.swordfish.touchinput.radial.layouts.Atari5200KeypadPanel
 import com.swordfish.touchinput.radial.layouts.AtariJaguarKeypadPanel
 import com.swordfish.touchinput.radial.layouts.ColecoKeypadPanel
 import com.swordfish.touchinput.radial.layouts.FpsCounterHudBadge
+import com.swordfish.touchinput.radial.layouts.J2ME_ARROW_ROWS
 import com.swordfish.touchinput.radial.layouts.J2ME_KEYPAD_ROWS
+import com.swordfish.touchinput.radial.layouts.J2meArrowButton
+import com.swordfish.touchinput.radial.layouts.J2meArrowsPanel
 import com.swordfish.touchinput.radial.layouts.J2meKeypadPanel
+import com.swordfish.touchinput.radial.layouts.PHONE_OK_FRACTION
 import com.swordfish.touchinput.radial.layouts.PhoneDirectionPad
 import com.swordfish.touchinput.radial.layouts.PhoneKeypad
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.ui.FlatCrossArmButton
 import com.swordfish.touchinput.radial.ui.FlatCrossArmDirection
+import com.swordfish.touchinput.radial.ui.GlassSurfaceShape
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidCentralButton
 import com.swordfish.touchinput.radial.ui.LemuroidCrossForegroundAlternate
@@ -71,6 +77,10 @@ object HudControlIds {
 
     const val ALT_DPAD_UP = "alt_dpad_up"
     const val ALT_DPAD_DOWN = "alt_dpad_down"
+    const val DPAD_UP_LEFT = "dpad_up_left"
+    const val DPAD_UP_RIGHT = "dpad_up_right"
+    const val DPAD_DOWN_LEFT = "dpad_down_left"
+    const val DPAD_DOWN_RIGHT = "dpad_down_right"
     const val ALT_DPAD_LEFT = "alt_dpad_left"
     const val ALT_DPAD_RIGHT = "alt_dpad_right"
 
@@ -105,6 +115,7 @@ object HudControlIds {
     const val ATARI5200_KEYPAD = "atari5200_keypad"
     const val JAGUAR_KEYPAD = "jaguar_keypad"
     const val J2ME_KEYPAD = "j2me_keypad"
+    const val J2ME_ARROWS = "j2me_arrows"
     const val PHONE_KEYPAD = "phone_keypad"
     const val BTN_OK = "btn_ok"
     const val BTN_CLEAR = "btn_clear"
@@ -112,14 +123,40 @@ object HudControlIds {
     const val BTN_SOFT_RIGHT = "btn_soft_right"
 
     val dpadChildIds = setOf(DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT)
+    val diagonalChildIds = setOf(DPAD_UP_LEFT, DPAD_UP_RIGHT, DPAD_DOWN_LEFT, DPAD_DOWN_RIGHT)
     val secondaryDpadChildIds = setOf(ALT_DPAD_UP, ALT_DPAD_DOWN, ALT_DPAD_LEFT, ALT_DPAD_RIGHT)
 
     fun faceButtonId(index: Int): String = "face_btn_$index"
 
     fun isFaceChildId(id: String): Boolean = id.startsWith("face_btn_")
 
+    fun phoneKeyId(keyCode: Int): String = keyCodeToPortableName(keyCode).lowercase()
+
+    fun arrowKeyId(keyCode: Int): String =
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> DPAD_UP
+            KeyEvent.KEYCODE_DPAD_DOWN -> DPAD_DOWN
+            KeyEvent.KEYCODE_DPAD_LEFT -> DPAD_LEFT
+            KeyEvent.KEYCODE_DPAD_RIGHT -> DPAD_RIGHT
+            ComposeTouchLayouts.VIRTUAL_KEY_J2ME_UP_LEFT -> DPAD_UP_LEFT
+            ComposeTouchLayouts.VIRTUAL_KEY_J2ME_UP_RIGHT -> DPAD_UP_RIGHT
+            ComposeTouchLayouts.VIRTUAL_KEY_J2ME_DOWN_LEFT -> DPAD_DOWN_LEFT
+            ComposeTouchLayouts.VIRTUAL_KEY_J2ME_DOWN_RIGHT -> DPAD_DOWN_RIGHT
+            else -> BTN_OK
+        }
+
     fun isKeypadControlId(id: String): Boolean =
-        id == COLECO_KEYPAD || id == ATARI5200_KEYPAD || id == JAGUAR_KEYPAD || id == J2ME_KEYPAD
+        id == COLECO_KEYPAD || id == ATARI5200_KEYPAD || id == JAGUAR_KEYPAD
+
+    fun isOldJavaKeypad(
+        controllerId: TouchControllerID,
+        controls: Map<String, *>,
+    ): Boolean =
+        controllerId == TouchControllerID.J2ME_KEYPAD &&
+            J2ME_ARROWS !in controls &&
+            diagonalChildIds.none { it in controls }
+
+    fun isKeptFromOldJavaKeypad(id: String): Boolean = isComboControlId(id) || id == FPS_COUNTER
 
     private const val COMBO_ID_PREFIX = "combo_"
 
@@ -150,6 +187,8 @@ data class HudControlSpec(
     val canHide: Boolean = true,
     val widthAspect: Float = 1.0f,
     val heightAspect: Float = 1.0f,
+    val maxWidthFraction: Float? = null,
+    val maxPortraitHeightFraction: Float? = null,
     val flatAspect: Pair<Float, Float>? = null,
     val toggleKeyCode: Int? = null,
     val toggleMembers: List<HudToggleableMember> = emptyList(),
@@ -181,6 +220,21 @@ private const val SPLIT_STANDARD_BUTTON_DP = 54f
 private const val SPLIT_CENTRAL6_BUTTON_DP = 48f
 private const val SPLIT_CPAD_BUTTON_DP = 42f
 internal const val HUD_GROUP_RADIAL_UNIT_OFFSET = 0.66f
+
+private const val J2ME_BLOCK_SIZE_DP = 196f
+private const val J2ME_BLOCK_HEIGHT_ASPECT = 1.30f
+private const val J2ME_BLOCK_WIDTH_FRACTION = 0.48f
+private const val J2ME_BLOCK_HEIGHT_FRACTION = 0.35f
+private const val J2ME_CELL_FRACTION = 0.295f
+private const val J2ME_TILE_FRACTION = 0.315f
+private const val J2ME_TOUCH_MARGIN_FRACTION = 0.01f / J2ME_TILE_FRACTION
+private const val J2ME_STEP_X = 0.1512f
+private const val J2ME_STEP_Y = 0.0680f
+
+private const val PHONE_KEYPAD_SIZE_DP = 330f
+private const val PHONE_KEYPAD_HEIGHT_ASPECT = 0.70f
+private const val PHONE_DIRECTION_PAD_SIZE_DP = 148f
+internal const val PHONE_ARROW_FRACTION = 0.31f
 
 val LocalHudControlBoundsRecorder = compositionLocalOf<((String, Rect) -> Unit)?> { null }
 
@@ -246,7 +300,7 @@ fun getHudControlSpecs(
 
             TouchControllerID.J2ME_PHONE -> screenshotButtonSpec(defaultX = 0.7770f, defaultY = 0.6334f)
 
-            TouchControllerID.J2ME_KEYPAD -> screenshotButtonSpec(defaultX = 0.50f, defaultY = 0.6094f)
+            TouchControllerID.J2ME_KEYPAD -> screenshotButtonSpec(defaultX = 0.62f, defaultY = 0.61f)
 
             TouchControllerID.THREE_DO -> screenshotButtonSpec(defaultX = 0.70f, defaultY = 0.575f)
 
@@ -1177,7 +1231,7 @@ private fun getBaseHudControlSpecs(
                 keypadContent = { AtariJaguarKeypadPanel(modifier = Modifier.fillMaxSize()) },
             )
 
-        TouchControllerID.J2ME_PHONE -> j2mePhoneSpecs()
+        TouchControllerID.J2ME_PHONE -> j2mePhoneSpecs(settings)
 
         TouchControllerID.J2ME_KEYPAD -> j2meKeypadSpecs(settings)
 
@@ -1341,49 +1395,127 @@ private fun keypadConsoleSpecs(
             ),
         )
 
-private fun j2mePhoneSpecs(): List<HudControlSpec> =
+private fun j2mePhoneSpecs(settings: TouchControllerSettingsManager.Settings): List<HudControlSpec> =
     listOf(
         phoneSoftKeySpec(HudControlIds.BTN_SOFT_LEFT, "Left Soft Key", KeyEvent.KEYCODE_BUTTON_Y, "L", 0.1600f, 0.5441f),
         phoneSoftKeySpec(HudControlIds.BTN_SOFT_RIGHT, "Right Soft Key", KeyEvent.KEYCODE_BUTTON_A, "R", 0.8400f, 0.5441f),
         menuButtonSpec(defaultX = 0.9150f, defaultY = 0.6334f),
         fastForwardButtonSpec(defaultX = 0.2230f, defaultY = 0.6334f),
         textButtonSpec(HudControlIds.BTN_CLEAR, "Clear", KeyEvent.KEYCODE_BUTTON_X, "C", 0.0850f, 0.6334f),
+    ) +
+        phoneKeypadSpecs(ungrouped = settings.ungroupKeypad) +
+        phoneDirectionPadSpecs(ungrouped = settings.ungroupDpad)
+
+private fun phoneKeypadSpecs(ungrouped: Boolean): List<HudControlSpec> {
+    if (ungrouped) {
+        return keypadKeySpecs(centerX = 0.50f, centerY = 0.8465f, stepX = 0.2676f, stepY = 0.0648f) {
+                id,
+                label,
+                keyCode,
+                x,
+                y,
+            ->
+            HudControlSpec(
+                id = id,
+                label = label,
+                baseSizeDp = PHONE_KEYPAD_SIZE_DP / 3f,
+                defaultXFraction = x,
+                defaultYFraction = y,
+                heightAspect = PHONE_KEYPAD_HEIGHT_ASPECT * 3f / 4f,
+                toggleKeyCode = keyCode,
+            ) {
+                LemuroidControlButton(
+                    modifier = Modifier.fillMaxSize(),
+                    id = Id.Key(keyCode),
+                    label = label,
+                    shape = GlassSurfaceShape.RECTANGLE,
+                )
+            }
+        }
+    }
+    return listOf(
         HudControlSpec(
             id = HudControlIds.PHONE_KEYPAD,
             label = "Keypad (0-9, *, #)",
-            baseSizeDp = 330f,
+            baseSizeDp = PHONE_KEYPAD_SIZE_DP,
             defaultXFraction = 0.50f,
             defaultYFraction = 0.8465f,
             canHide = true,
             widthAspect = 1.0f,
-            heightAspect = 0.70f,
+            heightAspect = PHONE_KEYPAD_HEIGHT_ASPECT,
             toggleMembers = phoneKeypadToggleMembers(),
         ) {
             PhoneKeypad(modifier = Modifier.fillMaxSize())
         },
+    )
+}
+
+private fun phoneDirectionPadSpecs(ungrouped: Boolean): List<HudControlSpec> {
+    if (!ungrouped) {
+        return listOf(
+            HudControlSpec(
+                id = HudControlIds.LEFT_DPAD,
+                label = "D-Pad + OK",
+                baseSizeDp = PHONE_DIRECTION_PAD_SIZE_DP,
+                defaultXFraction = 0.50f,
+                defaultYFraction = 0.6025f,
+                toggleMembers = phoneDirectionToggleMembers(),
+            ) {
+                PhoneDirectionPad(modifier = Modifier.fillMaxSize())
+            },
+        )
+    }
+    val arrows = directionalItemsFor(ComposeTouchLayouts.MOTION_SOURCE_DPAD, isSecondary = false, labelPrefix = "")
+    return arrows.map { item ->
         HudControlSpec(
-            id = HudControlIds.LEFT_DPAD,
-            label = "D-Pad + OK",
-            baseSizeDp = 148f,
+            id = item.controlId,
+            label = item.label,
+            baseSizeDp = PHONE_DIRECTION_PAD_SIZE_DP * PHONE_ARROW_FRACTION,
+            defaultXFraction = 0.50f + item.unitOffsetX / HUD_GROUP_RADIAL_UNIT_OFFSET * 0.1240f,
+            defaultYFraction = 0.6025f + item.unitOffsetY / HUD_GROUP_RADIAL_UNIT_OFFSET * 0.0573f,
+            toggleKeyCode = item.keyCode,
+        ) {
+            LemuroidControlButton(
+                modifier = Modifier.fillMaxSize(),
+                id = Id.Key(item.keyCode),
+                icon = item.altIconRes,
+            )
+        }
+    } +
+        HudControlSpec(
+            id = HudControlIds.BTN_OK,
+            label = "OK",
+            baseSizeDp = PHONE_DIRECTION_PAD_SIZE_DP * PHONE_OK_FRACTION,
             defaultXFraction = 0.50f,
             defaultYFraction = 0.6025f,
-            toggleMembers =
-                directionalItemsFor(ComposeTouchLayouts.MOTION_SOURCE_DPAD, isSecondary = false, labelPrefix = "").map { item ->
-                    HudToggleableMember(
-                        childControlId = item.controlId,
-                        keyCode = item.keyCode,
-                        label = item.label,
-                    )
-                } +
-                    HudToggleableMember(
-                        childControlId = HudControlIds.BTN_OK,
-                        keyCode = KeyEvent.KEYCODE_BUTTON_B,
-                        label = "OK",
-                    ),
+            toggleKeyCode = KeyEvent.KEYCODE_BUTTON_B,
         ) {
-            PhoneDirectionPad(modifier = Modifier.fillMaxSize())
-        },
-    )
+            LemuroidControlButton(
+                modifier = Modifier.fillMaxSize(),
+                id = Id.Key(KeyEvent.KEYCODE_BUTTON_B),
+                label = "OK",
+            )
+        }
+}
+
+private fun keypadKeySpecs(
+    centerX: Float,
+    centerY: Float,
+    stepX: Float,
+    stepY: Float,
+    spec: (id: String, label: String, keyCode: Int, x: Float, y: Float) -> HudControlSpec,
+): List<HudControlSpec> =
+    J2ME_KEYPAD_ROWS.flatMapIndexed { row, keys ->
+        keys.mapIndexed { column, (label, keyCode) ->
+            spec(
+                HudControlIds.phoneKeyId(keyCode),
+                label,
+                keyCode,
+                centerX + (column - 1f) * stepX,
+                centerY + (row - 1.5f) * stepY,
+            )
+        }
+    }
 
 private fun phoneSoftKeySpec(
     id: String,
@@ -1413,66 +1545,168 @@ private fun phoneSoftKeySpec(
 private fun phoneKeypadToggleMembers(): List<HudToggleableMember> =
     J2ME_KEYPAD_ROWS.flatten().map { (label, keyCode) ->
         HudToggleableMember(
-            childControlId = keyCodeToPortableName(keyCode).lowercase(),
+            childControlId = HudControlIds.phoneKeyId(keyCode),
             keyCode = keyCode,
             label = label,
         )
     }
 
 private fun j2meKeypadSpecs(settings: TouchControllerSettingsManager.Settings): List<HudControlSpec> =
-    dpadSpecs(
-        motionSource = ComposeTouchLayouts.MOTION_SOURCE_DPAD,
-        defaultX = 0.2188f,
-        defaultY = 0.8763f,
-        baseSizeDp = 148f,
-        ungrouped = settings.ungroupDpad,
+    listOf(
+        menuButtonSpec(defaultX = 0.14f, defaultY = 0.61f),
+        fastForwardButtonSpec(defaultX = 0.38f, defaultY = 0.61f),
+        textButtonSpec(HudControlIds.BTN_CLEAR, "Clear", KeyEvent.KEYCODE_BUTTON_X, "C", 0.86f, 0.61f),
     ) +
-        listOf(
-            textButtonSpec(HudControlIds.BTN_OK, "OK", KeyEvent.KEYCODE_BUTTON_B, "OK", 0.1272f, 0.7194f),
-            textButtonSpec(HudControlIds.BTN_CLEAR, "Clear", KeyEvent.KEYCODE_BUTTON_X, "C", 0.3257f, 0.7194f),
-            textButtonSpec(HudControlIds.BTN_SOFT_LEFT, "Left Soft Key", KeyEvent.KEYCODE_BUTTON_Y, "L", 0.0916f, 0.6094f),
-            textButtonSpec(HudControlIds.BTN_SOFT_RIGHT, "Right Soft Key", KeyEvent.KEYCODE_BUTTON_A, "R", 0.9084f, 0.6094f),
-            fastForwardButtonSpec(defaultX = 0.2952f, defaultY = 0.6094f),
-            menuButtonSpec(defaultX = 0.7048f, defaultY = 0.6094f),
-            keypadToggleSpec(
-                keypadToggleId = ComposeTouchLayouts.VIRTUAL_KEY_J2ME_KEYPAD_TOGGLE,
-                defaultX = 0.5522f,
-                defaultY = 0.7194f,
-            ),
-            HudControlSpec(
-                id = HudControlIds.J2ME_KEYPAD,
-                label = "Keypad (0-9, *, #)",
-                baseSizeDp = 140f,
-                defaultXFraction = 0.7303f,
-                defaultYFraction = 0.8190f,
-                canHide = true,
-                widthAspect = 1.0f,
-                heightAspect = 1.30f,
-                toggleMembers = phoneKeypadToggleMembers(),
-            ) {
-                J2meKeypadPanel(modifier = Modifier.fillMaxSize())
-            },
-        )
+        j2meKeypadBlockSpecs(ungrouped = settings.ungroupKeypad) +
+        j2meArrowsBlockSpecs(ungrouped = settings.ungroupDpad)
 
-private fun keypadToggleSpec(
-    keypadToggleId: Int,
-    defaultX: Float,
-    defaultY: Float,
-) = HudControlSpec(
-    id = HudControlIds.BTN_KEYPAD_TOGGLE,
-    label = "Keypad Toggle (123)",
-    baseSizeDp = 56f,
-    defaultXFraction = defaultX,
-    defaultYFraction = defaultY,
-    canHide = true,
-) {
-    LemuroidControlButton(
-        modifier = Modifier.fillMaxSize(),
-        id = Id.Key(keypadToggleId),
-        label = "123",
-        active = LocalKeypadVisible.current,
+private fun j2meKeypadBlockSpecs(ungrouped: Boolean): List<HudControlSpec> {
+    if (ungrouped) {
+        return keypadKeySpecs(centerX = 0.25f, centerY = 0.835f, stepX = J2ME_STEP_X, stepY = J2ME_STEP_Y) {
+                id,
+                label,
+                keyCode,
+                x,
+                y,
+            ->
+            j2meBlockKeySpec(id, label, J2ME_CELL_FRACTION, x, y, keyCode) {
+                LemuroidControlButton(
+                    modifier = Modifier.fillMaxSize(),
+                    id = Id.Key(keyCode),
+                    label = label,
+                )
+            }
+        }
+    }
+    return listOf(
+        HudControlSpec(
+            id = HudControlIds.J2ME_KEYPAD,
+            label = "Keypad (0-9, *, #)",
+            baseSizeDp = J2ME_BLOCK_SIZE_DP,
+            defaultXFraction = 0.25f,
+            defaultYFraction = 0.835f,
+            heightAspect = J2ME_BLOCK_HEIGHT_ASPECT,
+            maxWidthFraction = J2ME_BLOCK_WIDTH_FRACTION,
+            maxPortraitHeightFraction = J2ME_BLOCK_HEIGHT_FRACTION,
+            toggleMembers = phoneKeypadToggleMembers(),
+        ) {
+            J2meKeypadPanel(modifier = Modifier.fillMaxSize())
+        },
     )
 }
+
+private fun j2meArrowsBlockSpecs(ungrouped: Boolean): List<HudControlSpec> {
+    if (ungrouped) {
+        return j2meSoftKeyMembers().mapIndexed { index, member ->
+            j2meBlockKeySpec(
+                id = member.childControlId,
+                label = member.label,
+                sizeFraction = J2ME_CELL_FRACTION,
+                defaultX = 0.75f + (index * 2 - 1) * J2ME_STEP_X,
+                defaultY = 0.835f - 1.5f * J2ME_STEP_Y,
+                toggleKeyCode = member.keyCode,
+            ) {
+                LemuroidControlButton(
+                    modifier = Modifier.fillMaxSize(),
+                    id = Id.Key(member.keyCode),
+                    label = if (index == 0) "L" else "R",
+                )
+            }
+        } +
+            J2ME_ARROW_ROWS.flatMapIndexed { row, keyCodes ->
+                keyCodes.mapIndexed { column, keyCode ->
+                    j2meBlockKeySpec(
+                        id = HudControlIds.arrowKeyId(keyCode),
+                        label = j2meArrowLabel(keyCode),
+                        sizeFraction = J2ME_TILE_FRACTION,
+                        defaultX = 0.75f + (column - 1f) * J2ME_STEP_X,
+                        defaultY = 0.835f + (row - 0.5f) * J2ME_STEP_Y,
+                        toggleKeyCode = keyCode.takeIf { ComposeTouchLayouts.diagonalKeys(it) == null },
+                    ) {
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            J2meArrowButton(
+                                keyCode = keyCode,
+                                touchMargin = maxWidth * J2ME_TOUCH_MARGIN_FRACTION,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+            }
+    }
+    return listOf(
+        HudControlSpec(
+            id = HudControlIds.J2ME_ARROWS,
+            label = "Arrows + OK + Soft Keys",
+            baseSizeDp = J2ME_BLOCK_SIZE_DP,
+            defaultXFraction = 0.75f,
+            defaultYFraction = 0.835f,
+            heightAspect = J2ME_BLOCK_HEIGHT_ASPECT,
+            maxWidthFraction = J2ME_BLOCK_WIDTH_FRACTION,
+            maxPortraitHeightFraction = J2ME_BLOCK_HEIGHT_FRACTION,
+            toggleMembers = phoneDirectionToggleMembers() + j2meSoftKeyMembers(),
+        ) {
+            J2meArrowsPanel(modifier = Modifier.fillMaxSize())
+        },
+    )
+}
+
+private fun j2meBlockKeySpec(
+    id: String,
+    label: String,
+    sizeFraction: Float,
+    defaultX: Float,
+    defaultY: Float,
+    toggleKeyCode: Int?,
+    content: @Composable PadKitScope.() -> Unit,
+) = HudControlSpec(
+    id = id,
+    label = label,
+    baseSizeDp = J2ME_BLOCK_SIZE_DP * sizeFraction,
+    defaultXFraction = defaultX,
+    defaultYFraction = defaultY,
+    maxWidthFraction = J2ME_BLOCK_WIDTH_FRACTION * sizeFraction,
+    maxPortraitHeightFraction = J2ME_BLOCK_HEIGHT_FRACTION / J2ME_BLOCK_HEIGHT_ASPECT * sizeFraction,
+    toggleKeyCode = toggleKeyCode,
+    content = content,
+)
+
+private fun j2meArrowLabel(keyCode: Int): String =
+    when (keyCode) {
+        ComposeTouchLayouts.VIRTUAL_KEY_J2ME_UP_LEFT -> "Up Left"
+        ComposeTouchLayouts.VIRTUAL_KEY_J2ME_UP_RIGHT -> "Up Right"
+        ComposeTouchLayouts.VIRTUAL_KEY_J2ME_DOWN_LEFT -> "Down Left"
+        ComposeTouchLayouts.VIRTUAL_KEY_J2ME_DOWN_RIGHT -> "Down Right"
+        else -> phoneDirectionToggleMembers().first { it.keyCode == keyCode }.label
+    }
+
+private fun j2meSoftKeyMembers(): List<HudToggleableMember> =
+    listOf(
+        HudToggleableMember(
+            childControlId = HudControlIds.BTN_SOFT_LEFT,
+            keyCode = KeyEvent.KEYCODE_BUTTON_Y,
+            label = "Left Soft Key",
+        ),
+        HudToggleableMember(
+            childControlId = HudControlIds.BTN_SOFT_RIGHT,
+            keyCode = KeyEvent.KEYCODE_BUTTON_A,
+            label = "Right Soft Key",
+        ),
+    )
+
+private fun phoneDirectionToggleMembers(): List<HudToggleableMember> =
+    directionalItemsFor(ComposeTouchLayouts.MOTION_SOURCE_DPAD, isSecondary = false, labelPrefix = "").map { item ->
+        HudToggleableMember(
+            childControlId = item.controlId,
+            keyCode = item.keyCode,
+            label = item.label,
+        )
+    } +
+        HudToggleableMember(
+            childControlId = HudControlIds.BTN_OK,
+            keyCode = KeyEvent.KEYCODE_BUTTON_B,
+            label = "OK",
+        )
 
 private fun abxyItems(): List<FaceButtonItem> =
     listOf(
@@ -2087,6 +2321,8 @@ internal fun getGroupChildUnitOffsets(
                 HudControlIds.ALT_DPAD_LEFT to (-HUD_GROUP_RADIAL_UNIT_OFFSET to 0f),
                 HudControlIds.ALT_DPAD_RIGHT to (HUD_GROUP_RADIAL_UNIT_OFFSET to 0f),
             )
+
+        HudControlGroupKind.KEYPAD -> emptyList()
 
         HudControlGroupKind.FACE_BUTTONS -> {
             if (

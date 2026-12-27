@@ -615,7 +615,7 @@ class GameViewModelTouchControls(
     private val virtualDirectionTracker = VirtualDirectionPadTracker()
     private val virtualTrackerAxes = mutableMapOf<Int, Pair<Float, Float>>()
     private val activeSourcesByLeafKey = mutableMapOf<Int, MutableSet<Int>>()
-    private val physicallyHeldSplitKeys = mutableSetOf<Int>()
+    private val physicallyHeldSplitKeys = mutableMapOf<Int, MutableSet<Int>>()
     private val suppressedSplitLatchedKeys = mutableSetOf<Int>()
     private val turboJobsByVirtualKey = mutableMapOf<Int, Job>()
     private var colecoKey9Pressed = false
@@ -1305,9 +1305,23 @@ class GameViewModelTouchControls(
         }
     }
 
-    private fun suppressOppositeLatchedSplitKey(keyCode: Int) {
+    private fun releaseHeldSplitKey(
+        keyCode: Int,
+        sourceId: Int,
+    ): Boolean {
+        val sources = physicallyHeldSplitKeys[keyCode] ?: return true
+        sources.remove(sourceId)
+        if (sources.isNotEmpty()) return false
+        physicallyHeldSplitKeys.remove(keyCode)
+        return true
+    }
+
+    private fun suppressOppositeLatchedSplitKey(
+        keyCode: Int,
+        sourceId: Int = keyCode,
+    ) {
         if (latchState.crossSourcesForKey(keyCode).isEmpty()) return
-        physicallyHeldSplitKeys.add(keyCode)
+        physicallyHeldSplitKeys.getOrPut(keyCode) { mutableSetOf() }.add(sourceId)
         val opposite = latchState.oppositeCrossKey(keyCode) ?: return
         if (opposite in physicallyHeldSplitKeys) return
         if (opposite !in latchState.snapshotLatchedKeyCodes()) return
@@ -1317,9 +1331,12 @@ class GameViewModelTouchControls(
         }
     }
 
-    private fun restoreSuppressedOppositeSplitKey(keyCode: Int) {
+    private fun restoreSuppressedOppositeSplitKey(
+        keyCode: Int,
+        sourceId: Int = keyCode,
+    ) {
         if (latchState.crossSourcesForKey(keyCode).isEmpty()) return
-        physicallyHeldSplitKeys.remove(keyCode)
+        if (!releaseHeldSplitKey(keyCode, sourceId)) return
         val opposite = latchState.oppositeCrossKey(keyCode) ?: return
         if (!suppressedSplitLatchedKeys.remove(opposite)) return
         if (opposite in latchState.snapshotLatchedKeyCodes() && opposite in activeSourcesByLeafKey[opposite].orEmpty()) {
@@ -1437,6 +1454,18 @@ class GameViewModelTouchControls(
             }
         }
 
+        val diagonalKeys = ComposeTouchLayouts.diagonalKeys(event.id)
+        if (diagonalKeys != null) {
+            if (event.pressed) {
+                diagonalKeys.forEach { suppressOppositeLatchedSplitKey(it, event.id) }
+                acquireLeafKeys(event.id, diagonalKeys)
+            } else {
+                releaseLeafSource(event.id)
+                diagonalKeys.forEach { restoreSuppressedOppositeSplitKey(it, event.id) }
+            }
+            return
+        }
+
         if (ComposeTouchLayouts.comboSlotIndexFromVirtualKey(event.id) != null) {
             val combo = activeCombosByVirtualKey[event.id]
             if (combo == null) {
@@ -1510,7 +1539,7 @@ class GameViewModelTouchControls(
             }
             LatchButtonResult.CONSUME_RELEASE -> {
                 if (!event.pressed) {
-                    physicallyHeldSplitKeys.remove(event.id)
+                    releaseHeldSplitKey(event.id, event.id)
                 }
                 return
             }

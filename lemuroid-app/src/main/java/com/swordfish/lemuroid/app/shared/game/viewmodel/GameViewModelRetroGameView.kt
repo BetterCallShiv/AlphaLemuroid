@@ -159,6 +159,7 @@ class GameViewModelRetroGameView(
     private var lastCoreMessage: String? = null
     private var lastCoreMessageAtMs = 0L
     private var gameStartedAtMs = 0L
+    private var javaGameClosedItself = false
     private val pendingCoreMessageJobs = mutableListOf<Job>()
     private val aspectRatioModeFlow = MutableStateFlow("original")
     private val overscanCropFlow = MutableStateFlow(OverscanCropConfig())
@@ -1081,6 +1082,7 @@ class GameViewModelRetroGameView(
         if (!systemCoreConfig.coreMessagesSupported) return
         val view = retroGameViewFlow()
         gameStartedAtMs = SystemClock.elapsedRealtime()
+        javaGameClosedItself = false
         view.getCoreEvents()
             .catch { Timber.e(it, "Exception in core events") }
             .collect { handleCoreEvent(it) }
@@ -1091,6 +1093,10 @@ class GameViewModelRetroGameView(
             is CoreEvent.Message -> {
                 val coreText = event.text.trim()
                 Timber.i("Core message (level ${event.level}, type ${event.type}): $coreText")
+                if (systemCoreConfig.coreID == CoreID.NANO_J2ME && coreText == JAVA_GAME_CLOSED_MESSAGE) {
+                    javaGameClosedItself = true
+                    return
+                }
                 if (!isCoreMessageShown(event, coreText)) return
                 val text =
                     when {
@@ -1135,7 +1141,12 @@ class GameViewModelRetroGameView(
                         SystemClock.elapsedRealtime() - lastCoreMessageAtMs <= CORE_MESSAGE_SHUTDOWN_WINDOW_MS
                     }
                 lastCoreMessage = null
-                val message = recentMessage ?: appContext.getString(R.string.game_loader_error_load_game)
+                val message =
+                    when {
+                        javaGameClosedItself -> appContext.getString(R.string.java_game_closed_itself)
+                        recentMessage != null -> recentMessage
+                        else -> appContext.getString(R.string.game_loader_error_load_game)
+                    }
                 sideEffects.requestFailureFinish(message)
             }
         }
@@ -1547,7 +1558,13 @@ class GameViewModelRetroGameView(
 
     companion object {
         private val JAVA_STATE_SAFE_SETTINGS =
-            setOf("nano_j2me_scale", "nano_j2me_filter", "nano_j2me_fps", "nano_j2me_rumble")
+            setOf(
+                "nano_j2me_scale",
+                "nano_j2me_filter",
+                "nano_j2me_fps",
+                "nano_j2me_rumble",
+                "nano_j2me_softkeys",
+            )
         private const val TOUCH_EVENT_OUTSIDE_X = -10f
         private const val TOUCH_EVENT_OUTSIDE_Y = 10f
         private const val VULKAN_LAUNCH_FRAMES = 300
@@ -1562,6 +1579,7 @@ class GameViewModelRetroGameView(
         private const val CORE_MESSAGE_DELAY_MS = 300L
         private const val CORE_MESSAGE_SHUTDOWN_WINDOW_MS = 5_000L
         private const val JAVA_GAME_START_WINDOW_MS = 5_000L
+        private const val JAVA_GAME_CLOSED_MESSAGE = "The game closed itself"
         private val HIDDEN_CORE_MESSAGE_MARKERS =
             listOf(
                 "RetroArch",

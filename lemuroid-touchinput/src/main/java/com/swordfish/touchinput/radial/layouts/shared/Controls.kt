@@ -370,8 +370,22 @@ object ComposeTouchLayouts {
 
     const val VIRTUAL_KEY_J2ME_KEYPAD_TOGGLE = -1036
 
+    const val VIRTUAL_KEY_J2ME_UP_LEFT = -1037
+    const val VIRTUAL_KEY_J2ME_UP_RIGHT = -1038
+    const val VIRTUAL_KEY_J2ME_DOWN_LEFT = -1039
+    const val VIRTUAL_KEY_J2ME_DOWN_RIGHT = -1040
+
     const val VIRTUAL_KEY_COMBO_BASE = -1100
     const val MAX_COMBO_BUTTONS = 8
+
+    fun diagonalKeys(keyCode: Int): List<Int>? =
+        when (keyCode) {
+            VIRTUAL_KEY_J2ME_UP_LEFT -> listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT)
+            VIRTUAL_KEY_J2ME_UP_RIGHT -> listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_RIGHT)
+            VIRTUAL_KEY_J2ME_DOWN_LEFT -> listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)
+            VIRTUAL_KEY_J2ME_DOWN_RIGHT -> listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)
+            else -> null
+        }
 
     fun comboVirtualKey(slotIndex: Int): Int = VIRTUAL_KEY_COMBO_BASE - slotIndex
 

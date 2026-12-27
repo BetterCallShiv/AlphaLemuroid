@@ -1,12 +1,33 @@
 package com.swordfish.touchinput.radial.settings
 
+import androidx.compose.ui.unit.dp
+import com.swordfish.touchinput.radial.layouts.J2ME_ARROW_ROWS
+import com.swordfish.touchinput.radial.layouts.J2ME_KEYPAD_ROWS
+import com.swordfish.touchinput.radial.layouts.PHONE_OK_FRACTION
+import com.swordfish.touchinput.radial.layouts.resolveHudBaseSizeDp
 import com.swordfish.touchinput.radial.layouts.resolveHudControlBounds
+import com.swordfish.touchinput.radial.layouts.shared.touchKeypadGrid
+import kotlin.math.abs
 
 enum class HudControlGroupKind {
     DPAD,
     FACE_BUTTONS,
     SECONDARY_DPAD,
+    KEYPAD,
 }
+
+internal data class HudChildPlacement(
+    val offsetXDp: Float,
+    val offsetYDp: Float,
+    val sizeDp: Float,
+)
+
+private const val PHONE_ARROW_OFFSET = 0.345f
+private const val SPLIT_SCALE_TOLERANCE = 0.05f
+private const val SPLIT_POSITION_TOLERANCE = 0.002f
+
+fun isJavaController(controllerId: TouchControllerID): Boolean =
+    controllerId == TouchControllerID.J2ME_PHONE || controllerId == TouchControllerID.J2ME_KEYPAD
 
 fun supportsControlGroup(
     controllerId: TouchControllerID,
@@ -15,8 +36,7 @@ fun supportsControlGroup(
     when (kind) {
         HudControlGroupKind.DPAD ->
             controllerId != TouchControllerID.VECTREX &&
-                controllerId != TouchControllerID.ATARI5200_ANALOG &&
-                controllerId != TouchControllerID.J2ME_PHONE
+                controllerId != TouchControllerID.ATARI5200_ANALOG
         HudControlGroupKind.FACE_BUTTONS ->
             controllerId != TouchControllerID.ATARI2600 &&
                 controllerId != TouchControllerID.VB &&
@@ -24,6 +44,7 @@ fun supportsControlGroup(
                 controllerId != TouchControllerID.J2ME_KEYPAD
         HudControlGroupKind.SECONDARY_DPAD ->
             controllerId == TouchControllerID.VB || controllerId == TouchControllerID.N64
+        HudControlGroupKind.KEYPAD -> isJavaController(controllerId)
     }
 
 fun groupedControlIdFor(
@@ -32,7 +53,8 @@ fun groupedControlIdFor(
 ): String? {
     if (!supportsControlGroup(controllerId, kind)) return null
     return when (kind) {
-        HudControlGroupKind.DPAD -> HudControlIds.LEFT_DPAD
+        HudControlGroupKind.DPAD ->
+            if (controllerId == TouchControllerID.J2ME_KEYPAD) HudControlIds.J2ME_ARROWS else HudControlIds.LEFT_DPAD
         HudControlGroupKind.FACE_BUTTONS -> HudControlIds.RIGHT_FACE
         HudControlGroupKind.SECONDARY_DPAD ->
             when (controllerId) {
@@ -40,6 +62,8 @@ fun groupedControlIdFor(
                 TouchControllerID.N64 -> HudControlIds.RIGHT_C_PAD
                 else -> null
             }
+        HudControlGroupKind.KEYPAD ->
+            if (controllerId == TouchControllerID.J2ME_KEYPAD) HudControlIds.J2ME_KEYPAD else HudControlIds.PHONE_KEYPAD
     }
 }
 
@@ -48,6 +72,13 @@ fun controlGroupForId(
     controllerId: TouchControllerID,
 ): HudControlGroupKind? =
     when {
+        isJavaController(controllerId) ->
+            HudControlGroupKind.entries.firstOrNull { kind ->
+                val childIds = javaGroupChildIds(controllerId, kind)
+                supportsControlGroup(controllerId, kind) &&
+                    (controlId == groupedControlIdFor(controllerId, kind) || controlId in childIds)
+            }
+
         (controlId == HudControlIds.LEFT_DPAD || controlId in HudControlIds.dpadChildIds) &&
             supportsControlGroup(controllerId, HudControlGroupKind.DPAD) -> HudControlGroupKind.DPAD
 
@@ -75,6 +106,7 @@ fun isGroupUngrouped(
         HudControlGroupKind.DPAD -> settings.ungroupDpad
         HudControlGroupKind.FACE_BUTTONS -> settings.ungroupFaceButtons
         HudControlGroupKind.SECONDARY_DPAD -> settings.ungroupSecondaryDpad
+        HudControlGroupKind.KEYPAD -> settings.ungroupKeypad
     }
 
 fun setGroupUngrouped(
@@ -86,7 +118,204 @@ fun setGroupUngrouped(
         HudControlGroupKind.DPAD -> settings.copy(ungroupDpad = ungrouped)
         HudControlGroupKind.FACE_BUTTONS -> settings.copy(ungroupFaceButtons = ungrouped)
         HudControlGroupKind.SECONDARY_DPAD -> settings.copy(ungroupSecondaryDpad = ungrouped)
+        HudControlGroupKind.KEYPAD -> settings.copy(ungroupKeypad = ungrouped)
     }
+
+internal fun javaGroupChildPlacements(
+    controllerId: TouchControllerID,
+    kind: HudControlGroupKind,
+    widthDp: Float,
+    heightDp: Float,
+): Map<String, HudChildPlacement> {
+    if (controllerId == TouchControllerID.J2ME_PHONE && kind == HudControlGroupKind.DPAD) {
+        val offset = widthDp * PHONE_ARROW_OFFSET
+        val size = widthDp * PHONE_ARROW_FRACTION
+        return mapOf(
+            HudControlIds.DPAD_UP to HudChildPlacement(0f, -offset, size),
+            HudControlIds.DPAD_DOWN to HudChildPlacement(0f, offset, size),
+            HudControlIds.DPAD_LEFT to HudChildPlacement(-offset, 0f, size),
+            HudControlIds.DPAD_RIGHT to HudChildPlacement(offset, 0f, size),
+            HudControlIds.BTN_OK to HudChildPlacement(0f, 0f, widthDp * PHONE_OK_FRACTION),
+        )
+    }
+    if (controllerId == TouchControllerID.J2ME_PHONE) {
+        return keypadKeyPlacements(stepXDp = widthDp / 3f, stepYDp = heightDp / 4f, sizeDp = widthDp / 3f)
+    }
+    val grid = touchKeypadGrid(widthDp.dp, heightDp.dp)
+    val cell = grid.cellSize.value
+    val step = cell + grid.gridGap.value
+    if (kind == HudControlGroupKind.KEYPAD) {
+        return keypadKeyPlacements(stepXDp = step, stepYDp = step, sizeDp = cell)
+    }
+    return buildMap {
+        put(HudControlIds.BTN_SOFT_LEFT, HudChildPlacement(-step, -1.5f * step, cell))
+        put(HudControlIds.BTN_SOFT_RIGHT, HudChildPlacement(step, -1.5f * step, cell))
+        J2ME_ARROW_ROWS.forEachIndexed { row, keyCodes ->
+            keyCodes.forEachIndexed { column, keyCode ->
+                put(
+                    HudControlIds.arrowKeyId(keyCode),
+                    HudChildPlacement((column - 1f) * step, (row - 0.5f) * step, step),
+                )
+            }
+        }
+    }
+}
+
+private fun keypadKeyPlacements(
+    stepXDp: Float,
+    stepYDp: Float,
+    sizeDp: Float,
+): Map<String, HudChildPlacement> =
+    buildMap {
+        J2ME_KEYPAD_ROWS.forEachIndexed { row, keys ->
+            keys.forEachIndexed { column, (_, keyCode) ->
+                put(
+                    HudControlIds.phoneKeyId(keyCode),
+                    HudChildPlacement((column - 1f) * stepXDp, (row - 1.5f) * stepYDp, sizeDp),
+                )
+            }
+        }
+    }
+
+private fun javaGroupChildIds(
+    controllerId: TouchControllerID,
+    kind: HudControlGroupKind,
+): Set<String> = javaGroupChildPlacements(controllerId, kind, widthDp = 100f, heightDp = 100f).keys
+
+fun splitChildOverrides(
+    settings: TouchControllerSettingsManager.Settings,
+    controllerId: TouchControllerID,
+    kind: HudControlGroupKind,
+    groupOverride: TouchControllerSettingsManager.HudControlOverride?,
+    canvasWidthPx: Float,
+    canvasHeightPx: Float,
+    densityScale: Float,
+): Map<String, TouchControllerSettingsManager.HudControlOverride> {
+    if (!isJavaController(controllerId) || !supportsControlGroup(controllerId, kind)) return emptyMap()
+    val groupId = groupedControlIdFor(controllerId, kind)
+    val groupSpec =
+        getHudControlSpecs(controllerId, setGroupUngrouped(settings, kind, false))
+            .firstOrNull { it.id == groupId }
+            ?: return emptyMap()
+    val safeW = canvasWidthPx.coerceAtLeast(1f)
+    val safeH = canvasHeightPx.coerceAtLeast(1f)
+    val safeDensity = densityScale.coerceAtLeast(1f)
+    val bounds =
+        resolveHudControlBounds(
+            spec = groupSpec,
+            override = groupOverride,
+            canvasWidthPx = safeW,
+            canvasHeightPx = safeH,
+            densityScale = safeDensity,
+        )
+    val placements =
+        javaGroupChildPlacements(controllerId, kind, bounds.widthPx / safeDensity, bounds.heightPx / safeDensity)
+    val toggledIds = groupOverride?.toggleChildIds.orEmpty()
+
+    return getHudControlSpecs(controllerId, setGroupUngrouped(settings, kind, true))
+        .mapNotNull { spec -> placements[spec.id]?.let { spec to it } }
+        .associate { (spec, placement) ->
+            val baseSizeDp = resolveHudBaseSizeDp(spec, safeW, safeH, safeDensity)
+            val exactScale = placement.sizeDp / baseSizeDp
+            val scale =
+                (if (abs(exactScale - bounds.scale) < SPLIT_SCALE_TOLERANCE) bounds.scale else exactScale)
+                    .coerceIn(
+                        TouchControllerSettingsManager.MIN_CUSTOM_CONTROL_SCALE,
+                        TouchControllerSettingsManager.MAX_CUSTOM_CONTROL_SCALE,
+                    )
+            val halfWidthPx = (baseSizeDp * scale * spec.widthAspect * safeDensity / 2f).coerceAtMost(safeW / 2f)
+            val halfHeightPx = (baseSizeDp * scale * spec.heightAspect * safeDensity / 2f).coerceAtMost(safeH / 2f)
+            val centerX = bounds.centerXFraction * safeW + placement.offsetXDp * safeDensity
+            val centerY = bounds.centerYFraction * safeH + placement.offsetYDp * safeDensity
+            spec.id to
+                TouchControllerSettingsManager.HudControlOverride(
+                    xFraction = centerX.coerceIn(halfWidthPx, safeW - halfWidthPx) / safeW,
+                    yFraction = centerY.coerceIn(halfHeightPx, safeH - halfHeightPx) / safeH,
+                    scale = scale,
+                    visible = bounds.visible,
+                    opacity = bounds.opacityOverride,
+                    toggleMode = spec.toggleKeyCode != null && spec.id in toggledIds,
+                )
+        }
+}
+
+private fun toggleJavaControlGroup(
+    draft: TouchControllerSettingsManager.Settings,
+    baseline: TouchControllerSettingsManager.Settings,
+    controllerId: TouchControllerID,
+    kind: HudControlGroupKind,
+    ungrouped: Boolean,
+    canvasWidthPx: Float,
+    canvasHeightPx: Float,
+    densityScale: Float,
+): TouchControllerSettingsManager.Settings {
+    val groupId = groupedControlIdFor(controllerId, kind) ?: return draft
+    val childrenOf = { group: TouchControllerSettingsManager.HudControlOverride? ->
+        splitChildOverrides(draft, controllerId, kind, group, canvasWidthPx, canvasHeightPx, densityScale)
+    }
+    val overrides = draft.controlOverrides.toMutableMap()
+
+    if (ungrouped) {
+        childrenOf(overrides[groupId] ?: baseline.controlOverrides[groupId]).forEach { (id, child) ->
+            overrides[id] = overrides[id]?.copy(toggleMode = child.toggleMode) ?: child
+        }
+    } else {
+        val children = overrides.filterKeys { it in javaGroupChildIds(controllerId, kind) }
+        val group =
+            overrides[groupId]
+                ?: groupOverrideFromChildren(children, childrenOf(baseline.controlOverrides[groupId]))
+                ?: baseline.controlOverrides[groupId]
+        if (group != null) {
+            overrides[groupId] =
+                group.copy(
+                    toggleMode = false,
+                    toggleChildIds = children.filterValues { it.toggleMode }.keys - HudControlIds.diagonalChildIds,
+                )
+            val untouched = childrenOf(group)
+            if (children.all { (id, child) -> isSamePlace(child, untouched[id]) }) {
+                overrides.keys.removeAll(children.keys)
+            }
+        }
+    }
+    return setGroupUngrouped(draft, kind, ungrouped).copy(controlOverrides = overrides)
+}
+
+private fun groupOverrideFromChildren(
+    children: Map<String, TouchControllerSettingsManager.HudControlOverride>,
+    standard: Map<String, TouchControllerSettingsManager.HudControlOverride>,
+): TouchControllerSettingsManager.HudControlOverride? {
+    val pairs = children.mapNotNull { (id, child) -> standard[id]?.let { child to it } }
+    if (pairs.isEmpty()) return null
+    val used = pairs.filter { (child, _) -> child.visible }.ifEmpty { pairs }
+    val centerX = standard.values.map { it.xFraction }.let { (it.min() + it.max()) / 2f }
+    val centerY = standard.values.map { it.yFraction }.let { (it.min() + it.max()) / 2f }
+    val movedX = median(used.map { (child, base) -> child.xFraction - base.xFraction })
+    val movedY = median(used.map { (child, base) -> child.yFraction - base.yFraction })
+    val scale = median(used.map { (child, _) -> child.scale })
+    return TouchControllerSettingsManager.HudControlOverride(
+        xFraction = (centerX + movedX).coerceIn(0.04f, 0.96f),
+        yFraction = (centerY + movedY).coerceIn(0.04f, 0.96f),
+        scale = TouchControllerSettingsManager.quantizeCustomControlScale(scale),
+        visible = pairs.any { (child, _) -> child.visible },
+        opacity =
+            used.mapNotNull { (child, _) -> child.opacity }
+                .takeIf { it.isNotEmpty() }
+                ?.let { TouchControllerSettingsManager.quantizeOpacity(median(it)) },
+    )
+}
+
+private fun median(values: List<Float>): Float = values.sorted()[values.size / 2]
+
+private fun isSamePlace(
+    first: TouchControllerSettingsManager.HudControlOverride,
+    second: TouchControllerSettingsManager.HudControlOverride?,
+): Boolean =
+    second != null &&
+        abs(first.xFraction - second.xFraction) < SPLIT_POSITION_TOLERANCE &&
+        abs(first.yFraction - second.yFraction) < SPLIT_POSITION_TOLERANCE &&
+        abs(first.scale - second.scale) < SPLIT_POSITION_TOLERANCE &&
+        first.visible == second.visible &&
+        first.opacity == second.opacity
 
 fun toggleHudControlGroup(
     draft: TouchControllerSettingsManager.Settings,
@@ -101,6 +330,18 @@ fun toggleHudControlGroup(
     swapThreeDsDpadJoystick: Boolean = false,
 ): TouchControllerSettingsManager.Settings {
     if (!supportsControlGroup(controllerId, kind)) return draft
+    if (isJavaController(controllerId)) {
+        return toggleJavaControlGroup(
+            draft = draft,
+            baseline = baseline,
+            controllerId = controllerId,
+            kind = kind,
+            ungrouped = ungrouped,
+            canvasWidthPx = canvasWidthPx,
+            canvasHeightPx = canvasHeightPx,
+            densityScale = densityScale,
+        )
+    }
     val groupId = groupedControlIdFor(controllerId, kind) ?: return draft
     val toggleGroupId =
         if (controllerId == TouchControllerID.NINTENDO_3DS && kind == HudControlGroupKind.DPAD && swapThreeDsDpadJoystick) {

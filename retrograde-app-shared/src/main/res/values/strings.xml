@@ -532,7 +532,7 @@
     <string name="controller_msx_joystick">Joystick</string>
     <string name="controller_msx_keyboard">Keyboard Map</string>
     <string name="controller_j2me_phone">Phone</string>
-    <string name="controller_j2me_keypad">D-Pad + Keypad</string>
+    <string name="controller_j2me_keypad">Keypad + Arrows</string>
 
     <string name="setting_bluemsx_msxtype">Machine type (restart)</string>
     <string name="setting_bluemsx_vdp_synctype">Video sync (restart)</string>
@@ -727,6 +727,7 @@
     <string name="setting_nano_j2me_device">Phone model (restart)</string>
     <string name="setting_nano_j2me_fps">Frame rate limit (restart)</string>
     <string name="setting_nano_j2me_rotation">Screen rotation (restart)</string>
+    <string name="setting_nano_j2me_softkeys">Soft key names (restart)</string>
     <string name="setting_nano_j2me_heap">Memory limit (restart)</string>
     <string name="setting_nano_j2me_font">Font (restart)</string>
     <string name="setting_nano_j2me_rumble">Vibration (restart)</string>

@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.swordfish.touchinput.radial.LocalBeanShoulderButtons
 import com.swordfish.touchinput.radial.LocalComboPressedKeys
@@ -174,8 +175,12 @@ fun LemuroidControlButton(
     active: Boolean = false,
     shape: GlassSurfaceShape = GlassSurfaceShape.PILL,
     tiltDegrees: Float = 0f,
+    iconRotationDegrees: Float = 0f,
+    touchMargin: Dp? = null,
 ) {
     val theme = LocalLemuroidPadTheme.current
+    val touchPadding = if (touchMargin == null) theme.padding else 0.dp
+    val visualPadding = if (touchMargin == null) 0.dp else theme.padding + touchMargin
     val comboPressedKeys = LocalComboPressedKeys.current
     val latchedKeys = LocalLatchedKeys.current
     val latchHoldProgress = LocalLatchHoldProgress.current[id] ?: 0f
@@ -196,13 +201,13 @@ fun LemuroidControlButton(
             modifier
         }
     ControlButton(
-        modifier = controlModifier.padding(theme.padding),
+        modifier = controlModifier.padding(touchPadding),
         id = id,
         foreground = { pressState ->
             val pressedNow = pressState.value || active || id in comboPressedKeys || isLatched
             val isPressed = rememberUpdatedState(pressedNow)
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(visualPadding),
                 contentAlignment = Alignment.Center,
             ) {
                 LemuroidButtonForeground(
@@ -212,6 +217,7 @@ fun LemuroidControlButton(
                     label = label,
                     shape = shape,
                     labelRotationDegrees = -tiltDegrees,
+                    iconRotationDegrees = iconRotationDegrees,
                 )
                 if (latchHoldProgress > 0.01f) {
                     LatchProgressOverlay(
@@ -224,7 +230,7 @@ fun LemuroidControlButton(
         },
         background = {
             if (!theme.isGlass && !theme.isFlat) {
-                LemuroidControlBackground(shape = shape)
+                LemuroidControlBackground(modifier = Modifier.padding(visualPadding), shape = shape)
             }
         },
     )

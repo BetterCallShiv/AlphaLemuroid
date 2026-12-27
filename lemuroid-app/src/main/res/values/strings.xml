@@ -687,6 +687,7 @@
     <string name="java_state_not_loaded">This save state was probably made with another version of the Java core or with other settings, so it can\'t be loaded. Saves made inside the game still work.</string>
     <string name="java_restart_required_message">The new settings are used after the game restarts. You continue where you are now.</string>
     <string name="java_restart_required_progress_message">The new settings are used after the game restarts. The game starts from the beginning, only saves made inside the game stay.</string>
+    <string name="java_game_closed_itself">The game closed itself</string>
     <string name="java_text_title">Enter text</string>
     <string name="java_choose_game_title">Choose a game</string>
     <string name="java_choose_game_remember">Remember my choice</string>

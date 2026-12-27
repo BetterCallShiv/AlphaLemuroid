@@ -71,6 +71,7 @@ data class HudLayoutExportPayload(
     val ungroupDpad: Boolean = false,
     val ungroupFaceButtons: Boolean = false,
     val ungroupSecondaryDpad: Boolean = false,
+    val ungroupKeypad: Boolean = false,
     val viewport: HudLayoutExportViewport? = null,
     val controls: Map<String, HudLayoutExportControl> = emptyMap(),
     val comboButtons: List<HudLayoutExportComboButton> = emptyList(),
@@ -227,6 +228,7 @@ fun buildHudLayoutExportPayload(
             draft.ungroupFaceButtons && supportsControlGroup(controllerId, HudControlGroupKind.FACE_BUTTONS),
         ungroupSecondaryDpad =
             draft.ungroupSecondaryDpad && supportsControlGroup(controllerId, HudControlGroupKind.SECONDARY_DPAD),
+        ungroupKeypad = draft.ungroupKeypad && supportsControlGroup(controllerId, HudControlGroupKind.KEYPAD),
         viewport = effectiveViewport,
         controls = exportedControls,
         comboButtons = exportedCombos,
@@ -248,25 +250,39 @@ fun parseHudLayoutImport(
         return HudLayoutParseResult.Error(HudLayoutImportError.EmptyInput)
     }
 
-    val payload =
+    val importedPayload =
         runCatching {
             hudTransferImportJson.decodeFromString(HudLayoutExportPayload.serializer(), trimmed)
         }.getOrNull()
             ?: return HudLayoutParseResult.Error(HudLayoutImportError.InvalidJson)
 
-    if (payload.format != HUD_LAYOUT_FORMAT_ID) {
+    if (importedPayload.format != HUD_LAYOUT_FORMAT_ID) {
         return HudLayoutParseResult.Error(HudLayoutImportError.UnsupportedFormat)
     }
-    if (payload.version < 1 || payload.version > HUD_LAYOUT_FORMAT_VERSION) {
-        return HudLayoutParseResult.Error(HudLayoutImportError.UnsupportedVersion(payload.version))
+    if (importedPayload.version < 1 || importedPayload.version > HUD_LAYOUT_FORMAT_VERSION) {
+        return HudLayoutParseResult.Error(HudLayoutImportError.UnsupportedVersion(importedPayload.version))
     }
-    if (payload.controllerId.isBlank() || (payload.controls.isEmpty() && payload.viewport == null)) {
+    if (importedPayload.controllerId.isBlank() ||
+        (importedPayload.controls.isEmpty() && importedPayload.viewport == null)
+    ) {
         return HudLayoutParseResult.Error(HudLayoutImportError.EmptyPayload)
     }
 
     val sourceControllerId =
         TouchControllerID.entries.firstOrNull {
-            it.name == payload.controllerId.trim().uppercase(Locale.US)
+            it.name == importedPayload.controllerId.trim().uppercase(Locale.US)
+        }
+    val payload =
+        if (sourceControllerId == targetControllerId &&
+            HudControlIds.isOldJavaKeypad(targetControllerId, importedPayload.controls)
+        ) {
+            importedPayload.copy(
+                ungroupDpad = false,
+                viewport = null,
+                controls = importedPayload.controls.filterKeys(HudControlIds::isKeptFromOldJavaKeypad),
+            )
+        } else {
+            importedPayload
         }
     val sourceOrientation =
         TouchControllerSettingsManager.Orientation.entries.firstOrNull {
@@ -467,6 +483,7 @@ private fun normalizeImportedGroupSettings(
         ungroupSecondaryDpad =
             payload.ungroupSecondaryDpad &&
                 supportsControlGroup(targetControllerId, HudControlGroupKind.SECONDARY_DPAD),
+        ungroupKeypad = payload.ungroupKeypad && supportsControlGroup(targetControllerId, HudControlGroupKind.KEYPAD),
         comboButtons = resolveImportedComboButtons(payload, targetControllerId),
     )
 }

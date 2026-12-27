@@ -3067,6 +3067,7 @@ data class GameSystem(
                         CoreVariable("nano_j2me_filter", "nearest"),
                         CoreVariable("nano_j2me_fps", "30"),
                         CoreVariable("nano_j2me_heap", "32"),
+                        CoreVariable("nano_j2me_softkeys", "disabled"),
                     ),
                 fixedSettings =
                     listOf(
@@ -3178,6 +3179,10 @@ data class GameSystem(
                         ExposedSetting.Value("180", R.string.value_nano_j2me_rotation_180),
                         ExposedSetting.Value("270", R.string.value_nano_j2me_rotation_270),
                     ),
+                ),
+                ExposedSetting(
+                    "nano_j2me_softkeys",
+                    R.string.setting_nano_j2me_softkeys,
                 ),
             )
 

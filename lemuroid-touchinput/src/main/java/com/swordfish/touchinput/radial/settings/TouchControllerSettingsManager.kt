@@ -91,6 +91,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val ungroupDpad: Boolean = false,
         val ungroupFaceButtons: Boolean = false,
         val ungroupSecondaryDpad: Boolean = false,
+        val ungroupKeypad: Boolean = false,
         val customViewport: HudViewportRect? = null,
         val controlOverrides: Map<String, HudControlOverride> = emptyMap(),
         val comboButtons: List<HudComboButtonConfig> = emptyList(),
@@ -141,15 +142,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val settingsKey = getPreferenceString(touchControllerID, orientation)
         val cachedStateFlow =
             cachedSettings.getOrPut(settingsKey) {
-                val currentSettings =
-                    sharedPreferences.getString(settingsKey, null)
-                        ?.let { raw ->
-                            runCatching { json.decodeFromString(Settings.serializer(), raw) }
-                                .onFailure { Timber.w(it, "Failed to decode touch controller settings for $settingsKey") }
-                                .getOrNull()
-                        }
-
-                MutableStateFlow(currentSettings)
+                MutableStateFlow(readSettings(touchControllerID, orientation))
             }
         return cachedStateFlow.map { it ?: defaultSettings }
     }
@@ -160,11 +153,33 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
     ): Settings? {
         val cacheKey = getPreferenceString(touchControllerID, orientation)
         cachedSettings[cacheKey]?.let { return it.value }
-        return sharedPreferences.getString(cacheKey, null)?.let { raw ->
-            runCatching { json.decodeFromString(Settings.serializer(), raw) }
-                .onFailure { Timber.w(it, "Failed to decode touch controller settings for $cacheKey") }
-                .getOrNull()
+        return readSettings(touchControllerID, orientation)
+    }
+
+    private fun readSettings(
+        touchControllerID: TouchControllerID,
+        orientation: Orientation,
+    ): Settings? {
+        val settingsKey = getPreferenceString(touchControllerID, orientation)
+        val settings =
+            sharedPreferences.getString(settingsKey, null)
+                ?.let { raw ->
+                    runCatching { json.decodeFromString(Settings.serializer(), raw) }
+                        .onFailure { Timber.w(it, "Failed to decode touch controller settings for $settingsKey") }
+                        .getOrNull()
+                }
+                ?: return null
+        val preset = defaultPresetFor(touchControllerID, orientation)
+        if (preset == null || !HudControlIds.isOldJavaKeypad(touchControllerID, settings.controlOverrides)) {
+            return settings
         }
+        return settings.copy(
+            customHudEnabled = true,
+            ungroupDpad = false,
+            customViewport = preset.customViewport,
+            controlOverrides =
+                preset.controlOverrides + settings.controlOverrides.filterKeys(HudControlIds::isKeptFromOldJavaKeypad),
+        )
     }
 
     fun updateCachedSettings(
@@ -263,6 +278,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                 ungroupDpad = false,
                 ungroupFaceButtons = false,
                 ungroupSecondaryDpad = false,
+                ungroupKeypad = false,
                 customViewport = viewport,
                 controlOverrides = controls,
             )
@@ -446,22 +462,18 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                 viewport =
                     HudViewportRect(
                         xFraction = 0.0f,
-                        yFraction = 0.0515f,
+                        yFraction = 0.0458f,
                         widthFraction = 1.0f,
-                        heightFraction = 0.5097f,
+                        heightFraction = 0.5250f,
                     ),
                 controls =
                     mapOf(
-                        HudControlIds.LEFT_DPAD to HudControlOverride(0.2188f, 0.8763f, scale = 1.0f),
-                        HudControlIds.BTN_OK to HudControlOverride(0.1272f, 0.7194f, scale = 1.2f),
-                        HudControlIds.BTN_CLEAR to HudControlOverride(0.3257f, 0.7194f, scale = 1.0f),
-                        HudControlIds.BTN_SOFT_LEFT to HudControlOverride(0.0916f, 0.6094f, scale = 1.0f),
-                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.2952f, 0.6094f, scale = 1.0f),
-                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.50f, 0.6094f, scale = 1.0f),
-                        HudControlIds.BTN_MENU to HudControlOverride(0.7048f, 0.6094f, scale = 1.0f),
-                        HudControlIds.BTN_SOFT_RIGHT to HudControlOverride(0.9084f, 0.6094f, scale = 1.0f),
-                        HudControlIds.BTN_KEYPAD_TOGGLE to HudControlOverride(0.5522f, 0.7194f, scale = 1.0f, visible = false),
-                        HudControlIds.J2ME_KEYPAD to HudControlOverride(0.7303f, 0.8190f, scale = 1.4f),
+                        HudControlIds.BTN_MENU to HudControlOverride(0.14f, 0.61f, scale = 0.8f),
+                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.38f, 0.61f, scale = 0.8f),
+                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.62f, 0.61f, scale = 0.8f),
+                        HudControlIds.BTN_CLEAR to HudControlOverride(0.86f, 0.61f, scale = 0.8f),
+                        HudControlIds.J2ME_KEYPAD to HudControlOverride(0.25f, 0.835f, scale = 1.0f),
+                        HudControlIds.J2ME_ARROWS to HudControlOverride(0.75f, 0.835f, scale = 1.0f),
                     ),
             )
 
@@ -471,16 +483,12 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                 viewport = J2ME_LANDSCAPE_VIEWPORT,
                 controls =
                     mapOf(
-                        HudControlIds.LEFT_DPAD to HudControlOverride(0.1100f, 0.7888f, scale = 1.0f),
-                        HudControlIds.BTN_SOFT_LEFT to HudControlOverride(0.0687f, 0.3817f, scale = 1.0f),
-                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.0687f, 0.1145f, scale = 1.0f),
-                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.1432f, 0.1145f, scale = 1.0f),
-                        HudControlIds.BTN_MENU to HudControlOverride(0.9507f, 0.1145f, scale = 1.0f),
-                        HudControlIds.BTN_CLEAR to HudControlOverride(0.7110f, 0.4071f, scale = 1.0f),
-                        HudControlIds.BTN_SOFT_RIGHT to HudControlOverride(0.7110f, 0.6107f, scale = 1.0f),
-                        HudControlIds.BTN_OK to HudControlOverride(0.7110f, 0.8397f, scale = 1.2f),
-                        HudControlIds.BTN_KEYPAD_TOGGLE to HudControlOverride(0.2176f, 0.1145f, scale = 1.0f, visible = false),
-                        HudControlIds.J2ME_KEYPAD to HudControlOverride(0.8763f, 0.6361f, scale = 1.4f),
+                        HudControlIds.BTN_MENU to HudControlOverride(0.0859f, 0.1247f, scale = 0.8f),
+                        HudControlIds.BTN_FAST_FORWARD to HudControlOverride(0.1924f, 0.1247f, scale = 0.8f),
+                        HudControlIds.BTN_SCREENSHOT to HudControlOverride(0.8064f, 0.1247f, scale = 0.8f),
+                        HudControlIds.BTN_CLEAR to HudControlOverride(0.9141f, 0.1247f, scale = 0.8f),
+                        HudControlIds.J2ME_KEYPAD to HudControlOverride(0.1350f, 0.6500f, scale = 0.9f),
+                        HudControlIds.J2ME_ARROWS to HudControlOverride(0.8650f, 0.6500f, scale = 0.9f),
                     ),
             )
 

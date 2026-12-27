@@ -64,6 +64,7 @@ fun LemuroidButtonForeground(
     labelScale: Float = 1.0f,
     shape: GlassSurfaceShape = GlassSurfaceShape.PILL,
     labelRotationDegrees: Float = 0f,
+    iconRotationDegrees: Float = 0f,
 ) {
     val stablePressed = rememberUpdatedState(pressed.value)
     LemuroidButtonForeground(
@@ -71,7 +72,7 @@ fun LemuroidButtonForeground(
         pressed = stablePressed,
         shape = shape,
         label = { LemuroidButtonForegroundLabel(label, labelScale, stablePressed, shape, labelRotationDegrees) },
-        icon = { LemuroidButtonForegroundIcon(icon, imageVector, iconScale, stablePressed) },
+        icon = { LemuroidButtonForegroundIcon(icon, imageVector, iconScale, stablePressed, iconRotationDegrees) },
     )
 }
 
@@ -81,9 +82,13 @@ private fun BoxWithConstraintsScope.LemuroidButtonForegroundIcon(
     imageVector: ImageVector?,
     scale: Float,
     pressedState: State<Boolean>,
+    rotationDegrees: Float = 0f,
 ) {
     val tint = LocalLemuroidPadTheme.current.icons(pressedState.value)
-    val iconModifier = Modifier.size(maxWidth * scale, maxHeight * scale)
+    val iconModifier =
+        Modifier
+            .size(maxWidth * scale, maxHeight * scale)
+            .let { if (rotationDegrees != 0f) it.rotate(rotationDegrees) else it }
     when {
         icon != null -> {
             Icon(

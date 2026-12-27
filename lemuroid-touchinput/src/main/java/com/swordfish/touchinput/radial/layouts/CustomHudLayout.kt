@@ -21,10 +21,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swordfish.touchinput.controller.R
@@ -44,6 +46,7 @@ import com.swordfish.touchinput.radial.settings.HudControlSpec
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.getHudControlSpecs
+import com.swordfish.touchinput.radial.settings.isJavaController
 import com.swordfish.touchinput.radial.settings.trackHudBounds
 import gg.padkit.PadKitScope
 import gg.padkit.ids.Id
@@ -95,6 +98,22 @@ fun resolveSpecAspect(
     return spec.widthAspect to spec.heightAspect
 }
 
+internal fun resolveHudBaseSizeDp(
+    spec: HudControlSpec,
+    canvasWidthPx: Float,
+    canvasHeightPx: Float,
+    densityScale: Float,
+    widthAspect: Float = spec.widthAspect,
+    heightAspect: Float = spec.heightAspect,
+): Float =
+    listOfNotNull(
+        spec.baseSizeDp,
+        spec.maxWidthFraction?.let { canvasWidthPx / densityScale * it / widthAspect },
+        spec.maxPortraitHeightFraction
+            ?.takeIf { canvasHeightPx > canvasWidthPx }
+            ?.let { canvasHeightPx / densityScale * it / heightAspect },
+    ).min()
+
 fun resolveHudControlBounds(
     spec: HudControlSpec,
     override: TouchControllerSettingsManager.HudControlOverride?,
@@ -114,7 +133,15 @@ fun resolveHudControlBounds(
         )
     val (effectiveWidthAspect, effectiveHeightAspect) =
         resolveSpecAspect(spec, beanShoulderButtons, hudStyle)
-    val sizeDpVal = spec.baseSizeDp * scale
+    val sizeDpVal =
+        resolveHudBaseSizeDp(
+            spec = spec,
+            canvasWidthPx = safeW,
+            canvasHeightPx = safeH,
+            densityScale = densityScale,
+            widthAspect = effectiveWidthAspect,
+            heightAspect = effectiveHeightAspect,
+        ) * scale
     val widthDpVal = sizeDpVal * effectiveWidthAspect
     val heightDpVal = sizeDpVal * effectiveHeightAspect
     val sizePx = sizeDpVal * densityScale
@@ -155,6 +182,10 @@ fun resolveHudControlBounds(
 }
 
 @Composable
+fun hudLayoutDirection(controllerId: TouchControllerID): LayoutDirection =
+    if (isJavaController(controllerId)) LayoutDirection.Ltr else LocalLayoutDirection.current
+
+@Composable
 fun PadKitScope.CustomHudOverlay(
     modifier: Modifier = Modifier,
     controllerId: TouchControllerID,
@@ -174,6 +205,7 @@ fun PadKitScope.CustomHudOverlay(
             settings.ungroupDpad,
             settings.ungroupFaceButtons,
             settings.ungroupSecondaryDpad,
+            settings.ungroupKeypad,
             settings.comboButtons,
             showFpsCounter,
             includeRewind,

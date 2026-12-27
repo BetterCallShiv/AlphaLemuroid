@@ -25,6 +25,10 @@
     <string name="touch_hud_editor_cancel">Cancel</string>
     <string name="touch_hud_editor_split_dpad">Split D-Pad</string>
     <string name="touch_hud_editor_group_dpad">Group D-Pad</string>
+    <string name="touch_hud_editor_split_arrows">Split Arrows</string>
+    <string name="touch_hud_editor_group_arrows">Group Arrows</string>
+    <string name="touch_hud_editor_split_keypad">Split Keypad</string>
+    <string name="touch_hud_editor_group_keypad">Group Keypad</string>
     <string name="touch_hud_editor_split_buttons">Split Buttons</string>
     <string name="touch_hud_editor_group_buttons">Group Buttons</string>
     <string name="touch_hud_editor_split_cpad">Split C-Buttons</string>

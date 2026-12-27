@@ -47,6 +47,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -122,6 +123,7 @@ import com.swordfish.touchinput.radial.LocalRewindEnabled
 import com.swordfish.touchinput.radial.layouts.CustomHudOverlay
 import com.swordfish.touchinput.radial.layouts.FpsCounterHudBadge
 import com.swordfish.touchinput.radial.layouts.RewindHudButton
+import com.swordfish.touchinput.radial.layouts.hudLayoutDirection
 import com.swordfish.touchinput.radial.layouts.resolveHudControlBounds
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.HudControlIds
@@ -694,6 +696,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             val currentFps by viewModel.getCurrentFpsFlow().collectAsState()
                             CompositionLocalProvider(
                                 LocalCurrentFps provides currentFps,
+                                LocalLayoutDirection provides
+                                    hudLayoutDirection(currentControllerConfig.touchControllerID),
                                 LocalHudControlBoundsRecorder provides { id, rect ->
                                     customHudControlBounds[id] = rect
                                 },
