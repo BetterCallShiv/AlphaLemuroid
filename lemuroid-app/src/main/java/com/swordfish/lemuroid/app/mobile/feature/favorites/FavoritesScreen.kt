@@ -44,6 +44,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.centerFocusedItemInGrid
 import com.swordfish.lemuroid.app.mobile.shared.controller.rememberGameLibraryControllerNavigation
+import com.swordfish.lemuroid.app.shared.covers.preferredIconSystems
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 private val GENRE_SPLIT_REGEX = Regex("[,|/•]")
@@ -255,14 +256,12 @@ fun FavoritesScreen(
                 ((!layoutConfig.isLandscape && fixedColumns >= 4) || (layoutConfig.isLandscape && fixedColumns >= 6))
 
         if (useOriginalCoverGrid) {
+            val preferredIconSystems = preferredIconSystems()
             OriginalCoverMasonryGrid(
                 items = filteredGames,
                 itemKey = { it.game.id },
                 itemAspectRatio = { item ->
-                    CoverAspectRatioCache.resolveAspectRatio(
-                        item.game.displayCoverUrl(),
-                        item.game.systemId,
-                    )
+                    CoverAspectRatioCache.resolveAspectRatio(item.game, preferredIconSystems)
                 },
                 minCellSize = minCellSize,
                 horizontalSpacing = gridSpacing,

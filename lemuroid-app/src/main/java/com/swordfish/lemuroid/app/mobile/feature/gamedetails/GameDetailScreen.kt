@@ -132,6 +132,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameImage
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
+import com.swordfish.lemuroid.app.shared.covers.rememberShowsIcon
 import com.swordfish.lemuroid.common.kotlin.cleanDescriptionText
 import com.swordfish.lemuroid.common.kotlin.decodeHtmlEntities
 import com.swordfish.lemuroid.lib.library.GameSystem
@@ -236,6 +237,7 @@ fun GameDetailScreen(
     }
     val bannerUrl = details?.bannerUrl ?: customCoverUrl ?: safeDetailsBoxArt ?: safeFrontCoverUrl
     val frontCoverUrl = customCoverUrl ?: safeDetailsBoxArt ?: safeFrontCoverUrl
+    val shownCoverUrl = frontCoverUrl.takeUnless { rememberShowsIcon(game) }
     val coverReloadKey = details?.lastScrapedAt ?: 0L
     val backCoverUrl = details?.boxArtBackUrl?.takeIf { it.isNotBlank() }
     val coverImages = listOfNotNull(frontCoverUrl?.takeIf { it.isNotBlank() }, backCoverUrl)
@@ -932,7 +934,7 @@ fun GameDetailScreen(
                         ) {
                             GameDetailCoverCard(
                                 game = game,
-                                frontCoverUrl = frontCoverUrl,
+                                frontCoverUrl = shownCoverUrl,
                                 coverReloadKey = coverReloadKey,
                                 clickable = coverImages.isNotEmpty(),
                                 onClick = openCoverLightbox,
@@ -1162,7 +1164,7 @@ fun GameDetailScreen(
                     val coverPlaceable = subcompose("cover") {
                         GameDetailCoverCard(
                             game = game,
-                            frontCoverUrl = frontCoverUrl,
+                            frontCoverUrl = shownCoverUrl,
                             coverReloadKey = coverReloadKey,
                             clickable = coverImages.isNotEmpty(),
                             onClick = openCoverLightbox,

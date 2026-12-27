@@ -96,7 +96,6 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
-import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchControls.Companion.MENU_LOADING_ANIMATION_MILLIS
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
@@ -132,7 +131,6 @@ import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.getHudControlSpecs
 import com.swordfish.touchinput.radial.settings.trackHudBounds
-import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
 import gg.padkit.PadKit
 import gg.padkit.config.HapticFeedbackType
 import gg.padkit.inputstate.InputState
@@ -1251,16 +1249,10 @@ private fun GameScreenRunningCentralMenu(
     controllerConfig: ControllerConfig,
     onOpenAdvancedHud: () -> Unit,
 ) {
-    val menuPressed = viewModel.isMenuPressed().collectAsState(false)
     Box(
         modifier = modifier.wrapContentSize(),
         contentAlignment = Alignment.Center,
     ) {
-        LemuroidButtonPressFeedback(
-            pressed = menuPressed.value,
-            animationDurationMillis = MENU_LOADING_ANIMATION_MILLIS,
-            icon = R.drawable.button_menu,
-        )
         MenuEditTouchControls(
             viewModel = viewModel,
             controllerConfig = controllerConfig,

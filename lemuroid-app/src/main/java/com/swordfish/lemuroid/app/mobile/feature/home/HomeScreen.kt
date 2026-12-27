@@ -119,6 +119,7 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModa
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
+import com.swordfish.lemuroid.app.shared.covers.rememberCoverUrl
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
 import com.swordfish.lemuroid.app.utils.android.rememberAllFilesAccessLauncher
 import com.swordfish.lemuroid.app.utils.games.PlayTimeFormatter
@@ -617,7 +618,7 @@ private fun ContinuePlayingHeroCard(
     val buttonGap = if (isCompactWidth) 6.dp else 8.dp
     val fallbackDrawable = remember(game) { CoverUtils.getFallbackDrawable(context, game) }
     val fallbackPainter = rememberDrawablePainter(drawable = fallbackDrawable)
-    val coverUrl = game.displayCoverUrl()
+    val coverUrl = rememberCoverUrl(game)
     val relativePlayed = remember(game.lastPlayedAt) {
         game.lastPlayedAt?.takeIf { it > 0L }?.let { ts ->
             DateUtils.getRelativeTimeSpanString(

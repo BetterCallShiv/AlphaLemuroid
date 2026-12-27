@@ -7,6 +7,7 @@ import com.swordfish.lemuroid.common.kotlin.calculateCrc32
 import com.swordfish.lemuroid.common.kotlin.extractEntryForUri
 import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
 import com.swordfish.lemuroid.common.kotlin.listEntriesForUri
+import com.swordfish.lemuroid.common.kotlin.moveToGameEntry
 import com.swordfish.lemuroid.common.kotlin.openUriInputStream
 import com.swordfish.lemuroid.common.kotlin.readEntryHeadForUri
 import com.swordfish.lemuroid.common.kotlin.readZipDirectory
@@ -17,6 +18,7 @@ import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.StorageFile
 import com.swordfish.lemuroid.lib.storage.scanner.JavaScanner
 import com.swordfish.lemuroid.lib.storage.scanner.JavaScreenSize
+import com.swordfish.lemuroid.lib.storage.scanner.NintendoIconScanner
 import com.swordfish.lemuroid.lib.storage.scanner.ParamSfo
 import com.swordfish.lemuroid.lib.storage.scanner.SerialScanner
 import com.swordfish.lemuroid.lib.storage.scanner.VitaScanner
@@ -24,12 +26,20 @@ import timber.log.Timber
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStream
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 object DocumentFileParser {
+    private const val ARCHIVE_MAGIC_SIZE = 4
+    private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
+    private val SEVEN_ZIP_MAGIC = byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte())
+    private const val MAX_ZIP_ICON_OFFSET = 64L * 1024L * 1024L
+    private const val MAX_SEVEN_ZIP_ICON_END = 16L * 1024L * 1024L
+    private val sevenZipIconLock = Any()
     private const val MAX_CHECKED_ENTRIES = 32
     private const val MAX_DISC_CHECKED_ENTRIES = 128
     private const val MAX_SIZE_CRC32 = 1_000_000_000L
@@ -353,6 +363,70 @@ object DocumentFileParser {
         }.onFailure {
             Timber.w(it, "Failed reading the icon of %s", fileName)
         }.getOrNull()
+
+    fun readNintendoIcon(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): NintendoIconScanner.Icon? =
+        context.contentResolver.openFileDescriptor(fileUri, "r")?.use { descriptor ->
+            FileInputStream(descriptor.fileDescriptor).use { input ->
+                val magic = readAt(input.channel, 0, ARCHIVE_MAGIC_SIZE)
+                when {
+                    magic.contentEquals(ZIP_MAGIC) ->
+                        context.openUriInputStream(fileUri)?.toBufferedZipInputStream()?.use { zip ->
+                            zip.moveToGameEntry(fileName)
+                            NintendoIconScanner.read(forwardSource(zip))
+                        }
+                    magic.contentEquals(SEVEN_ZIP_MAGIC) ->
+                        synchronized(sevenZipIconLock) {
+                            NintendoIconScanner.read(
+                                { offset, size ->
+                                    val end = offset + size
+                                    LibretroDroidSevenZipBackend.takeIf { end <= MAX_SEVEN_ZIP_ICON_END }
+                                        ?.readEntryHeadForUri(context, fileUri, fileName, end.toInt())
+                                        ?.takeIf { it.size >= end }
+                                        ?.copyOfRange(offset.toInt(), end.toInt())
+                                },
+                            )
+                        }
+                    else -> NintendoIconScanner.read({ offset, size -> readAt(input.channel, offset, size) })
+                }
+            }
+        }
+
+    private fun readAt(
+        channel: FileChannel,
+        offset: Long,
+        size: Int,
+    ): ByteArray? {
+        val buffer = ByteBuffer.allocate(size)
+        while (buffer.hasRemaining()) {
+            if (channel.read(buffer, offset + buffer.position()) < 0) return null
+        }
+        return buffer.array()
+    }
+
+    private fun forwardSource(stream: InputStream): NintendoIconScanner.Source {
+        var position = 0L
+        return NintendoIconScanner.Source { offset, size ->
+            if (offset < position || offset > MAX_ZIP_ICON_OFFSET) return@Source null
+            while (position < offset) {
+                val skipped = stream.skip(offset - position)
+                if (skipped <= 0) return@Source null
+                position += skipped
+            }
+            val bytes = ByteArray(size)
+            var filled = 0
+            while (filled < size) {
+                val count = stream.read(bytes, filled, size - filled)
+                if (count < 0) return@Source null
+                filled += count
+            }
+            position += size
+            bytes
+        }
+    }
 
     fun javaGamePath(
         fileUri: Uri,

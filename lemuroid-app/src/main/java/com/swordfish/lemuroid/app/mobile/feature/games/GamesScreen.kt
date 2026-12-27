@@ -134,6 +134,9 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.carouselDirectionalNa
 import com.swordfish.lemuroid.app.mobile.shared.controller.rememberCarouselControllerNavigation
 import com.swordfish.lemuroid.app.mobile.shared.controller.rememberGameLibraryControllerNavigation
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
+import com.swordfish.lemuroid.app.shared.covers.GameIcons
+import com.swordfish.lemuroid.app.shared.covers.preferredIconSystems
+import com.swordfish.lemuroid.app.shared.covers.rememberCoverUrl
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.dao.GameListItem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -148,6 +151,7 @@ import kotlin.math.abs
 internal object CoverAspectRatioCache {
     const val MIN_RATIO = 0.45f
     const val MAX_RATIO = 2.0f
+    private const val ICON_RATIO = 1.0f
     private const val MAX_CACHE_ENTRIES = 4096
     private const val CACHE_FILE_NAME = "cover_aspect_ratios.tsv"
     private val ratios = ConcurrentHashMap<String, Float>()
@@ -193,6 +197,13 @@ internal object CoverAspectRatioCache {
 
     fun resolveAspectRatio(url: String?, systemId: String): Float =
         get(url) ?: defaultAspectRatioForSystem(systemId)
+
+    fun resolveAspectRatio(game: Game, preferredIconSystems: Set<String>): Float =
+        if (GameIcons.isShown(game, preferredIconSystems)) {
+            ICON_RATIO
+        } else {
+            resolveAspectRatio(game.displayCoverUrl(), game.systemId)
+        }
 
     fun clampRatio(ratio: Float): Float = ratio.coerceIn(MIN_RATIO, MAX_RATIO)
 
@@ -490,14 +501,12 @@ fun GamesScreen(
                 ((!layoutConfig.isLandscape && fixedColumns >= 4) || (layoutConfig.isLandscape && fixedColumns >= 6))
 
         if (useOriginalCoverGrid) {
+            val preferredIconSystems = preferredIconSystems()
             OriginalCoverMasonryGrid(
                 items = games,
                 itemKey = { it.game.id },
                 itemAspectRatio = { item ->
-                    CoverAspectRatioCache.resolveAspectRatio(
-                        item.game.displayCoverUrl(),
-                        item.game.systemId,
-                    )
+                    CoverAspectRatioCache.resolveAspectRatio(item.game, preferredIconSystems)
                 },
                 minCellSize = minCellSize,
                 horizontalSpacing = gridSpacing,
@@ -810,10 +819,16 @@ fun GameGridCard(
 ) {
     val context = LocalContext.current
     val coverUrl = game.displayCoverUrl()
+    val shownCoverUrl = rememberCoverUrl(game)
     val fallbackDrawable =
         remember(game.id, game.title, game.customName) { CoverUtils.getFallbackDrawable(context, game) }
     val fallbackPainter = rememberDrawablePainter(fallbackDrawable)
     val cacheVersion = if (originalCoverAspectRatio) CoverAspectRatioCache.version else 0
+    val preferredIconSystems = preferredIconSystems()
+    val showsIcon =
+        remember(game, preferredIconSystems, GameIcons.missingIconVersion) {
+            GameIcons.isShown(game, preferredIconSystems)
+        }
     val initialCachedRatio =
         remember(coverUrl, originalCoverAspectRatio, cacheVersion) {
             if (originalCoverAspectRatio) CoverAspectRatioCache.get(coverUrl) else null
@@ -835,7 +850,9 @@ fun GameGridCard(
         )
     }
     val effectiveAspectRatio =
-        if (originalCoverAspectRatio) {
+        if (originalCoverAspectRatio && showsIcon) {
+            CoverAspectRatioCache.resolveAspectRatio(game, preferredIconSystems)
+        } else if (originalCoverAspectRatio) {
             initialCachedRatio ?: naturalAspectRatio
         } else {
             coverAspectRatio
@@ -848,9 +865,9 @@ fun GameGridCard(
         }
     val compactCornerBadges = forceCompactBadges || (originalCoverAspectRatio && effectiveAspectRatio >= 1.45f)
     val imageRequest =
-        remember(coverUrl, originalCoverAspectRatio) {
+        remember(shownCoverUrl, originalCoverAspectRatio) {
             ImageRequest.Builder(context)
-                .data(coverUrl)
+                .data(shownCoverUrl)
                 .apply {
                     if (originalCoverAspectRatio) {
                         size(720, 1440)
@@ -1584,9 +1601,10 @@ private fun CoverflowGameCardSlot(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val coverUrl = game.displayCoverUrl()
+    val shownCoverUrl = rememberCoverUrl(game)
     val coverAspect =
         CoverAspectRatioCache
-            .resolveAspectRatio(coverUrl, game.systemId)
+            .resolveAspectRatio(game, preferredIconSystems())
             .coerceIn(0.62f, 1.45f)
     val fallbackDrawable =
         remember(game.id, game.title, game.customName) {
@@ -1594,9 +1612,9 @@ private fun CoverflowGameCardSlot(
         }
     val fallbackPainter = rememberDrawablePainter(fallbackDrawable)
     val coverRequest =
-        remember(coverUrl) {
+        remember(shownCoverUrl) {
             ImageRequest.Builder(context)
-                .data(coverUrl)
+                .data(shownCoverUrl)
                 .size(720, 1440)
                 .scale(Scale.FIT)
                 .crossfade(false)

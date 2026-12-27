@@ -43,6 +43,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
+import com.swordfish.lemuroid.app.shared.covers.rememberCoverUrl
 import com.swordfish.lemuroid.app.shared.game.GameLaunchCoverSpec
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -245,7 +246,7 @@ fun GameLaunchTransitionOverlay(
     }
 
     val game = request.game
-    val coverUrl = game.displayCoverUrl()
+    val coverUrl = rememberCoverUrl(game)
     val fallbackDrawable = remember(game.id, game.title, game.systemId) {
         CoverUtils.getFallbackDrawable(context, game)
     }

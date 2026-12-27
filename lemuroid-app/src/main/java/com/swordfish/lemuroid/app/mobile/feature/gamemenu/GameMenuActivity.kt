@@ -6,6 +6,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -138,6 +140,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
 
     private var pendingProfileChanged = false
     private var pendingCheatsRestartRequired = false
+    private var openedAtMs = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -229,6 +232,14 @@ class GameMenuActivity : RetrogradeComponentActivity() {
             GameMenuScreen(gameMenuRequest)
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        if (openedAtMs == 0L) openedAtMs = SystemClock.uptimeMillis()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        event.downTime < openedAtMs + OPENING_TOUCH_GUARD_MS || super.dispatchTouchEvent(event)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -556,6 +567,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
     }
 
     companion object {
+        private const val OPENING_TOUCH_GUARD_MS = 400L
         private const val KEY_PENDING_PROFILE_CHANGED = "pending_profile_changed"
         private const val KEY_PENDING_CHEATS_RESTART_REQUIRED = "pending_cheats_restart_required"
     }

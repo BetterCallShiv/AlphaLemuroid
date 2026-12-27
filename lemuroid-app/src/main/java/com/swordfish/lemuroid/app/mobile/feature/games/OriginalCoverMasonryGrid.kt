@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.swordfish.lemuroid.app.mobile.shared.controller.LocalControllerNavigationState
+import com.swordfish.lemuroid.app.shared.covers.GameIcons
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -516,7 +517,7 @@ fun <T> OriginalCoverMasonryGrid(
         }
 
     val aspectRatios =
-        remember(items, cacheVersion) {
+        remember(items, cacheVersion, GameIcons.missingIconVersion) {
             FloatArray(items.size) { index ->
                 itemAspectRatio(items[index])
             }

@@ -269,6 +269,8 @@
     <string translatable="false" name="pref_key_home_show_discover">home_show_discover</string>
     <string translatable="false" name="pref_key_home_show_library_stats">home_show_library_stats</string>
     <string translatable="false" name="pref_key_original_cover_grid">original_cover_grid</string>
+    <string translatable="false" name="pref_key_nintendo_game_icons">nintendo_game_icons</string>
+    <string translatable="false" name="pref_key_java_game_icons">java_game_icons</string>
     <string translatable="false" name="pref_key_grid_columns_portrait">grid_columns_portrait</string>
     <string translatable="false" name="pref_key_grid_columns_landscape">grid_columns_landscape</string>
     <string translatable="false" name="pref_key_controller_scroll_stick">controller_scroll_stick</string>

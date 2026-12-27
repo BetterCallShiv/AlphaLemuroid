@@ -166,6 +166,8 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationE
 import com.swordfish.lemuroid.app.mobile.shared.controller.LocalControllerNavigationState
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.GameInteractor
+import com.swordfish.lemuroid.app.shared.covers.GameIcons
+import com.swordfish.lemuroid.app.shared.covers.LocalPreferredIconSystems
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
@@ -592,6 +594,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val initialAmoledSystemTray = remember { settingsManager.isAmoledSystemTrayNow() }
             val amoledSystemTray by settingsManager.amoledSystemTrayFlow()
                 .collectAsState(initial = initialAmoledSystemTray)
+            val initialIconSystems = remember { GameIcons.getPreferredSystems(applicationContext) }
+            val preferredIconSystems by remember { settingsManager.preferredIconSystemsFlow() }
+                .collectAsState(initial = initialIconSystems)
             val layoutConfig =
                 rememberMainLayoutConfig(
                     handheldCompactMode = handheldCompactMode,
@@ -1137,6 +1142,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 LocalControllerNavigationState provides controllerNavigation,
                 LocalGameLaunchTransition provides launchTransitionController,
                 LocalAmoledSystemTray provides amoledSystemTray,
+                LocalPreferredIconSystems provides preferredIconSystems,
             ) {
             Box(
                 modifier =

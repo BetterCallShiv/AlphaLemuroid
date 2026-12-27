@@ -43,7 +43,7 @@ import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.ImmersiveActivity
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
-import com.swordfish.lemuroid.app.shared.covers.JavaGameIcons
+import com.swordfish.lemuroid.app.shared.covers.GameIcons
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSideEffects
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
@@ -137,6 +137,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     @Volatile
     private var destroyStarted = false
+    private var isGameMenuOpen = false
     private var debugFilterReceiver: BroadcastReceiver? = null
 
     private val micPermissionLauncher =
@@ -181,8 +182,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                         .build(),
                 )
             }
-            if (JavaGameIcons.isJavaGame(game)) {
-                lifecycleScope.launch(Dispatchers.IO) { JavaGameIcons.load(applicationContext, game) }
+            if (GameIcons.isSupported(game)) {
+                lifecycleScope.launch(Dispatchers.IO) { GameIcons.load(applicationContext, game) }
             }
         }
         waitingForMicPermission = savedInstanceState?.getBoolean(STATE_WAITING_MIC_PERMISSION, false) == true
@@ -361,7 +362,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         currentTiltConfiguration: TiltConfiguration,
         tiltConfigurations: List<TiltConfiguration>,
     ) {
-        if (baseGameScreenViewModel.loadingState.value) {
+        if (baseGameScreenViewModel.loadingState.value || isGameMenuOpen) {
             return
         }
 
@@ -462,6 +463,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     baseGameScreenViewModel.retroGameView.activeGpuDriverKey(),
                 )
             }
+        isGameMenuOpen = true
         startActivityForResult(intent, DIALOG_REQUEST)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
@@ -880,6 +882,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == DIALOG_REQUEST) {
+            isGameMenuOpen = false
             Timber.i("Game menu dialog response: ${data?.extras.dump()}")
             baseGameScreenViewModel.reapplyCheats()
             if (data?.getBooleanExtra(GameMenuContract.RESULT_RELOAD_GAME, false) == true) {

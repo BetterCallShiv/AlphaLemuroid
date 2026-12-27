@@ -702,10 +702,6 @@ class BaseGameScreenViewModel(
         tilt.changeTiltConfiguration(tiltConfig)
     }
 
-    fun isMenuPressed(): Flow<Boolean> {
-        return touchControls.isMenuPressed()
-    }
-
     fun isKeypadVisible(): Flow<Boolean> {
         return touchControls.isKeypadVisible()
     }

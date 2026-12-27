@@ -41,7 +41,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
-import com.swordfish.lemuroid.app.shared.covers.JavaGameIcons
+import com.swordfish.lemuroid.app.shared.covers.GameIcons
+import com.swordfish.lemuroid.app.shared.covers.rememberCoverUrl
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -115,7 +116,7 @@ fun GameLoadingCoverOverlay(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val coverUrl = game.displayCoverUrl()
+    val coverUrl = rememberCoverUrl(game)
     val fallbackDrawable =
         remember(game.id, game.title, game.systemId) {
             CoverUtils.getFallbackDrawable(context, game)
@@ -125,14 +126,14 @@ fun GameLoadingCoverOverlay(
         mutableFloatStateOf(GameLaunchCoverSpec.clampAspectRatio(initialAspectRatio))
     }
     val blockerInteraction = remember { MutableInteractionSource() }
-    var usesFallback by remember(game.id) { mutableStateOf(false) }
+    var usesFallback by remember(game.id, coverUrl) { mutableStateOf(false) }
 
     LaunchedEffect(usesFallback) {
         if (!usesFallback) return@LaunchedEffect
-        if (JavaGameIcons.isJavaGame(game)) {
-            withContext(Dispatchers.IO) { JavaGameIcons.load(context.applicationContext, game) }
-        }
-        onCoverReady()
+        val hasIcon =
+            GameIcons.isSupported(game) &&
+                withContext(Dispatchers.IO) { GameIcons.load(context.applicationContext, game) }.bitmap != null
+        if (hasIcon || coverUrl == game.displayCoverUrl()) onCoverReady()
     }
 
     BoxWithConstraints(

@@ -147,6 +147,18 @@ fun AppearanceSettingsScreen(
                 title = { Text(text = stringResource(id = R.string.settings_title_original_cover_grid)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_original_cover_grid)) },
             )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.NINTENDO_GAME_ICONS, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_nintendo_game_icons, false),
+                title = { Text(text = stringResource(id = R.string.settings_title_nintendo_game_icons)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_game_icons)) },
+            )
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.JAVA_GAME_ICONS, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_java_game_icons, false),
+                title = { Text(text = stringResource(id = R.string.settings_title_java_game_icons)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_game_icons)) },
+            )
             val layoutMigrationApplied =
                 remember(prefs) {
                     LibraryLayoutMigration.ensureMigrated(context, prefs)

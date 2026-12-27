@@ -599,7 +599,6 @@ class GameViewModelTouchControls(
 ) : DefaultLifecycleObserver {
     private val touchControlId = MutableStateFlow(TouchControllerID.GB)
     private val screenOrientation = MutableStateFlow(TouchControllerSettingsManager.Orientation.PORTRAIT)
-    private val menuPressed = MutableStateFlow(false)
     private val showEditControls = MutableStateFlow(false)
     private val showAdvancedHudEditor = MutableStateFlow(false)
     private val keypadVisible = MutableStateFlow(false)
@@ -631,7 +630,7 @@ class GameViewModelTouchControls(
     @Volatile
     private var activeCombosByVirtualKey: Map<Int, TouchControllerSettingsManager.HudComboButtonConfig> = emptyMap()
 
-    private var loadingMenuJob: Job? = null
+    private var lastMenuTriggerAtMs = 0L
 
     override fun onCreate(owner: LifecycleOwner) {
         owner.launchOnState(Lifecycle.State.CREATED) {
@@ -1101,19 +1100,11 @@ class GameViewModelTouchControls(
     }
 
     private fun onMenuPressed(pressed: Boolean) {
-        menuPressed.value = pressed
-
-        if (pressed) {
-            loadingMenuJob?.cancel()
-            loadingMenuJob =
-                scope.launch {
-                    delay(MENU_LOADING_ANIMATION_MILLIS.toLong())
-                    sideEffects.showMenu(tilt, inputs)
-                }
-        } else {
-            loadingMenuJob?.cancel()
-            loadingMenuJob = null
-        }
+        if (!pressed) return
+        val nowMs = SystemClock.uptimeMillis()
+        if (nowMs - lastMenuTriggerAtMs < MENU_TAP_DEBOUNCE_MS) return
+        lastMenuTriggerAtMs = nowMs
+        sideEffects.showMenu(tilt, inputs)
     }
 
     private var fastForwardJob: Job? = null
@@ -1171,10 +1162,6 @@ class GameViewModelTouchControls(
         if (pressed) {
             sideEffects.captureScreenshot()
         }
-    }
-
-    fun isMenuPressed(): Flow<Boolean> {
-        return menuPressed
     }
 
     fun isEditControlsShown(): Flow<Boolean> {
@@ -1660,6 +1647,7 @@ class GameViewModelTouchControls(
 
     companion object {
         const val MENU_LOADING_ANIMATION_MILLIS = 500
+        private const val MENU_TAP_DEBOUNCE_MS = 350L
         private const val HOLD_TICK_MS = 50L
         private val ANALOG_KEYPAD_BINDINGS =
             mapOf(

@@ -12,6 +12,7 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStick
 import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
 import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.app.shared.covers.GameIcons
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -217,6 +219,12 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     fun uiLaunchAnimationsFlow() =
         sharedPreferences.getBoolean(getString(R.string.pref_key_ui_launch_animations), false).asFlow()
+
+    fun preferredIconSystemsFlow(): Flow<Set<String>> =
+        combine(
+            sharedPreferences.getBoolean(getString(R.string.pref_key_nintendo_game_icons), false).asFlow(),
+            sharedPreferences.getBoolean(getString(R.string.pref_key_java_game_icons), false).asFlow(),
+        ) { nintendo, java -> GameIcons.getPreferredSystems(nintendo, java) }
 
     fun controllerScrollStickFlow(): Flow<ControllerScrollStickMode> =
         sharedPreferences.getString(

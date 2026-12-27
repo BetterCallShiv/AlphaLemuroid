@@ -16,18 +16,18 @@ import kotlinx.coroutines.withContext
 import kotlin.math.floor
 import kotlin.math.min
 
-class JavaIconDrawable(
+class GameIconDrawable(
     context: Context,
     private val game: Game,
     private val placeholder: Drawable,
 ) : Drawable() {
     private val appContext = context.applicationContext
     private val paint = Paint()
-    private var icon = JavaGameIcons.getCached(game)
+    private var icon = GameIcons.getCached(game)
     private var isLoading = false
 
     override fun draw(canvas: Canvas) {
-        if (icon == null) icon = JavaGameIcons.getCached(game)
+        if (icon == null) icon = GameIcons.getCached(game)
         val bitmap = icon?.bitmap
         when {
             bitmap != null -> drawIcon(canvas, bitmap)
@@ -42,8 +42,8 @@ class JavaIconDrawable(
     private fun loadIcon() {
         if (isLoading) return
         isLoading = true
-        CoroutineScope(Dispatchers.IO).launch {
-            val loaded = JavaGameIcons.load(appContext, game)
+        CoroutineScope(GameIcons.dispatcher).launch {
+            val loaded = GameIcons.load(appContext, game)
             withContext(Dispatchers.Main) {
                 icon = loaded
                 invalidateSelf()

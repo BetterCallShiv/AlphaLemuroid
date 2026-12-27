@@ -85,7 +85,7 @@ object CoverUtils {
         game: Game,
     ): Drawable {
         val textDrawable = TextDrawable(computeTitle(game), computeColor(game))
-        return if (JavaGameIcons.isJavaGame(game)) JavaIconDrawable(context, game, textDrawable) else textDrawable
+        return if (GameIcons.isSupported(game)) GameIconDrawable(context, game, textDrawable) else textDrawable
     }
 
     fun getFallbackRemoteUrl(game: Game): String {

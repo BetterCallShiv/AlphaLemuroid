@@ -10,7 +10,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
-import com.swordfish.lemuroid.app.shared.covers.JavaGameIcons
+import com.swordfish.lemuroid.app.shared.covers.GameIcons
 import com.swordfish.lemuroid.app.shared.deeplink.DeepLink
 import com.swordfish.lemuroid.common.bitmap.cropToSquare
 import com.swordfish.lemuroid.common.bitmap.toBitmap
@@ -51,6 +51,7 @@ class ShortcutsGenerator(
 
     private suspend fun retrieveBitmap(game: Game): Bitmap =
         withContext(Dispatchers.IO) {
+            if (showsIcon(game)) return@withContext retrieveFallbackBitmap(game)
             val result =
                 runCatching {
                     // Prefer custom cover URI (local file) if set
@@ -67,9 +68,13 @@ class ShortcutsGenerator(
             result.getOrElse { retrieveFallbackBitmap(game) }
         }
 
+    private fun showsIcon(game: Game): Boolean =
+        GameIcons.isPreferred(game, GameIcons.getPreferredSystems(appContext)) &&
+            GameIcons.load(appContext, game).bitmap != null
+
     private fun retrieveFallbackBitmap(game: Game): Bitmap {
         val desiredIconSize = getDesiredIconSize()
-        JavaGameIcons.load(appContext, game)
+        GameIcons.load(appContext, game)
         return CoverUtils.getFallbackDrawable(appContext, game).toBitmap(desiredIconSize, desiredIconSize)
     }
 

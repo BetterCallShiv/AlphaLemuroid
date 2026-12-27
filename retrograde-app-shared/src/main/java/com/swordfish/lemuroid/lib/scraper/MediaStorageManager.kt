@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.NomediaManager
 import kotlinx.coroutines.CancellationException
@@ -341,6 +342,7 @@ class MediaStorageManager(
         downscaleByPercent: Boolean = false,
         sharedDownloadCache: ConcurrentHashMap<String, Deferred<ByteArray?>>? = null,
         sharedDownloadScope: CoroutineScope? = null,
+        keepPreferredSource: Boolean = false,
     ): String? = withContext(Dispatchers.IO) {
         if (!overwrite) {
             findExistingMediaFile(systemId, type, romBasename)?.let { existing ->
@@ -370,15 +372,16 @@ class MediaStorageManager(
         val primaryIsScreenScraper = !preferIgdb && ssCandidates.isNotEmpty()
         val primary = downloadFirstValidCandidate(distinctPrimary, sharedDownloadCache, sharedDownloadScope)
         val shouldTrySecondary =
-            shouldTrySecondaryImage(
-                type = type,
-                primaryWidth = primary?.width,
-                primaryHeight = primary?.height,
-                hasSecondary = distinctSecondary.isNotEmpty(),
-                quality = quality,
-                primaryIsScreenScraper = primaryIsScreenScraper,
-                boxArtFormat = boxArtFormat,
-            )
+            !(keepPreferredSource && primary != null) &&
+                shouldTrySecondaryImage(
+                    type = type,
+                    primaryWidth = primary?.width,
+                    primaryHeight = primary?.height,
+                    hasSecondary = distinctSecondary.isNotEmpty(),
+                    quality = quality,
+                    primaryIsScreenScraper = primaryIsScreenScraper,
+                    boxArtFormat = boxArtFormat,
+                )
 
         val secondary =
             if (shouldTrySecondary) {
@@ -445,6 +448,7 @@ class MediaStorageManager(
             }
         val rawVideoUrl = if (shouldDownloadVideo) screenScraperData?.videoUrl else null
         val downscaleByPercent = qualityConfig.advancedDownscaleResolution
+        val isJavaGame = systemId == SystemID.J2ME.dbname
 
         val boxArtDeferred = async {
             mediaSemaphore.withPermit {
@@ -453,7 +457,7 @@ class MediaStorageManager(
                     igdbImageUrl = alphaLemuroidData?.coverUrl,
                     screenScraperImageUrl = screenScraperData?.boxArtFrontUrl,
                     fallbackRemoteUrl = fallbackCoverUrl,
-                    preferIgdb = preferIgdb,
+                    preferIgdb = preferIgdb || isJavaGame,
                     quality = qualityConfig.downloadQualityFor(MediaQualityTarget.BOX_ART),
                     systemId = systemId,
                     romBasename = romBasename,
@@ -464,6 +468,7 @@ class MediaStorageManager(
                     downscaleByPercent = downscaleByPercent,
                     sharedDownloadCache = sharedDownloadCache,
                     sharedDownloadScope = this@coroutineScope,
+                    keepPreferredSource = isJavaGame,
                 )
             }
         }

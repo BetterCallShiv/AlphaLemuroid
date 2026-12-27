@@ -11,6 +11,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
+import com.swordfish.lemuroid.app.shared.covers.rememberCoverUrl
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 @Composable
@@ -29,7 +30,7 @@ fun LemuroidGameImage(
     AsyncImage(
         model =
             ImageRequest.Builder(context)
-                .data(game.displayCoverUrl())
+                .data(rememberCoverUrl(game))
                 .build(),
         contentDescription = game.displayName(),
         modifier =

@@ -15,6 +15,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
+import com.swordfish.lemuroid.app.shared.covers.rememberCoverUrl
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 @Composable
@@ -23,7 +24,7 @@ fun LemuroidSmallGameImage(
     game: Game,
 ) {
     val context = LocalContext.current
-    val coverUrl = game.displayCoverUrl()
+    val coverUrl = rememberCoverUrl(game)
 
     val fallbackDrawable =
         remember(game.id, game.title, game.customName) {

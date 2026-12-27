@@ -25,6 +25,8 @@ object SettingsSearchIds {
     const val AMOLED_BLACK = "amoled_black"
     const val HANDHELD_COMPACT_MODE = "handheld_compact_mode"
     const val ORIGINAL_COVER_GRID = "original_cover_grid"
+    const val NINTENDO_GAME_ICONS = "nintendo_game_icons"
+    const val JAVA_GAME_ICONS = "java_game_icons"
     const val CAROUSEL_VIEW = "carousel_view"
     const val PLATFORM_LAYOUT = "platform_layout"
     const val PLATFORM_GAMES_LAYOUT = "platform_games_layout"
@@ -233,6 +235,22 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_original_cover_grid,
                 categoryTitleRes = R.string.settings_category_appearance,
                 keywords = listOf("cover", "aspect", "grid", "box art"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.NINTENDO_GAME_ICONS,
+                titleRes = R.string.settings_title_nintendo_game_icons,
+                subtitleRes = R.string.settings_description_game_icons,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("icon", "cover", "box art", "nds", "nintendo"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.JAVA_GAME_ICONS,
+                titleRes = R.string.settings_title_java_game_icons,
+                subtitleRes = R.string.settings_description_game_icons,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("icon", "cover", "box art", "j2me"),
                 targetRoute = MainRoute.SETTINGS_APPEARANCE,
             ),
             SettingsSearchEntry(

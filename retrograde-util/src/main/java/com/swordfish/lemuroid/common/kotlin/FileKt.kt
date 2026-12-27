@@ -396,19 +396,23 @@ private val ZIP_MIME_TYPES =
 private fun ZipEntry.isTargetGameEntry(targetEntryName: String): Boolean =
     !isDirectory && !isIgnoredZipEntryName(name) && isMatchingTargetZipEntry(name, targetEntryName)
 
+fun ZipInputStream.moveToGameEntry(entryName: String) {
+    while (true) {
+        val entry =
+            nextEntry
+                ?: throw FileNotFoundException("Entry '$entryName' not found in zip archive")
+        if (entry.isTargetGameEntry(entryName)) {
+            break
+        }
+    }
+}
+
 fun ZipInputStream.extractEntryToFile(
     entryName: String,
     gameFile: File,
 ) {
     this.use { inputStream ->
-        while (true) {
-            val entry =
-                inputStream.nextEntry
-                    ?: throw FileNotFoundException("Entry '$entryName' not found in zip archive")
-            if (entry.isTargetGameEntry(entryName)) {
-                break
-            }
-        }
+        inputStream.moveToGameEntry(entryName)
         gameFile.parentFile?.mkdirs()
         try {
             inputStream.writeToFile(gameFile)
