@@ -45,6 +45,7 @@ object DocumentFileParser {
     private const val MAX_SIZE_CRC32 = 1_000_000_000L
     private const val MAX_SIZE_DISC_OR_BIOS_CRC32 = 64L * 1024L * 1024L
     private const val MAX_SIZE_UNKNOWN_EXT_CRC32 = 4L * 1024L * 1024L
+    private const val MAX_SIZE_ARCADE_SET = 128L * 1024L * 1024L
     private const val SINGLE_ROM_SIZE_RATIO = 0.9f
     private const val SERIAL_SCAN_MAX_BYTES_ISO = 64 * 1024
     private const val SERIAL_SCAN_MAX_BYTES_CSO = 256 * 1024
@@ -713,12 +714,18 @@ object DocumentFileParser {
             }
             val selected = selectBestArchiveEntry(directoryEntries, baseStorageFile.size, useCompressedSizeRatio = true)
             parseArchivedJavaGame(context, baseStorageFile, directoryEntries, selected)?.let { return it }
-            return if (selected != null) {
-                Timber.d("Handing zip file as compressed game: ${baseStorageFile.name}")
-                parseCompressedDirectoryEntry(context, baseStorageFile, selected)
+            val storageFile =
+                if (selected != null) {
+                    Timber.d("Handing zip file as compressed game: ${baseStorageFile.name}")
+                    parseCompressedDirectoryEntry(context, baseStorageFile, selected)
+                } else {
+                    Timber.d("Handing zip file as standard: ${baseStorageFile.name}")
+                    parseStandardFile(context, baseStorageFile)
+                }
+            return if (isPossibleArcadeSet(directoryEntries, selected)) {
+                storageFile.copy(archiveCrc = calculateArcadeSetCrc32(context, baseStorageFile))
             } else {
-                Timber.d("Handing zip file as standard: ${baseStorageFile.name}")
-                parseStandardFile(context, baseStorageFile)
+                storageFile
             }
         }
 
@@ -731,8 +738,32 @@ object DocumentFileParser {
             } else {
                 Timber.d("Handing zip file as standard: ${baseStorageFile.name}")
                 parseStandardFile(context, baseStorageFile)
+                    .copy(archiveCrc = calculateArcadeSetCrc32(context, baseStorageFile))
             }
         }
+    }
+
+    private fun isPossibleArcadeSet(
+        entries: List<ArchiveDirectoryEntry>,
+        selected: ArchiveDirectoryEntry?,
+    ): Boolean {
+        val files =
+            entries.filterNot { entry ->
+                entry.isDirectory || isIgnoredEntryName(entry.name) || isNonRomEntryName(entry.name)
+            }
+        if (files.size < 2 || files.any { entryExt(it.name) in DISC_DESCRIPTOR_EXTENSIONS }) return false
+        val totalSize = files.sumOf { maxOf(it.size, 0L) }
+        return selected == null || selected.size <= totalSize * SINGLE_ROM_SIZE_RATIO
+    }
+
+    private fun calculateArcadeSetCrc32(
+        context: Context,
+        baseStorageFile: BaseStorageFile,
+    ): String? {
+        if (baseStorageFile.size !in 1L..MAX_SIZE_ARCADE_SET) return null
+        return runCatching { context.openUriInputStream(baseStorageFile.uri)?.calculateCrc32() }
+            .onFailure { Timber.w(it, "Failed reading the checksum of %s", baseStorageFile.name) }
+            .getOrNull()
     }
 
     private fun parseCompressedDirectoryEntry(

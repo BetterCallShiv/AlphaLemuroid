@@ -577,7 +577,7 @@ class LemuroidLibrary(
 
         // If the databased matched a data file (as with bin/cue) we force link the primary filename
         val fileName =
-            if (groupedStorageFile.dataFiles.isNotEmpty()) {
+            if (groupedStorageFile.dataFiles.isNotEmpty() || gameSystem.scanOptions.scanByPathAndFilename) {
                 groupedStorageFile.primaryFile.name
             } else {
                 storageFile.name

@@ -94,7 +94,8 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
 
         val metadata =
             runCatching {
-                findByCRC(storageFile, db)
+                findByArchiveCRC(storageFile, db)
+                    ?: findByCRC(storageFile, db)
                     ?: findBySerial(storageFile, db)
                     ?: findByFilename(db, storageFile)
                     ?: findByPathAndFilename(db, storageFile)
@@ -309,6 +310,16 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
 
     private fun normalizeFolderSegment(segment: String): String {
         return segment.replace(NORMALIZE_FOLDER_REGEX, " ").trim()
+    }
+
+    private suspend fun findByArchiveCRC(
+        file: StorageFile,
+        db: LibretroDatabase,
+    ): GameMetadata? {
+        return file.archiveCrc
+            ?.let { db.gameDao().findByCRC(it) }
+            ?.takeIf { extractGameSystem(it).scanOptions.scanByPathAndFilename }
+            ?.let { convertToGameMetadata(it) }
     }
 
     private suspend fun findByCRC(
