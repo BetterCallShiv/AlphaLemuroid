@@ -92,7 +92,6 @@ object GameScreenLayout {
 
     fun defaultViewportFor(
         isLandscape: Boolean,
-        allowTouchOverlay: Boolean,
         gameAspectRatio: Float? = null,
         screenAspectRatio: Float = if (isLandscape) 16f / 9f else 9f / 16f,
         viewportAlignment: String = "center",
@@ -108,17 +107,11 @@ object GameScreenLayout {
         val rightBound = (1f - safeRight).coerceAtLeast(safeLeft + 0.20f)
         val bottomBound = (1f - safeBottom).coerceAtLeast(safeTop + 0.20f)
         val availableNorm =
-            when {
-                !isLandscape -> {
-                    val portraitBottom = minOf(0.62f, bottomBound).coerceAtLeast(safeTop + 0.20f)
-                    Rect(safeLeft, safeTop, rightBound, portraitBottom)
-                }
-                allowTouchOverlay -> Rect(safeLeft, safeTop, rightBound, bottomBound)
-                else -> {
-                    val leftBound = maxOf(0.22f, safeLeft)
-                    val horizRightBound = minOf(0.78f, rightBound).coerceAtLeast(leftBound + 0.20f)
-                    Rect(leftBound, safeTop, horizRightBound, bottomBound)
-                }
+            if (isLandscape) {
+                Rect(safeLeft, safeTop, rightBound, bottomBound)
+            } else {
+                val portraitBottom = minOf(0.62f, bottomBound).coerceAtLeast(safeTop + 0.20f)
+                Rect(safeLeft, safeTop, rightBound, portraitBottom)
             }
         val fitted =
             fitNormalizedRectToAspectRatio(
@@ -193,7 +186,7 @@ object GameScreenLayout {
 
     fun buildConstraintSet(
         isLandscape: Boolean,
-        allowTouchOverlay: Boolean,
+        centerTouchPads: Boolean,
         customViewport: TouchControllerSettingsManager.HudViewportRect? = null,
         includeDefaultPads: Boolean = true,
         hasVisibleTouchControls: Boolean = true,
@@ -212,7 +205,6 @@ object GameScreenLayout {
                 !includeDefaultPads ->
                     defaultViewportFor(
                         isLandscape = isLandscape,
-                        allowTouchOverlay = allowTouchOverlay,
                         gameAspectRatio = gameAspectRatio,
                         screenAspectRatio = screenAspectRatio,
                         viewportAlignment = viewportAlignment,
@@ -254,7 +246,7 @@ object GameScreenLayout {
                             bottom.linkTo(parent.bottom)
                         }
                     }
-                    allowTouchOverlay -> {
+                    !centerTouchPads -> {
                         val gamePadChain =
                             createHorizontalChain(leftPad, rightPad, chainStyle = ChainStyle.SpreadInside)
                         constrain(gamePadChain) {
@@ -315,39 +307,21 @@ object GameScreenLayout {
                 val safeBottom = (1f - bottomInsetFraction.coerceIn(0f, 0.25f)).coerceAtLeast(safeTop + 0.20f)
                 val safeLeft = leftInsetFraction.coerceIn(0f, 0.25f)
                 val safeRight = (1f - rightInsetFraction.coerceIn(0f, 0.25f)).coerceAtLeast(safeLeft + 0.20f)
-                val usesFullWidth = !hasVisibleTouchControls || !isLandscape || allowTouchOverlay
                 val topCutoutGuideline = if (safeTop > 0f) createGuidelineFromTop(safeTop) else null
                 val bottomCutoutGuideline = if (safeBottom < 1f) createGuidelineFromTop(safeBottom) else null
-                val leftCutoutGuideline =
-                    if (usesFullWidth && safeLeft > 0f) createGuidelineFromAbsoluteLeft(safeLeft) else null
-                val rightCutoutGuideline =
-                    if (usesFullWidth && safeRight < 1f) createGuidelineFromAbsoluteLeft(safeRight) else null
+                val leftCutoutGuideline = if (safeLeft > 0f) createGuidelineFromAbsoluteLeft(safeLeft) else null
+                val rightCutoutGuideline = if (safeRight < 1f) createGuidelineFromAbsoluteLeft(safeRight) else null
 
                 constrain(gameView) {
                     width = Dimension.fillToConstraints
                     height = Dimension.fillToConstraints
                     top.linkTo(topCutoutGuideline ?: parent.top)
-                    when {
-                        !hasVisibleTouchControls -> {
-                            absoluteLeft.linkTo(leftCutoutGuideline ?: parent.absoluteLeft)
-                            absoluteRight.linkTo(rightCutoutGuideline ?: parent.absoluteRight)
-                            bottom.linkTo(bottomCutoutGuideline ?: parent.bottom)
-                        }
-                        !isLandscape -> {
-                            absoluteLeft.linkTo(leftCutoutGuideline ?: parent.absoluteLeft)
-                            absoluteRight.linkTo(rightCutoutGuideline ?: parent.absoluteRight)
-                            bottom.linkTo(leftPad.top)
-                        }
-                        allowTouchOverlay -> {
-                            absoluteLeft.linkTo(leftCutoutGuideline ?: parent.absoluteLeft)
-                            absoluteRight.linkTo(rightCutoutGuideline ?: parent.absoluteRight)
-                            bottom.linkTo(bottomCutoutGuideline ?: parent.bottom)
-                        }
-                        else -> {
-                            absoluteLeft.linkTo(leftPad.absoluteRight)
-                            absoluteRight.linkTo(rightPad.absoluteLeft)
-                            bottom.linkTo(bottomCutoutGuideline ?: parent.bottom)
-                        }
+                    absoluteLeft.linkTo(leftCutoutGuideline ?: parent.absoluteLeft)
+                    absoluteRight.linkTo(rightCutoutGuideline ?: parent.absoluteRight)
+                    if (hasVisibleTouchControls && !isLandscape) {
+                        bottom.linkTo(leftPad.top)
+                    } else {
+                        bottom.linkTo(bottomCutoutGuideline ?: parent.bottom)
                     }
                 }
             }

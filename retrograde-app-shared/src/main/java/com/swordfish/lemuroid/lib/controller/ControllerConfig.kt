@@ -9,7 +9,7 @@ data class ControllerConfig(
     val displayName: Int,
     val touchControllerID: TouchControllerID,
     val allowTouchRotation: Boolean = false,
-    val allowTouchOverlay: Boolean = true,
+    val centerTouchPads: Boolean = false,
     val mergeDPADAndLeftStickEvents: Boolean = false,
     val libretroDescriptor: String? = null,
     val libretroId: Int? = null,

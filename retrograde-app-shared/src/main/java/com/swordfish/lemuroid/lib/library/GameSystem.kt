@@ -1346,6 +1346,14 @@ data class GameSystem(
                                                 R.string.value_melonds_screen_layout_hybridbottom,
                                             ),
                                             ExposedSetting.Value(
+                                                "flipped-hybrid-top",
+                                                R.string.value_melonds_screen_layout_flippedhybridtop,
+                                            ),
+                                            ExposedSetting.Value(
+                                                "flipped-hybrid-bottom",
+                                                R.string.value_melonds_screen_layout_flippedhybridbottom,
+                                            ),
+                                            ExposedSetting.Value(
                                                 "top",
                                                 R.string.value_melonds_screen_layout_top,
                                             ),

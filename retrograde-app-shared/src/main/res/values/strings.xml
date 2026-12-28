@@ -228,6 +228,8 @@
     <string name="value_melonds_screen_layout_leftright">Left - Right</string>
     <string name="value_melonds_screen_layout_hybridtop">Hybrid Top</string>
     <string name="value_melonds_screen_layout_hybridbottom">Hybrid Bottom</string>
+    <string name="value_melonds_screen_layout_flippedhybridtop">Flipped Hybrid Top</string>
+    <string name="value_melonds_screen_layout_flippedhybridbottom">Flipped Hybrid Bottom</string>
     <string name="value_melonds_screen_layout_top">Top Only</string>
     <string name="value_melonds_screen_layout_bottom">Bottom Only</string>
     <string name="value_melonds_mic_input_microphone">Real microphone</string>

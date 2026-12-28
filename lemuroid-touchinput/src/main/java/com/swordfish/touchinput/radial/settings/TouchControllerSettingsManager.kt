@@ -264,7 +264,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
 
         private fun colecoDefaultPreset(
             marginX: Float,
-            viewport: HudViewportRect,
+            viewport: HudViewportRect?,
             controls: Map<String, HudControlOverride>,
         ): Settings =
             Settings(
@@ -342,13 +342,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         ): Settings =
             colecoDefaultPreset(
                 marginX = 0.3864f,
-                viewport =
-                    HudViewportRect(
-                        xFraction = 0.2213f,
-                        yFraction = 0.0f,
-                        widthFraction = 0.6f,
-                        heightFraction = 1.0f,
-                    ),
+                viewport = null,
                 controls =
                     mapOf(
                         leftControlId to HudControlOverride(0.1104f, 0.8056f, scale = 1.0f),

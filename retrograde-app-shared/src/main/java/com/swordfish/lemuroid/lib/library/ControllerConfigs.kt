@@ -276,7 +276,7 @@ object ControllerConfigs {
             R.string.controller_default,
             TouchControllerID.DESMUME,
             allowTouchRotation = true,
-            allowTouchOverlay = false,
+            centerTouchPads = true,
             tiltConfigurations =
                 listOf(
                     TILT_CONFIGURATION_DISABLED,
@@ -292,7 +292,7 @@ object ControllerConfigs {
             TouchControllerID.MELONDS,
             allowTouchRotation = true,
             mergeDPADAndLeftStickEvents = true,
-            allowTouchOverlay = false,
+            centerTouchPads = true,
             tiltConfigurations =
                 listOf(
                     TILT_CONFIGURATION_DISABLED,
@@ -406,7 +406,7 @@ object ControllerConfigs {
             R.string.controller_default,
             TouchControllerID.NINTENDO_3DS,
             allowTouchRotation = true,
-            allowTouchOverlay = false,
+            centerTouchPads = true,
             tiltConfigurations =
                 listOf(
                     TILT_CONFIGURATION_DISABLED,

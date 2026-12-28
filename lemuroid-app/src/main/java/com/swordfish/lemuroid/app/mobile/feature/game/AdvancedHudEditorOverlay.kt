@@ -207,7 +207,6 @@ fun buildBaselineCustomSettings(
     viewportRect: Rect?,
     density: Density,
     isLandscape: Boolean = false,
-    allowTouchOverlay: Boolean = true,
     gameAspectRatio: Float? = null,
     viewportAlignment: String = "center",
     topInsetFraction: Float = 0f,
@@ -240,7 +239,6 @@ fun buildBaselineCustomSettings(
         builtInPreset?.customViewport
             ?: GameScreenLayout.defaultViewportFor(
                 isLandscape = isLandscape,
-                allowTouchOverlay = allowTouchOverlay,
                 gameAspectRatio = gameAspectRatio,
                 screenAspectRatio = screenAspect,
                 viewportAlignment = viewportAlignment,

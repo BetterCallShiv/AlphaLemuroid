@@ -634,7 +634,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 constraintSet =
                     GameScreenLayout.buildConstraintSet(
                         isLandscape = isLandscape,
-                        allowTouchOverlay = currentControllerConfig?.allowTouchOverlay ?: true,
+                        centerTouchPads = currentControllerConfig?.centerTouchPads ?: false,
                         customViewport = activeCustomViewport,
                         includeDefaultPads = !isCustomHudActive,
                         hasVisibleTouchControls = isVisible,
@@ -866,7 +866,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                             },
                                         density = density,
                                         isLandscape = isLandscape,
-                                        allowTouchOverlay = currentControllerConfig.allowTouchOverlay,
                                         gameAspectRatio = effectiveAspectRatio,
                                         viewportAlignment = viewportAlignment,
                                         topInsetFraction = topCutoutFraction,
