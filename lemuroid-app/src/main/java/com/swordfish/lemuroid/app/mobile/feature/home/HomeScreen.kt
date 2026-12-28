@@ -117,6 +117,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
 import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnGroup
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.shared.covers.rememberCoverUrl
@@ -267,6 +268,7 @@ private fun HomeScreenContent(
     Column(
         modifier =
             modifier
+                .focusReturnGroup()
                 .verticalScroll(scrollState)
                 .padding(
                     top = if (layoutConfig.compactSpacing) 6.dp else 8.dp,

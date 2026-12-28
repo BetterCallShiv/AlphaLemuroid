@@ -137,6 +137,8 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.centerFocusedItemInGr
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
 import com.swordfish.lemuroid.app.mobile.shared.controller.carouselDirectionalNavigation
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnGroup
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnItem
 import com.swordfish.lemuroid.app.mobile.shared.controller.rememberCarouselControllerNavigation
 import com.swordfish.lemuroid.app.mobile.shared.controller.rememberGameLibraryControllerNavigation
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
@@ -520,7 +522,7 @@ fun GamesScreen(
                 contentPadding = gridContentPadding,
                 showTitle = showCardTitle,
                 state = masonryState,
-                modifier = modifier.fillMaxSize(),
+                modifier = modifier.fillMaxSize().focusReturnGroup(),
                 fixedColumns = fixedColumns,
                 headerKey = if (hasFilterRow) "games_filter_row" else null,
                 headerContent =
@@ -571,7 +573,7 @@ fun GamesScreen(
             LazyVerticalGrid(
                 columns = fixedColumns?.let { GridCells.Fixed(it) } ?: GridCells.Adaptive(minSize = minCellSize),
                 state = gridState,
-                modifier = modifier.fillMaxSize(),
+                modifier = modifier.fillMaxSize().focusReturnGroup(),
                 contentPadding = gridContentPadding,
                 horizontalArrangement = Arrangement.spacedBy(gridSpacing),
                 verticalArrangement = Arrangement.spacedBy(gridVerticalSpacing),
@@ -632,7 +634,7 @@ fun GamesScreen(
     } else {
         LazyColumn(
             state = listState,
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize().focusReturnGroup(),
         ) {
             if (hasFilterRow) {
                 item(
@@ -894,6 +896,7 @@ fun GameGridCard(
     ElevatedCard(
         modifier =
             modifier
+                .focusReturnItem(game.id)
                 .fillMaxWidth()
                 .lemuroidFocusPopOut(
                     focusedScale = 1.07f,

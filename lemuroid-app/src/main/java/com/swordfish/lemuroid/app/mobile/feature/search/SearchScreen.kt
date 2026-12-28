@@ -45,6 +45,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnGroup
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 @Composable
@@ -234,7 +235,7 @@ private fun SearchResultsView(
     RegisterControllerScrollTarget(listState)
     LazyColumn(
         state = listState,
-        modifier = modifier,
+        modifier = modifier.focusReturnGroup(),
     ) {
         items(games.itemCount, key = { index -> "${games[index]?.id}_$index" }) { index ->
             val game = games[index] ?: return@items

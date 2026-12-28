@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnItem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import java.util.Locale
 
@@ -68,6 +69,7 @@ fun LemuroidGameCard(
     ElevatedCard(
         modifier =
             modifier
+                .focusReturnItem(game.id)
                 .lemuroidFocusPopOut(
                     focusedScale = 1.08f,
                     shape = cardShape,

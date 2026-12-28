@@ -44,6 +44,7 @@ import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.centerFocusedItemInGrid
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnGroup
 import com.swordfish.lemuroid.app.mobile.shared.controller.rememberGameLibraryControllerNavigation
 import com.swordfish.lemuroid.app.shared.covers.preferredIconSystems
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -270,7 +271,7 @@ fun FavoritesScreen(
                 contentPadding = gridContentPadding,
                 showTitle = showCardTitle,
                 state = masonryState,
-                modifier = modifier.fillMaxSize(),
+                modifier = modifier.fillMaxSize().focusReturnGroup(),
                 fixedColumns = fixedColumns,
                 headerKey = if (hasFilterRow) "favorites_filter_row" else null,
                 headerContent =
@@ -313,7 +314,7 @@ fun FavoritesScreen(
         } else {
             LazyVerticalGrid(
                 state = gridState,
-                modifier = modifier.fillMaxSize(),
+                modifier = modifier.fillMaxSize().focusReturnGroup(),
                 contentPadding = gridContentPadding,
                 columns = fixedColumns?.let { GridCells.Fixed(it) } ?: GridCells.Adaptive(minCellSize),
                 horizontalArrangement = Arrangement.spacedBy(gridSpacing),
@@ -369,7 +370,7 @@ fun FavoritesScreen(
     } else {
         LazyColumn(
             state = listState,
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize().focusReturnGroup(),
         ) {
             if (hasFilterRow) {
                 item(

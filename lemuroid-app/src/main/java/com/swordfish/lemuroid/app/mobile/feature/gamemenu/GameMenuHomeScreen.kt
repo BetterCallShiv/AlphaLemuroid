@@ -83,6 +83,8 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.tilt.TiltConfiguration
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GraphicsApiSetting
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.graphicsApiIndex
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnGroup
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnItem
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.DisplayFilterSheet
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.shared.GameMenuContract
@@ -233,6 +235,7 @@ fun GameMenuHomeScreen(
             modifier =
                 Modifier
                     .weight(1f)
+                    .focusReturnGroup()
                     .verticalScroll(rememberScrollState()),
         ) {
             Column(
@@ -1232,7 +1235,7 @@ private fun QuickMenuActionTile(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        modifier = modifier.alpha(if (enabled) 1f else 0.38f),
+        modifier = modifier.focusReturnItem().alpha(if (enabled) 1f else 0.38f),
     ) {
         QuickMenuTileContent(
             label = label,
@@ -1399,6 +1402,7 @@ fun GameMenuDisplayScreen(
         modifier =
             Modifier
                 .fillMaxSize()
+                .focusReturnGroup()
                 .verticalScroll(rememberScrollState()),
     ) {
         SettingsScopeSelector(

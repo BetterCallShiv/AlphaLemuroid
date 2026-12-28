@@ -24,6 +24,8 @@ import com.alorma.compose.settings.ui.SettingsMenuLink
 import com.alorma.compose.settings.ui.SettingsSlider
 import com.alorma.compose.settings.ui.SettingsSwitch
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnGroup
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnItem
 import kotlin.math.roundToInt
 
 @Composable
@@ -37,6 +39,7 @@ fun LemuroidSettingsPage(
         modifier =
             modifier
                 .fillMaxWidth()
+                .focusReturnGroup()
                 .verticalScroll(scrollState)
                 .padding(top = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -80,16 +83,18 @@ fun LemuroidSettingsMenuLink(
     action: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    SettingsMenuLink(
-        modifier = modifier,
-        enabled = enabled,
-        icon = icon,
-        title = title,
-        subtitle = subtitle,
-        action = action,
-        onClick = onClick,
-        colors = lemuroidSettingsColor(enabled),
-    )
+    Box(modifier = Modifier.focusReturnItem(), propagateMinConstraints = true) {
+        SettingsMenuLink(
+            modifier = modifier,
+            enabled = enabled,
+            icon = icon,
+            title = title,
+            subtitle = subtitle,
+            action = action,
+            onClick = onClick,
+            colors = lemuroidSettingsColor(enabled),
+        )
+    }
 }
 
 @Composable

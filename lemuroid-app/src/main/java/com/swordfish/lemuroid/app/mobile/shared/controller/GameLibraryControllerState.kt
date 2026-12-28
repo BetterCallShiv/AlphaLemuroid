@@ -59,6 +59,7 @@ fun rememberGameLibraryControllerNavigation(
     val controllerState = remember { GameLibraryControllerState() }
     val coordinator = LocalControllerNavigationState.current
     val inputModeManager = LocalInputModeManager.current
+    val focusReturnState = LocalFocusReturnState.current
 
     val activeScrollTarget =
         when {
@@ -97,6 +98,7 @@ fun rememberGameLibraryControllerNavigation(
         withFrameNanos { }
         if (controllerState.pendingFocusGameId == targetId) {
             coordinator?.markProgrammaticFocusJump()
+            focusReturnState?.forget()
             runCatching {
                 inputModeManager.requestInputMode(InputMode.Keyboard)
                 controllerState.targetFocusRequester.requestFocus()

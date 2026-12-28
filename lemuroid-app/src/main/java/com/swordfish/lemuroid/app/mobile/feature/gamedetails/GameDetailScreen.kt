@@ -21,6 +21,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -96,8 +97,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -154,7 +159,7 @@ sealed interface DetailChipFilter {
     data object TopStaff : DetailChipFilter
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun GameDetailScreen(
     modifier: Modifier = Modifier,
@@ -722,8 +727,14 @@ fun GameDetailScreen(
         }
     }
 
+    val playFocusRequester = remember { FocusRequester() }
+
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .focusProperties { enter = { playFocusRequester } }
+                .focusGroup(),
     ) {
         val scrollState = rememberScrollState()
         RegisterControllerScrollTarget(scrollState)
@@ -955,7 +966,7 @@ fun GameDetailScreen(
                                 gameId = game.id,
                                 onClick = { onPlayGame(game) },
                                 buttonHeight = 42.dp,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().focusRequester(playFocusRequester),
                             )
                             if (showCheatsButton && showManualButton) {
                                 Row(
@@ -1323,7 +1334,7 @@ fun GameDetailScreen(
                         PrimaryPlayButton(
                             gameId = game.id,
                             onClick = { onPlayGame(game) },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().focusRequester(playFocusRequester),
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1353,7 +1364,7 @@ fun GameDetailScreen(
                         PrimaryPlayButton(
                             gameId = game.id,
                             onClick = { onPlayGame(game) },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).focusRequester(playFocusRequester),
                         )
                         if (showCheatsButton) {
                             cheatsButton(Modifier.height(48.dp), ButtonDefaults.ContentPadding)
@@ -1385,7 +1396,7 @@ fun GameDetailScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GameDetailTopIconButton(onClick = onBack) {
+                GameDetailTopIconButton(onClick = onBack, downFocusRequester = playFocusRequester) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.back),
@@ -1402,6 +1413,7 @@ fun GameDetailScreen(
                         GameDetailTopIconButton(
                             onClick = { viewModel.toggleFavorite() },
                             enabled = showTopRightActions,
+                            downFocusRequester = playFocusRequester,
                         ) {
                             Icon(
                                 imageVector = if (game.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -1413,6 +1425,7 @@ fun GameDetailScreen(
                         GameDetailTopIconButton(
                             onClick = { showEditMetadataDialog = true },
                             enabled = showTopRightActions,
+                            downFocusRequester = playFocusRequester,
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Edit,
@@ -1424,6 +1437,7 @@ fun GameDetailScreen(
                         if (state.scrapingEnabled || state.isScraping) {
                             GameDetailTopIconButton(
                                 enabled = showTopRightActions,
+                                downFocusRequester = playFocusRequester,
                                 onClick = {
                                     if (state.isScraping) {
                                         viewModel.cancelScrape()
@@ -2141,6 +2155,7 @@ private fun GameDetailTopIconButton(
     buttonSize: Dp? = null,
     containerAlpha: Float = 0.55f,
     subtleBorder: Boolean = false,
+    downFocusRequester: FocusRequester = FocusRequester.Default,
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -2160,7 +2175,10 @@ private fun GameDetailTopIconButton(
         IconButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = if (buttonSize != null) Modifier.size(buttonSize) else Modifier,
+            modifier =
+                Modifier
+                    .focusProperties { down = downFocusRequester }
+                    .then(if (buttonSize != null) Modifier.size(buttonSize) else Modifier),
             content = content,
         )
     }

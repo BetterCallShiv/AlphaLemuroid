@@ -50,10 +50,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -93,6 +103,8 @@ import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import java.security.InvalidParameterException
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 class GameMenuActivity : RetrogradeComponentActivity() {
     @Inject
@@ -357,10 +369,29 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                 }
                 Divider(modifier = Modifier.fillMaxWidth())
 
+                val inputModeManager = LocalInputModeManager.current
+                val contentFocusRequester = remember { FocusRequester() }
+                var contentHasFocus by remember { mutableStateOf(false) }
+                LaunchedEffect(navBackStackEntry.value) {
+                    val entry = navBackStackEntry.value ?: return@LaunchedEffect
+                    snapshotFlow { inputModeManager.inputMode }.first { it == InputMode.Keyboard }
+                    withTimeoutOrNull(CONTENT_FOCUS_TIMEOUT_MS) {
+                        while (true) {
+                            withFrameNanos { }
+                            if (entry.lifecycle.currentState != Lifecycle.State.RESUMED) continue
+                            withFrameNanos { }
+                            if (contentHasFocus) break
+                            runCatching { contentFocusRequester.requestFocus() }
+                        }
+                    }
+                }
+
                 NavHost(
                     modifier =
                         Modifier
-                            .fillMaxSize(),
+                            .fillMaxSize()
+                            .focusRequester(contentFocusRequester)
+                            .onFocusChanged { contentHasFocus = it.hasFocus },
                     navController = navController,
                     startDestination = GameMenuRoute.HOME.route,
                     enterTransition = { fadeIn() },
@@ -568,6 +599,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
 
     companion object {
         private const val OPENING_TOUCH_GUARD_MS = 400L
+        private const val CONTENT_FOCUS_TIMEOUT_MS = 1500L
         private const val KEY_PENDING_PROFILE_CHANGED = "pending_profile_changed"
         private const val KEY_PENDING_CHEATS_RESTART_REQUIRED = "pending_cheats_restart_required"
     }

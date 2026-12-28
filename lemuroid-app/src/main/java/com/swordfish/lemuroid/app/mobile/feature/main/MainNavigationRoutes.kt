@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VideogameAsset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -33,6 +34,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.controller.LocalFocusReturnState
+import com.swordfish.lemuroid.app.mobile.shared.controller.rememberFocusReturnState
 
 fun NavGraphBuilder.composable(
     route: MainRoute,
@@ -62,8 +65,10 @@ fun NavGraphBuilder.composable(
                         enter = { FocusRequester.Cancel }
                     }.focusGroup()
             }
-        Box(modifier = routeModifier) {
-            content(entry)
+        CompositionLocalProvider(LocalFocusReturnState provides rememberFocusReturnState()) {
+            Box(modifier = routeModifier) {
+                content(entry)
+            }
         }
     }
 }

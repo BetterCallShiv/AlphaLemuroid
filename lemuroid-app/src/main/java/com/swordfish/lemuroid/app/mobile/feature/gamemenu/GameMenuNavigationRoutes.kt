@@ -2,17 +2,24 @@ package com.swordfish.lemuroid.app.mobile.feature.gamemenu
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.shared.controller.LocalFocusReturnState
+import com.swordfish.lemuroid.app.mobile.shared.controller.rememberFocusReturnState
 
 fun NavGraphBuilder.composable(
     route: GameMenuRoute,
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
 ) {
-    this.composable(route = route.route, content = content)
+    this.composable(route = route.route) { entry ->
+        CompositionLocalProvider(LocalFocusReturnState provides rememberFocusReturnState()) {
+            content(entry)
+        }
+    }
 }
 
 fun NavController.navigateToRoute(route: GameMenuRoute) {
