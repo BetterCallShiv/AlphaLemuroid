@@ -79,6 +79,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
+import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.cheats.CheatType
 import com.swordfish.lemuroid.lib.cheats.cht.ChtExportManager
 import com.swordfish.lemuroid.lib.cheats.sync.ThreeDsModEntry
@@ -306,7 +307,14 @@ fun GameMenuCheatsScreen(
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                             Text(
-                                text = stringResource(R.string.cheat_restart_required_desc),
+                                text =
+                                    stringResource(
+                                        if (CheatSupport.requiresRestartToApply(viewModel.systemId)) {
+                                            R.string.cheat_restart_required_desc
+                                        } else {
+                                            R.string.cheat_switched_off_restart_desc
+                                        },
+                                    ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )

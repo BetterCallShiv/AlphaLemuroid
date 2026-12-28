@@ -54,6 +54,7 @@ import com.swordfish.lemuroid.app.mobile.feature.settings.bios.BiosSettingsViewM
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.shared.logging.DiagnosticsExporter
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
+import com.swordfish.lemuroid.app.shared.settings.ScreenRotation
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.bios.VitaFirmware
@@ -68,6 +69,7 @@ import timber.log.Timber
 class GameCrashActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ScreenRotation.apply(this)
 
         val initialMessage = intent.getStringExtra(EXTRA_MESSAGE)
         val messageDetail = intent.getStringExtra(EXTRA_MESSAGE_DETAIL)

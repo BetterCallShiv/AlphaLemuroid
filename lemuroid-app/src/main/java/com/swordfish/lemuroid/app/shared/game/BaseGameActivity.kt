@@ -56,6 +56,7 @@ import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.common.dump
 import com.swordfish.lemuroid.common.kotlin.serializable
+import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.core.CoreOptionCatalog
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.game.GameLoader
@@ -1007,7 +1008,11 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 baseGameScreenViewModel.resetCoreVariablesToDefaults()
             }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_CHEATS_RESTART_REQUIRED, false) == true) {
-                showVulkanRestartPrompt(R.string.cheat_restart_required_dialog_message)
+                if (CheatSupport.requiresRestartToApply(game.systemId)) {
+                    showVulkanRestartPrompt(R.string.cheat_restart_required_dialog_message)
+                } else if (!data.getBooleanExtra(GameMenuContract.RESULT_RESET, false)) {
+                    showVulkanRestartPrompt(R.string.cheat_switched_off_restart_dialog_message)
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.logging
 
 import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -41,8 +42,8 @@ object DiagnosticsExporter {
     )
 
     private const val SHARED_LOGS_SUBDIR = "shared_logs"
-    private const val MAX_LOGCAT_LINES = 2500
-    private const val MAX_LOGCAT_BYTES = 512 * 1024
+    private const val MAX_LOGCAT_LINES = 50_000
+    private const val LOGCAT_TIMEOUT_MS = 20_000L
     private const val MAX_TRACE_BYTES = 64 * 1024
     private const val MAX_CORE_LOG_BYTES = 256 * 1024
     private val CORE_LOG_RELATIVE_PATHS =
@@ -335,6 +336,11 @@ object DiagnosticsExporter {
                     appendLine("Description: ${info.description ?: "none"}")
                     runCatching {
                         info.traceInputStream?.use { traceStream ->
+                            if (info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                                appendLine("--- Native Crash ---")
+                                append(NativeCrashReport.describe(traceStream))
+                                return@use
+                            }
                             val bytes = readBoundedBytes(traceStream, MAX_TRACE_BYTES)
                             if (bytes.isNotEmpty()) {
                                 appendLine("--- Trace Excerpt ---")
@@ -371,7 +377,16 @@ object DiagnosticsExporter {
     private fun captureLogcatSnapshot(): String {
         return runCatching {
             val process =
-                ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", MAX_LOGCAT_LINES.toString())
+                ProcessBuilder(
+                    "logcat",
+                    "-d",
+                    "-v",
+                    "threadtime",
+                    "-t",
+                    MAX_LOGCAT_LINES.toString(),
+                    "StrictMode:S",
+                    "*:V",
+                )
                     .redirectErrorStream(true)
                     .start()
             var captured = ByteArray(0)
@@ -379,7 +394,7 @@ object DiagnosticsExporter {
                 Thread {
                     runCatching {
                         process.inputStream.use { stream ->
-                            captured = readBoundedBytes(stream, MAX_LOGCAT_BYTES)
+                            captured = stream.readBytes()
                         }
                     }
                 }.apply {
@@ -389,9 +404,9 @@ object DiagnosticsExporter {
 
             val finished =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    process.waitFor(2500L, TimeUnit.MILLISECONDS)
+                    process.waitFor(LOGCAT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 } else {
-                    val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(2500L)
+                    val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(LOGCAT_TIMEOUT_MS)
                     var exited = false
                     while (System.nanoTime() < deadline) {
                         val running =

@@ -1058,6 +1058,7 @@ fun GamesCoverflowScreen(
     contentPadding: PaddingValues = PaddingValues(),
     topBarSearchFocusRequester: FocusRequester? = null,
     onVerticalCoverFocusRequesterChange: ((FocusRequester?) -> Unit)? = null,
+    directPlayOnTap: Boolean = false,
     onGameClick: (Game) -> Unit,
     onGameQuickPlay: ((Game) -> Unit)? = null,
     onGameDetails: ((Game) -> Unit)? = null,
@@ -1335,7 +1336,7 @@ fun GamesCoverflowScreen(
                 ) {
                     val isWideViewport = maxWidth >= 520.dp
                     if (isWideViewport) {
-                        val playButtonFocusRequester = remember { FocusRequester() }
+                        val actionButtonFocusRequester = remember { FocusRequester() }
                         Row(
                             modifier = Modifier.fillMaxSize(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1421,7 +1422,7 @@ fun GamesCoverflowScreen(
                                             rotationXDeg = (signedOffset * 10f).coerceIn(-12f, 12f),
                                             rotationYDeg = 0f,
                                             translationYDp = 0f,
-                                            rightFocusRequester = playButtonFocusRequester,
+                                            rightFocusRequester = actionButtonFocusRequester,
                                             onBoundsChanged = { rect -> coverBoundsByGameId[game.id] = rect },
                                             onClickCentered = { bounds ->
                                                 launchTransition?.prepareSource(game.id, bounds, 10.dp)
@@ -1452,7 +1453,8 @@ fun GamesCoverflowScreen(
                                 systemTitle = systemTitle,
                                 isSearchActive = isSearchActive,
                                 compactHeight = layoutConfig.isCompactHeight,
-                                playButtonFocusRequester = playButtonFocusRequester,
+                                directPlayOnTap = directPlayOnTap,
+                                actionButtonFocusRequester = actionButtonFocusRequester,
                                 coverFocusRequester = carouselController.targetFocusRequester,
                                 coverReady = centerItemReady,
                                 topBarSearchFocusRequester = topBarSearchFocusRequester,
@@ -1793,7 +1795,8 @@ private fun VerticalCoverflowLandscapeMetadataPane(
     systemTitle: String,
     isSearchActive: Boolean,
     compactHeight: Boolean,
-    playButtonFocusRequester: FocusRequester,
+    directPlayOnTap: Boolean,
+    actionButtonFocusRequester: FocusRequester,
     coverFocusRequester: FocusRequester,
     coverReady: Boolean,
     topBarSearchFocusRequester: FocusRequester?,
@@ -1802,13 +1805,9 @@ private fun VerticalCoverflowLandscapeMetadataPane(
     onDetails: (Game) -> Unit,
 ) {
     val inputModeManager = LocalInputModeManager.current
-    val detailsButtonFocusRequester = remember { FocusRequester() }
-    val playInteractionSource = remember { MutableInteractionSource() }
-    val detailsInteractionSource = remember { MutableInteractionSource() }
-    var isPlayFocused by remember { mutableStateOf(false) }
-    var isDetailsFocused by remember { mutableStateOf(false) }
-    val isPlayActiveFocus = isPlayFocused && inputModeManager.inputMode != InputMode.Touch
-    val isDetailsActiveFocus = isDetailsFocused && inputModeManager.inputMode != InputMode.Touch
+    val buttonInteractionSource = remember { MutableInteractionSource() }
+    var isButtonFocused by remember { mutableStateOf(false) }
+    val isButtonActiveFocus = isButtonFocused && inputModeManager.inputMode != InputMode.Touch
     val buttonShape = CircleShape
     val buttonHeight = if (compactHeight) 40.dp else 44.dp
     val latestActionItem by rememberUpdatedState(actionItem)
@@ -2010,7 +2009,7 @@ private fun VerticalCoverflowLandscapeMetadataPane(
         if (activeItem != null || actionItem != null) {
             Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 16.dp))
 
-            Row(
+            Box(
                 modifier =
                     Modifier.onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -2024,90 +2023,91 @@ private fun VerticalCoverflowLandscapeMetadataPane(
                         onStepGame(delta)
                         true
                     },
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(
-                    onClick = { latestActionItem?.game?.let(onPlay) },
-                    interactionSource = playInteractionSource,
-                    shape = buttonShape,
-                    border =
-                        if (isPlayActiveFocus) {
-                            BorderStroke(2.5.dp, MaterialTheme.colorScheme.onSurface)
-                        } else {
-                            null
-                        },
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
-                    modifier =
-                        Modifier
-                            .height(buttonHeight)
-                            .focusRequester(playButtonFocusRequester)
-                            .focusProperties {
-                                left = if (coverReady) coverFocusRequester else FocusRequester.Default
-                                right = detailsButtonFocusRequester
-                            }
-                            .onFocusChanged { isPlayFocused = it.isFocused }
-                            .lemuroidFocusPopOut(
-                                focusedScale = 1.06f,
-                                focusedElevation = 10.dp,
-                                borderWidth = 0.dp,
-                                shape = buttonShape,
-                                useHasFocus = false,
-                            )
-                            .lemuroidPressBounce(playInteractionSource, pressedScale = 0.96f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.game_details_play),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                FilledTonalButton(
-                    onClick = { latestActionItem?.game?.let(onDetails) },
-                    interactionSource = detailsInteractionSource,
-                    shape = buttonShape,
-                    border =
-                        if (isDetailsActiveFocus) {
-                            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                        } else {
-                            null
-                        },
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
-                    modifier =
-                        Modifier
-                            .height(buttonHeight)
-                            .focusRequester(detailsButtonFocusRequester)
-                            .focusProperties {
-                                left = playButtonFocusRequester
-                                right = topBarSearchFocusRequester ?: FocusRequester.Default
-                            }
-                            .onFocusChanged { isDetailsFocused = it.isFocused }
-                            .lemuroidFocusPopOut(
-                                focusedScale = 1.06f,
-                                focusedElevation = 8.dp,
-                                borderWidth = 0.dp,
-                                shape = buttonShape,
-                                useHasFocus = false,
-                            )
-                            .lemuroidPressBounce(detailsInteractionSource, pressedScale = 0.96f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.home_continue_details),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium,
-                    )
+                if (directPlayOnTap) {
+                    FilledTonalButton(
+                        onClick = { latestActionItem?.game?.let(onDetails) },
+                        interactionSource = buttonInteractionSource,
+                        shape = buttonShape,
+                        border =
+                            if (isButtonActiveFocus) {
+                                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                            } else {
+                                null
+                            },
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                        modifier =
+                            Modifier
+                                .height(buttonHeight)
+                                .focusRequester(actionButtonFocusRequester)
+                                .focusProperties {
+                                    left = if (coverReady) coverFocusRequester else FocusRequester.Default
+                                    right = topBarSearchFocusRequester ?: FocusRequester.Default
+                                }
+                                .onFocusChanged { isButtonFocused = it.isFocused }
+                                .lemuroidFocusPopOut(
+                                    focusedScale = 1.06f,
+                                    focusedElevation = 8.dp,
+                                    borderWidth = 0.dp,
+                                    shape = buttonShape,
+                                    useHasFocus = false,
+                                )
+                                .lemuroidPressBounce(buttonInteractionSource, pressedScale = 0.96f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.home_continue_details),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = { latestActionItem?.game?.let(onPlay) },
+                        interactionSource = buttonInteractionSource,
+                        shape = buttonShape,
+                        border =
+                            if (isButtonActiveFocus) {
+                                BorderStroke(2.5.dp, MaterialTheme.colorScheme.onSurface)
+                            } else {
+                                null
+                            },
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
+                        modifier =
+                            Modifier
+                                .height(buttonHeight)
+                                .focusRequester(actionButtonFocusRequester)
+                                .focusProperties {
+                                    left = if (coverReady) coverFocusRequester else FocusRequester.Default
+                                    right = topBarSearchFocusRequester ?: FocusRequester.Default
+                                }
+                                .onFocusChanged { isButtonFocused = it.isFocused }
+                                .lemuroidFocusPopOut(
+                                    focusedScale = 1.06f,
+                                    focusedElevation = 10.dp,
+                                    borderWidth = 0.dp,
+                                    shape = buttonShape,
+                                    useHasFocus = false,
+                                )
+                                .lemuroidPressBounce(buttonInteractionSource, pressedScale = 0.96f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.game_details_play),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
         }

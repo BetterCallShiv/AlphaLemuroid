@@ -80,6 +80,7 @@
     <string name="pref_key_viewport_alignment" translatable="false">viewport_alignment</string>
     <string name="pref_key_aspect_ratio_mode" translatable="false">aspect_ratio_mode</string>
     <string name="pref_key_avoid_display_cutout" translatable="false">avoid_display_cutout</string>
+    <string name="pref_key_screen_rotation" translatable="false">screen_rotation</string>
     <string name="pref_key_graphics_api" translatable="false">graphics_api</string>
     <string name="pref_key_gpu_driver" translatable="false">gpu_driver</string>
 
@@ -175,6 +176,20 @@
         <item>@string/aspect_ratio_mode_stretch</item>
         <item>@string/aspect_ratio_mode_4_3</item>
         <item>@string/aspect_ratio_mode_16_9</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_screen_rotation_values">
+        <item>auto</item>
+        <item>portrait</item>
+        <item>landscape</item>
+        <item>reverse_landscape</item>
+    </string-array>
+
+    <string-array translatable="false" name="pref_key_screen_rotation_display_names">
+        <item>@string/screen_rotation_auto</item>
+        <item>@string/screen_rotation_portrait</item>
+        <item>@string/screen_rotation_landscape</item>
+        <item>@string/screen_rotation_reverse_landscape</item>
     </string-array>
 
     <string translatable="false" name="pref_key_game_sort_order">pref_key_game_sort_order</string>

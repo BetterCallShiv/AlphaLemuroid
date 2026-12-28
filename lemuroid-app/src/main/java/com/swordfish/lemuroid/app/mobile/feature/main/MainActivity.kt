@@ -184,6 +184,7 @@ import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcutType
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.app.shared.scraper.BatchScraperScheduler
+import com.swordfish.lemuroid.app.shared.settings.ScreenRotation
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
 import com.swordfish.lemuroid.common.coroutines.safeLaunch
 import com.swordfish.lemuroid.ext.feature.review.ReviewManager
@@ -286,6 +287,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        ScreenRotation.apply(this)
+
+        lifecycleScope.launch {
+            settingsManager.screenRotationFlow().collect { ScreenRotation.apply(this@MainActivity) }
+        }
 
         GlobalScope.safeLaunch {
             reviewManager.initialize(applicationContext)
@@ -1685,6 +1691,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                                 } else {
                                                     null
                                                 },
+                                            directPlayOnTap = directPlayOnTap,
                                             onGameClick = onGameClick,
                                             onGameQuickPlay = onGameQuickPlay,
                                             onGameDetails = { game ->

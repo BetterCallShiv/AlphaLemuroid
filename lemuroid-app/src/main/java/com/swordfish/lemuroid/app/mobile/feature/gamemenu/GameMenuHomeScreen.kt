@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.Hd
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -99,6 +100,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
+import com.swordfish.lemuroid.app.utils.android.stringListResource
 import com.swordfish.lemuroid.lib.cheats.CheatSupport
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.GameSystem
@@ -1618,6 +1620,34 @@ fun GameMenuDisplayScreen(
                         systemId,
                         globalKeys.avoidCutoutKey,
                         enabled,
+                    )
+                    onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
+                },
+            )
+
+            val screenRotationTitle = stringResource(id = R.string.settings_title_screen_rotation)
+            val screenRotationValues = stringListResource(R.array.pref_key_screen_rotation_values)
+            LemuroidSettingsList(
+                title = { Text(text = screenRotationTitle) },
+                items = stringListResource(R.array.pref_key_screen_rotation_display_names),
+                state =
+                    rememberMemoryIntSettingState(
+                        screenRotationValues.indexOf(scopeValues.screenRotation).coerceAtLeast(0),
+                    ),
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.ScreenRotation,
+                        contentDescription = screenRotationTitle,
+                    )
+                },
+                onItemSelected = { index, _ ->
+                    GameProfileConfig.saveScreenRotation(
+                        prefs,
+                        selectedScope,
+                        gameId,
+                        systemId,
+                        globalKeys.screenRotationKey,
+                        screenRotationValues[index],
                     )
                     onResult { putExtra(GameMenuContract.RESULT_GAME_PROFILE_CHANGED, true) }
                 },

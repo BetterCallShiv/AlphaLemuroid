@@ -20,10 +20,15 @@ object GameProfileConfig {
     private const val FIELD_AVOID_CUTOUT = "avoid_cutout"
     private const val FIELD_GRAPHICS_API = "graphics_api"
     private const val FIELD_GPU_DRIVER = "gpu_driver"
+    private const val FIELD_SCREEN_ROTATION = "screen_rotation"
 
     const val GRAPHICS_API_OPENGL = "opengl"
     const val GRAPHICS_API_VULKAN = "vulkan"
     const val GPU_DRIVER_SYSTEM = "system"
+    const val SCREEN_ROTATION_AUTO = "auto"
+    const val SCREEN_ROTATION_PORTRAIT = "portrait"
+    const val SCREEN_ROTATION_LANDSCAPE = "landscape"
+    const val SCREEN_ROTATION_REVERSE_LANDSCAPE = "reverse_landscape"
 
     private const val FIELD_FF_SPEED = "ff_speed"
     private const val FIELD_REWIND_ENABLED = "rewind_enabled"
@@ -40,6 +45,7 @@ object GameProfileConfig {
             FIELD_AVOID_CUTOUT,
             FIELD_GRAPHICS_API,
             FIELD_GPU_DRIVER,
+            FIELD_SCREEN_ROTATION,
         )
 
     private val GAMEPLAY_FIELDS =
@@ -60,6 +66,7 @@ object GameProfileConfig {
         val avoidCutoutKey: String,
         val graphicsApiKey: String,
         val gpuDriverKey: String = "",
+        val screenRotationKey: String = "",
     )
 
     data class DisplayProfileValues(
@@ -71,6 +78,7 @@ object GameProfileConfig {
         val avoidDisplayCutout: Boolean,
         val graphicsApi: String = GRAPHICS_API_OPENGL,
         val gpuDriverId: String = GPU_DRIVER_SYSTEM,
+        val screenRotation: String = SCREEN_ROTATION_AUTO,
     )
 
     data class GlobalGameplayKeys(
@@ -195,6 +203,11 @@ object GameProfileConfig {
                 val key = scopedDisplayKey(tier, gameId, systemId, FIELD_GPU_DRIVER, globalKeys.gpuDriverKey)
                 key.takeIf { it.isNotBlank() }
             }
+        val screenRotationKeys =
+            tiers.mapNotNull { tier ->
+                val key = scopedDisplayKey(tier, gameId, systemId, FIELD_SCREEN_ROTATION, globalKeys.screenRotationKey)
+                key.takeIf { it.isNotBlank() }
+            }
 
         return DisplayProfileValues(
             shader = readStringChain(prefs, shaderKeys, globalKeys.defaultShader),
@@ -205,6 +218,7 @@ object GameProfileConfig {
             avoidDisplayCutout = readBooleanChain(prefs, cutoutKeys, true),
             graphicsApi = readStringChain(prefs, graphicsApiKeys, defaultGraphicsApi).takeIf { it == GRAPHICS_API_VULKAN } ?: GRAPHICS_API_OPENGL,
             gpuDriverId = readStringChain(prefs, gpuDriverKeys, GPU_DRIVER_SYSTEM),
+            screenRotation = readStringChain(prefs, screenRotationKeys, SCREEN_ROTATION_AUTO),
         )
     }
 
@@ -293,6 +307,17 @@ object GameProfileConfig {
         value: Boolean,
     ) {
         prefs.edit().putBoolean(scopedDisplayKey(scope, gameId, systemId, FIELD_AVOID_CUTOUT, globalKey), value).apply()
+    }
+
+    fun saveScreenRotation(
+        prefs: SharedPreferences,
+        scope: SettingsScope,
+        gameId: Int?,
+        systemId: String?,
+        globalKey: String,
+        value: String,
+    ) {
+        prefs.edit().putString(scopedDisplayKey(scope, gameId, systemId, FIELD_SCREEN_ROTATION, globalKey), value).apply()
     }
 
     fun saveGraphicsApi(
@@ -395,6 +420,10 @@ object GameProfileConfig {
             val gpuDriverKey = scopedDisplayKey(targetScope, null, systemId, FIELD_GPU_DRIVER, globalKeys.gpuDriverKey)
             if (gpuDriverKey.isNotBlank()) {
                 putString(gpuDriverKey, values.gpuDriverId.ifBlank { GPU_DRIVER_SYSTEM })
+            }
+            val screenRotationKey = scopedDisplayKey(targetScope, null, systemId, FIELD_SCREEN_ROTATION, globalKeys.screenRotationKey)
+            if (screenRotationKey.isNotBlank()) {
+                putString(screenRotationKey, values.screenRotation)
             }
         }.apply()
     }

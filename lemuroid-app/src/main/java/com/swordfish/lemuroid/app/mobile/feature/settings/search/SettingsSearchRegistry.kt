@@ -66,6 +66,7 @@ object SettingsSearchIds {
     const val VIEWPORT_ALIGNMENT = "viewport_alignment"
     const val ASPECT_RATIO_MODE = "aspect_ratio_mode"
     const val AVOID_DISPLAY_CUTOUT = "avoid_display_cutout"
+    const val SCREEN_ROTATION = "screen_rotation"
 
     // Controls & Overlays
     const val TOUCH_HUD_STYLE = "touch_hud_style"
@@ -539,6 +540,13 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_avoid_display_cutout,
                 categoryTitleRes = R.string.settings_category_display,
                 keywords = listOf("notch", "punch hole", "cutout", "bezel"),
+                targetRoute = MainRoute.SETTINGS_DISPLAY,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.SCREEN_ROTATION,
+                titleRes = R.string.settings_title_screen_rotation,
+                categoryTitleRes = R.string.settings_category_display,
+                keywords = listOf("orientation", "rotate", "portrait", "landscape", "reverse"),
                 targetRoute = MainRoute.SETTINGS_DISPLAY,
             ),
             // Controls & Overlays

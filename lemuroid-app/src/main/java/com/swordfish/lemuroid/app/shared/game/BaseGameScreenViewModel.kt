@@ -817,7 +817,9 @@ class BaseGameScreenViewModel(
             viewModelScope.launch { restartJavaGame() }
             return
         }
-        val keepState = messageRes != R.string.cheat_restart_required_dialog_message
+        val keepState =
+            messageRes != R.string.cheat_restart_required_dialog_message &&
+                messageRes != R.string.cheat_switched_off_restart_dialog_message
         reloadGame(loadSave = keepState)
     }
 

@@ -109,6 +109,12 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
         SharedPreferencesHelper.getSharedPreferences(context)
             .safeGetBoolean(getString(R.string.pref_key_avoid_display_cutout), true)
 
+    fun screenRotationFlow(): Flow<String> =
+        sharedPreferences.getString(
+            getString(R.string.pref_key_screen_rotation),
+            GameProfileConfig.SCREEN_ROTATION_AUTO,
+        ).asFlow()
+
     suspend fun hideScreenshotButton() = booleanPreference(R.string.pref_key_hide_screenshot_button, false)
 
     fun hideScreenshotButtonFlow(): Flow<Boolean> =
@@ -595,6 +601,7 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
                 avoidCutoutKey = context.getString(R.string.pref_key_avoid_display_cutout),
                 graphicsApiKey = context.getString(R.string.pref_key_graphics_api),
                 gpuDriverKey = context.getString(R.string.pref_key_gpu_driver),
+                screenRotationKey = context.getString(R.string.pref_key_screen_rotation),
             )
 
         fun globalGameplayKeys(context: Context): GameProfileConfig.GlobalGameplayKeys =

@@ -5,6 +5,8 @@ import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import java.util.Locale
 
 object CheatSupport {
+    private const val GAME_GENIE_TYPE_SUFFIX = "_GAME_GENIE"
+
     private val SUPPORTED_SYSTEMS =
         setOf(
             SystemID.NES.dbname,
@@ -49,6 +51,9 @@ object CheatSupport {
 
     fun requiresRestartToApply(systemId: String): Boolean =
         isFileBackedSystem(systemId)
+
+    fun canStayInMemory(cheat: Cheat): Boolean =
+        !cheat.cheatType.endsWith(GAME_GENIE_TYPE_SUFFIX)
 
     fun filterApplicableCheats(cheats: List<Cheat>): List<Cheat> {
         val enabledCheats = cheats.filter { it.enabled }

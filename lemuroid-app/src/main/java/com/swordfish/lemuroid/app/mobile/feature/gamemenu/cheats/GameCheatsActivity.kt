@@ -51,6 +51,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.navigateToRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
+import com.swordfish.lemuroid.app.shared.settings.ScreenRotation
 import com.swordfish.lemuroid.common.kotlin.serializable
 import com.swordfish.lemuroid.lib.android.RetrogradeComponentActivity
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
@@ -77,6 +78,7 @@ class GameCheatsActivity : RetrogradeComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ScreenRotation.apply(this)
 
         enableEdgeToEdge(
             SystemBarStyle.dark(Color.TRANSPARENT),

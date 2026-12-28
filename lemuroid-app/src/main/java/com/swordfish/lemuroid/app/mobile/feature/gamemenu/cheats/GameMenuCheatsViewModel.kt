@@ -93,7 +93,7 @@ class GameMenuCheatsViewModel(
     val restartRequiredForCheats: StateFlow<Boolean> = _restartRequiredForCheats.asStateFlow()
 
     @Volatile
-    private var initialActiveCheatSignature: String? = null
+    private var initialActiveCheats: List<String>? = null
 
     @Volatile
     private var initialThreeDsModsSignature: String? = null
@@ -102,10 +102,10 @@ class GameMenuCheatsViewModel(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            if (isInGameSession && CheatSupport.requiresRestartToApply(game.systemId)) {
-                initialActiveCheatSignature =
+            if (isInGameSession) {
+                initialActiveCheats =
                     runCatching {
-                        computeActiveCheatSignature(cheatDao.getCheatsForGameSync(game.id))
+                        listActiveCheats(cheatDao.getCheatsForGameSync(game.id))
                     }.getOrNull()
             }
             runCatching {
@@ -707,9 +707,10 @@ class GameMenuCheatsViewModel(
         return ValidationResult.Valid
     }
 
-    private fun computeActiveCheatSignature(cheats: List<Cheat>): String =
+    private fun listActiveCheats(cheats: List<Cheat>): List<String> =
         CheatSupport.filterApplicableCheats(cheats)
-            .joinToString("|") { "${it.id}:${it.cheatType}:${it.code.trim()}" }
+            .filter { CheatSupport.canStayInMemory(it) }
+            .map { "${it.cheatType}:${it.code.trim()}" }
 
     private fun computeThreeDsModsSignature(mods: List<ThreeDsModEntry>): String =
         mods
@@ -740,10 +741,15 @@ class GameMenuCheatsViewModel(
     }
 
     private suspend fun updateRestartRequiredFlag(hardcoreActive: Boolean) {
-        if (!isInGameSession || !CheatSupport.requiresRestartToApply(game.systemId)) return
-        val allCheats = cheatDao.getCheatsForGameSync(game.id)
-        val cheatBaseline = initialActiveCheatSignature
-        val cheatsChanged = cheatBaseline == null || computeActiveCheatSignature(allCheats) != cheatBaseline
+        if (!isInGameSession) return
+        val activeCheats = listActiveCheats(cheatDao.getCheatsForGameSync(game.id))
+        val cheatBaseline = initialActiveCheats
+        val cheatsChanged =
+            if (CheatSupport.requiresRestartToApply(game.systemId)) {
+                activeCheats != cheatBaseline
+            } else {
+                !activeCheats.containsAll(cheatBaseline.orEmpty())
+            }
         val modsChanged =
             isThreeDsSystem &&
                 initialThreeDsModsSignature != null &&
@@ -752,7 +758,12 @@ class GameMenuCheatsViewModel(
     }
 
     private suspend fun syncNativeCheatsIfNeeded(markRestart: Boolean = true) {
-        if (!CheatSupport.isFileBackedSystem(game.systemId)) return
+        if (!CheatSupport.isFileBackedSystem(game.systemId)) {
+            if (markRestart) {
+                updateRestartRequiredFlag(NativeCheatSyncManager.isRetroAchievementsHardcoreActive(context))
+            }
+            return
+        }
         runCatching {
             val allCheats = cheatDao.getCheatsForGameSync(game.id)
             val dataFiles = dataFileDao?.selectDataFilesForGame(game.id).orEmpty()

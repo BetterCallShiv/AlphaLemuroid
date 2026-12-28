@@ -247,6 +247,17 @@ fun DisplaySettingsScreen(
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_immersive_mode)) },
             )
             LemuroidSettingsList(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.SCREEN_ROTATION, highlightKey),
+                state =
+                    indexPreferenceState(
+                        R.string.pref_key_screen_rotation,
+                        GameProfileConfig.SCREEN_ROTATION_AUTO,
+                        stringListResource(R.array.pref_key_screen_rotation_values).toList(),
+                    ),
+                title = { Text(text = stringResource(id = R.string.settings_title_screen_rotation)) },
+                items = stringListResource(R.array.pref_key_screen_rotation_display_names),
+            )
+            LemuroidSettingsList(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.ASPECT_RATIO_MODE, highlightKey),
                 state =
                     indexPreferenceState(
