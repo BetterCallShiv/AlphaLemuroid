@@ -43,6 +43,11 @@ internal object PlayStationDisc {
     private const val MAX_ELF_BYTES = 64L * 1024L * 1024L
     private const val ELF_CHUNK_SECTORS = 32
     private const val CONFIG_FILE_NAME = "SYSTEM.CNF"
+    private const val PBP_HEADER_SIZE = 0x28
+    private const val PBP_ICON_START_OFFSET = 0x0C
+    private const val PBP_ICON_END_OFFSET = 0x10
+    private val PBP_MAGIC = byteArrayOf(0x00, 0x50, 0x42, 0x50)
+    private val PNG_MAGIC = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
     private val VOLUME_MAGIC = byteArrayOf(1) + "CD001".toByteArray(Charsets.US_ASCII)
     private val LAYOUTS =
         listOf(
@@ -98,6 +103,129 @@ internal object PlayStationDisc {
     }
 
     fun readPs2ElfCrc(source: DiscSource): String? = readPs2Identity(source)?.elfCrc
+
+    fun readFile(
+        source: DiscSource,
+        path: String,
+        maxBytes: Int,
+    ): ByteArray? {
+        if (maxBytes <= 0) return null
+        val layout = LAYOUTS.firstOrNull { isVolumeDescriptor(readSector(source, it, VOLUME_SECTOR)) } ?: return null
+        val volume = readSector(source, layout, VOLUME_SECTOR) ?: return null
+        val entry = resolveIsoFile(source, layout, volume, path) ?: return null
+        if (entry.isDirectory || entry.size <= 0L || entry.size > maxBytes.toLong()) return null
+
+        val totalSize = entry.size.toInt()
+        val result = ByteArray(totalSize)
+        var written = 0
+        var sector = entry.sector
+        val canBatch = layout.sectorSize == DATA_SIZE && layout.dataOffset == 0
+
+        while (written < totalSize) {
+            val remaining = totalSize - written
+            val sectorsNeeded = (remaining + DATA_SIZE - 1) / DATA_SIZE
+            val batchCount = if (canBatch) minOf(sectorsNeeded, ELF_CHUNK_SECTORS) else 1
+            val block =
+                if (batchCount > 1) {
+                    source.read(sector * DATA_SIZE.toLong(), batchCount * DATA_SIZE)
+                        ?: readSector(source, layout, sector)
+                } else {
+                    readSector(source, layout, sector)
+                        ?: if (canBatch && remaining < DATA_SIZE) {
+                            source.read(sector * DATA_SIZE.toLong(), remaining)
+                        } else {
+                            null
+                        }
+                } ?: return null
+            if (block.isEmpty()) return null
+            val copyCount = minOf(remaining, block.size)
+            block.copyInto(result, written, 0, copyCount)
+            written += copyCount
+            sector += maxOf(1, block.size / DATA_SIZE)
+        }
+        return result
+    }
+
+    internal data class ResolvedEntry(
+        val sector: Long,
+        val size: Long,
+    )
+
+    fun findRootFile(
+        source: DiscSource,
+        fileName: String,
+        baseSector: Long = 0L,
+    ): ResolvedEntry? {
+        if (baseSector < 0L) return null
+        val volumeSector = baseSector + VOLUME_SECTOR
+        val layout = LAYOUTS.firstOrNull { isVolumeDescriptor(readSector(source, it, volumeSector, baseSector)) } ?: return null
+        val volume = readSector(source, layout, volumeSector, baseSector) ?: return null
+        val entry =
+            readRootFiles(source, layout, volume, baseSector).firstOrNull {
+                !it.isDirectory && it.name.substringBefore(';').equals(fileName, ignoreCase = true)
+            } ?: return null
+        return ResolvedEntry(entry.sector, entry.size)
+    }
+
+    fun readFileAt(
+        source: DiscSource,
+        entrySector: Long,
+        entrySize: Long,
+        maxBytes: Int,
+        sectorSize: Int,
+        dataOffset: Int,
+        baseSector: Long,
+    ): ByteArray? {
+        if (entrySize <= 0L || entrySize > maxBytes.toLong() || entrySector < baseSector) return null
+        val layout = Layout(sectorSize, dataOffset)
+        val totalSize = entrySize.toInt()
+        val result = ByteArray(totalSize)
+        var written = 0
+        var sector = entrySector
+        val canBatch = sectorSize == DATA_SIZE && dataOffset == 0
+        while (written < totalSize) {
+            val remaining = totalSize - written
+            val sectorsNeeded = (remaining + DATA_SIZE - 1) / DATA_SIZE
+            val batchCount = if (canBatch) minOf(sectorsNeeded, ELF_CHUNK_SECTORS) else 1
+            val relativeSector = sector - baseSector
+            if (relativeSector < 0L) return null
+            val block =
+                if (batchCount > 1) {
+                    source.read(relativeSector * DATA_SIZE.toLong(), batchCount * DATA_SIZE)
+                        ?: readSector(source, layout, sector, baseSector)
+                } else {
+                    readSector(source, layout, sector, baseSector)
+                } ?: return null
+            if (block.isEmpty()) return null
+            val copyCount = minOf(remaining, block.size)
+            block.copyInto(result, written, 0, copyCount)
+            written += copyCount
+            sector += maxOf(1, block.size / DATA_SIZE)
+        }
+        return result
+    }
+
+    fun readPbpIcon(
+        source: DiscSource,
+        maxBytes: Int,
+    ): ByteArray? {
+        if (maxBytes < PNG_MAGIC.size) return null
+        val header = source.read(0L, PBP_HEADER_SIZE) ?: return null
+        if (header.size < PBP_HEADER_SIZE || !header.copyOf(PBP_MAGIC.size).contentEquals(PBP_MAGIC)) {
+            return null
+        }
+        val iconStart = header.readLittleEndianInt(PBP_ICON_START_OFFSET)
+        val iconEnd = header.readLittleEndianInt(PBP_ICON_END_OFFSET)
+        val iconSize = iconEnd - iconStart
+        if (iconStart < PBP_HEADER_SIZE.toLong() || iconSize !in PNG_MAGIC.size.toLong()..maxBytes.toLong()) {
+            return null
+        }
+        val bytes = source.read(iconStart, iconSize.toInt()) ?: return null
+        return bytes.takeIf { it.size == iconSize.toInt() && isPng(it) }
+    }
+
+    fun isPng(bytes: ByteArray): Boolean =
+        bytes.size >= PNG_MAGIC.size && bytes.copyOf(PNG_MAGIC.size).contentEquals(PNG_MAGIC)
 
     private fun parseConfig(bytes: ByteArray): Boot? {
         val text = String(bytes, Charsets.ISO_8859_1).substringBefore('\u0000')
@@ -190,10 +318,11 @@ internal object PlayStationDisc {
         source: DiscSource,
         layout: Layout,
         volume: ByteArray,
+        baseSector: Long = 0L,
     ): List<FileEntry> {
         val firstSector = volume.readLittleEndianInt(ROOT_RECORD_OFFSET + 2)
         val size = volume.readLittleEndianInt(ROOT_RECORD_OFFSET + 10)
-        return readDirectoryFiles(source, layout, firstSector, size)
+        return readDirectoryFiles(source, layout, firstSector, size, baseSector)
     }
 
     private fun readDirectoryFiles(
@@ -201,11 +330,12 @@ internal object PlayStationDisc {
         layout: Layout,
         firstSector: Long,
         size: Long,
+        baseSector: Long = 0L,
     ): List<FileEntry> {
         val sectorCount = minOf((size + DATA_SIZE - 1) / DATA_SIZE, MAX_DIR_SECTORS.toLong()).toInt()
         val files = mutableListOf<FileEntry>()
         for (index in 0 until sectorCount) {
-            val sector = readSector(source, layout, firstSector + index) ?: break
+            val sector = readSector(source, layout, firstSector + index, baseSector) ?: break
             var position = 0
             while (position + MIN_RECORD_SIZE <= sector.size) {
                 val recordSize = sector[position].toInt() and 0xFF
@@ -227,8 +357,11 @@ internal object PlayStationDisc {
         source: DiscSource,
         layout: Layout,
         sector: Long,
+        baseSector: Long = 0L,
     ): ByteArray? {
-        return source.read(sector * layout.sectorSize + layout.dataOffset, DATA_SIZE)
+        val relativeSector = sector - baseSector
+        if (relativeSector < 0L) return null
+        return source.read(relativeSector * layout.sectorSize + layout.dataOffset, DATA_SIZE)
     }
 
     private fun isVolumeDescriptor(sector: ByteArray?): Boolean {

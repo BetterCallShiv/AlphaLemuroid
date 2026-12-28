@@ -1364,7 +1364,7 @@ class BackupManager(
                     val decoded = decodePrefsJsonObject(it, harmonyTypes)
                     val remapped = remapGameScopedPrefKeys(decoded, gameIdRemap, hasTargetLibrary)
                     harmonyPrefs.edit().also { editor ->
-                        writeDecodedPrefsToEditor(remapped, editor)
+                        writeDecodedPrefsToEditor(migrateLegacyGameIconPrefs(remapped, editor), editor)
                     }.apply()
                 }
                 legacySection?.let {
@@ -1385,7 +1385,10 @@ class BackupManager(
                 val remapped = remapGameScopedPrefKeys(decoded, gameIdRemap, hasTargetLibrary)
                 val (legacyDecoded, harmonyDecoded) =
                     remapped.entries.partition { it.key in legacyKeys }
-                writeDecodedPrefsToEditor(harmonyDecoded.associate { it.toPair() }, harmonyEditor)
+                writeDecodedPrefsToEditor(
+                    migrateLegacyGameIconPrefs(harmonyDecoded.associate { it.toPair() }, harmonyEditor),
+                    harmonyEditor,
+                )
                 writeDecodedPrefsToEditor(legacyDecoded.associate { it.toPair() }, legacyEditor)
                 harmonyEditor.apply()
                 legacyEditor.apply()
@@ -1444,6 +1447,36 @@ class BackupManager(
         private const val TYPE_FLOAT = "float"
         private const val TYPE_STRING = "string"
         private const val TYPE_STRING_SET = "string_set"
+        private const val GAME_ICONS_KEY = "game_icons"
+        private const val LEGACY_NINTENDO_GAME_ICONS_KEY = "nintendo_game_icons"
+        private const val LEGACY_JAVA_GAME_ICONS_KEY = "java_game_icons"
+        private const val GAME_ICONS_OPTION_NINTENDO = "nintendo"
+        private const val GAME_ICONS_OPTION_JAVA = "java"
+        private const val GAME_ICONS_NONE = "__NONE__"
+
+        private fun migrateLegacyGameIconPrefs(
+            decoded: Map<String, Any>,
+            editor: SharedPreferences.Editor,
+        ): Map<String, Any> {
+            val hasLegacy =
+                decoded.containsKey(LEGACY_NINTENDO_GAME_ICONS_KEY) ||
+                    decoded.containsKey(LEGACY_JAVA_GAME_ICONS_KEY)
+            if (!hasLegacy) return decoded
+            val updated = LinkedHashMap(decoded)
+            val nintendo = updated.remove(LEGACY_NINTENDO_GAME_ICONS_KEY) as? Boolean ?: false
+            val java = updated.remove(LEGACY_JAVA_GAME_ICONS_KEY) as? Boolean ?: false
+            editor.remove(LEGACY_NINTENDO_GAME_ICONS_KEY)
+            editor.remove(LEGACY_JAVA_GAME_ICONS_KEY)
+            if (!updated.containsKey(GAME_ICONS_KEY)) {
+                val migrated =
+                    buildList {
+                        if (nintendo) add(GAME_ICONS_OPTION_NINTENDO)
+                        if (java) add(GAME_ICONS_OPTION_JAVA)
+                    }
+                updated[GAME_ICONS_KEY] = if (migrated.isEmpty()) GAME_ICONS_NONE else migrated.joinToString(",")
+            }
+            return updated
+        }
         private val DOLPHIN_CACHE_DIRS = listOf(
             "User/Cache",
             "User/Dump",

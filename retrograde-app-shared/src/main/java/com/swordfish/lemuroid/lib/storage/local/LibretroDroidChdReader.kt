@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.swordfish.lemuroid.lib.logging.AppLoggingManager
 import com.swordfish.lemuroid.lib.storage.scanner.ChdScanner
+import com.swordfish.lemuroid.lib.storage.scanner.DiscSource
 import com.swordfish.lemuroid.lib.storage.scanner.PlayStationDisc
 import com.swordfish.lemuroid.lib.storage.scanner.SerialScanner
 import com.swordfish.libretrodroid.LibretroDroid
@@ -44,6 +45,44 @@ internal object LibretroDroidChdReader {
             ChdScanner.readPs2Identity { dataTrack, firstSector, sectorCount ->
                 LibretroDroid.readChdDataSectors(descriptor.fd, dataTrack, firstSector, sectorCount)
             }
+        }.getOrNull()
+    }
+
+    fun readFile(
+        descriptor: ParcelFileDescriptor,
+        path: String,
+        maxBytes: Int,
+    ): ByteArray? {
+        return runCatching {
+            AppLoggingManager.ensureNativeLoggingConfigured()
+            ChdScanner.readFile(
+                reader = { dataTrack, firstSector, sectorCount ->
+                    LibretroDroid.readChdDataSectors(descriptor.fd, dataTrack, firstSector, sectorCount)
+                },
+                path = path,
+                maxBytes = maxBytes,
+            )
+        }.getOrNull()
+    }
+
+    fun readGdRomFile(
+        descriptor: ParcelFileDescriptor,
+        chdFile: DiscSource,
+        fileName: String,
+        maxBytes: Int,
+        gameTrackStart: Long,
+    ): ByteArray? {
+        return runCatching {
+            AppLoggingManager.ensureNativeLoggingConfigured()
+            ChdScanner.readGdRomFile(
+                reader = { dataTrack, firstSector, sectorCount ->
+                    LibretroDroid.readChdDataSectors(descriptor.fd, dataTrack, firstSector, sectorCount)
+                },
+                chdFile = chdFile,
+                fileName = fileName,
+                maxBytes = maxBytes,
+                gameTrackStart = gameTrackStart,
+            )
         }.getOrNull()
     }
 

@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.lib.storage.local
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.swordfish.lemuroid.common.kotlin.ArchiveDirectoryEntry
 import com.swordfish.lemuroid.common.kotlin.calculateCrc32
 import com.swordfish.lemuroid.common.kotlin.extractEntryForUri
@@ -14,12 +15,19 @@ import com.swordfish.lemuroid.common.kotlin.readZipDirectory
 import com.swordfish.lemuroid.common.kotlin.toBufferedZipInputStream
 import com.swordfish.lemuroid.common.kotlin.toStringCRC32
 import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.StorageFile
+import com.swordfish.lemuroid.lib.storage.scanner.CompressedDiscSource
+import com.swordfish.lemuroid.lib.storage.scanner.DiscIconDecoders
+import com.swordfish.lemuroid.lib.storage.scanner.DiscSource
+import com.swordfish.lemuroid.lib.storage.scanner.FileDiscSource
+import com.swordfish.lemuroid.lib.storage.scanner.JarReader
 import com.swordfish.lemuroid.lib.storage.scanner.JavaScanner
 import com.swordfish.lemuroid.lib.storage.scanner.JavaScreenSize
 import com.swordfish.lemuroid.lib.storage.scanner.NintendoIconScanner
 import com.swordfish.lemuroid.lib.storage.scanner.ParamSfo
+import com.swordfish.lemuroid.lib.storage.scanner.PlayStationDisc
 import com.swordfish.lemuroid.lib.storage.scanner.SerialScanner
 import com.swordfish.lemuroid.lib.storage.scanner.VitaScanner
 import timber.log.Timber
@@ -37,6 +45,16 @@ object DocumentFileParser {
     private const val ARCHIVE_MAGIC_SIZE = 4
     private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
     private val SEVEN_ZIP_MAGIC = byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte())
+    private val PBP_MAGIC = byteArrayOf(0x00, 0x50, 0x42, 0x50)
+    private val CHD_MAGIC = "MComprHD".toByteArray(Charsets.US_ASCII)
+    private const val PSP_ICON_PATH = "PSP_GAME/ICON0.PNG"
+    private const val DREAMCAST_ICON_NAME = "0GDTEX.PVR"
+    private const val DREAMCAST_BASE_SECTOR = 45000L
+    private const val MAX_DREAMCAST_PVR_BYTES = 1024 * 1024
+    private const val MAX_DESCRIPTOR_BYTES = 256 * 1024
+    private const val MAX_PLAYSTATION_ICON_BYTES = 2 * 1024 * 1024
+    private const val MAX_ARCHIVED_PBP_ICON_END = 4L * 1024L * 1024L
+    private const val MAX_ARCHIVED_DISC_HEAD_BYTES = 4 * 1024 * 1024
     private const val MAX_ZIP_ICON_OFFSET = 64L * 1024L * 1024L
     private const val MAX_SEVEN_ZIP_ICON_END = 16L * 1024L * 1024L
     private val sevenZipIconLock = Any()
@@ -395,6 +413,486 @@ object DocumentFileParser {
                 }
             }
         }
+
+    fun readPspIcon(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): ByteArray? =
+        runCatching {
+            openReadOnlyDescriptor(context, fileUri)?.use { descriptor ->
+                FileInputStream(descriptor.fileDescriptor).use { input ->
+                    val magic = readAt(input.channel, 0, CHD_MAGIC.size) ?: return@use null
+                    when {
+                        magic.contentEquals(CHD_MAGIC) ->
+                            LibretroDroidChdReader.readFile(descriptor, PSP_ICON_PATH, MAX_PLAYSTATION_ICON_BYTES)
+                                ?.takeIf { PlayStationDisc.isPng(it) }
+                        magic.startsWithBytes(PBP_MAGIC) ->
+                            PlayStationDisc.readPbpIcon(FileDiscSource(input.channel), MAX_PLAYSTATION_ICON_BYTES)
+                        magic.startsWithBytes(ZIP_MAGIC) ->
+                            if (fileName.endsWith(".pbp", ignoreCase = true)) {
+                                readZippedPbpIcon(context, fileUri, fileName)
+                            } else {
+                                null
+                            }
+                        magic.startsWithBytes(SEVEN_ZIP_MAGIC) ->
+                            if (fileName.endsWith(".pbp", ignoreCase = true)) {
+                                readSevenZipPbpIcon(context, fileUri, fileName)
+                            } else {
+                                null
+                            }
+                        else -> {
+                            val fileSource = FileDiscSource(input.channel)
+                            val discSource = CompressedDiscSource.open(fileSource) ?: fileSource
+                            PlayStationDisc.readFile(discSource, PSP_ICON_PATH, MAX_PLAYSTATION_ICON_BYTES)
+                                ?.takeIf { PlayStationDisc.isPng(it) }
+                        }
+                    }
+                }
+            }
+        }.onFailure {
+            Timber.w(it, "Failed reading the PSP icon of %s", fileName)
+        }.getOrNull()
+
+    fun readPbpIcon(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): ByteArray? {
+        if (!fileName.endsWith(".pbp", ignoreCase = true)) return null
+        return runCatching {
+            openReadOnlyDescriptor(context, fileUri)?.use { descriptor ->
+                FileInputStream(descriptor.fileDescriptor).use { input ->
+                    val magic = readAt(input.channel, 0, ARCHIVE_MAGIC_SIZE) ?: return@use null
+                    when {
+                        magic.contentEquals(PBP_MAGIC) ->
+                            PlayStationDisc.readPbpIcon(FileDiscSource(input.channel), MAX_PLAYSTATION_ICON_BYTES)
+                        magic.contentEquals(ZIP_MAGIC) ->
+                            readZippedPbpIcon(context, fileUri, fileName)
+                        magic.contentEquals(SEVEN_ZIP_MAGIC) ->
+                            readSevenZipPbpIcon(context, fileUri, fileName)
+                        else -> null
+                    }
+                }
+            }
+        }.onFailure {
+            Timber.w(it, "Failed reading the PBP icon of %s", fileName)
+        }.getOrNull()
+    }
+
+    fun readVitaIcon(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): ByteArray? {
+        if (fileName.endsWith(".pkg", ignoreCase = true)) return null
+        return runCatching {
+            if (VitaScanner.isEboot(fileName)) {
+                val eboot = ExternalStorageHelper.resolveUriToFile(fileUri)?.takeIf { it.isFile }
+                val folder = eboot?.parentFile ?: return@runCatching null
+                val iconFile = VitaScanner.findIcon(folder) ?: return@runCatching null
+                if (iconFile.length() !in 1L..MAX_PLAYSTATION_ICON_BYTES.toLong()) return@runCatching null
+                iconFile.inputStream().use { readBoundedBytes(it, MAX_PLAYSTATION_ICON_BYTES) }
+                    ?.takeIf { PlayStationDisc.isPng(it) }
+            } else {
+                JarReader.use(context, fileUri, ::readVitaArchiveIcon)
+            }
+        }.onFailure {
+            Timber.w(it, "Failed reading the PS Vita icon of %s", fileName)
+        }.getOrNull()
+    }
+
+    private fun readVitaArchiveIcon(archive: JarReader): ByteArray? =
+        VitaScanner.findArchiveIconEntry(archive.entries.map { it.name })
+            ?.let { archive.findEntry(it) }
+            ?.takeIf { it.size in 1L..MAX_PLAYSTATION_ICON_BYTES.toLong() }
+            ?.let { archive.read(it, MAX_PLAYSTATION_ICON_BYTES) }
+            ?.takeIf { PlayStationDisc.isPng(it) }
+
+    fun readDreamcastIcon(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+        dataFiles: List<DataFile> = emptyList(),
+    ): DiscIconDecoders.DecodedIcon? {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        if (ext != "chd" && ext != "gdi" && ext != "cue") return null
+        return runCatching {
+            val pvrBytes =
+                when (ext) {
+                    "chd" -> readDreamcastChdPvr(context, fileUri)
+                    "gdi" -> readDreamcastGdiPvr(context, fileUri, dataFiles)
+                    "cue" -> readDreamcastCuePvr(context, fileUri, dataFiles)
+                    else -> null
+                } ?: return@runCatching null
+            DiscIconDecoders.decodePvr(pvrBytes)
+        }.onFailure {
+            Timber.w(it, "Failed reading the Dreamcast icon of %s", fileName)
+        }.getOrNull()
+    }
+
+    fun readGameCubeIcon(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): DiscIconDecoders.DecodedIcon? {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        if (ext != "iso" && ext != "gcm") return null
+        return runCatching {
+            openReadOnlyDescriptor(context, fileUri)?.use { descriptor ->
+                FileInputStream(descriptor.fileDescriptor).use { input ->
+                    val channel = input.channel
+                    DiscIconDecoders.readGameCubeOpeningBnr(FileDiscSource(channel), channel.size())
+                }
+            }
+        }.onFailure {
+            Timber.w(it, "Failed reading the GameCube icon of %s", fileName)
+        }.getOrNull()
+    }
+
+    fun readWiiGameId6(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): String? {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        if (ext !in SerialScanner.NINTENDO_DISC_EXTENSIONS) return null
+        return runCatching {
+            openReadOnlyDescriptor(context, fileUri)?.use { descriptor ->
+                FileInputStream(descriptor.fileDescriptor).use { input ->
+                    val magic = readAt(input.channel, 0, ARCHIVE_MAGIC_SIZE)
+                    when {
+                        magic.contentEquals(ZIP_MAGIC) ->
+                            context.openUriInputStream(fileUri)?.toBufferedZipInputStream()?.use { zip ->
+                                zip.moveToGameEntry(fileName)
+                                SerialScanner.extractNintendoGameId6(fileName, zip)
+                            }
+                        magic.contentEquals(SEVEN_ZIP_MAGIC) ->
+                            synchronized(sevenZipIconLock) {
+                                LibretroDroidSevenZipBackend.readEntryHeadForUri(
+                                    context,
+                                    fileUri,
+                                    fileName,
+                                    MAX_ARCHIVED_DISC_HEAD_BYTES,
+                                )
+                            }?.let { SerialScanner.extractNintendoGameId6(fileName, it.inputStream()) }
+                        else -> SerialScanner.extractNintendoGameId6(fileName, input)
+                    }
+                }
+            }
+        }.onFailure {
+            Timber.w(it, "Failed reading the Wii game ID of %s", fileName)
+        }.getOrNull()
+    }
+
+    fun readWiiBannerIcon(
+        savesDir: File,
+        gameId6: String,
+    ): DiscIconDecoders.DecodedIcon? {
+        if (gameId6.length < 4) return null
+        val idBytes = gameId6.substring(0, 4).toByteArray(Charsets.US_ASCII)
+        if (idBytes.size != 4 || idBytes.any { (it.toInt() and 0xFF) !in 0x20..0x7E }) return null
+        val titleHex = idBytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+        return runCatching {
+            val bannerFile =
+                listOf("00010000", "00010004")
+                    .map { group -> File(savesDir, "User/Wii/title/$group/$titleHex/data/banner.bin") }
+                    .firstOrNull { it.isFile }
+                    ?: return@runCatching null
+            val bytes =
+                bannerFile.inputStream().use { input ->
+                    readUpToBytes(input, DiscIconDecoders.WII_BANNER_READ_LIMIT)
+                }
+            DiscIconDecoders.decodeWiiBanner(bytes)
+        }.onFailure {
+            Timber.w(it, "Failed reading the Wii banner icon for %s", gameId6)
+        }.getOrNull()
+    }
+
+    private data class GdiTrack(
+        val trackNumber: Int,
+        val startLba: Long,
+        val type: Int,
+        val sectorSize: Int,
+        val fileName: String,
+    )
+
+    private fun readDreamcastChdPvr(
+        context: Context,
+        fileUri: Uri,
+    ): ByteArray? =
+        openReadOnlyDescriptor(context, fileUri)?.use { descriptor ->
+            FileInputStream(descriptor.fileDescriptor).use { input ->
+                val magic = readAt(input.channel, 0, CHD_MAGIC.size) ?: return@use null
+                if (!magic.contentEquals(CHD_MAGIC)) return@use null
+                LibretroDroidChdReader.readGdRomFile(
+                    descriptor = descriptor,
+                    chdFile = FileDiscSource(input.channel),
+                    fileName = DREAMCAST_ICON_NAME,
+                    maxBytes = MAX_DREAMCAST_PVR_BYTES,
+                    gameTrackStart = DREAMCAST_BASE_SECTOR,
+                )
+            }
+        }
+
+    private fun readDreamcastGdiPvr(
+        context: Context,
+        gdiUri: Uri,
+        dataFiles: List<DataFile>,
+    ): ByteArray? {
+        val text = readDescriptorText(context, gdiUri) ?: return null
+        return readDreamcastTracksPvr(context, gdiUri, parseGdiTracks(text), dataFiles)
+    }
+
+    private fun readDreamcastTracksPvr(
+        context: Context,
+        descriptorUri: Uri,
+        tracks: List<GdiTrack>,
+        dataFiles: List<DataFile>,
+    ): ByteArray? {
+        val track3 = tracks.firstOrNull { it.trackNumber == 3 } ?: return null
+        if (track3.sectorSize != 2352 && track3.sectorSize != 2048) return null
+        val track3Uri = resolveTrackUri(descriptorUri, track3.fileName, dataFiles) ?: return null
+        val baseSector = track3.startLba
+        if (baseSector < 0L) return null
+
+        val entry =
+            openReadOnlyDescriptor(context, track3Uri)?.use { descriptor ->
+                FileInputStream(descriptor.fileDescriptor).use { input ->
+                    val channel = input.channel
+                    val source = FileDiscSource(channel)
+                    val resolved = PlayStationDisc.findRootFile(source, DREAMCAST_ICON_NAME, baseSector) ?: return@use null
+                    if (resolved.size <= 0L || resolved.size > MAX_DREAMCAST_PVR_BYTES.toLong()) return@use null
+                    val dataOffset = if (track3.sectorSize == 2352) 16 else 0
+                    val track3Sectors = channel.size() / track3.sectorSize
+                    val sectorsNeeded = (resolved.size + 2047L) / 2048L
+                    if (resolved.sector >= baseSector &&
+                        resolved.sector - baseSector + sectorsNeeded <= track3Sectors
+                    ) {
+                        return PlayStationDisc.readFileAt(
+                            source = source,
+                            entrySector = resolved.sector,
+                            entrySize = resolved.size,
+                            maxBytes = MAX_DREAMCAST_PVR_BYTES,
+                            sectorSize = track3.sectorSize,
+                            dataOffset = dataOffset,
+                            baseSector = baseSector,
+                        )
+                    }
+                    resolved
+                }
+            } ?: return null
+
+        val laterTrack =
+            tracks
+                .filter { it.trackNumber > 3 && it.type == 4 && (it.sectorSize == 2352 || it.sectorSize == 2048) }
+                .filter { it.startLba in baseSector..entry.sector }
+                .maxByOrNull { it.startLba }
+                ?: return null
+        val laterUri = resolveTrackUri(descriptorUri, laterTrack.fileName, dataFiles) ?: return null
+        return openReadOnlyDescriptor(context, laterUri)?.use { descriptor ->
+            FileInputStream(descriptor.fileDescriptor).use { input ->
+                val dataOffset = if (laterTrack.sectorSize == 2352) 16 else 0
+                PlayStationDisc.readFileAt(
+                    source = FileDiscSource(input.channel),
+                    entrySector = entry.sector,
+                    entrySize = entry.size,
+                    maxBytes = MAX_DREAMCAST_PVR_BYTES,
+                    sectorSize = laterTrack.sectorSize,
+                    dataOffset = dataOffset,
+                    baseSector = laterTrack.startLba,
+                )
+            }
+        }
+    }
+
+    private fun readDreamcastCuePvr(
+        context: Context,
+        cueUri: Uri,
+        dataFiles: List<DataFile>,
+    ): ByteArray? {
+        val text = readDescriptorText(context, cueUri) ?: return null
+        val tracks =
+            parseCueTracks(text) { trackFileName ->
+                resolveTrackUri(cueUri, trackFileName, dataFiles)
+                    ?.let { uri -> openReadOnlyDescriptor(context, uri)?.use { it.statSize } }
+            }
+        return readDreamcastTracksPvr(context, cueUri, tracks, dataFiles)
+    }
+
+    private fun readDescriptorText(
+        context: Context,
+        uri: Uri,
+    ): String? =
+        context.openUriInputStream(uri)?.use { input ->
+            readBoundedBytes(input, MAX_DESCRIPTOR_BYTES)?.toString(Charsets.UTF_8)
+        }
+
+    private fun parseGdiTracks(text: String): List<GdiTrack> {
+        val regex = Regex("""^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(?:"([^"]+)"|(\S+))""")
+        return text.lineSequence().mapNotNull { rawLine ->
+            val match = regex.find(rawLine.removePrefix("\uFEFF")) ?: return@mapNotNull null
+            val trackNumber = match.groupValues[1].toIntOrNull() ?: return@mapNotNull null
+            val startLba = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
+            val type = match.groupValues[3].toIntOrNull() ?: return@mapNotNull null
+            val sectorSize = match.groupValues[4].toIntOrNull() ?: return@mapNotNull null
+            val rawName = match.groupValues[5].ifEmpty { match.groupValues[6] }.trim()
+            val fileName = rawName.substringAfterLast('/').substringAfterLast('\\')
+            if (fileName.isEmpty()) return@mapNotNull null
+            GdiTrack(trackNumber, startLba, type, sectorSize, fileName)
+        }.toList()
+    }
+
+    private fun parseCueTracks(
+        text: String,
+        sizeOf: (String) -> Long?,
+    ): List<GdiTrack> {
+        val fileRegex = Regex("""^\s*FILE\s+(?:"([^"]+)"|(\S+))""", RegexOption.IGNORE_CASE)
+        val trackRegex = Regex("""^\s*TRACK\s+0*(\d+)\s+(\S+)""", RegexOption.IGNORE_CASE)
+        val tracks = ArrayList<GdiTrack>()
+        var nextStart = DREAMCAST_BASE_SECTOR
+        var currentFile: String? = null
+        for (rawLine in text.lineSequence()) {
+            val line = rawLine.removePrefix("\uFEFF")
+            val fileMatch = fileRegex.find(line)
+            if (fileMatch != null) {
+                val raw = fileMatch.groupValues[1].ifEmpty { fileMatch.groupValues[2] }.trim()
+                currentFile = raw.substringAfterLast('/').substringAfterLast('\\').takeIf { it.isNotEmpty() }
+                continue
+            }
+            val trackMatch = trackRegex.find(line) ?: continue
+            val trackNumber = trackMatch.groupValues[1].toIntOrNull() ?: break
+            val fileName = currentFile ?: break
+            currentFile = null
+            if (trackNumber < 3) continue
+            val mode = trackMatch.groupValues[2]
+            val type = if (mode.equals("AUDIO", ignoreCase = true)) 0 else 4
+            val sectorSize = if (mode.endsWith("/2048")) 2048 else 2352
+            tracks.add(GdiTrack(trackNumber, nextStart, type, sectorSize, fileName))
+            nextStart += (sizeOf(fileName) ?: break) / sectorSize
+        }
+        return tracks
+    }
+
+    private fun resolveTrackUri(
+        descriptorUri: Uri,
+        trackFileName: String,
+        dataFiles: List<DataFile>,
+    ): Uri? {
+        dataFiles
+            .firstOrNull { it.fileName.equals(trackFileName, ignoreCase = true) }
+            ?.let { return Uri.parse(it.fileUri) }
+        val parent = ExternalStorageHelper.resolveUriToFile(descriptorUri)?.parentFile ?: return null
+        val direct = File(parent, trackFileName)
+        if (direct.isFile) return Uri.fromFile(direct)
+        val matched = parent.listFiles()?.firstOrNull { it.isFile && it.name.equals(trackFileName, ignoreCase = true) }
+        return matched?.let { Uri.fromFile(it) }
+    }
+
+    private fun readUpToBytes(
+        input: InputStream,
+        maxBytes: Int,
+    ): ByteArray {
+        val buffer = ByteArray(maxBytes)
+        var total = 0
+        while (total < maxBytes) {
+            val read = input.read(buffer, total, maxBytes - total)
+            if (read <= 0) break
+            total += read
+        }
+        return if (total < maxBytes) buffer.copyOf(total) else buffer
+    }
+
+    private fun readZippedPbpIcon(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): ByteArray? =
+        context.openUriInputStream(fileUri)?.toBufferedZipInputStream()?.use { zip ->
+            zip.moveToGameEntry(fileName)
+            PlayStationDisc.readPbpIcon(forwardDiscSource(zip, MAX_ARCHIVED_PBP_ICON_END), MAX_PLAYSTATION_ICON_BYTES)
+        }
+
+    private fun readSevenZipPbpIcon(
+        context: Context,
+        fileUri: Uri,
+        fileName: String,
+    ): ByteArray? =
+        synchronized(sevenZipIconLock) {
+            PlayStationDisc.readPbpIcon(
+                source =
+                    object : DiscSource {
+                        override fun read(
+                            offset: Long,
+                            size: Int,
+                        ): ByteArray? {
+                            val end = offset + size
+                            if (offset < 0L || size <= 0 || end > MAX_ARCHIVED_PBP_ICON_END) return null
+                            val head =
+                                LibretroDroidSevenZipBackend.readEntryHeadForUri(context, fileUri, fileName, end.toInt())
+                                    ?: return null
+                            if (head.size < end) return null
+                            return head.copyOfRange(offset.toInt(), end.toInt())
+                        }
+                    },
+                maxBytes = MAX_PLAYSTATION_ICON_BYTES,
+            )
+        }
+
+    private fun openReadOnlyDescriptor(
+        context: Context,
+        uri: Uri,
+    ): ParcelFileDescriptor? {
+        val file = ExternalStorageHelper.resolveUriToFile(uri)?.takeIf { it.isFile }
+        return if (file != null) {
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        } else {
+            context.contentResolver.openFileDescriptor(uri, "r")
+        }
+    }
+
+    private fun forwardDiscSource(
+        stream: InputStream,
+        maxEnd: Long,
+    ): DiscSource {
+        var position = 0L
+        return object : DiscSource {
+            override fun read(
+                offset: Long,
+                size: Int,
+            ): ByteArray? {
+                if (offset < position || size <= 0 || offset + size > maxEnd) return null
+                val scratch = ByteArray(4096)
+                while (position < offset) {
+                    val skipped = stream.skip(offset - position)
+                    if (skipped > 0L) {
+                        position += skipped
+                    } else {
+                        val read = stream.read(scratch, 0, minOf(offset - position, scratch.size.toLong()).toInt())
+                        if (read < 0) return null
+                        position += read
+                    }
+                }
+                val bytes = ByteArray(size)
+                var filled = 0
+                while (filled < size) {
+                    val count = stream.read(bytes, filled, size - filled)
+                    if (count < 0) return null
+                    filled += count
+                }
+                position += size
+                return bytes
+            }
+        }
+    }
+
+    private fun ByteArray.startsWithBytes(prefix: ByteArray): Boolean {
+        if (size < prefix.size) return false
+        for (index in prefix.indices) {
+            if (this[index] != prefix[index]) return false
+        }
+        return true
+    }
 
     private fun readAt(
         channel: FileChannel,

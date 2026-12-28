@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.lib.storage.scanner
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.storage.scanner.SerialScanner.DiskInfo
 import timber.log.Timber
+import java.nio.ByteBuffer
 
 internal object ChdScanner {
     fun interface SectorReader {
@@ -25,6 +26,14 @@ internal object ChdScanner {
     private const val DREAMCAST_REGION_OFFSET = 0x30
     private const val DREAMCAST_PRODUCT_OFFSET = 0x40
     private const val PRODUCT_SIZE = 10
+    private const val CHD_HEADER_SIZE = 64
+    private const val CHD_VERSION_OFFSET = 12
+    private const val CHD_V4_METADATA_POINTER = 36
+    private const val CHD_V5_METADATA_POINTER = 48
+    private const val CHD_METADATA_HEADER_SIZE = 16
+    private const val MAX_CHD_METADATA_ENTRIES = 256
+    private const val MAX_CHD_METADATA_SIZE = 512
+    private const val GD_ROM_TRACK_TAG = "CHGD"
     private const val SATURN_REGION_SIZE = 10
     private const val SATURN_DISC_SIZE = 8
     private const val DREAMCAST_REGION_SIZE = 8
@@ -35,6 +44,7 @@ internal object ChdScanner {
     private val DREAMCAST_MAGIC = "SEGA SEGAKATANA".toByteArray(Charsets.US_ASCII)
     private val THREE_DO_MAGIC = byteArrayOf(0x01, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x01)
     private val PC_ENGINE_MAGIC = "PC Engine CD-ROM SYSTEM".toByteArray(Charsets.US_ASCII)
+    private val GD_ROM_TRACK_REGEX = Regex(" TYPE:(\\S+) SUBTYPE:\\S+ FRAMES:(\\d+)")
     private val DISC_NUMBER_REGEX = Regex("(\\d)/(\\d)")
     private val SEGA_PRODUCT_REGEX = Regex("^MK-?(\\d{5})")
     private val LICENSEE_REGEX = Regex("^T-?(\\d+[A-Z]?)(.*)$")
@@ -127,9 +137,72 @@ internal object ChdScanner {
         return PlayStationDisc.readPs2Identity(ChdDiscSource(head, reader))
     }
 
+    fun readFile(
+        reader: SectorReader,
+        path: String,
+        maxBytes: Int,
+    ): ByteArray? {
+        val head = reader.read(0, 0, HEAD_SECTORS) ?: return null
+        return PlayStationDisc.readFile(ChdDiscSource(head, reader), path, maxBytes)
+    }
+
+    fun readGdRomFile(
+        reader: SectorReader,
+        chdFile: DiscSource,
+        fileName: String,
+        maxBytes: Int,
+        gameTrackStart: Long,
+    ): ByteArray? {
+        val head = reader.read(DREAMCAST_GAME_TRACK, 0, HEAD_SECTORS) ?: return null
+        val gameTrack = ChdDiscSource(head, reader, DREAMCAST_GAME_TRACK)
+        val entry = PlayStationDisc.findRootFile(gameTrack, fileName, gameTrackStart) ?: return null
+        val trackStarts =
+            readGdRomDataTrackStarts(chdFile)
+                .takeIf { it.getOrNull(DREAMCAST_GAME_TRACK) == gameTrackStart }
+                .orEmpty()
+        val laterTrack = trackStarts.indexOfLast { it <= entry.sector }.takeIf { it > DREAMCAST_GAME_TRACK }
+        return PlayStationDisc.readFileAt(
+            source = if (laterTrack != null) ChdDiscSource(ByteArray(0), reader, laterTrack) else gameTrack,
+            entrySector = entry.sector,
+            entrySize = entry.size,
+            maxBytes = maxBytes,
+            sectorSize = SECTOR_SIZE,
+            dataOffset = 0,
+            baseSector = laterTrack?.let { trackStarts[it] } ?: gameTrackStart,
+        )
+    }
+
+    private fun readGdRomDataTrackStarts(chdFile: DiscSource): List<Long> {
+        val header = chdFile.read(0L, CHD_HEADER_SIZE)?.let { ByteBuffer.wrap(it) } ?: return emptyList()
+        val metadataPointer =
+            when (header.getInt(CHD_VERSION_OFFSET)) {
+                5 -> CHD_V5_METADATA_POINTER
+                3, 4 -> CHD_V4_METADATA_POINTER
+                else -> return emptyList()
+            }
+        val starts = ArrayList<Long>()
+        var nextStart = 0L
+        var offset = header.getLong(metadataPointer)
+        for (index in 0 until MAX_CHD_METADATA_ENTRIES) {
+            if (offset <= 0L) break
+            val entry = chdFile.read(offset, CHD_METADATA_HEADER_SIZE) ?: break
+            val info = ByteBuffer.wrap(entry)
+            val size = info.getInt(4) and 0xFFFFFF
+            if (entry.readText(0, 4) == GD_ROM_TRACK_TAG && size in 1..MAX_CHD_METADATA_SIZE) {
+                val text = chdFile.read(offset + CHD_METADATA_HEADER_SIZE, size)?.toString(Charsets.US_ASCII) ?: break
+                val track = GD_ROM_TRACK_REGEX.find(text) ?: break
+                if (track.groupValues[1] != "AUDIO") starts.add(nextStart)
+                nextStart += track.groupValues[2].toLongOrNull() ?: break
+            }
+            offset = info.getLong(8)
+        }
+        return starts
+    }
+
     private class ChdDiscSource(
         private val head: ByteArray,
         private val reader: SectorReader,
+        private val dataTrack: Int = 0,
     ) : DiscSource {
         override fun read(
             offset: Long,
@@ -140,7 +213,7 @@ internal object ChdScanner {
             val sector = offset / SECTOR_SIZE
             val sectorCount = size / SECTOR_SIZE
             if (sector > Int.MAX_VALUE) return null
-            return reader.read(0, sector.toInt(), sectorCount)
+            return reader.read(dataTrack, sector.toInt(), sectorCount)
         }
     }
 }

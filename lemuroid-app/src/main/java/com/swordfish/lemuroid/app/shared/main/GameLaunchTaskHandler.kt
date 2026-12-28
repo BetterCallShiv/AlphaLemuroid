@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.shared.covers.GameIcons
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.gamecrash.GameCrashActivity
 import com.swordfish.lemuroid.app.shared.savesync.SaveSyncWork
@@ -43,6 +44,7 @@ class GameLaunchTaskHandler(
         resultCode: Int,
         data: Intent?,
     ) {
+        GameIcons.refreshDynamicIcons()
         rescheduleBackgroundWork(activity.applicationContext)
         when (resultCode) {
             Activity.RESULT_OK -> handleSuccessfulGameFinish(activity, enableRatingFlow, data)

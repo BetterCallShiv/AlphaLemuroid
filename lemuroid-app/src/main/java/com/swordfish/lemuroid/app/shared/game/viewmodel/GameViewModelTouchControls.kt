@@ -1074,6 +1074,13 @@ class GameViewModelTouchControls(
             onScreenshotPressed((screenshotEvent as InputEvent.Button).pressed)
         }
 
+        if (events.any { it.isPressOf(ComposeTouchLayouts.VIRTUAL_KEY_QUICK_SAVE) }) {
+            sideEffects.saveQuickSave()
+        }
+        if (events.any { it.isPressOf(ComposeTouchLayouts.VIRTUAL_KEY_QUICK_LOAD) }) {
+            sideEffects.loadQuickSave()
+        }
+
         val buttonEvents = events.filterIsInstance<InputEvent.Button>()
         val hasDuplicateButtonId =
             buttonEvents.size > 1 && buttonEvents.mapTo(mutableSetOf()) { it.id }.size < buttonEvents.size
@@ -1157,6 +1164,9 @@ class GameViewModelTouchControls(
             }
         }
     }
+
+    private fun InputEvent.isPressOf(keyCode: Int): Boolean =
+        this is InputEvent.Button && id == keyCode && pressed
 
     private fun onScreenshotPressed(pressed: Boolean) {
         if (pressed) {
@@ -1419,6 +1429,8 @@ class GameViewModelTouchControls(
             KeyEvent.KEYCODE_BUTTON_MODE,
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
             ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT,
+            ComposeTouchLayouts.VIRTUAL_KEY_QUICK_SAVE,
+            ComposeTouchLayouts.VIRTUAL_KEY_QUICK_LOAD,
             -> return
             KeyEvent.KEYCODE_MEDIA_REWIND -> {
                 rewindVirtualPressed = event.pressed

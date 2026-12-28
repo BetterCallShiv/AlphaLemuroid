@@ -75,6 +75,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
+import com.swordfish.lemuroid.app.mobile.shared.controller.MenuButtonSwapEffect
 
 val LocalImmersiveUi = compositionLocalOf { false }
 
@@ -257,6 +258,7 @@ fun LemuroidDialog(
         properties = effectiveProperties,
     ) {
         ImmersiveOverlayWindowEffect(enabled = isImmersive)
+        MenuButtonSwapEffect()
         if (isImmersive && properties.decorFitsSystemWindows) {
             Box(modifier = Modifier.imePadding()) {
                 content()
@@ -480,6 +482,7 @@ fun Activity.showMaterialDialog(
         ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
+                MenuButtonSwapEffect()
                 AppTheme {
                     Box(
                         modifier =
@@ -564,6 +567,7 @@ fun LemuroidModalBottomSheet(
         contentWindowInsets = effectiveWindowInsets,
     ) {
         ImmersiveOverlayWindowEffect(enabled = isImmersive)
+        MenuButtonSwapEffect()
         content()
     }
 }
@@ -618,6 +622,7 @@ fun LemuroidDropdownMenu(
             ),
     ) {
         ImmersiveOverlayWindowEffect(enabled = isImmersive)
+        MenuButtonSwapEffect()
         content()
     }
 }

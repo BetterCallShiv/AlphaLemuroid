@@ -25,8 +25,7 @@ object SettingsSearchIds {
     const val AMOLED_BLACK = "amoled_black"
     const val HANDHELD_COMPACT_MODE = "handheld_compact_mode"
     const val ORIGINAL_COVER_GRID = "original_cover_grid"
-    const val NINTENDO_GAME_ICONS = "nintendo_game_icons"
-    const val JAVA_GAME_ICONS = "java_game_icons"
+    const val GAME_ICONS = "game_icons"
     const val CAROUSEL_VIEW = "carousel_view"
     const val PLATFORM_LAYOUT = "platform_layout"
     const val PLATFORM_GAMES_LAYOUT = "platform_games_layout"
@@ -77,6 +76,7 @@ object SettingsSearchIds {
     const val SWAP_3DS_DPAD_JOYSTICK = "swap_3ds_dpad_joystick"
     const val OVERLAYS = "overlays"
     const val GAMEPAD_INPUT = "gamepad_input"
+    const val SWAP_MENU_BUTTONS = "swap_menu_buttons"
 
     // Media Scraper
     const val SCRAPER_MODE = "scraper_mode"
@@ -240,19 +240,33 @@ object SettingsSearchRegistry {
                 targetRoute = MainRoute.SETTINGS_APPEARANCE,
             ),
             SettingsSearchEntry(
-                id = SettingsSearchIds.NINTENDO_GAME_ICONS,
-                titleRes = R.string.settings_title_nintendo_game_icons,
+                id = SettingsSearchIds.GAME_ICONS,
+                titleRes = R.string.settings_title_game_icons,
                 subtitleRes = R.string.settings_description_game_icons,
                 categoryTitleRes = R.string.settings_category_appearance,
-                keywords = listOf("icon", "cover", "box art", "nds", "nintendo"),
-                targetRoute = MainRoute.SETTINGS_APPEARANCE,
-            ),
-            SettingsSearchEntry(
-                id = SettingsSearchIds.JAVA_GAME_ICONS,
-                titleRes = R.string.settings_title_java_game_icons,
-                subtitleRes = R.string.settings_description_game_icons,
-                categoryTitleRes = R.string.settings_category_appearance,
-                keywords = listOf("icon", "cover", "box art", "j2me"),
+                keywords =
+                    listOf(
+                        "icon",
+                        "icons",
+                        "cover",
+                        "box art",
+                        "nds",
+                        "3ds",
+                        "nintendo",
+                        "java",
+                        "j2me",
+                        "psp",
+                        "ps1",
+                        "psx",
+                        "eboot",
+                        "vita",
+                        "psvita",
+                        "dreamcast",
+                        "dc",
+                        "gamecube",
+                        "gc",
+                        "wii",
+                    ),
                 targetRoute = MainRoute.SETTINGS_APPEARANCE,
             ),
             SettingsSearchEntry(
@@ -608,6 +622,14 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_gamepad_settings,
                 categoryTitleRes = R.string.settings_category_controls,
                 keywords = listOf("gamepad", "controller", "bindings", "remap", "bluetooth", "keys", "java", "j2me"),
+                targetRoute = MainRoute.SETTINGS_INPUT_DEVICES,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.SWAP_MENU_BUTTONS,
+                titleRes = R.string.settings_title_swap_menu_buttons,
+                subtitleRes = R.string.settings_description_swap_menu_buttons,
+                categoryTitleRes = R.string.settings_category_controls,
+                keywords = listOf("gamepad", "controller", "confirm", "back", "swap", "nintendo", "buttons"),
                 targetRoute = MainRoute.SETTINGS_INPUT_DEVICES,
             ),
             // Media Scraper

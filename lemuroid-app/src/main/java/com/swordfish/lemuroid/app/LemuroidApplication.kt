@@ -9,6 +9,7 @@ import coil.ImageLoaderFactory
 import com.google.android.material.color.DynamicColors
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
+import com.swordfish.lemuroid.app.shared.covers.GameIcons
 import com.swordfish.lemuroid.app.shared.startup.DebugInitializer
 import com.swordfish.lemuroid.app.shared.startup.GameProcessInitializer
 import com.swordfish.lemuroid.app.shared.startup.MainProcessInitializer
@@ -18,6 +19,8 @@ import com.swordfish.lemuroid.app.utils.android.isMainProcess
 import com.swordfish.lemuroid.ext.feature.context.ContextHandler
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.injection.HasWorkerInjector
+import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
+import dagger.Lazy
 import dagger.android.AndroidInjector
 import dagger.android.DispatchingAndroidInjector
 import dagger.android.support.DaggerApplication
@@ -27,10 +30,14 @@ class LemuroidApplication : DaggerApplication(), HasWorkerInjector, ImageLoaderF
     @Inject
     lateinit var workerInjector: DispatchingAndroidInjector<ListenableWorker>
 
+    @Inject
+    lateinit var retrogradeDatabase: Lazy<RetrogradeDatabase>
+
     @SuppressLint("CheckResult")
     override fun onCreate() {
         CoresSelection.deviceSupportCheck = { coreId -> VulkanCoreRegistry.canRunOnDevice(this, coreId) }
         super.onCreate()
+        GameIcons.dataFileDaoProvider = { retrogradeDatabase.get().dataFileDao() }
 
         val initializeComponent =
             when {

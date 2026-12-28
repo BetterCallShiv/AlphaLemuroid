@@ -48,14 +48,17 @@ import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppThemeOption
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.shared.covers.GameIcons
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
+import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsListMultiSelect
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.settingsHighlightTarget
+import com.swordfish.lemuroid.app.utils.android.settings.stringsSetPreferenceState
 import com.swordfish.lemuroid.app.utils.android.stringListResource
 import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
 import com.swordfish.lemuroid.app.utils.settings.safeGetString
@@ -148,18 +151,67 @@ fun AppearanceSettingsScreen(
                 title = { Text(text = stringResource(id = R.string.settings_title_original_cover_grid)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_original_cover_grid)) },
             )
-            LemuroidSettingsSwitch(
-                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.NINTENDO_GAME_ICONS, highlightKey),
-                state = booleanPreferenceState(R.string.pref_key_nintendo_game_icons, false),
-                title = { Text(text = stringResource(id = R.string.settings_title_nintendo_game_icons)) },
-                subtitle = { Text(text = stringResource(id = R.string.settings_description_game_icons)) },
-            )
-            LemuroidSettingsSwitch(
-                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.JAVA_GAME_ICONS, highlightKey),
-                state = booleanPreferenceState(R.string.pref_key_java_game_icons, false),
-                title = { Text(text = stringResource(id = R.string.settings_title_java_game_icons)) },
-                subtitle = { Text(text = stringResource(id = R.string.settings_description_game_icons)) },
-            )
+            val gameIconsMigrated =
+                remember(prefs) {
+                    GameIcons.ensureMigrated(context, prefs)
+                    true
+                }
+            if (gameIconsMigrated) {
+                val gameIconValues =
+                    listOf(
+                        GameIcons.OPTION_NINTENDO,
+                        GameIcons.OPTION_JAVA,
+                        GameIcons.OPTION_PSP_PS1,
+                        GameIcons.OPTION_PSVITA,
+                        GameIcons.OPTION_DREAMCAST,
+                        GameIcons.OPTION_GAMECUBE,
+                        GameIcons.OPTION_WII,
+                    )
+                val gameIconTitles =
+                    listOf(
+                        stringResource(id = R.string.settings_game_icons_nintendo),
+                        stringResource(id = R.string.settings_game_icons_java),
+                        stringResource(id = R.string.settings_game_icons_psp_ps1),
+                        stringResource(id = R.string.settings_game_icons_psvita),
+                        stringResource(id = R.string.settings_game_icons_dreamcast),
+                        stringResource(id = R.string.settings_game_icons_gamecube),
+                        stringResource(id = R.string.settings_game_icons_wii),
+                    )
+                val gameIconsState =
+                    stringsSetPreferenceState(
+                        R.string.pref_key_game_icons,
+                        emptySet(),
+                    )
+                LemuroidSettingsListMultiSelect(
+                    modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.GAME_ICONS, highlightKey),
+                    state = gameIconsState,
+                    title = { Text(text = stringResource(id = R.string.settings_title_game_icons)) },
+                    subtitle = {
+                        val labels =
+                            gameIconValues.mapIndexedNotNull { index, value ->
+                                if (gameIconsState.value.contains(value)) gameIconTitles[index] else null
+                            }
+                        Text(
+                            text =
+                                if (labels.isNotEmpty()) {
+                                    labels.joinToString(", ")
+                                } else {
+                                    stringResource(id = R.string.settings_description_game_icons)
+                                },
+                        )
+                    },
+                    dialogSubtitle = {
+                        Text(
+                            text = stringResource(id = R.string.settings_description_game_icons),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    entryValues = gameIconValues,
+                    entries = gameIconTitles,
+                    confirmButton = stringResource(android.R.string.ok),
+                )
+            }
             val layoutMigrationApplied =
                 remember(prefs) {
                     LibraryLayoutMigration.ensureMigrated(context, prefs)

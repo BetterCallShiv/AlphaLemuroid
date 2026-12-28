@@ -45,7 +45,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
@@ -71,6 +70,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,14 +109,18 @@ import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.CoverBlurredBackdrop
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameCard
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalGameLaunchTransition
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.rememberCoverBlurredBackdrop
 import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
+import com.swordfish.lemuroid.app.mobile.shared.controller.GameDetailsButtonIcon
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
+import com.swordfish.lemuroid.app.mobile.shared.controller.controllerSelectedGame
 import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnGroup
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
@@ -639,11 +643,14 @@ private fun ContinuePlayingHeroCard(
     val detailsInteractionSource = remember { MutableInteractionSource() }
     val launchTransition = LocalGameLaunchTransition.current
     var coverBoundsInRoot by remember(game.id) { mutableStateOf<Rect?>(null) }
+    var loadedCoverDrawable by remember(coverUrl) { mutableStateOf<android.graphics.drawable.Drawable?>(null) }
+    val coverBackdrop = rememberCoverBlurredBackdrop(coverUrl, loadedCoverDrawable, isFitted = false)
 
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
+            .controllerSelectedGame(game)
             .lemuroidFocusPopOut(
                 focusedScale = 1.02f,
                 focusedElevation = 8.dp,
@@ -707,21 +714,29 @@ private fun ContinuePlayingHeroCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(heroPadding),
             ) {
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(coverUrl)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = game.displayName(),
-                    contentScale = ContentScale.Crop,
-                    fallback = fallbackPainter,
-                    error = fallbackPainter,
+                Box(
                     modifier = Modifier
                         .width(coverWidth)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(10.dp))
                         .onGloballyPositioned { coverBoundsInRoot = it.boundsInRoot() },
-                )
+                ) {
+                    CoverBlurredBackdrop(backdrop = coverBackdrop)
+                    key(game.id) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(coverUrl)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = game.displayName(),
+                            contentScale = ContentScale.Crop,
+                            fallback = fallbackPainter,
+                            error = fallbackPainter,
+                            modifier = Modifier.fillMaxSize(),
+                            onSuccess = { loadedCoverDrawable = it.result.drawable },
+                        )
+                    }
+                }
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -927,11 +942,7 @@ private fun ContinuePlayingHeroCard(
                                         pressedScale = 0.95f,
                                     ),
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
+                            GameDetailsButtonIcon(16.dp)
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.home_continue_details),

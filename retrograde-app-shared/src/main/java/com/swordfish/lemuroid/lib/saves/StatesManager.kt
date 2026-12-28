@@ -23,7 +23,7 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         index: Int,
     ): SaveState? =
         withContext(Dispatchers.IO) {
-            assert(index >= 0)
+            assert(index >= QUICK_SAVE_INDEX)
             getSaveState(getSlotSaveFileName(game, index), coreID.coreName)
         }
 
@@ -33,7 +33,7 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         coreID: CoreID,
         index: Int,
     ) = withContext(Dispatchers.IO) {
-        assert(index >= 0)
+        assert(index >= QUICK_SAVE_INDEX)
         val fileName = getSlotSaveFileName(game, index)
         val existingTitle = runCatching {
             val metaFile = getMetadataStateFile(fileName, coreID.coreName)
@@ -60,7 +60,7 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         index: Int,
         newTitle: String,
     ) = withContext(Dispatchers.IO) {
-        assert(index >= 0)
+        assert(index >= QUICK_SAVE_INDEX)
         val fileName = getSlotSaveFileName(game, index)
         val metadataFile = getMetadataStateFile(fileName, coreID.coreName)
         val existingMetadata = runCatching {
@@ -81,11 +81,11 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         coreID: CoreID,
         index: Int,
     ) = withContext(Dispatchers.IO) {
-        assert(index >= 0)
+        assert(index >= QUICK_SAVE_INDEX)
         val stateFile = getStateFile(getSlotSaveFileName(game, index), coreID.coreName)
         val metadataFile = getMetadataStateFile(getSlotSaveFileName(game, index), coreID.coreName)
         val previewDir = File(directoriesManager.getStatesPreviewDirectory(), coreID.coreName)
-        val previewFile = File(previewDir, "${game.stateFileName()}.slot${index + 1}.jpg")
+        val previewFile = File(previewDir, "${getSlotSaveFileName(game, index)}.jpg")
 
         if (stateFile.exists()) stateFile.delete()
         if (metadataFile.exists()) metadataFile.delete()
@@ -116,6 +116,21 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
     ) = withContext(Dispatchers.IO) {
         setSaveState(getAutoSaveFileName(game), coreID.coreName, saveState)
     }
+
+    suspend fun getQuickSaveInfo(
+        game: Game,
+        coreID: CoreID,
+    ): SaveInfo =
+        withContext(Dispatchers.IO) {
+            val quickSaveFile = getStateFile(getSlotSaveFileName(game, QUICK_SAVE_INDEX), coreID.coreName)
+            SaveInfo(quickSaveFile.exists(), quickSaveFile.lastModified(), QUICK_SAVE_INDEX)
+        }
+
+    suspend fun getSaveListInfo(
+        game: Game,
+        coreID: CoreID,
+    ): List<SaveInfo> =
+        listOf(getQuickSaveInfo(game, coreID)).filter { it.exists } + getSavedSlotsInfo(game, coreID)
 
     suspend fun copyAutoSaveToFreeSlot(
         game: Game,
@@ -305,10 +320,13 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
     private fun getSlotSaveFileName(
         game: Game,
         index: Int,
-    ) = "${game.stateFileName()}.slot${index + 1}"
+    ) = "${game.stateFileName()}.${getSlotExtension(index)}"
 
     companion object {
+        const val QUICK_SAVE_INDEX = -1
         const val MAX_STATES = 4
         private const val FILE_ACCESS_RETRIES = 3
+
+        fun getSlotExtension(index: Int): String = if (index == QUICK_SAVE_INDEX) "quick" else "slot${index + 1}"
     }
 }

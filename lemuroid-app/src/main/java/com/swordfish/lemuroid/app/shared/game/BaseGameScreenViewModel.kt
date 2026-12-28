@@ -756,6 +756,8 @@ class BaseGameScreenViewModel(
 
     fun areSaveStatesSupported(): Boolean = saves.areSaveStatesSupported()
 
+    fun getSaveStatesSupportedFlow(): StateFlow<Boolean> = saves.getSaveStatesSupportedFlow()
+
     suspend fun saveSlot(index: Int) {
         if (loadingState.value) return
         withLoading {

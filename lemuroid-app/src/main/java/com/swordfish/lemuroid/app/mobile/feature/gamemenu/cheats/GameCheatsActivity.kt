@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -51,6 +52,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.navigateToRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
+import com.swordfish.lemuroid.app.mobile.shared.controller.MenuButtonSwap
 import com.swordfish.lemuroid.app.shared.settings.ScreenRotation
 import com.swordfish.lemuroid.common.kotlin.serializable
 import com.swordfish.lemuroid.lib.android.RetrogradeComponentActivity
@@ -95,6 +97,10 @@ class GameCheatsActivity : RetrogradeComponentActivity() {
     }
 
     private var isFullscreenActive: Boolean = false
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        super.dispatchKeyEvent(event) ||
+            MenuButtonSwap.handle(window.decorView, event) { super.dispatchKeyEvent(it) }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

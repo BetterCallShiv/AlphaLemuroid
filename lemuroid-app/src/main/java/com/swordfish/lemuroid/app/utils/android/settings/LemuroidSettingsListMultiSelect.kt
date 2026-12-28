@@ -49,6 +49,7 @@ fun LemuroidSettingsListMultiSelect(
     confirmButton: String,
     subtitle: @Composable (() -> Unit)? = null,
     showSubtitleInDialog: Boolean = false,
+    dialogSubtitle: @Composable (() -> Unit)? = subtitle.takeIf { showSubtitleInDialog },
     onItemsSelected: ((List<String>) -> Unit)? = null,
     action: @Composable (() -> Unit)? = null,
 ) {
@@ -126,8 +127,8 @@ fun LemuroidSettingsListMultiSelect(
                         .weight(1f, fill = false)
                         .verticalScroll(scrollState),
                 ) {
-                    if (showSubtitleInDialog && subtitle != null) {
-                        subtitle()
+                    if (dialogSubtitle != null) {
+                        dialogSubtitle()
                         Spacer(modifier = Modifier.height(8.dp))
                     }
 

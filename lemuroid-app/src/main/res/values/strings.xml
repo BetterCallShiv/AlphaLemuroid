@@ -328,6 +328,7 @@
     <string name="game_menu_quit">Quit</string>
     <string name="game_menu_settings">Settings</string>
     <string name="game_menu_state">State %1$s</string>
+    <string name="game_menu_state_quick">Quick Save</string>
     <string name="game_menu_state_new">New Save State</string>
     <string name="game_menu_state_new_desc">Save to slot %1$s</string>
     <string name="game_menu_state_empty_load">No save states found for this game</string>
@@ -449,6 +450,7 @@
     <string name="game_toast_load_state_failed">Cannot load this state</string>
     <string name="game_toast_quick_save_loaded">Quick loaded</string>
     <string name="game_toast_quick_save_saved">Quick saved</string>
+    <string name="game_toast_quick_save_missing">No quick save yet</string>
     <string name="game_toast_screenshot_saved">Screenshot saved to %1$s</string>
     <string name="game_toast_screenshot_failed">Failed to save screenshot</string>
 
@@ -652,11 +654,13 @@
     <string name="gamepad_combo_unassigned">Unassigned</string>
     <string name="gamepad_combo_tap_to_bind">Tap to assign button</string>
     <string name="section_ui_navigation_shortcuts">UI Navigation Shortcuts</string>
-    <string name="ui_navigation_shortcuts_description">Assign gamepad buttons to navigate the app. Defaults: Previous/Next Tab (L1/R1), Quick Jump (L2/R2), Search (Start), Home (Select).</string>
+    <string name="ui_navigation_shortcuts_description">Assign gamepad buttons to navigate the app. Defaults: Previous/Next Tab (L1/R1), Quick Jump (L2/R2), Search (Start), Home (Select), Game Details (X).</string>
     <string name="settings_title_controller_scroll_stick">Stick scrolling</string>
     <string name="controller_scroll_stick_right">Right stick (Default)</string>
     <string name="controller_scroll_stick_left">Left stick</string>
     <string name="controller_scroll_stick_off">Disabled</string>
+    <string name="settings_title_swap_menu_buttons">Swap A and B in menus</string>
+    <string name="settings_description_swap_menu_buttons">B confirms, A goes back. Games are not affected.</string>
     <string name="shortcut_list_empty">No bindings configured.</string>
 
     <string name="tv_search_results">Games</string>
@@ -901,9 +905,9 @@
     <string name="scrape_platform_games">Scrape console games</string>
     <string name="scrape_all_platforms">Scrape all platforms</string>
     <string name="dialog_scrape_platform_title">Scrape %1$s games</string>
-    <string name="dialog_scrape_platform_message">Download official metadata, box arts and screenshots for all %1$s games.</string>
-    <string name="dialog_scrape_all_message">Download official metadata, box arts and screenshots for all games across all systems.</string>
-    <string name="dialog_scrape_platform_overwrite">Overwrite already scraped games</string>
+    <string name="dialog_scrape_platform_message">Download metadata, box art and screenshots for new and previously failed %1$s games.</string>
+    <string name="dialog_scrape_all_message">Download metadata, box art and screenshots for new and previously failed games across all systems.</string>
+    <string name="dialog_scrape_platform_overwrite">Overwrite already scraped games (keeps manual edits)</string>
     <string name="dialog_scrape_platform_start">Start scraping</string>
     <string name="toast_scrape_started">Started scraping %1$s games…</string>
     <string name="toast_scrape_finished">Finished scraping %1$s games (%2$d updated).</string>
@@ -1358,8 +1362,14 @@
     <string name="menu_uniform_cover_grid">Uniform grid</string>
     <string name="settings_title_original_cover_grid">Original cover grid</string>
     <string name="settings_description_original_cover_grid">Display full uncropped game covers at their original aspect ratio</string>
-    <string name="settings_title_nintendo_game_icons">Game icons for DS &amp; 3DS</string>
-    <string name="settings_title_java_game_icons">Game icons for Java games</string>
+    <string name="settings_title_game_icons">Game icons</string>
+    <string name="settings_game_icons_nintendo">DS &amp; 3DS</string>
+    <string name="settings_game_icons_java">Java</string>
+    <string name="settings_game_icons_psp_ps1">PSP &amp; PS1</string>
+    <string name="settings_game_icons_psvita">PS Vita</string>
+    <string name="settings_game_icons_dreamcast">Dreamcast</string>
+    <string name="settings_game_icons_gamecube">GameCube</string>
+    <string name="settings_game_icons_wii">Wii</string>
     <string name="settings_description_game_icons">Shows the icon from the game file instead of the cover</string>
     <string name="settings_title_carousel_view">Carousel view</string>
     <string name="settings_description_carousel_view">Browse systems and games in a horizontal carousel view</string>

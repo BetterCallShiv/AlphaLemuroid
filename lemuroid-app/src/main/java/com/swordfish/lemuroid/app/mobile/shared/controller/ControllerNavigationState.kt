@@ -25,6 +25,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -321,6 +322,29 @@ class ControllerNavigationCoordinator(
     var onControllerInput: (() -> Unit)? = null
     var onEnsureInitialContentFocus: (() -> Boolean)? = null
     var onDirectionalKey: ((Int) -> Unit)? = null
+
+    var gameDetailsKeyName by mutableStateOf<String?>(null)
+        internal set
+
+    private var selectedGameOwner: Any? = null
+    private var selectedGameProvider: () -> Game? = { null }
+
+    val selectedGame: Game?
+        get() = selectedGameProvider()
+
+    internal fun onGameFocusChanged(
+        owner: Any,
+        hasFocus: Boolean,
+        game: () -> Game?,
+    ) {
+        if (hasFocus) {
+            selectedGameOwner = owner
+            selectedGameProvider = game
+        } else if (selectedGameOwner === owner) {
+            selectedGameOwner = null
+            selectedGameProvider = { null }
+        }
+    }
 
     var rightStickNormalizedY by mutableFloatStateOf(0f)
         private set

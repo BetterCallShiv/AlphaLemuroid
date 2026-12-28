@@ -244,6 +244,7 @@ fun parseHudLayoutImport(
     targetControllerId: TouchControllerID,
     targetOrientation: TouchControllerSettingsManager.Orientation,
     includeRewind: Boolean = true,
+    includeQuickState: Boolean = true,
 ): HudLayoutParseResult {
     val trimmed = rawText.trim()
     if (trimmed.isEmpty()) {
@@ -297,12 +298,17 @@ fun parseHudLayoutImport(
             targetGroupSettings,
             includeFpsCounter = includeFps,
             includeRewind = includeRewind,
+            includeQuickState = includeQuickState,
         )
     val targetIds = targetSpecs.mapTo(mutableSetOf()) { it.id }
     val matchedControlCount = targetSpecs.count { it.id in payload.controls }
     val missingControlLabels = targetSpecs.filter { it.id !in payload.controls }.map { it.label }
     val extraControlIds =
-        payload.controls.keys.filter { it !in targetIds && (includeRewind || it != HudControlIds.BTN_REWIND) }
+        payload.controls.keys.filter {
+            it !in targetIds &&
+                (includeRewind || it != HudControlIds.BTN_REWIND) &&
+                (includeQuickState || !HudControlIds.isQuickStateControlId(it))
+        }
 
     return HudLayoutParseResult.Success(
         payload = payload,
@@ -485,5 +491,11 @@ private fun normalizeImportedGroupSettings(
                 supportsControlGroup(targetControllerId, HudControlGroupKind.SECONDARY_DPAD),
         ungroupKeypad = payload.ungroupKeypad && supportsControlGroup(targetControllerId, HudControlGroupKind.KEYPAD),
         comboButtons = resolveImportedComboButtons(payload, targetControllerId),
+        controlOverrides =
+            payload.controls
+                .filterKeys(HudControlIds::isQuickStateControlId)
+                .mapValues { (_, control) ->
+                    TouchControllerSettingsManager.HudControlOverride(control.xFraction, control.yFraction)
+                },
     )
 }

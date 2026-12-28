@@ -385,8 +385,7 @@ abstract class LemuroidApplicationModule {
         @JvmStatic
         fun shortcutsGenerator(
             context: Context,
-            retrofit: Retrofit,
-        ) = ShortcutsGenerator(context, retrofit)
+        ) = ShortcutsGenerator(context)
 
         @Provides
         @PerApp

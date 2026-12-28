@@ -74,6 +74,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.controller.AcquireControllerModalBlock
+import com.swordfish.lemuroid.app.mobile.shared.controller.MenuButtonSwapEffect
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
@@ -201,6 +202,7 @@ fun EditGameMetadataDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        MenuButtonSwapEffect()
         Surface(
             shape = RoundedCornerShape(if (isLandscape) 20.dp else 24.dp),
             color = AlertDialogDefaults.containerColor,

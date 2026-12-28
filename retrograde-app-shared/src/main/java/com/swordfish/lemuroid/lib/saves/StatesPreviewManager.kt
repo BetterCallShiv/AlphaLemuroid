@@ -50,7 +50,7 @@ class StatesPreviewManager(private val directoriesManager: DirectoriesManager) {
     private fun getSlotScreenshotName(
         game: Game,
         index: Int,
-    ) = "${game.stateFileName()}.slot${index + 1}.jpg"
+    ) = "${game.stateFileName()}.${StatesManager.getSlotExtension(index)}.jpg"
 
     companion object {
         val PREVIEW_SIZE_DP = 96f

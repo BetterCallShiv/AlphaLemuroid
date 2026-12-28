@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
@@ -87,6 +88,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.states.GameMenuStatesS
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.states.GameMenuStatesViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalImmersiveUi
+import com.swordfish.lemuroid.app.mobile.shared.controller.MenuButtonSwap
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
@@ -249,6 +251,10 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         super.onResume()
         if (openedAtMs == 0L) openedAtMs = SystemClock.uptimeMillis()
     }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        super.dispatchKeyEvent(event) ||
+            MenuButtonSwap.handle(window.decorView, event) { super.dispatchKeyEvent(it) }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =
         event.downTime < openedAtMs + OPENING_TOUCH_GUARD_MS || super.dispatchTouchEvent(event)

@@ -6,9 +6,11 @@ import java.io.InputStream
 
 object VitaScanner {
     const val PARAM_SFO_PATH = "sce_sys/param.sfo"
+    const val ICON_PATH = "sce_sys/icon0.png"
     const val EBOOT_NAME = "eboot.bin"
 
     private const val PARAM_SFO_NAME = "param.sfo"
+    private const val ICON_NAME = "icon0.png"
 
     private const val MAX_CONTENT_ROOTS = 8
     private const val LICENCE_FILE_NAME = "work.bin"
@@ -89,6 +91,20 @@ object VitaScanner {
         return if (unreadable) Detection.Game(null, null) else Detection.NotAGame
     }
 
+    fun findArchiveIconEntry(entryNames: Collection<String>): String? {
+        val roots = findArchiveContentRoots(entryNames)
+        if (roots.isEmpty()) return null
+        val candidates = roots.filter { it.hasEboot }.ifEmpty { roots }
+        val names = HashMap<String, String>()
+        entryNames.forEach { names.putIfAbsent(it.replace('\\', '/').lowercase(), it) }
+        for (root in candidates) {
+            val normalizedSfo = root.paramSfoEntry.replace('\\', '/').lowercase()
+            val rootPrefix = normalizedSfo.removeSuffix(PARAM_SFO_PATH)
+            names["$rootPrefix$ICON_PATH"]?.let { return it }
+        }
+        return null
+    }
+
     fun findParamSfo(folder: File): File? {
         val direct = File(folder, PARAM_SFO_PATH)
         if (direct.isFile) return direct
@@ -96,6 +112,15 @@ object VitaScanner {
             folder.listFiles()?.firstOrNull { it.isDirectory && it.name.equals("sce_sys", ignoreCase = true) }
                 ?: return null
         return sceSys.listFiles()?.firstOrNull { it.isFile && it.name.equals(PARAM_SFO_NAME, ignoreCase = true) }
+    }
+
+    fun findIcon(folder: File): File? {
+        val direct = File(folder, ICON_PATH)
+        if (direct.isFile) return direct
+        val sceSys =
+            folder.listFiles()?.firstOrNull { it.isDirectory && it.name.equals("sce_sys", ignoreCase = true) }
+                ?: return null
+        return sceSys.listFiles()?.firstOrNull { it.isFile && it.name.equals(ICON_NAME, ignoreCase = true) }
     }
 
     fun detectEboot(eboot: File): Detection {

@@ -585,6 +585,8 @@ class GameInteractor(
             buildSet {
                 add("$fileName.state")
                 add("$fileName.state.metadata")
+                add("$fileName.quick")
+                add("$fileName.quick.metadata")
                 for (index in 1..StatesManager.MAX_STATES) {
                     add("$fileName.slot$index")
                     add("$fileName.slot$index.metadata")
@@ -601,6 +603,7 @@ class GameInteractor(
         fileName: String,
     ) {
         if (!dir.exists() || !dir.isDirectory) return
+        File(dir, "$fileName.quick.jpg").takeIf { it.isFile }?.delete()
         for (index in 1..StatesManager.MAX_STATES) {
             File(dir, "$fileName.slot$index.jpg").takeIf { it.isFile }?.delete()
         }
@@ -611,7 +614,7 @@ class GameInteractor(
         dir: File,
         fileName: String,
     ) {
-        val stateFile = Regex("""${Regex.escape(fileName)}\.game\d+\.(?:state|slot\d+)(?:\.metadata|\.jpg)?""")
+        val stateFile = Regex("""${Regex.escape(fileName)}\.game\d+\.(?:state|quick|slot\d+)(?:\.metadata|\.jpg)?""")
         dir.listFiles()?.filter { it.isFile && stateFile.matches(it.name) }?.forEach { it.delete() }
     }
 

@@ -14,6 +14,7 @@ import androidx.room.withTransaction
 import coil.imageLoader
 import com.swordfish.lemuroid.app.mobile.feature.games.CoverAspectRatioCache
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.lemuroid.app.shared.scraper.BatchScraperManager
 import com.swordfish.lemuroid.app.shared.scraper.MixedMetadataPicker
 import com.swordfish.lemuroid.common.kotlin.calculateRomHashInfoForUri
 import com.swordfish.lemuroid.lib.cheats.cht.ChtDiscoveryManager
@@ -267,7 +268,10 @@ class GameDetailViewModel(
             val gameWithDetails = gameWithDetailsFlow.first()
             val details = gameWithDetails?.details
             val isNeverScraped = details == null || details.lastScrapedAt == null || details.lastScrapedAt == 0L
-            if (gameWithDetails != null && isNeverScraped && !hasAttemptedInitialScrape) {
+            val hasBrokenTitle =
+                details?.scraperSource != "Custom" &&
+                    ScreenScraperClient.isBrokenNonGameTitle(gameWithDetails?.game?.title)
+            if (gameWithDetails != null && (isNeverScraped || hasBrokenTitle) && !hasAttemptedInitialScrape) {
                 hasAttemptedInitialScrape = true
                 scrapeGame(gameWithDetails.game, force = false)
             }
@@ -658,18 +662,18 @@ class GameDetailViewModel(
             val crc = meta.crc32
             val fileSize = meta.romSizeBytes ?: meta.fileSizeBytes
 
-            val libretroRom = if (!crc.isNullOrBlank() && crc != "0") {
-                runCatching {
-                    libretroDbManager.dbInstance.gameDao().findByCRC(crc!!.uppercase())
-                }.getOrNull()
-            } else null
+            val libretroRom = BatchScraperManager.findLibretroRomByCrc(libretroDbManager, crc)
+            val fileNameRom =
+                if (libretroRom == null) BatchScraperManager.findLibretroRomByFileName(libretroDbManager, game) else null
+            val dbFallbackRom = libretroRom ?: fileNameRom
 
             val romBasename = LibraryGameArchiveManager.identityBase(game)
             val systemId = game.systemId
             val downloadedUrlMap = ConcurrentHashMap<String, java.io.File>()
 
-            val canonicalTitle = libretroRom?.name?.takeIf { it.isNotBlank() }
-                ?: alphaLemuroidClient.cleanGameTitle(JavaGameTitles.scraperTitle(appContext, game))
+            val restoredTitle = BatchScraperManager.resolveRestoredTitle(appContext, game, dbFallbackRom)
+            val canonicalTitle =
+                BatchScraperManager.resolveCanonicalSearchTitle(appContext, game, libretroRom, fileNameRom)
 
             val systemEid = ScreenScraperSystemMapper.getSystemEid(game.systemId)
             val storedCreds = ScreenScraperClient.getUserCredentials(appContext)
@@ -748,21 +752,13 @@ class GameDetailViewModel(
                 ssDeferred.await() to igdbDeferred.await()
             }
 
-            val rawAccurateTitle = if (preferIgdb) {
-                alphaLemuroidData?.name?.takeIf { it.isNotBlank() }
-                    ?: screenScraperData?.title?.takeIf { it.isNotBlank() }
+            val onlineTitle = if (preferIgdb) {
+                alphaLemuroidData?.name?.takeIf { it.isNotBlank() && !ScreenScraperClient.isBrokenNonGameTitle(it) }
+                    ?: screenScraperData?.title?.takeIf { it.isNotBlank() && !ScreenScraperClient.isBrokenNonGameTitle(it) }
             } else {
-                screenScraperData?.title?.takeIf { it.isNotBlank() }
-                    ?: alphaLemuroidData?.name?.takeIf { it.isNotBlank() }
-            } ?: libretroRom?.name?.takeIf { it.isNotBlank() }
-                ?: canonicalTitle
-
-            val cleanTitle = rawAccurateTitle
-                .replace(Regex("\\s*\\([^)]*\\)"), "")
-                .replace(Regex("\\s*\\[[^]]*\\]"), "")
-                .trim()
-                .ifBlank { rawAccurateTitle }
-                .let { JavaGameTitles.keepSize(game, it) }
+                screenScraperData?.title?.takeIf { it.isNotBlank() && !ScreenScraperClient.isBrokenNonGameTitle(it) }
+                    ?: alphaLemuroidData?.name?.takeIf { it.isNotBlank() && !ScreenScraperClient.isBrokenNonGameTitle(it) }
+            }
 
             val distinctScreenshots = screenScraperClient.selectScreenshotUrls(
                 igdbScreenshots = alphaLemuroidData?.screenshots,
@@ -913,15 +909,22 @@ class GameDetailViewModel(
                 }
 
                 val latestGame = retrogradeDb.gameDao().selectById(game.id) ?: game
-                val shouldUpdateTitle = cleanTitle.isNotBlank() && cleanTitle != latestGame.title
+                val nextTitle =
+                    BatchScraperManager.resolveFinalTitle(
+                        latestGame.title,
+                        onlineTitle,
+                        libretroRom != null,
+                        restoredTitle,
+                        latestGame,
+                    )
                 val resolvedExistingCover = latestGame.resolvedCoverFrontUrl()
                 val shouldUpdateCover =
                     (finalBoxArtUri != null && finalBoxArtUri != latestGame.coverFrontUrl) ||
                         resolvedExistingCover != latestGame.coverFrontUrl
 
-                if (shouldUpdateTitle || shouldUpdateCover) {
+                if (nextTitle != null || shouldUpdateCover) {
                     val updatedGame = latestGame.copy(
-                        title = if (shouldUpdateTitle) cleanTitle else latestGame.title,
+                        title = nextTitle ?: latestGame.title,
                         coverFrontUrl = if (finalBoxArtUri != null) finalBoxArtUri else resolvedExistingCover,
                     )
                     retrogradeDb.gameDao().update(listOf(updatedGame))
@@ -930,13 +933,25 @@ class GameDetailViewModel(
                     appContext.imageLoader.memoryCache?.clear()
                 }
             } else {
-                
                 val existing = retrogradeDb.gameDetailsDao().getGameDetailsDirect(game.id)
                 if (!force && existing?.scraperSource == "Custom") {
                     return@withContext
                 }
+                val latestGame = retrogradeDb.gameDao().selectById(game.id) ?: game
+                val wasBrokenTitle = ScreenScraperClient.isBrokenNonGameTitle(latestGame.title)
+                val repairedTitle =
+                    BatchScraperManager.resolveFinalTitle(latestGame.title, null, false, restoredTitle, latestGame)
+                if (repairedTitle != null) {
+                    retrogradeDb.gameDao().update(listOf(latestGame.copy(title = repairedTitle)))
+                }
                 val normalizedCrc = crc?.trim()?.uppercase()?.takeIf { it.isNotBlank() && it != "0" }
                     ?: existing?.crc32
+                val fallbackSource =
+                    if (wasBrokenTitle && existing?.scraperSource != "Custom") {
+                        "None"
+                    } else {
+                        existing?.scraperSource ?: "None"
+                    }
                 val fallback = (existing ?: GameDetails(
                     gameId = game.id,
                     synopsis = null,
@@ -955,6 +970,7 @@ class GameDetailViewModel(
                     lastScrapedAt = System.currentTimeMillis(),
                 )).copy(
                     crc32 = normalizedCrc,
+                    scraperSource = fallbackSource,
                     lastScrapedAt = System.currentTimeMillis(),
                 )
                 retrogradeDb.gameDetailsDao().insertOrUpdate(fallback)

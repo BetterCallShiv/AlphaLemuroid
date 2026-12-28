@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.input.GamePadBindingActivity
 import com.swordfish.lemuroid.app.mobile.feature.input.GamePadShortcutBindingActivity
+import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerInputMath
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStickMode
 import com.swordfish.lemuroid.app.shared.input.GamepadComboMapping
@@ -40,6 +41,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
+import com.swordfish.lemuroid.app.utils.android.settings.settingsHighlightTarget
 import com.swordfish.lemuroid.app.utils.android.stringListResource
 
 private sealed interface ComboEditorTarget {
@@ -57,6 +59,7 @@ private sealed interface ComboEditorTarget {
 fun InputDevicesSettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: InputDevicesSettingsViewModel,
+    highlightKey: String? = null,
 ) {
     val state =
         viewModel.uiState
@@ -99,7 +102,7 @@ fun InputDevicesSettingsScreen(
                 UiNavigationBindingsCategory(device, bindings)
             }
         }
-        GeneralOptionsCategory(viewModel)
+        GeneralOptionsCategory(viewModel, highlightKey.takeIf { state.isLoaded })
     }
 
     comboEditorTarget?.let { target ->
@@ -297,7 +300,10 @@ private fun EnabledDeviceCategory(state: InputDevicesSettingsViewModel.State) {
 }
 
 @Composable
-private fun GeneralOptionsCategory(viewModel: InputDevicesSettingsViewModel) {
+private fun GeneralOptionsCategory(
+    viewModel: InputDevicesSettingsViewModel,
+    highlightKey: String?,
+) {
     LemuroidCardSettingsGroup(title = { Text(text = stringResource(R.string.settings_gamepad_category_general)) }) {
         LemuroidSettingsList(
             state =
@@ -308,6 +314,12 @@ private fun GeneralOptionsCategory(viewModel: InputDevicesSettingsViewModel) {
                 ),
             title = { Text(text = stringResource(R.string.settings_title_controller_scroll_stick)) },
             items = stringListResource(R.array.pref_key_controller_scroll_stick_display_names),
+        )
+        LemuroidSettingsSwitch(
+            modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.SWAP_MENU_BUTTONS, highlightKey),
+            state = booleanPreferenceState(R.string.pref_key_swap_menu_buttons, false),
+            title = { Text(text = stringResource(R.string.settings_title_swap_menu_buttons)) },
+            subtitle = { Text(text = stringResource(R.string.settings_description_swap_menu_buttons)) },
         )
         LemuroidSettingsMenuLink(
             title = { Text(text = stringResource(R.string.settings_gamepad_title_reset_bindings)) },

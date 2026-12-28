@@ -25,6 +25,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,7 +52,6 @@ class GameViewModelSaves(
 ) {
     private val keepsRefusedAutoSave =
         systemCoreConfig.coreID == CoreID.ARMSX2 || systemCoreConfig.coreID == CoreID.NANO_J2ME
-    private var currentQuickSave: SaveState? = null
     private val saveMutex = Mutex()
     private var lastPersistedSramCrc: Long? = null
     private var lastPersistedRtcCrc: Long? = null
@@ -74,8 +75,7 @@ class GameViewModelSaves(
     @Volatile
     private var cachedAutoSaveEnabled: Boolean = false
 
-    @Volatile
-    private var runtimeStatesSupported: Boolean = systemCoreConfig.statesSupported
+    private val runtimeStatesSupported = MutableStateFlow(systemCoreConfig.statesSupported)
 
     @Volatile
     private var isPreviousAutoSaveUnread: Boolean = false
@@ -93,7 +93,7 @@ class GameViewModelSaves(
         RetroAchievementsPreferences(appContext).isHardcoreActiveFor(game.systemId)
 
     suspend fun saveSlot(index: Int) {
-        if (!runtimeStatesSupported) {
+        if (!runtimeStatesSupported.value) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
             return
         }
@@ -130,21 +130,27 @@ class GameViewModelSaves(
         }
         try {
             statesManager.getSlotSave(game, systemCoreConfig.coreID, index)?.let {
-                cancelPendingAutoSaveRestore()
-                val loaded = loadSaveStateLocked(it)
-
-                if (!loaded) {
-                    if (isOtherCoreVersionLikely()) {
-                        onOtherCoreVersionState()
-                    } else {
-                        sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
-                    }
-                }
+                loadStateOrExplain(it)
             }
         } catch (e: Throwable) {
+            sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
+        }
+    }
+
+    private suspend fun loadStateOrExplain(saveState: SaveState): Boolean {
+        try {
+            cancelPendingAutoSaveRestore()
+            if (loadSaveStateLocked(saveState)) return true
+            if (isOtherCoreVersionLikely()) {
+                onOtherCoreVersionState()
+            } else {
+                sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
+            }
+        } catch (e: Throwable) {
+            Timber.e(e, "Error loading a save state")
             if (e is IncompatibleStateException && isOtherCoreVersionLikely()) {
                 onOtherCoreVersionState()
-                return
+                return false
             }
             val errorMessageId =
                 when (e) {
@@ -153,15 +159,18 @@ class GameViewModelSaves(
                 }
             sideEffects.showToast(appContext.getString(errorMessageId))
         }
+        return false
     }
 
     suspend fun markGameReadyForSaving() {
-        runtimeStatesSupported = resolveRuntimeStatesSupported()
+        runtimeStatesSupported.value = resolveRuntimeStatesSupported()
         cachedAutoSaveEnabled = isAutoSaveEnabled()
         isGameInitializedForSaving = true
     }
 
-    fun areSaveStatesSupported(): Boolean = runtimeStatesSupported
+    fun areSaveStatesSupported(): Boolean = runtimeStatesSupported.value
+
+    fun getSaveStatesSupportedFlow(): StateFlow<Boolean> = runtimeStatesSupported
 
     private fun isConsoleStarting(): Boolean = systemCoreConfig.coreID == CoreID.ARMSX2 && !isGameInitializedForSaving
 
@@ -574,7 +583,7 @@ class GameViewModelSaves(
         }
 
     suspend fun saveQuickSave() {
-        if (!runtimeStatesSupported) {
+        if (!runtimeStatesSupported.value) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
             return
         }
@@ -583,13 +592,21 @@ class GameViewModelSaves(
             return
         }
         cancelPendingAutoSaveRestore()
-        currentQuickSave = null
         val state = captureSaveStateLocked()
-        if (state != null) {
-            currentQuickSave = state
-            sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_saved))
-        } else {
+        if (state == null || state.state.isEmpty()) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
+            return
+        }
+        runCatching {
+            statesManager.setSlotSave(game, state, systemCoreConfig.coreID, StatesManager.QUICK_SAVE_INDEX)
+        }.onFailure {
+            Timber.e(it, "Error writing the quick save")
+            sideEffects.showToast(appContext.getString(R.string.game_toast_save_state_failed))
+            return
+        }
+        sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_saved))
+        runCatching {
+            takeScreenshotPreview(StatesManager.QUICK_SAVE_INDEX)
         }
     }
 
@@ -598,23 +615,27 @@ class GameViewModelSaves(
             sideEffects.showToast(appContext.getString(R.string.game_menu_disabled_in_hardcore))
             return
         }
-        if (!runtimeStatesSupported) {
+        if (!runtimeStatesSupported.value) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
             return
         }
-        if (isConsoleStarting()) return
-        cancelPendingAutoSaveRestore()
-        val state = currentQuickSave ?: return
-        val loaded = try {
-            loadSaveStateLocked(state)
-        } catch (t: Throwable) {
-            Timber.e(t, "Failed to load quick save")
-            false
-        }
-        if (loaded) {
-            sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_loaded))
-        } else {
+        if (isConsoleStarting()) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
+            return
+        }
+        val state = statesManager.getSlotSave(game, systemCoreConfig.coreID, StatesManager.QUICK_SAVE_INDEX)
+        if (state == null) {
+            val messageId =
+                if (statesManager.getQuickSaveInfo(game, systemCoreConfig.coreID).exists) {
+                    R.string.game_toast_load_state_failed
+                } else {
+                    R.string.game_toast_quick_save_missing
+                }
+            sideEffects.showToast(appContext.getString(messageId))
+            return
+        }
+        if (loadStateOrExplain(state)) {
+            sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_loaded))
         }
     }
 

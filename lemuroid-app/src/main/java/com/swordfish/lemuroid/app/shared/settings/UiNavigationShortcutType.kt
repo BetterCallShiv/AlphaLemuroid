@@ -17,7 +17,8 @@ enum class UiNavigationShortcutType {
     HOME,
     FAVORITES,
     SYSTEMS,
-    SETTINGS;
+    SETTINGS,
+    GAME_DETAILS;
 
     fun displayName(): String =
         when (this) {
@@ -30,6 +31,7 @@ enum class UiNavigationShortcutType {
             FAVORITES -> "Favorites"
             SYSTEMS -> "Systems"
             SETTINGS -> "Settings"
+            GAME_DETAILS -> "Game Details"
         }
 }
 
@@ -52,6 +54,7 @@ data class UiNavigationShortcut(
                     UiNavigationShortcutType.QUICK_JUMP_NEXT -> KeyEvent.KEYCODE_BUTTON_R2
                     UiNavigationShortcutType.SEARCH -> KeyEvent.KEYCODE_BUTTON_START
                     UiNavigationShortcutType.HOME -> KeyEvent.KEYCODE_BUTTON_SELECT
+                    UiNavigationShortcutType.GAME_DETAILS -> KeyEvent.KEYCODE_BUTTON_X
                     UiNavigationShortcutType.FAVORITES,
                     UiNavigationShortcutType.SYSTEMS,
                     UiNavigationShortcutType.SETTINGS,

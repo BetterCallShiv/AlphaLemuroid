@@ -31,6 +31,7 @@ class FocusReturnState internal constructor(
     internal class Item(val key: Int) {
         val focusRequester = FocusRequester()
         var position = Offset.Zero
+        var coordinates: LayoutCoordinates? = null
     }
 
     private val items = mutableListOf<Item>()
@@ -55,6 +56,7 @@ class FocusReturnState internal constructor(
         coordinates: LayoutCoordinates,
     ) {
         val groupPosition = groupCoordinates?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
+        item.coordinates = coordinates
         item.position = coordinates.positionInRoot() - groupPosition
         if (focusedItem === item) lastPosition = item.position
     }
@@ -74,7 +76,7 @@ class FocusReturnState internal constructor(
 
     internal fun returnTarget(): FocusRequester =
         items
-            .filter { it.key == lastKey }
+            .filter { it.key == lastKey && it.coordinates?.isAttached == true }
             .minByOrNull { (it.position - lastPosition).getDistanceSquared() }
             ?.focusRequester
             ?: FocusRequester.Default

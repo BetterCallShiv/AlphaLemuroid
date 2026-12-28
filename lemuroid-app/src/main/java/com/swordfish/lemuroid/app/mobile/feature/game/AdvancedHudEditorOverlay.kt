@@ -101,6 +101,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toComposeRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -108,6 +109,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -120,9 +122,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.ViewCompat
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.HudVisualStyle
+import com.swordfish.touchinput.radial.layouts.findFreeHudPosition
 import com.swordfish.touchinput.radial.layouts.resolveHudControlBounds
 import com.swordfish.touchinput.radial.layouts.resolveHudControlVisibility
 import com.swordfish.touchinput.radial.layouts.resolveSpecAspect
@@ -429,6 +433,7 @@ fun AdvancedHudEditorOverlay(
     showHiddenInEditor: Boolean,
     includeFpsCounter: Boolean = false,
     includeRewind: Boolean = true,
+    includeQuickState: Boolean = true,
     hideScreenshotGlobally: Boolean = false,
     beanShoulderButtons: Boolean = false,
     psxLeftJoystick: Boolean = false,
@@ -458,8 +463,10 @@ fun AdvancedHudEditorOverlay(
             draft.ungroupSecondaryDpad,
             draft.ungroupKeypad,
             draft.comboButtons,
+            HudControlIds.addedQuickStateIds(draft),
             includeFpsCounter,
             includeRewind,
+            includeQuickState,
             psxLeftJoystick,
             swapThreeDsDpadJoystick,
         ) {
@@ -468,6 +475,7 @@ fun AdvancedHudEditorOverlay(
                 draft,
                 includeFpsCounter = includeFpsCounter,
                 includeRewind = includeRewind,
+                includeQuickState = includeQuickState,
                 psxLeftJoystick = psxLeftJoystick,
                 swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
             )
@@ -502,6 +510,7 @@ fun AdvancedHudEditorOverlay(
     val latestLockGameScreenAspect by rememberUpdatedState(lockGameScreenAspect)
     val latestOnDraftChange by rememberUpdatedState(onDraftChange)
     val density = LocalDensity.current
+    val view = LocalView.current
     val gridAccentColor = MaterialTheme.colorScheme.primary
 
     val activeSelection =
@@ -933,6 +942,29 @@ fun AdvancedHudEditorOverlay(
             }
         }
 
+        val freePositionOverride: (String) -> TouchControllerSettingsManager.HudControlOverride = { controlId ->
+            val (freeX, freeY) =
+                findFreeHudPosition(
+                    controlId = controlId,
+                    controllerId = controllerId,
+                    settings = draft,
+                    specs = specs,
+                    viewport = draft.customViewport ?: baseline.customViewport,
+                    cutouts =
+                        ViewCompat.getRootWindowInsets(view)
+                            ?.displayCutout
+                            ?.boundingRects
+                            .orEmpty()
+                            .map { it.toComposeRect() },
+                    canvasWidthPx = widthPx,
+                    canvasHeightPx = heightPx,
+                    densityScale = density.density,
+                    hideScreenshotGlobally = hideScreenshotGlobally,
+                    beanShoulderButtons = beanShoulderButtons,
+                    hudStyle = hudStyle,
+                )
+            TouchControllerSettingsManager.HudControlOverride(freeX, freeY)
+        }
         val splitChildDefault: (String) -> TouchControllerSettingsManager.HudControlOverride? = { controlId ->
             controlGroupForId(controlId, controllerId)
                 ?.takeIf { isGroupUngrouped(draft, it) }
@@ -1014,6 +1046,7 @@ fun AdvancedHudEditorOverlay(
                 hideScreenshotGlobally = hideScreenshotGlobally,
                 psxLeftJoystick = psxLeftJoystick,
                 splitChildDefault = splitChildDefault,
+                freePositionOverride = freePositionOverride,
                 showGrid = showGrid,
                 snapToGrid = snapToGrid,
                 onToggleDock = { dockOverride = !dockInspectorAtTop },
@@ -1030,7 +1063,19 @@ fun AdvancedHudEditorOverlay(
                 },
                 onToggleShowHidden = onToggleShowHidden,
                 onToggleGroup = toggleGroup,
+                includeQuickState = includeQuickState,
                 onAddCombo = { comboEditorTarget = HudComboEditorTarget.Create },
+                onAddQuickStateButton = { controlId ->
+                    val updatedDraft =
+                        draft.copy(
+                            controlOverrides = draft.controlOverrides + (controlId to freePositionOverride(controlId)),
+                        )
+                    onDraftChange(updatedDraft)
+                    selection =
+                        getHudControlSpecs(controllerId, updatedDraft)
+                            .firstOrNull { it.id == controlId }
+                            ?.let { HudSelection.Control(it) }
+                },
                 onEditCombo = { comboId ->
                     draft.comboButtons.firstOrNull { it.id == comboId }?.let { combo ->
                         comboEditorTarget = HudComboEditorTarget.Edit(combo)
@@ -1087,16 +1132,16 @@ fun AdvancedHudEditorOverlay(
                         }
                     onDraftChange(draft.copy(comboButtons = updatedCombos))
                 },
-                onDeleteCombo = { comboId ->
-                    val updatedCombos = draft.comboButtons.filterNot { it.id == comboId }
-                    val updatedOverrides = draft.controlOverrides.toMutableMap().apply { remove(comboId) }
+                onDeleteButton = { controlId ->
+                    val updatedCombos = draft.comboButtons.filterNot { it.id == controlId }
+                    val updatedOverrides = draft.controlOverrides.toMutableMap().apply { remove(controlId) }
                     onDraftChange(
                         draft.copy(
                             comboButtons = updatedCombos,
                             controlOverrides = updatedOverrides,
                         ),
                     )
-                    if ((selection as? HudSelection.Control)?.spec?.id == comboId) {
+                    if ((selection as? HudSelection.Control)?.spec?.id == controlId) {
                         selection = null
                     }
                 },
@@ -1198,6 +1243,7 @@ fun AdvancedHudEditorOverlay(
             orientation = activeOrientation,
             screenHeightDp = screenHeightDp,
             includeRewind = includeRewind,
+            includeQuickState = includeQuickState,
             onDismiss = {
                 showImportDialog = false
                 pendingMismatchImport = null
@@ -1367,6 +1413,7 @@ private fun HudInspectorBar(
     hideScreenshotGlobally: Boolean,
     psxLeftJoystick: Boolean = false,
     splitChildDefault: (String) -> TouchControllerSettingsManager.HudControlOverride?,
+    freePositionOverride: (String) -> TouchControllerSettingsManager.HudControlOverride,
     showGrid: Boolean,
     snapToGrid: Boolean,
     onToggleDock: () -> Unit,
@@ -1375,12 +1422,14 @@ private fun HudInspectorBar(
     onToggleSnapToGrid: () -> Unit,
     onToggleShowHidden: () -> Unit,
     onToggleGroup: (HudControlGroupKind) -> Unit,
+    includeQuickState: Boolean,
     onAddCombo: () -> Unit,
+    onAddQuickStateButton: (String) -> Unit,
     onEditCombo: (String) -> Unit,
     onToggleComboHoldMode: (String) -> Unit,
     onToggleComboTurbo: (String) -> Unit,
     onUpdateComboTurboSpeed: (String, Float) -> Unit,
-    onDeleteCombo: (String) -> Unit,
+    onDeleteButton: (String) -> Unit,
     onDraftChange: (TouchControllerSettingsManager.Settings) -> Unit,
     onOpenImport: () -> Unit,
     onOpenExport: () -> Unit,
@@ -1551,7 +1600,12 @@ private fun HudInspectorBar(
                     }
                 val canAddCombo =
                     supportsCombo && draft.comboButtons.size < ComposeTouchLayouts.MAX_COMBO_BUTTONS
-                if (availableGroups.isNotEmpty() || supportsCombo) {
+                val addableQuickStateButtons =
+                    listOf(
+                        HudControlIds.BTN_QUICK_SAVE to R.string.touch_hud_editor_add_quick_save,
+                        HudControlIds.BTN_QUICK_LOAD to R.string.touch_hud_editor_add_quick_load,
+                    ).filter { (controlId, _) -> includeQuickState && controlId !in draft.controlOverrides }
+                if (availableGroups.isNotEmpty() || supportsCombo || addableQuickStateButtons.isNotEmpty()) {
                     HudChipRow(scrollKey = null) {
                         availableGroups.forEach { kind ->
                             val isUngrouped = isGroupUngrouped(draft, kind)
@@ -1575,6 +1629,13 @@ private fun HudInspectorBar(
                                 highlighted = comboCount > 0,
                                 enabled = canAddCombo,
                                 onClick = onAddCombo,
+                            )
+                        }
+                        addableQuickStateButtons.forEach { (controlId, labelRes) ->
+                            HudInspectorActionChip(
+                                label = stringResource(labelRes),
+                                icon = Icons.Default.Add,
+                                onClick = { onAddQuickStateButton(controlId) },
                             )
                         }
                     }
@@ -1670,7 +1731,8 @@ private fun HudInspectorBar(
                     IconButton(
                         onClick = {
                             val baseOverride =
-                                splitChildDefault(spec.id)
+                                spec.id.takeIf(HudControlIds::isQuickStateControlId)?.let(freePositionOverride)
+                                    ?: splitChildDefault(spec.id)
                                     ?: baseline.controlOverrides[spec.id]
                                     ?: TouchControllerSettingsManager.HudControlOverride(
                                         xFraction = spec.defaultXFraction,
@@ -1813,9 +1875,18 @@ private fun HudInspectorBar(
                                 label = stringResource(R.string.touch_hud_editor_combo_delete),
                                 icon = Icons.Default.DeleteOutline,
                                 destructive = true,
-                                onClick = { onDeleteCombo(spec.id) },
+                                onClick = { onDeleteButton(spec.id) },
                             )
                         }
+                    }
+                } else if (HudControlIds.isQuickStateControlId(spec.id)) {
+                    HudChipRow(scrollKey = spec.id) {
+                        HudInspectorActionChip(
+                            label = stringResource(R.string.touch_hud_editor_combo_delete),
+                            icon = Icons.Default.DeleteOutline,
+                            destructive = true,
+                            onClick = { onDeleteButton(spec.id) },
+                        )
                     }
                 } else if (spec.toggleMembers.isNotEmpty()) {
                     val activeToggleChildIds = currentOverride.toggleChildIds
@@ -2298,6 +2369,7 @@ private fun HudImportDialog(
     orientation: TouchControllerSettingsManager.Orientation,
     screenHeightDp: Int,
     includeRewind: Boolean,
+    includeQuickState: Boolean,
     onDismiss: () -> Unit,
     onParsed: (HudLayoutParseResult.Success) -> Unit,
 ) {
@@ -2386,7 +2458,7 @@ private fun HudImportDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    when (val result = parseHudLayoutImport(rawJson, controllerId, orientation, includeRewind)) {
+                    when (val result = parseHudLayoutImport(rawJson, controllerId, orientation, includeRewind, includeQuickState)) {
                         is HudLayoutParseResult.Success -> onParsed(result)
                         is HudLayoutParseResult.Error -> {
                             errorMessage =

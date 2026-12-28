@@ -2142,6 +2142,7 @@ private fun GameDetailCoverCard(
                 LemuroidGameImage(
                     modifier = Modifier.fillMaxSize(),
                     game = game,
+                    aspectRatio = null,
                 )
             }
         }

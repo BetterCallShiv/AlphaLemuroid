@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -50,7 +51,10 @@ import com.swordfish.touchinput.radial.settings.isJavaController
 import com.swordfish.touchinput.radial.settings.trackHudBounds
 import gg.padkit.PadKitScope
 import gg.padkit.ids.Id
+import kotlin.math.abs
 import kotlin.math.roundToInt
+
+private const val FREE_POSITION_STEPS = 40
 
 data class HudControlPixelBounds(
     val leftPx: Float,
@@ -181,6 +185,84 @@ fun resolveHudControlBounds(
     )
 }
 
+fun findFreeHudPosition(
+    controlId: String,
+    controllerId: TouchControllerID,
+    settings: TouchControllerSettingsManager.Settings,
+    specs: List<HudControlSpec>,
+    viewport: TouchControllerSettingsManager.HudViewportRect?,
+    cutouts: List<Rect>,
+    canvasWidthPx: Float,
+    canvasHeightPx: Float,
+    densityScale: Float,
+    hideScreenshotGlobally: Boolean,
+    beanShoulderButtons: Boolean,
+    hudStyle: HudVisualStyle,
+): Pair<Float, Float> {
+    val origin = TouchControllerSettingsManager.HudControlOverride(0.5f, 0.5f)
+    val spec =
+        getHudControlSpecs(
+            controllerId,
+            settings.copy(controlOverrides = settings.controlOverrides + (controlId to origin)),
+        ).first { it.id == controlId }
+    val safeW = canvasWidthPx.coerceAtLeast(1f)
+    val safeH = canvasHeightPx.coerceAtLeast(1f)
+    val halfSizePx = spec.baseSizeDp * densityScale / 2f
+    val halfW = halfSizePx.coerceAtMost(safeW / 2f)
+    val halfH = halfSizePx.coerceAtMost(safeH / 2f)
+    val occupied =
+        cutouts +
+            specs
+                .filter { it.id != controlId }
+                .map {
+                    resolveHudControlBounds(
+                        spec = it,
+                        override = settings.controlOverrides[it.id],
+                        canvasWidthPx = safeW,
+                        canvasHeightPx = safeH,
+                        densityScale = densityScale,
+                        hideScreenshotGlobally = hideScreenshotGlobally,
+                        beanShoulderButtons = beanShoulderButtons,
+                        hudStyle = hudStyle,
+                    )
+                }
+                .filter { it.visible }
+                .map { Rect(it.leftPx, it.topPx, it.leftPx + it.widthPx, it.topPx + it.heightPx) }
+    val gameScreen =
+        viewport?.let {
+            Rect(
+                left = it.xFraction * safeW,
+                top = it.yFraction * safeH,
+                right = (it.xFraction + it.widthFraction) * safeW,
+                bottom = (it.yFraction + it.heightFraction) * safeH,
+            )
+        }
+
+    fun overlap(
+        first: Rect,
+        second: Rect,
+    ): Float {
+        val width = minOf(first.right, second.right) - maxOf(first.left, second.left)
+        val height = minOf(first.bottom, second.bottom) - maxOf(first.top, second.top)
+        return width.coerceAtLeast(0f) * height.coerceAtLeast(0f) / (4f * halfW * halfH)
+    }
+
+    val columns = (0..FREE_POSITION_STEPS).map { halfW + (safeW - 2f * halfW) * it / FREE_POSITION_STEPS }
+    val rows = (0..FREE_POSITION_STEPS).map { halfH + (safeH - 2f * halfH) * it / FREE_POSITION_STEPS }
+    val (x, y) =
+        rows
+            .flatMap { y -> columns.map { x -> x to y } }
+            .minBy { (x, y) ->
+                val area = Rect(x - halfW, y - halfH, x + halfW, y + halfH)
+                val distance =
+                    abs(x / safeW - spec.defaultXFraction) + abs(y / safeH - spec.defaultYFraction)
+                occupied.sumOf { overlap(area, it).toDouble() } * 100.0 +
+                    (gameScreen?.let { overlap(area, it) } ?: 0f) * 10.0 +
+                    distance
+            }
+    return (x / safeW).coerceIn(0.04f, 0.96f) to (y / safeH).coerceIn(0.04f, 0.96f)
+}
+
 @Composable
 fun hudLayoutDirection(controllerId: TouchControllerID): LayoutDirection =
     if (isJavaController(controllerId)) LayoutDirection.Ltr else LocalLayoutDirection.current
@@ -194,6 +276,7 @@ fun PadKitScope.CustomHudOverlay(
     showHiddenInEditor: Boolean = true,
     showFpsCounter: Boolean = LocalFpsCounterEnabled.current,
     includeRewind: Boolean = true,
+    includeQuickState: Boolean = true,
 ) {
     val baseTheme = LocalLemuroidPadTheme.current
     val psxLeftJoystick = LocalPsxLeftJoystick.current
@@ -207,8 +290,10 @@ fun PadKitScope.CustomHudOverlay(
             settings.ungroupSecondaryDpad,
             settings.ungroupKeypad,
             settings.comboButtons,
+            HudControlIds.addedQuickStateIds(settings),
             showFpsCounter,
             includeRewind,
+            includeQuickState,
             psxLeftJoystick,
             swapThreeDsDpadJoystick,
         ) {
@@ -217,6 +302,7 @@ fun PadKitScope.CustomHudOverlay(
                 settings,
                 includeFpsCounter = showFpsCounter,
                 includeRewind = includeRewind,
+                includeQuickState = includeQuickState,
                 psxLeftJoystick = psxLeftJoystick,
                 swapThreeDsDpadJoystick = swapThreeDsDpadJoystick,
             )

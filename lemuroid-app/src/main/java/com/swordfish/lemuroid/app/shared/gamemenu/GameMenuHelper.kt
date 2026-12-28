@@ -32,6 +32,7 @@ import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.saves.SaveInfo
+import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import java.text.SimpleDateFormat
 import kotlin.math.roundToInt
@@ -777,7 +778,7 @@ object GameMenuHelper {
         saveStateInfo: SaveInfo,
         bitmap: Bitmap?,
     ) {
-        val titleText = saveStateInfo.customTitle ?: screen.context.getString(R.string.game_menu_state, (index + 1).toString())
+        val titleText = saveStateInfo.customTitle ?: getDefaultSaveStateTitle(screen.context, index)
         screen.addPreference(
             Preference(screen.context).apply {
                 this.key = "pref_game_save_$index"
@@ -794,7 +795,7 @@ object GameMenuHelper {
         saveStateInfo: SaveInfo,
         bitmap: Bitmap?,
     ) {
-        val titleText = saveStateInfo.customTitle ?: screen.context.getString(R.string.game_menu_state, (index + 1).toString())
+        val titleText = saveStateInfo.customTitle ?: getDefaultSaveStateTitle(screen.context, index)
         screen.addPreference(
             Preference(screen.context, null).apply {
                 this.key = "pref_game_load_$index"
@@ -904,6 +905,16 @@ object GameMenuHelper {
         activity?.setResult(Activity.RESULT_OK, resultIntent)
         activity?.finish()
     }
+
+    fun getDefaultSaveStateTitle(
+        context: Context,
+        index: Int,
+    ): String =
+        if (index == StatesManager.QUICK_SAVE_INDEX) {
+            context.getString(R.string.game_menu_state_quick)
+        } else {
+            context.getString(R.string.game_menu_state, (index + 1).toString())
+        }
 
     fun getSaveStateDescription(saveInfo: SaveInfo): String {
         val formatter = SimpleDateFormat.getDateTimeInstance()

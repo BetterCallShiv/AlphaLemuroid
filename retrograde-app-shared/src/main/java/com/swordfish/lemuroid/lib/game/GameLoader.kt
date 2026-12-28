@@ -48,6 +48,7 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.RomFiles
+import com.swordfish.lemuroid.lib.storage.local.ArchivedGameIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -136,6 +137,10 @@ class GameLoader(
                             else -> romFiles
                         }
                     }.getOrElse { throw it }
+
+                if (gameFiles is RomFiles.Standard) {
+                    ArchivedGameIcons.remember(appContext, game, gameFiles.files)
+                }
 
                 var handedOffToView = false
                 try {

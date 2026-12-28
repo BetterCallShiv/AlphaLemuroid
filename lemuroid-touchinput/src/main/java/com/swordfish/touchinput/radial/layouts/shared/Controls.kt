@@ -370,6 +370,9 @@ object ComposeTouchLayouts {
     const val VIRTUAL_KEY_J2ME_DOWN_LEFT = -1039
     const val VIRTUAL_KEY_J2ME_DOWN_RIGHT = -1040
 
+    const val VIRTUAL_KEY_QUICK_SAVE = -1041
+    const val VIRTUAL_KEY_QUICK_LOAD = -1042
+
     const val VIRTUAL_KEY_COMBO_BASE = -1100
     const val MAX_COMBO_BUTTONS = 8
 

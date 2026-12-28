@@ -27,9 +27,15 @@ fun rememberShowsIcon(game: Game): Boolean {
     if (!GameIcons.isPreferred(game, preferredIconSystems())) return false
 
     val context = LocalContext.current.applicationContext
-    var icon by remember(game.fileUri, game.fileName) { mutableStateOf(GameIcons.getCached(game)) }
-    LaunchedEffect(game.fileUri, game.fileName) {
+    val dynamic = GameIcons.isDynamic(game)
+    val refreshKey = if (dynamic) GameIcons.refreshVersion else 0
+    var icon by remember(game.fileUri, game.fileName, refreshKey) { mutableStateOf(GameIcons.getCached(game)) }
+    LaunchedEffect(game.fileUri, game.fileName, refreshKey) {
         if (icon == null) icon = withContext(GameIcons.dispatcher) { GameIcons.load(context, game) }
     }
-    return icon.let { it == null || it.bitmap != null }
+    return if (dynamic) {
+        icon?.bitmap != null
+    } else {
+        icon.let { it == null || it.bitmap != null }
+    }
 }

@@ -47,6 +47,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
+import com.swordfish.lemuroid.lib.saves.StatesManager
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -144,15 +145,17 @@ fun GameMenuStatesScreen(
                         expanded = menuExpandedSlotIndex == entry.slotIndex,
                         onDismissRequest = { menuExpandedSlotIndex = null },
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.game_menu_state_action_rename)) },
-                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                            onClick = {
-                                menuExpandedSlotIndex = null
-                                renameTarget = entry
-                                renameText = entry.customTitle ?: ""
-                            },
-                        )
+                        if (entry.slotIndex != StatesManager.QUICK_SAVE_INDEX) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.game_menu_state_action_rename)) },
+                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                onClick = {
+                                    menuExpandedSlotIndex = null
+                                    renameTarget = entry
+                                    renameText = entry.customTitle ?: ""
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = {
                                 Text(

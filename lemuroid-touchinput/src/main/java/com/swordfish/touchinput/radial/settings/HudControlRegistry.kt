@@ -106,6 +106,8 @@ object HudControlIds {
     const val BTN_FAST_FORWARD = "btn_fast_forward"
     const val BTN_REWIND = "btn_rewind"
     const val BTN_SCREENSHOT = "btn_screenshot"
+    const val BTN_QUICK_SAVE = "btn_quick_save"
+    const val BTN_QUICK_LOAD = "btn_quick_load"
     const val FPS_COUNTER = "fps_counter"
     const val BTN_MIC = "btn_mic"
     const val BTN_CLOSE_SCREEN = "btn_close_screen"
@@ -157,6 +159,11 @@ object HudControlIds {
             diagonalChildIds.none { it in controls }
 
     fun isKeptFromOldJavaKeypad(id: String): Boolean = isComboControlId(id) || id == FPS_COUNTER
+
+    fun isQuickStateControlId(id: String): Boolean = id == BTN_QUICK_SAVE || id == BTN_QUICK_LOAD
+
+    fun addedQuickStateIds(settings: TouchControllerSettingsManager.Settings): Set<String> =
+        settings.controlOverrides.keys.filterTo(mutableSetOf(), ::isQuickStateControlId)
 
     private const val COMBO_ID_PREFIX = "combo_"
 
@@ -255,6 +262,7 @@ fun getHudControlSpecs(
     includeRewind: Boolean = true,
     psxLeftJoystick: Boolean = false,
     swapThreeDsDpadJoystick: Boolean = false,
+    includeQuickState: Boolean = true,
 ): List<HudControlSpec> {
     val screenshotSpec =
         when (controllerId) {
@@ -319,6 +327,7 @@ fun getHudControlSpecs(
             else -> screenshotButtonSpec(defaultX = 0.74f, defaultY = 0.86f)
         }
     val rewindSpecs = if (includeRewind) listOf(rewindButtonSpec()) else emptyList()
+    val quickSpecs = if (includeQuickState) quickStateSpecs(settings) else emptyList()
     val fpsSpecs = if (includeFpsCounter) listOf(fpsCounterSpec()) else emptyList()
     return getBaseHudControlSpecs(
         controllerId,
@@ -328,6 +337,7 @@ fun getHudControlSpecs(
     ) +
         screenshotSpec +
         rewindSpecs +
+        quickSpecs +
         fpsSpecs +
         comboButtonSpecs(controllerId, settings)
 }
@@ -2593,6 +2603,45 @@ private fun screenshotButtonSpec(
         modifier = Modifier.fillMaxSize(),
         id = Id.Key(ComposeTouchLayouts.VIRTUAL_KEY_SCREENSHOT),
         icon = R.drawable.button_screenshot,
+    )
+}
+
+private fun quickStateSpecs(settings: TouchControllerSettingsManager.Settings): List<HudControlSpec> =
+    listOf(
+        quickStateButtonSpec(
+            id = HudControlIds.BTN_QUICK_SAVE,
+            label = "Quick Save",
+            keyCode = ComposeTouchLayouts.VIRTUAL_KEY_QUICK_SAVE,
+            iconRes = R.drawable.button_quick_save,
+            defaultX = 0.38f,
+        ),
+        quickStateButtonSpec(
+            id = HudControlIds.BTN_QUICK_LOAD,
+            label = "Quick Load",
+            keyCode = ComposeTouchLayouts.VIRTUAL_KEY_QUICK_LOAD,
+            iconRes = R.drawable.button_quick_load,
+            defaultX = 0.62f,
+        ),
+    ).filter { it.id in settings.controlOverrides }
+
+private fun quickStateButtonSpec(
+    id: String,
+    label: String,
+    keyCode: Int,
+    iconRes: Int,
+    defaultX: Float,
+    defaultY: Float = 0.56f,
+) = HudControlSpec(
+    id = id,
+    label = label,
+    baseSizeDp = 56f,
+    defaultXFraction = defaultX,
+    defaultYFraction = defaultY,
+) {
+    LemuroidControlButton(
+        modifier = Modifier.fillMaxSize(),
+        id = Id.Key(keyCode),
+        icon = iconRes,
     )
 }
 

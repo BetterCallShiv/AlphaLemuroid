@@ -273,9 +273,10 @@ enum class MainRoute(
         showBottomNavigation = false,
     ),
     SETTINGS_INPUT_DEVICES(
-        route = "settings/inputdevices",
+        route = "settings/inputdevices?highlight={highlight}",
         titleId = R.string.settings_title_gamepad_settings,
         parent = SETTINGS_CONTROLS,
+        arguments = highlightRouteArguments,
         showBottomNavigation = false,
     ),
     SETTINGS_SAVE_SYNC(

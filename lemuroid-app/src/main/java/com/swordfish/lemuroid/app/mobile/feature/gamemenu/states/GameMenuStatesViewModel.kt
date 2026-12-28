@@ -64,7 +64,7 @@ class GameMenuStatesViewModel(
     val uiStates =
         refreshTrigger.flatMapLatest {
             flow {
-                val slotsInfo = statesManager.getSavedSlotsInfo(gameMenuRequest.game, gameMenuRequest.coreConfig.coreID)
+                val slotsInfo = statesManager.getSaveListInfo(gameMenuRequest.game, gameMenuRequest.coreConfig.coreID)
 
                 val existingSlots = slotsInfo.filter { it.exists }
                 val nextSlot = slotsInfo.firstOrNull { !it.exists }
@@ -72,9 +72,9 @@ class GameMenuStatesViewModel(
                 val entries =
                     existingSlots.map { slotInfo ->
                         val defaultTitle =
-                            application.applicationContext.getString(
-                                R.string.game_menu_state,
-                                (slotInfo.slotIndex + 1).toString(),
+                            GameMenuHelper.getDefaultSaveStateTitle(
+                                application.applicationContext,
+                                slotInfo.slotIndex,
                             )
                         val title = slotInfo.customTitle ?: defaultTitle
                         val dateDesc = GameMenuHelper.getSaveStateDescription(slotInfo)

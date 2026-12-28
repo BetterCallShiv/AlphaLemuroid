@@ -59,6 +59,7 @@ class InputDevicesSettingsViewModel(
     data class State(
         val devices: List<DeviceView> = emptyList(),
         val bindings: Map<InputDevice, BindingsView> = emptyMap(),
+        val isLoaded: Boolean = false,
     )
 
     private val touchControllerSettingsManager =
@@ -126,7 +127,7 @@ class InputDevicesSettingsViewModel(
     private fun initializeState(context: Context): Flow<State> {
         val devicesViews = getEnabledDevicesViews(context)
         val bindingsViews = getDevicesBindingViews()
-        return combine(devicesViews, bindingsViews, ::State)
+        return combine(devicesViews, bindingsViews) { devices, bindings -> State(devices, bindings, isLoaded = true) }
     }
 
     private fun getEnabledDevicesViews(context: Context): Flow<List<DeviceView>> {

@@ -229,10 +229,27 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
         sharedPreferences.getBoolean(getString(R.string.pref_key_ui_launch_animations), false).asFlow()
 
     fun preferredIconSystemsFlow(): Flow<Set<String>> =
-        combine(
-            sharedPreferences.getBoolean(getString(R.string.pref_key_nintendo_game_icons), false).asFlow(),
-            sharedPreferences.getBoolean(getString(R.string.pref_key_java_game_icons), false).asFlow(),
-        ) { nintendo, java -> GameIcons.getPreferredSystems(nintendo, java) }
+        callbackFlow {
+            val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+            GameIcons.ensureMigrated(context, prefs)
+            val gameIconsKey = getString(R.string.pref_key_game_icons)
+            val nintendoKey = getString(R.string.pref_key_nintendo_game_icons)
+            val javaKey = getString(R.string.pref_key_java_game_icons)
+            val emitCurrent = { trySend(GameIcons.getPreferredSystems(context)) }
+            emitCurrent()
+            val listener =
+                SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                    if (changedKey == null ||
+                        changedKey == gameIconsKey ||
+                        changedKey == nintendoKey ||
+                        changedKey == javaKey
+                    ) {
+                        emitCurrent()
+                    }
+                }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
 
     fun controllerScrollStickFlow(): Flow<ControllerScrollStickMode> =
         sharedPreferences.getString(

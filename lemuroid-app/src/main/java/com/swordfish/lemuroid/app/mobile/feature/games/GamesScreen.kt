@@ -57,7 +57,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WorkspacePremium
@@ -129,6 +128,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.CarouselCoverSize
 import com.swordfish.lemuroid.app.mobile.feature.main.CarouselOrientation
 import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.CoverBlurredBackdrop
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.GameQuickPlayBadge
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidEmptyView
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameListRow
@@ -136,7 +136,10 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalGameLaunchTransi
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.centerFocusedItemInGrid
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidFocusPopOut
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.lemuroidPressBounce
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.rememberCoverBlurredBackdrop
+import com.swordfish.lemuroid.app.mobile.shared.controller.GameDetailsButtonIcon
 import com.swordfish.lemuroid.app.mobile.shared.controller.carouselDirectionalNavigation
+import com.swordfish.lemuroid.app.mobile.shared.controller.controllerSelectedGame
 import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnGroup
 import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnItem
 import com.swordfish.lemuroid.app.mobile.shared.controller.rememberCarouselControllerNavigation
@@ -892,11 +895,15 @@ fun GameGridCard(
     val interactionSource = remember { MutableInteractionSource() }
     val launchTransition = LocalGameLaunchTransition.current
     var coverBoundsInRoot by remember(game.id) { mutableStateOf<Rect?>(null) }
+    var loadedCoverDrawable by remember(shownCoverUrl) { mutableStateOf<android.graphics.drawable.Drawable?>(null) }
+    val isFittedCover = originalCoverAspectRatio && !effectiveUseMatchedCrop
+    val coverBackdrop = rememberCoverBlurredBackdrop(shownCoverUrl, loadedCoverDrawable, isFittedCover)
 
     ElevatedCard(
         modifier =
             modifier
                 .focusReturnItem(game.id)
+                .controllerSelectedGame(game)
                 .fillMaxWidth()
                 .lemuroidFocusPopOut(
                     focusedScale = 1.07f,
@@ -928,6 +935,7 @@ fun GameGridCard(
                         .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp))
                         .onGloballyPositioned { coverBoundsInRoot = it.boundsInRoot() },
             ) {
+                CoverBlurredBackdrop(backdrop = coverBackdrop)
                 AsyncImage(
                     model = imageRequest,
                     contentDescription = game.displayName(),
@@ -935,35 +943,33 @@ fun GameGridCard(
                     fallback = fallbackPainter,
                     error = fallbackPainter,
                     contentScale =
-                        if (!originalCoverAspectRatio || effectiveUseMatchedCrop) {
+                        if (!isFittedCover) {
                             ContentScale.Crop
                         } else {
                             ContentScale.Fit
                         },
-                    onSuccess =
+                    onSuccess = { state ->
+                        val drawable = state.result.drawable
+                        loadedCoverDrawable = drawable
                         if (originalCoverAspectRatio) {
-                            { state ->
-                                val drawable = state.result.drawable
-                                val w = drawable.intrinsicWidth
-                                val h = drawable.intrinsicHeight
-                                if (w > 0 && h > 0) {
-                                    val rawRatio = w.toFloat() / h.toFloat()
-                                    val clampedRatio = CoverAspectRatioCache.clampRatio(rawRatio)
-                                    val isUnclamped = CoverAspectRatioCache.isWithinUnclampedBounds(rawRatio)
-                                    if (coverUrl != null) {
-                                        CoverAspectRatioCache.put(context, coverUrl, clampedRatio)
-                                    }
-                                    if (abs(naturalAspectRatio - clampedRatio) > 0.002f) {
-                                        naturalAspectRatio = clampedRatio
-                                    }
-                                    if (useMatchedCrop != isUnclamped) {
-                                        useMatchedCrop = isUnclamped
-                                    }
+                            val w = drawable.intrinsicWidth
+                            val h = drawable.intrinsicHeight
+                            if (w > 0 && h > 0) {
+                                val rawRatio = w.toFloat() / h.toFloat()
+                                val clampedRatio = CoverAspectRatioCache.clampRatio(rawRatio)
+                                val isUnclamped = CoverAspectRatioCache.isWithinUnclampedBounds(rawRatio)
+                                if (coverUrl != null) {
+                                    CoverAspectRatioCache.put(context, coverUrl, clampedRatio)
+                                }
+                                if (abs(naturalAspectRatio - clampedRatio) > 0.002f) {
+                                    naturalAspectRatio = clampedRatio
+                                }
+                                if (useMatchedCrop != isUnclamped) {
+                                    useMatchedCrop = isUnclamped
                                 }
                             }
-                        } else {
-                            null
-                        },
+                        }
+                    },
                 )
 
                 val badgeOuterPad = if (compactCornerBadges) 4.dp else 6.dp
@@ -1686,6 +1692,8 @@ private fun CoverflowGameCardSlot(
     val cardShape = RoundedCornerShape(10.dp)
     val interactionSource = remember { MutableInteractionSource() }
     var coverBoundsInRoot by remember(game.id) { mutableStateOf<Rect?>(null) }
+    var loadedCoverDrawable by remember(shownCoverUrl) { mutableStateOf<android.graphics.drawable.Drawable?>(null) }
+    val coverBackdrop = rememberCoverBlurredBackdrop(shownCoverUrl, loadedCoverDrawable, isFitted = false)
 
     val cardSizeModifier =
         if (coverAspect >= slotRatio) {
@@ -1699,6 +1707,7 @@ private fun CoverflowGameCardSlot(
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
+                .controllerSelectedGame(game)
                 .onFocusChanged { focusState ->
                     if (focusState.hasFocus) {
                         carouselController.onPageFocused(page)
@@ -1757,33 +1766,39 @@ private fun CoverflowGameCardSlot(
                     defaultElevation = if (centerFactor > 0.5f) 8.dp else 2.dp,
                 ),
         ) {
-            AsyncImage(
-                model = coverRequest,
-                contentDescription = game.displayName(),
-                fallback = fallbackPainter,
-                error = fallbackPainter,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .onGloballyPositioned { coords ->
-                            val rect = coords.boundsInRoot()
-                            coverBoundsInRoot = rect
-                            onBoundsChanged(rect)
+            Box(modifier = Modifier.fillMaxSize()) {
+                CoverBlurredBackdrop(backdrop = coverBackdrop)
+                key(fallbackDrawable) {
+                    AsyncImage(
+                        model = coverRequest,
+                        contentDescription = game.displayName(),
+                        fallback = fallbackPainter,
+                        error = fallbackPainter,
+                        contentScale = ContentScale.Crop,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .onGloballyPositioned { coords ->
+                                    val rect = coords.boundsInRoot()
+                                    coverBoundsInRoot = rect
+                                    onBoundsChanged(rect)
+                                },
+                        onSuccess = { state ->
+                            val drawable = state.result.drawable
+                            loadedCoverDrawable = drawable
+                            val w = drawable.intrinsicWidth
+                            val h = drawable.intrinsicHeight
+                            if (w > 0 && h > 0 && coverUrl != null) {
+                                CoverAspectRatioCache.put(
+                                    context,
+                                    coverUrl,
+                                    w.toFloat() / h.toFloat(),
+                                )
+                            }
                         },
-                onSuccess = { state ->
-                    val drawable = state.result.drawable
-                    val w = drawable.intrinsicWidth
-                    val h = drawable.intrinsicHeight
-                    if (w > 0 && h > 0 && coverUrl != null) {
-                        CoverAspectRatioCache.put(
-                            context,
-                            coverUrl,
-                            w.toFloat() / h.toFloat(),
-                        )
-                    }
-                },
-            )
+                    )
+                }
+            }
         }
     }
 }
@@ -2014,7 +2029,7 @@ private fun VerticalCoverflowLandscapeMetadataPane(
 
             Box(
                 modifier =
-                    Modifier.onPreviewKeyEvent { event ->
+                    Modifier.controllerSelectedGame(actionItem?.game).onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         val delta =
                             when (event.key) {
@@ -2057,11 +2072,7 @@ private fun VerticalCoverflowLandscapeMetadataPane(
                                 )
                                 .lemuroidPressBounce(buttonInteractionSource, pressedScale = 0.96f),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = null,
-                            modifier = Modifier.size(17.dp),
-                        )
+                        GameDetailsButtonIcon(17.dp)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.home_continue_details),

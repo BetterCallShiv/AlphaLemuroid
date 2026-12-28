@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.mobile.feature.main
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Resources
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -71,6 +72,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -87,6 +89,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -169,6 +172,7 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationC
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStickMode
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerNavigationEffects
 import com.swordfish.lemuroid.app.mobile.shared.controller.LocalControllerNavigationState
+import com.swordfish.lemuroid.app.mobile.shared.controller.MenuButtonSwap
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.GameInteractor
 import com.swordfish.lemuroid.app.shared.covers.GameIcons
@@ -204,6 +208,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.GameCollection
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollectionCrossRef
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -293,6 +298,16 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             settingsManager.screenRotationFlow().collect { ScreenRotation.apply(this@MainActivity) }
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            lifecycleScope.launch {
+                settingsManager.amoledBlackFlow().collect { isAmoledBlack ->
+                    splashScreen.setSplashScreenTheme(
+                        if (isAmoledBlack) R.style.LemuroidMaterialTheme_AmoledSplash else Resources.ID_NULL,
+                    )
+                }
+            }
+        }
+
         GlobalScope.safeLaunch {
             reviewManager.initialize(applicationContext)
         }
@@ -322,7 +337,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         if (controllerNavigation.handleKeyEvent(event)) {
             return true
         }
-        return super.dispatchKeyEvent(event)
+        return super.dispatchKeyEvent(event) ||
+            MenuButtonSwap.handle(window.decorView, event) { super.dispatchKeyEvent(it) }
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
@@ -936,6 +952,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     KeyEvent.KEYCODE_BUTTON_R2 -> UiNavigationShortcutType.QUICK_JUMP_NEXT
                     KeyEvent.KEYCODE_BUTTON_START -> UiNavigationShortcutType.SEARCH
                     KeyEvent.KEYCODE_BUTTON_SELECT -> UiNavigationShortcutType.HOME
+                    KeyEvent.KEYCODE_BUTTON_X -> UiNavigationShortcutType.GAME_DETAILS
                     else -> null
                 }
 
@@ -967,6 +984,29 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     }
                 },
             )
+
+            LaunchedEffect(allUiShortcuts) {
+                controllerNavigation.gameDetailsKeyName =
+                    allUiShortcuts
+                        ?.values
+                        ?.firstNotNullOfOrNull { shortcuts ->
+                            shortcuts.firstOrNull { shortcut ->
+                                shortcut.type == UiNavigationShortcutType.GAME_DETAILS &&
+                                    shortcut.keys.isNotEmpty() &&
+                                    shortcuts.none { it !== shortcut && it.keys.any(shortcut.keys::contains) }
+                            }
+                        }
+                        ?.name
+            }
+
+            val openGameDetails: (Game) -> Unit = { game ->
+                if (isCurrentDestinationResumed() &&
+                    SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L
+                ) {
+                    launchTransitionController.clearPreparedSource()
+                    rootNavController.navigateToGameDetails(game.id)
+                }
+            }
 
             val onUiShortcut by rememberUpdatedState(
                 newValue = { keyCode: Int, device: InputDevice? ->
@@ -1005,6 +1045,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 focusDestination = true,
                             )
                             true
+                        }
+                        UiNavigationShortcutType.GAME_DETAILS -> {
+                            val game = controllerNavigation.selectedGame
+                            game?.let(openGameDetails)
+                            game != null
                         }
                         UiNavigationShortcutType.QUICK_JUMP_PREV,
                         UiNavigationShortcutType.QUICK_JUMP_NEXT,
@@ -1071,10 +1116,30 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     showMissingCoresDialog ||
                     showCoreDownloadFailuresDialog
 
+            val windowInfo = LocalWindowInfo.current
+            var gameMenuRoute by remember { mutableStateOf<MainRoute?>(null) }
+
             LaunchedEffect(anyActivityModalOpen) {
                 controllerNavigation.externalBlockActive = anyActivityModalOpen
                 if (anyActivityModalOpen) {
                     controllerNavigation.clearTransientInput()
+                    gameMenuRoute = if (selectedGameState.value != null) activeMainRoute() else null
+                    return@LaunchedEffect
+                }
+                val menuRoute = gameMenuRoute ?: return@LaunchedEffect
+                gameMenuRoute = null
+                withTimeoutOrNull(FOCUS_DESTINATION_TIMEOUT_MS) {
+                    snapshotFlow { windowInfo.isWindowFocused }.first { it }
+                    if (menuRoute == MainRoute.HOME) {
+                        delay(HOME_UPDATE_DELAY_MS)
+                    } else {
+                        withFrameNanos { }
+                    }
+                    if (inputModeManager.inputMode != InputMode.Touch && activeMainRoute() == menuRoute) {
+                        focusManager.clearFocus(force = true)
+                        pendingFocusTargetRoute = menuRoute
+                        focusDestinationToken++
+                    }
                 }
             }
 
@@ -1694,14 +1759,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             directPlayOnTap = directPlayOnTap,
                                             onGameClick = onGameClick,
                                             onGameQuickPlay = onGameQuickPlay,
-                                            onGameDetails = { game ->
-                                                if (isCurrentDestinationResumed() &&
-                                                    SystemClock.uptimeMillis() - lastDestinationChangeMs >= 250L
-                                                ) {
-                                                    launchTransitionController.clearPreparedSource()
-                                                    rootNavController.navigateToGameDetails(game.id)
-                                                }
-                                            },
+                                            onGameDetails = openGameDetails,
                                             onGameLongClick = onGameLongClick,
                                         )
                                     } else {
@@ -2082,7 +2140,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         )
                     }
                 }
-                composable(MainRoute.SETTINGS_INPUT_DEVICES) {
+                composable(MainRoute.SETTINGS_INPUT_DEVICES) { entry ->
+                    val highlightKey = rememberConsumedHighlightKey(entry)
                     SettingsWindow(
                         route = MainRoute.SETTINGS_INPUT_DEVICES,
                         isActiveTarget = transition.targetState == EnterExitState.Visible,
@@ -2097,6 +2156,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             inputDeviceManager,
                                         ),
                                 ),
+                            highlightKey = highlightKey,
                         )
                     }
                 }
@@ -2787,6 +2847,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             UiNavigationShortcutType.NEXT_TAB,
             UiNavigationShortcutType.QUICK_JUMP_PREV,
             UiNavigationShortcutType.QUICK_JUMP_NEXT,
+            UiNavigationShortcutType.GAME_DETAILS,
             -> MainRoute.HOME
         }
 
@@ -2860,6 +2921,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 }
 
 private const val FOCUS_DESTINATION_TIMEOUT_MS = 1500L
+private const val HOME_UPDATE_DELAY_MS = 400L
 
 @Composable
 private fun rememberConsumedHighlightKey(entry: NavBackStackEntry): String? {

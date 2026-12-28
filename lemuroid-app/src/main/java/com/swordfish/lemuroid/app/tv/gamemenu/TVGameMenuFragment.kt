@@ -462,12 +462,13 @@ class TVGameMenuFragment(
             return
         }
 
-        val slotsInfo = statesManager.getSavedSlotsInfo(game, systemCoreConfig.coreID)
+        val slotsInfo = statesManager.getSaveListInfo(game, systemCoreConfig.coreID)
 
         saveScreen?.removeAll()
         loadScreen?.removeAll()
 
-        slotsInfo.forEachIndexed { index, saveInfo ->
+        slotsInfo.forEach { saveInfo ->
+            val index = saveInfo.slotIndex
             val bitmap =
                 GameMenuHelper.getSaveStateBitmap(
                     requireContext(),

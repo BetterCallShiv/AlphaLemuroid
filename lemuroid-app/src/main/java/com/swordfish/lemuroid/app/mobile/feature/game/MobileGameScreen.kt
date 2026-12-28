@@ -212,6 +212,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         val globalHudStyle = viewModel.getGlobalTouchHudStyleFlow().collectAsState(HudVisualStyle.DEFAULT).value
         val hideScreenshotButton by viewModel.getHideScreenshotButtonFlow().collectAsState(false)
+        val saveStatesSupported by viewModel.getSaveStatesSupportedFlow().collectAsState()
         val beanLrButtons by viewModel.getBeanLrButtonsFlow().collectAsState(false)
         val psxLeftJoystick by viewModel.getPsxLeftJoystickFlow().collectAsState(false)
         val swapThreeDsDpadJoystick by viewModel.getSwapThreeDsDpadJoystickFlow().collectAsState(false)
@@ -709,6 +710,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                     showHiddenInEditor = showHiddenInEditor,
                                     showFpsCounter = showFpsCounter,
                                     includeRewind = viewModel.isRewindSupported(),
+                                    includeQuickState = saveStatesSupported,
                                 )
                             }
                         } else {
@@ -1003,6 +1005,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 showHiddenInEditor = showHiddenInEditor,
                 includeFpsCounter = showFpsCounter,
                 includeRewind = viewModel.isRewindSupported(),
+                includeQuickState = saveStatesSupported,
                 hideScreenshotGlobally = hideScreenshotButton,
                 beanShoulderButtons = beanLrButtons,
                 psxLeftJoystick = psxLeftJoystick,

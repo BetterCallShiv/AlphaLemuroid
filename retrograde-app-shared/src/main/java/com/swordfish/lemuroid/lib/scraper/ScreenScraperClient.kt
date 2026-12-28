@@ -277,6 +277,34 @@ class ScreenScraperClient(
             return if (targetCoverage == 1.0 && candCoverage >= 0.75) 85 else 0
         }
 
+        fun isBrokenNonGameTitle(title: String?): Boolean {
+            val trimmed = title?.decodeHtmlEntities()?.trim().orEmpty()
+            if (trimmed.isEmpty()) return false
+            return trimmed.equals("ZZZ", ignoreCase = true) ||
+                trimmed.startsWith("ZZZ:", ignoreCase = true) ||
+                trimmed.startsWith("ZZZ ", ignoreCase = true) ||
+                trimmed.startsWith("ZZZ(notgame)", ignoreCase = true)
+        }
+
+        private fun isNonGameEntry(jeu: JSONObject): Boolean {
+            val rawNotGame =
+                when (val value = jeu.opt("notgame")) {
+                    is JSONObject -> value.opt("text")
+                    else -> value
+                }
+            val flaggedNotGame =
+                when (rawNotGame) {
+                    is Boolean -> rawNotGame
+                    is Number -> rawNotGame.toInt() == 1
+                    is String -> rawNotGame.trim().let { it.equals("true", ignoreCase = true) || it == "1" }
+                    else -> false
+                }
+            if (flaggedNotGame) return true
+            return titlesOf(jeu).any {
+                it.decodeHtmlEntities().trim().startsWith("ZZZ(notgame)", ignoreCase = true)
+            }
+        }
+
         internal fun pickBestScreenScraperMatch(jeuxRaw: Any?, searchTitle: String): JSONObject? {
             val list: List<JSONObject> = when (jeuxRaw) {
                 is JSONArray -> (0 until jeuxRaw.length()).mapNotNull { jeuxRaw.optJSONObject(it) }
@@ -289,6 +317,7 @@ class ScreenScraperClient(
             var bestScore = 0
 
             for (jeu in list) {
+                if (isNonGameEntry(jeu)) continue
                 var jeuScore = 0
                 for (cand in titlesOf(jeu)) {
                     jeuScore = maxOf(jeuScore, scoreTitleMatch(searchTitle, cand))
@@ -741,7 +770,13 @@ class ScreenScraperClient(
         val isJavaGame = systemId.equals(SystemID.J2ME.dbname, ignoreCase = true)
         val cleanRomTitle =
             if (isJavaGame) JavaGameMatcher.titleFromFileName(cleanRomName) else cleanSearchTitle(cleanRomName)
-        val cleanFallback = cleanSearchTitle(fallbackTitle ?: cleanRomName)
+        val cleanFallback =
+            fallbackTitle
+                ?.takeUnless(::isBrokenNonGameTitle)
+                ?.let(::cleanSearchTitle)
+                ?.takeUnless(::isBrokenNonGameTitle)
+                ?.takeIf { it.isNotBlank() }
+                ?: cleanRomTitle
 
         if (cleanRomName.isNotEmpty()) {
             val (infoCode, infoBody) = executeWithCredsRefresh(effectiveGateUser, customDevId, customDevPassword) { creds ->
@@ -758,14 +793,21 @@ class ScreenScraperClient(
             val infoJson = parseJsonObjectSafe(infoBody)
             val hashJeu = infoJson?.optJSONObject("response")?.optJSONObject("jeu")
             if (hashJeu != null) {
-                if (!isJavaGame || !isWrongJavaGame(hashJeu, listOf(cleanFallback, cleanRomTitle), cleanCrc)) {
+                if (isNonGameEntry(hashJeu)) {
+                    Timber.tag("ScreenScraperClient").i(
+                        "Ignoring non-game match %s for %s",
+                        titlesOf(hashJeu).firstOrNull(),
+                        cleanRomName,
+                    )
+                } else if (!isJavaGame || !isWrongJavaGame(hashJeu, listOf(cleanFallback, cleanRomTitle), cleanCrc)) {
                     return@withContext hashJeu
+                } else {
+                    Timber.tag("ScreenScraperClient").i(
+                        "Ignoring match %s for %s",
+                        titlesOf(hashJeu).firstOrNull(),
+                        cleanRomName,
+                    )
                 }
-                Timber.tag("ScreenScraperClient").i(
-                    "Ignoring match %s for %s",
-                    titlesOf(hashJeu).firstOrNull(),
-                    cleanRomName,
-                )
             }
         }
 
@@ -773,7 +815,7 @@ class ScreenScraperClient(
             if (isJavaGame) JavaGameMatcher.alternativeTitle(cleanFallback, cleanRomName) else cleanRomTitle
         val searchCandidates = listOf(cleanFallback, cleanRomTitle, alternativeTitle)
             .map { it.trim() }
-            .filter { it.length >= 2 }
+            .filter { it.length >= 2 && !isBrokenNonGameTitle(it) }
             .distinctBy { it.lowercase(Locale.ROOT) }
 
         var bestMatch: JSONObject? = null
@@ -803,7 +845,16 @@ class ScreenScraperClient(
             customDevId = customDevId,
             customDevPassword = customDevPassword,
         )
-        enrichedJeu ?: bestMatch
+        val resolvedJeu = enrichedJeu ?: bestMatch
+        if (isNonGameEntry(resolvedJeu)) {
+            Timber.tag("ScreenScraperClient").i(
+                "Ignoring non-game enriched match %s for %s",
+                titlesOf(resolvedJeu).firstOrNull(),
+                cleanRomName,
+            )
+            return@withContext null
+        }
+        resolvedJeu
     }
 
     sealed interface AccountVerifyResult {
@@ -921,7 +972,7 @@ class ScreenScraperClient(
         if (title.isNullOrBlank()) {
             title = jeu.optScalarText("nom")
         }
-        title = title?.decodeHtmlEntities()
+        title = title?.decodeHtmlEntities()?.takeUnless(::isBrokenNonGameTitle)
 
   
         val synArray = jeu.optJSONArray("synopsis")
