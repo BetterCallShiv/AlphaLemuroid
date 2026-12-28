@@ -132,7 +132,10 @@
     <string name="game_loader_error_missing_bios">Görünüşe göre gerekli olan BIOS\'unuz eksik. ROM\'unuza ekleyin ve yeniden tarayın. Gerekli dosyalar: %1$s</string>
     <string name="game_shortcut_error">Oyununuzu yüklerken kötü bir şey oldu. Bu oyunun kitaplığınızda olduğundan emin olun.</string>
     <string name="dialog_saf_not_found">Bu cihaz StorageAccessFramework dosya seçicisini desteklemiyor. Lütfen sıkıştırılmamış ROM dosyalarını %1$s a koyun ve Yeniden taraya dokunun.</string>
-    <string name="system_grid_details">%1$s oyunlar</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s oyun</item>
+        <item quantity="other">%1$s oyun</item>
+    </plurals>
     <string name="tv_folder_picker_title">ROMların konumunu seç</string>
     <string name="tv_folder_picker_action_choose">Seç</string>
     <string name="tv_folder_picker_action_cancel">Vazgeç</string>

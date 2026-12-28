@@ -132,7 +132,10 @@
     <string name="game_loader_error_missing_bios">Det ser ud til, at du mangler de nødvendige BIOS, gem dem i din ROMS-mappe og skan igen. Krævede filer: %1$s</string>
     <string name="game_shortcut_error">Der skete en fejl under indlæsning af dit spil. Sørg for, at dette spil stadig findes i dit bibliotek.</string>
     <string name="dialog_saf_not_found">Denne enhed understøtter ikke StorageAccessFramework filvælgeren. Kopiér venligst ukomprimerede ROM-filer til %1$s manuelt og tryk på Skan igen.</string>
-    <string name="system_grid_details">%1$s spil</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s spil</item>
+        <item quantity="other">%1$s spil</item>
+    </plurals>
     <string name="tv_folder_picker_title">Vælg ROMs-mappe</string>
     <string name="tv_folder_picker_action_choose">Vælg</string>
     <string name="tv_folder_picker_action_cancel">Annullér</string>

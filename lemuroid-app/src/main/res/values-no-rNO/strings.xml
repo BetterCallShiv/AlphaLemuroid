@@ -132,7 +132,10 @@
     <string name="game_loader_error_missing_bios">Det ser ut som om du mangler nødvendig BIOS. Legg dem i ROM-katalogen din og skann på nytt. Påkrevde filer: %1$s</string>
     <string name="game_shortcut_error">Noe gikk galt mens spillet ble lastet inn. Sørg for at spillet fortsatt eksisterer i biblioteket ditt.</string>
     <string name="dialog_saf_not_found">Denne enheten støtter ikke filvelgeren for tilgangsrammeverk for lagring. Kopier ukomprimerte ROM-filer manuelt til %1$s og trykk Skann på nytt.</string>
-    <string name="system_grid_details">%1$s spill</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s spill</item>
+        <item quantity="other">%1$s spill</item>
+    </plurals>
     <string name="tv_folder_picker_title">Velg ROM katalog</string>
     <string name="tv_folder_picker_action_choose">Velg</string>
     <string name="tv_folder_picker_action_cancel">Avbryt</string>

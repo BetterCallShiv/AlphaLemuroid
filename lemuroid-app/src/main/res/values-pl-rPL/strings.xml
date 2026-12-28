@@ -132,7 +132,12 @@
     <string name="game_loader_error_missing_bios">Wygląda na to, że brakuje Ci wymaganych plików BIOS. Umieść je w katalogu Twoich plików ROM i przeskanuj ponownie. Wymagane pliki: %1$s</string>
     <string name="game_shortcut_error">Podczas wczytywania gry wydarzyło się coś złego. Upewnij się, że ta gra nadal istnieje w Twojej bibliotece.</string>
     <string name="dialog_saf_not_found">To urządzenie nie obsługuje selektora plików StorageAccessFramework. Proszę ręcznie skopiować nieskompresowane pliki ROM do %1$s i nacisnąć \"Skanuj ponownie\".</string>
-    <string name="system_grid_details">%1$s gry/gier</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s gra</item>
+        <item quantity="few">%1$s gry</item>
+        <item quantity="many">%1$s gier</item>
+        <item quantity="other">%1$s gry</item>
+    </plurals>
     <string name="tv_folder_picker_title">Wybierz katalog plików ROM</string>
     <string name="tv_folder_picker_action_choose">Wybierz</string>
     <string name="tv_folder_picker_action_cancel">Anuluj</string>

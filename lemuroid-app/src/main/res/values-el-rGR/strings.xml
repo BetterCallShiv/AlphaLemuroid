@@ -132,7 +132,10 @@
     <string name="game_loader_error_missing_bios">Φαίνεται ότι λείπουν τα απαιτούμενα από το BIOS, παρακαλώ προσθέστε τα στον φάκελο με τις ROMs και κάνετε επανασάρωση. Απαιτούμενα αρχεία: %1$s</string>
     <string name="game_shortcut_error">Κάτι κακό συνέβη κατά τη φόρτωση του παιχνιδιού σας. Βεβαιωθείτε ότι αυτό το παιχνίδι εξακολουθεί να υπάρχει στη βιβλιοθήκη σας.</string>
     <string name="dialog_saf_not_found">Αυτή η συσκευή δεν υποστηρίζει τον επιλογέα αρχείων StorageAccessframe. Παρακαλώ αντιγράψτε μη συμπιεσμένα αρχεία ROM στο %1$s και πατήστε Επανασάρωση.</string>
-    <string name="system_grid_details">%1$s παιχνίδια</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s παιχνίδι</item>
+        <item quantity="other">%1$s παιχνίδια</item>
+    </plurals>
     <string name="tv_folder_picker_title">Επιλέξτε ένα φάκελο με ROMs</string>
     <string name="tv_folder_picker_action_choose">Επιλέξτε</string>
     <string name="tv_folder_picker_action_cancel">Ακύρωση</string>

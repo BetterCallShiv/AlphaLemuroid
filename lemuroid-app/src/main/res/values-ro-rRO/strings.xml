@@ -126,7 +126,11 @@
     <string name="game_loader_error_missing_bios">Se pare că nu ai BIOS necesar, pune-le în directorul ROM-uri și rescanează. Fișiere necesare: %1$s</string>
     <string name="game_shortcut_error">Ceva rău s-a întâmplat în timpul încărcării jocului. Te rugăm să te asiguri că acest joc mai există în biblioteca ta.</string>
     <string name="dialog_saf_not_found">Acest dispozitiv nu acceptă selectorul de fișiere StorageAccessFramework copiați manual fișierele ROM necomprimate în %1$s și apăsați Rescan.</string>
-    <string name="system_grid_details">Partide %1$s</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">Partidă %1$s</item>
+        <item quantity="few">Partide %1$s</item>
+        <item quantity="other">Partide %1$s</item>
+    </plurals>
     <string name="tv_folder_picker_title">Selectează directorul ROM-urilor</string>
     <string name="tv_folder_picker_action_choose">Selectați</string>
     <string name="tv_folder_picker_action_cancel">Anulați</string>

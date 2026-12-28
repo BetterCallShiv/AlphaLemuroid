@@ -19,7 +19,12 @@ class SystemPresenter(private val cardSize: Int, private val cardPadding: Int) :
         val context = (viewHolder as ViewHolder).view.context
 
         viewHolder.mCardView.titleText = context.resources.getString(systemInfo.metaSystem.titleResId)
-        viewHolder.mCardView.contentText = context.getString(R.string.system_grid_details, systemInfo.count.toString())
+        viewHolder.mCardView.contentText =
+            context.resources.getQuantityString(
+                R.plurals.system_grid_details,
+                systemInfo.count,
+                systemInfo.count.toString(),
+            )
         viewHolder.mCardView.setMainImageDimensions(cardSize, cardSize)
         viewHolder.mCardView.mainImageView.setImageResource(systemInfo.metaSystem.imageResId)
         viewHolder.mCardView.mainImageView.setPadding(cardPadding, cardPadding, cardPadding, cardPadding)

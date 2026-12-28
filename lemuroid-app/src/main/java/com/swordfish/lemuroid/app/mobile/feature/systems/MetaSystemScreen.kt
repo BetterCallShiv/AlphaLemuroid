@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -513,7 +514,7 @@ private fun SystemsCarouselShowcase(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = stringResource(R.string.system_grid_details, count.toString()),
+                                    text = pluralStringResource(R.plurals.system_grid_details, count, count.toString()),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color =
                                         MaterialTheme.colorScheme.onSurface.copy(
@@ -726,7 +727,7 @@ private fun SystemsCarouselShowcase(
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = stringResource(R.string.system_grid_details, count.toString()),
+                                            text = pluralStringResource(R.plurals.system_grid_details, count, count.toString()),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color =
                                                 MaterialTheme.colorScheme.onSurface.copy(
@@ -772,7 +773,7 @@ private fun SystemsCarouselShowcase(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = stringResource(R.string.system_grid_details, count.toString()),
+                                        text = pluralStringResource(R.plurals.system_grid_details, count, count.toString()),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color =
                                             MaterialTheme.colorScheme.onSurface.copy(

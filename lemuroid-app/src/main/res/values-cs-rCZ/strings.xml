@@ -132,7 +132,12 @@
     <string name="game_loader_error_missing_bios">Vypadá to, že vám chybí požadované BIOS soubory. Vložte je do složky s ROMkami a znovu naskenujte. Vyžadouvané soubory: %1$s</string>
     <string name="game_shortcut_error">Nastala chyba při načítání vaší hry. Prosím, zkontrolujte, zda tato hra existuje ve vaší knihovně.</string>
     <string name="dialog_saf_not_found">Toto zařízení nepodporuje výběr souborů zapomocí StorageAccessFramework. Prosím, zkopírujte ručně nekomprimované ROM soubory do %1$s a znovu oskenujte.</string>
-    <string name="system_grid_details">%1$s her</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s hra</item>
+        <item quantity="few">%1$s hry</item>
+        <item quantity="many">%1$s hry</item>
+        <item quantity="other">%1$s her</item>
+    </plurals>
     <string name="tv_folder_picker_title">Zvolit složku s ROMkami</string>
     <string name="tv_folder_picker_action_choose">Zvolit</string>
     <string name="tv_folder_picker_action_cancel">Zrušit</string>

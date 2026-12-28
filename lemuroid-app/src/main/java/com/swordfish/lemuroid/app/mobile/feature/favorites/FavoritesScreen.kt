@@ -27,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,8 +73,8 @@ fun FavoritesScreen(
     }
 
     val allFavorites by viewModel.favorites.collectAsState()
-    var selectedGenres by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var selectedTopStaff by remember { mutableStateOf(false) }
+    var selectedGenres by rememberSaveable { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedTopStaff by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     val masonryState = rememberOriginalCoverMasonryState()

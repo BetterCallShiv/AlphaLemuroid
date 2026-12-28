@@ -132,7 +132,9 @@
     <string name="game_loader_error_missing_bios">필요한 BIOS 파일이 없는 것 같습니다. ROM 디렉토리에 필요한 파일을 추가한 뒤 게임을 다시 검색해주세요. 필요한 파일: %1$s</string>
     <string name="game_shortcut_error">게임을 불러오는 중 문제가 발생했습니다. 게임이 아직 라이브러리에 존재하는지 확인해주세요.</string>
     <string name="dialog_saf_not_found">이 장치에서는 저장소 액세스 프레임워크 파일 선택기가 지원되지 않습니다. 압축되지 않은 ROM 파일을 %1$s에 복사한 뒤 게임을 다시 검색해주세요.</string>
-    <string name="system_grid_details">%1$s개의 게임</string>
+    <plurals name="system_grid_details">
+        <item quantity="other">%1$s개의 게임</item>
+    </plurals>
     <string name="tv_folder_picker_title">ROM 디렉토리 선택</string>
     <string name="tv_folder_picker_action_choose">선택</string>
     <string name="tv_folder_picker_action_cancel">취소</string>

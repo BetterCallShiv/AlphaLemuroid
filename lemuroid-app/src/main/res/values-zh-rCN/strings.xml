@@ -132,7 +132,9 @@
     <string name="game_loader_error_missing_bios">似乎您缺少所需的 BIOS，把它们放到您的 ROM 目录并重新扫描。所需文件：%1$s</string>
     <string name="game_shortcut_error">在加载您的游戏时发生了异常。请确保这个游戏仍在您的游戏库中。</string>
     <string name="dialog_saf_not_found">该设备不支持 StorageAccessFramework 文件选取器。请手动将未压缩的 ROM 文件复制到 %1$s 并点击重新扫描。</string>
-    <string name="system_grid_details">%1$s 个游戏</string>
+    <plurals name="system_grid_details">
+        <item quantity="other">%1$s 个游戏</item>
+    </plurals>
     <string name="tv_folder_picker_title">选择 ROM 目录</string>
     <string name="tv_folder_picker_action_choose">选择</string>
     <string name="tv_folder_picker_action_cancel">取消</string>

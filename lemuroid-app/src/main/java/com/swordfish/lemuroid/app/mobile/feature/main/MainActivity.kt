@@ -367,6 +367,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     ?: MainRoute.HOME
             val isMainShellActive = rootRoute == MainRoute.MAIN_SHELL
             val currentRoute = if (isMainShellActive) tabRoute else rootRoute
+            val isCurrentRouteReady =
+                rootBackStackEntry.value != null && (!isMainShellActive || tabBackStackEntry.value != null)
 
             var lastDestinationChangeMs by remember { mutableStateOf(0L) }
 
@@ -543,17 +545,17 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             var showBatchScrapeAllDialog by remember { mutableStateOf(false) }
             var metaSystemForScrape by remember { mutableStateOf<MetaSystemID?>(null) }
             var overwriteExistingScrape by remember { mutableStateOf(false) }
-            var isSystemSearchActive by remember { mutableStateOf(false) }
-            var systemSearchQuery by remember { mutableStateOf("") }
-            var isFavoritesSearchActive by remember { mutableStateOf(false) }
-            var favoritesSearchQuery by remember { mutableStateOf("") }
-            var isSettingsSearchActive by remember { mutableStateOf(false) }
-            var settingsSearchQuery by remember { mutableStateOf("") }
-            var selectedSystemGenres by remember { mutableStateOf<Set<String>>(emptySet()) }
-            var selectedSystemFamily by remember { mutableStateOf<String?>(null) }
-            var selectedSystemYear by remember { mutableStateOf<String?>(null) }
-            var selectedSystemRating by remember { mutableStateOf<Float?>(null) }
-            var selectedSystemTopStaff by remember { mutableStateOf(false) }
+            var isSystemSearchActive by rememberSaveable { mutableStateOf(false) }
+            var systemSearchQuery by rememberSaveable { mutableStateOf("") }
+            var isFavoritesSearchActive by rememberSaveable { mutableStateOf(false) }
+            var favoritesSearchQuery by rememberSaveable { mutableStateOf("") }
+            var isSettingsSearchActive by rememberSaveable { mutableStateOf(false) }
+            var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
+            var selectedSystemGenres by rememberSaveable { mutableStateOf<Set<String>>(emptySet()) }
+            var selectedSystemFamily by rememberSaveable { mutableStateOf<String?>(null) }
+            var selectedSystemYear by rememberSaveable { mutableStateOf<String?>(null) }
+            var selectedSystemRating by rememberSaveable { mutableStateOf<Float?>(null) }
+            var selectedSystemTopStaff by rememberSaveable { mutableStateOf(false) }
             var showSortDialog by remember { mutableStateOf(false) }
             var showGridColumnsDialog by remember { mutableStateOf(false) }
             var gameForCollectionDialog by remember { mutableStateOf<Game?>(null) }
@@ -646,7 +648,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 topBarState.heightOffset = 0f
             }
 
-            LaunchedEffect(currentRoute) {
+            LaunchedEffect(currentRoute, isCurrentRouteReady) {
+                if (!isCurrentRouteReady) return@LaunchedEffect
                 val preserveShellState =
                     currentRoute == MainRoute.GAME_DETAILS || currentRoute.root == MainRoute.SETTINGS
                 if (currentRoute != MainRoute.SEARCH && !preserveShellState) {
@@ -860,6 +863,13 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     focusDestinationToken++
                 } else {
                     pendingFocusTargetRoute = null
+                }
+            }
+
+            fun focusContentAfterSearch() {
+                if (inputModeManager.inputMode != InputMode.Touch) {
+                    pendingFocusTargetRoute = activeMainRoute()
+                    focusDestinationToken++
                 }
             }
 
@@ -1342,14 +1352,20 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         systemSearchQuery = systemSearchQuery,
                                         onSystemSearchToggle = { active ->
                                             isSystemSearchActive = active
-                                            if (!active) systemSearchQuery = ""
+                                            if (!active) {
+                                                systemSearchQuery = ""
+                                                focusContentAfterSearch()
+                                            }
                                         },
                                         onSystemSearchQueryChange = { systemSearchQuery = it },
                                         isFavoritesSearchActive = isFavoritesSearchActive,
                                         favoritesSearchQuery = favoritesSearchQuery,
                                         onFavoritesSearchToggle = { active ->
                                             isFavoritesSearchActive = active
-                                            if (!active) favoritesSearchQuery = ""
+                                            if (!active) {
+                                                favoritesSearchQuery = ""
+                                                focusContentAfterSearch()
+                                            }
                                         },
                                         onFavoritesSearchQueryChange = { favoritesSearchQuery = it },
                                         onSortPressed = { showSortDialog = true },
@@ -1712,11 +1728,13 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             BackHandler(enabled = tabRoute == MainRoute.SYSTEM_GAMES && isSystemSearchActive) {
                                 isSystemSearchActive = false
                                 systemSearchQuery = ""
+                                focusContentAfterSearch()
                             }
 
                             BackHandler(enabled = tabRoute == MainRoute.FAVORITES && isFavoritesSearchActive) {
                                 isFavoritesSearchActive = false
                                 favoritesSearchQuery = ""
+                                focusContentAfterSearch()
                             }
 
                             ControllerLetterOverlay(

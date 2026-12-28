@@ -121,7 +121,9 @@
     <string name="game_loader_error_missing_bios">Có vẻ như bạn thiếu BIOS được yêu cầu, hãy đặt chúng trong thư mục chứa các ROM của bạn và quét lại. Các tệp được yêu cầu: %1$s</string>
     <string name="game_shortcut_error">Có gì đó tệ đã xảy ra khi đang tải trò chơi của bạn. Vui lòng đảm bảo rằng trò chơi này vẫn tồn tại trong thư viện của bạn.</string>
     <string name="dialog_saf_not_found">Thiết bị này không hỗ trợ trình chọn tệp StorageAccessFramework. Vui lòng sao chép các tệp ROM đã giải nén vào %1$s theo cách thủ công và nhấn Quét lại.</string>
-    <string name="system_grid_details">%1$s trò chơi</string>
+    <plurals name="system_grid_details">
+        <item quantity="other">%1$s trò chơi</item>
+    </plurals>
     <string name="tv_folder_picker_title">Chọn thư mục chứa ROM</string>
     <string name="tv_folder_picker_action_choose">Chọn</string>
     <string name="tv_folder_picker_action_cancel">Hủy</string>

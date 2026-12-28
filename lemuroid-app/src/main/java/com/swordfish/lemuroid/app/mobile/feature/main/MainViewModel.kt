@@ -35,6 +35,7 @@ import androidx.work.WorkManager
 import com.swordfish.lemuroid.app.shared.library.CoreUpdateWork
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.util.UUID
 
@@ -401,15 +403,21 @@ class MainViewModel(
                 if (cachedManifest != null && !forceRefreshManifest) {
                     fetchedManifest = cachedManifest
                 } else {
-                    try {
-                        val loaded = coreUpdater.fetchUpdateManifest(applicationContext)
-                        fetchedManifest = loaded
-                        networkFetchedManifest = loaded
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        Timber.w(e, "Failed to fetch manifest for missing cores dialog")
-                        manifestError = CoreDownloadMessages.messageForThrowable(applicationContext, e)
+                    val manifestFetch =
+                        viewModelScope.async {
+                            runCatching { coreUpdater.fetchUpdateManifest(applicationContext) }
+                        }
+                    val result =
+                        if (forceRefreshManifest) {
+                            manifestFetch.await()
+                        } else {
+                            withTimeoutOrNull(MANIFEST_WAIT_MS) { manifestFetch.await() }
+                        }
+                    fetchedManifest = result?.getOrNull()
+                    networkFetchedManifest = fetchedManifest
+                    result?.exceptionOrNull()?.let { error ->
+                        Timber.w(error, "Failed to fetch manifest for missing cores dialog")
+                        manifestError = CoreDownloadMessages.messageForThrowable(applicationContext, error)
                     }
                 }
             }
@@ -630,5 +638,9 @@ class MainViewModel(
 
     fun changeQueryString(newSearchQuery: String) {
         searchQueryFlow.value = newSearchQuery
+    }
+
+    private companion object {
+        const val MANIFEST_WAIT_MS = 5_000L
     }
 }

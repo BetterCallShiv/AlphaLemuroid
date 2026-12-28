@@ -133,7 +133,11 @@
     <string name="game_loader_error_missing_bios">Sembra che manchi il BIOS richiesto, mettilo nella directory delle ROM e scansionala nuovamente. File necessari: %1$s</string>
     <string name="game_shortcut_error">Qualcosa non ha funzionato durante il caricamento del gioco. Assicurati che questo gioco esista ancora nella tua libreria.</string>
     <string name="dialog_saf_not_found">Questo dispositivo non supporta il selettore di file StorageAccessFramework. Copiare manualmente i file ROM non compressi in %1$s e premere Scansiona.</string>
-    <string name="system_grid_details">%1$s giochi</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s gioco</item>
+        <item quantity="many">%1$s giochi</item>
+        <item quantity="other">%1$s giochi</item>
+    </plurals>
     <string name="tv_folder_picker_title">Seleziona cartella ROM</string>
     <string name="tv_folder_picker_action_choose">Seleziona</string>
     <string name="tv_folder_picker_action_cancel">Annulla</string>

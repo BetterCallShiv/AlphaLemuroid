@@ -133,7 +133,9 @@
 \n必要なファイル：%1$s</string>
     <string name="game_shortcut_error">ゲームの読み込み中に問題が発生しました。このゲームがまだライブラリに存在していることを確認してください。</string>
     <string name="dialog_saf_not_found">このデバイスはStorageAccessFrameworkファイルピッカーをサポートしていません。非圧縮ROMファイルを手動で %1$s にコピーし、Rescanを押してください。</string>
-    <string name="system_grid_details">%1$s ゲーム</string>
+    <plurals name="system_grid_details">
+        <item quantity="other">%1$s ゲーム</item>
+    </plurals>
     <string name="tv_folder_picker_title">ROMディレクトリを選択</string>
     <string name="tv_folder_picker_action_choose">選択</string>
     <string name="tv_folder_picker_action_cancel">キャンセル</string>

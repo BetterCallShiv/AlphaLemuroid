@@ -132,7 +132,11 @@
     <string name="game_loader_error_missing_bios">Делује као да Вам недостаје неопходни BIOS; ставите их у ваш ROM директоријум и поново скенирајте. Потребне датотеке: %1$s</string>
     <string name="game_shortcut_error">Нешто лоше се догодило док се Ваша игра учитавала. Молимо Вас да проверите да ли ова игра и даље постоји у библиотеци.</string>
     <string name="dialog_saf_not_found">Овај уређај не подржава StorageAccessFramework бирач датотека. Молимо Вас да ручно копирате некомпримоване ROM датотеке у %1$s и притиснете Поново скенирај.</string>
-    <string name="system_grid_details">%1$s игара</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s игра</item>
+        <item quantity="few">%1$s игре</item>
+        <item quantity="other">%1$s игара</item>
+    </plurals>
     <string name="tv_folder_picker_title">Изаберите директоријум са ROM-овима</string>
     <string name="tv_folder_picker_action_choose">Изаберите</string>
     <string name="tv_folder_picker_action_cancel">Откажи</string>

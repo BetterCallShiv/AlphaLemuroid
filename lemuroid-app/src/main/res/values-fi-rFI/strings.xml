@@ -131,7 +131,10 @@
     <string name="game_loader_error_missing_bios">Näyttää siltä, että sinulta puuttuu tarvittava BIOS, laita ne ROM-hakemistoosi ja rescan. Vaaditut tiedostot: %1$s</string>
     <string name="game_shortcut_error">Jotain pahaa tapahtui ladattaessa peliäsi. Varmista, että tämä peli on edelleen olemassa kirjastossasi.</string>
     <string name="dialog_saf_not_found">Tämä laite ei tue StorageAccessFramework tiedostojen poimintaa. Kopioi manuaalisesti pakkaamattomat ROM tiedostot %1$s ja paina Rescania.</string>
-    <string name="system_grid_details">%1$s peliä</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s peli</item>
+        <item quantity="other">%1$s peliä</item>
+    </plurals>
     <string name="tv_folder_picker_title">Valitse ROMien Hakemisto</string>
     <string name="tv_folder_picker_action_choose">Valitse</string>
     <string name="tv_folder_picker_action_cancel">Peruuta</string>

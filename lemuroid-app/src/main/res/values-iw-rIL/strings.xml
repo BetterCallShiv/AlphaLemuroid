@@ -100,7 +100,12 @@
     <string name="game_loader_error_load_game">משהו רע התרחש בעת טעינת המשחק. אנא וודא שהקובץ נתמך על ידי למורואיד וסרוק מחדש את המשחקים שלך.</string>
     <string name="game_loader_error_save">משהו רע התרחש עם קובץ השמירה. אם הבעיה אינה מפסיקה, נסה לבטל את השמירה האוטומטית.</string>
     <string name="game_shortcut_error">משהו רע התרחש בעת טעינת המשחק. אנא וודא שהמשחק עדיין קיים בספרייה שלך.</string>
-    <string name="system_grid_details">%1$s משחקים</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">משחק אחד</item>
+        <item quantity="two">%1$s משחקים</item>
+        <item quantity="many">%1$s משחקים</item>
+        <item quantity="other">%1$s משחקים</item>
+    </plurals>
     <string name="tv_folder_picker_action_choose">בחר</string>
     <string name="tv_folder_picker_action_cancel">בטל</string>
     <string name="tv_folder_storage_primary">מקום אחסון ראשי</string>

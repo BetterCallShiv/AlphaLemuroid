@@ -132,7 +132,10 @@
     <string name="game_loader_error_missing_bios">Es sieht so aus, als würde das benötigte BIOS fehlen, lege es in dein ROM-Verzeichnis und scanne erneut. Benötigte Dateien: %1$s</string>
     <string name="game_shortcut_error">Beim Laden deines Spiels ist etwas schief gelaufen. Bitte stell sicher, dass dieses Spiel noch in deiner Bibliothek existiert.</string>
     <string name="dialog_saf_not_found">Dieses Gerät unterstützt nicht die \"StorageAccessFrame\"-Dateiauswahl. Kopieren Sie unkomprimierte ROM-Dateien manuell nach %1$s und drücken Sie \"Rescan\".</string>
-    <string name="system_grid_details">%1$s Spiele</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s Spiel</item>
+        <item quantity="other">%1$s Spiele</item>
+    </plurals>
     <string name="tv_folder_picker_title">Wähle ROMs Verzeichnis</string>
     <string name="tv_folder_picker_action_choose">Auswählen</string>
     <string name="tv_folder_picker_action_cancel">Abbrechen</string>

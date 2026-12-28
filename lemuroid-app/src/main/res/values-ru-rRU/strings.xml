@@ -132,7 +132,12 @@
     <string name="game_loader_error_missing_bios">Отсутствуют требуемые файлы BIOS, поместите их в каталог с ROM-файлами и пересканируйте. Требуемые файлы: %1$s</string>
     <string name="game_shortcut_error">Произошла ошибка при загрузке игры. Пожалуйста, убедитесь, что игра присутствует в вашей библиотеке.</string>
     <string name="dialog_saf_not_found">Это устройство не поддерживает выбор файлов через StorageAccessFramework. Пожалуйста, скопируйте распакованные ROM-файлы вручную в %1$s и нажмите Повторное сканирование.</string>
-    <string name="system_grid_details">%1$s игр</string>
+    <plurals name="system_grid_details">
+        <item quantity="one">%1$s игра</item>
+        <item quantity="few">%1$s игры</item>
+        <item quantity="many">%1$s игр</item>
+        <item quantity="other">%1$s игры</item>
+    </plurals>
     <string name="tv_folder_picker_title">Выберите каталог ROM-файлов</string>
     <string name="tv_folder_picker_action_choose">Выбрать</string>
     <string name="tv_folder_picker_action_cancel">Отмена</string>

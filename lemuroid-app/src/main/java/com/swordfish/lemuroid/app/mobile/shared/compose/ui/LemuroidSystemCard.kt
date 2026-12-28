@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
@@ -32,8 +33,9 @@ fun LemuroidSystemCard(
 
     val subtitle =
         remember(system.metaSystem.titleResId, system.count) {
-            context.getString(
-                R.string.system_grid_details,
+            context.resources.getQuantityString(
+                R.plurals.system_grid_details,
+                system.count,
                 system.count.toString(),
             )
         }
@@ -92,7 +94,7 @@ fun LemuroidAllSystemsCard(
 ) {
     val amoledSystemTray = LocalAmoledSystemTray.current
     val title = stringResource(R.string.system_all_title)
-    val subtitle = stringResource(R.string.system_grid_details, totalCount.toString())
+    val subtitle = pluralStringResource(R.plurals.system_grid_details, totalCount, totalCount.toString())
 
     val cardShape = CardDefaults.elevatedShape
     val interactionSource = remember { MutableInteractionSource() }
