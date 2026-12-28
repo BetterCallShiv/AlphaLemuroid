@@ -6,10 +6,13 @@ import android.content.Context
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.leanback.widget.BaseGridView
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceScreen
+import androidx.recyclerview.widget.RecyclerView
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.coreselection.CoresSelectionViewModel.CoreManagerItem
 import com.swordfish.lemuroid.app.mobile.feature.settings.coreselection.CoresSelectionViewModel.CoreStatus
@@ -36,6 +39,8 @@ class CoresSelectionPreferences {
     private var activeDialog: AlertDialog? = null
     private val lastCoreIdsBySection = mutableMapOf<String, List<CoreID>>()
     private val latestItemByPrefKey = mutableMapOf<String, CoreManagerItem>()
+    private val latestPrefKeyByCoreId = mutableMapOf<CoreID, String>()
+    private var pendingFocusCoreId: CoreID? = null
     private var latestUpdatesState: CoreUpdatesUiState = CoreUpdatesUiState()
     private var latestIndexingInProgress: Boolean = false
     private var latestSupportsInAppUpdates: Boolean = false
@@ -49,8 +54,17 @@ class CoresSelectionPreferences {
         indexingInProgress: Boolean,
         supportsInAppUpdates: Boolean,
         callbacks: Callbacks,
+        recyclerView: RecyclerView? = null,
     ) {
         val context = preferenceScreen.context
+        val focusedChild = recyclerView?.focusedChild
+        val focusedCoreId = findFocusedCoreId(recyclerView, focusedChild)
+        val targetCoreId =
+            if (focusedChild != null) {
+                focusedCoreId
+            } else {
+                pendingFocusCoreId
+            }
         latestUpdatesState = updatesState
         latestIndexingInProgress = indexingInProgress
         latestSupportsInAppUpdates = supportsInAppUpdates
@@ -147,27 +161,43 @@ class CoresSelectionPreferences {
             )
 
         latestItemByPrefKey.clear()
-        updateCoreSection(
-            context = context,
-            sectionKey = KEY_CATEGORY_AVAILABLE,
-            category = availableCategory,
-            items = updatesAvailable,
-            manifestLoaded = updatesState.manifestLoaded,
-        )
-        updateCoreSection(
-            context = context,
-            sectionKey = KEY_CATEGORY_INSTALLED,
-            category = installedCategory,
-            items = installedItems,
-            manifestLoaded = updatesState.manifestLoaded,
-        )
-        updateCoreSection(
-            context = context,
-            sectionKey = KEY_CATEGORY_DOWNLOADABLE,
-            category = downloadableCategory,
-            items = downloadableNotInstalled,
-            manifestLoaded = updatesState.manifestLoaded,
-        )
+        latestPrefKeyByCoreId.clear()
+        val availableChanged =
+            updateCoreSection(
+                context = context,
+                sectionKey = KEY_CATEGORY_AVAILABLE,
+                category = availableCategory,
+                items = updatesAvailable,
+                manifestLoaded = updatesState.manifestLoaded,
+            )
+        val installedChanged =
+            updateCoreSection(
+                context = context,
+                sectionKey = KEY_CATEGORY_INSTALLED,
+                category = installedCategory,
+                items = installedItems,
+                manifestLoaded = updatesState.manifestLoaded,
+            )
+        val downloadableChanged =
+            updateCoreSection(
+                context = context,
+                sectionKey = KEY_CATEGORY_DOWNLOADABLE,
+                category = downloadableCategory,
+                items = downloadableNotInstalled,
+                manifestLoaded = updatesState.manifestLoaded,
+            )
+
+        val sectionsChanged = availableChanged || installedChanged || downloadableChanged
+        if (sectionsChanged && targetCoreId != null && recyclerView != null) {
+            val targetPrefKey = latestPrefKeyByCoreId[targetCoreId]
+            if (targetPrefKey != null) {
+                restoreCorePreferenceFocus(recyclerView, targetPrefKey)
+                val targetItem = latestItemByPrefKey[targetPrefKey]
+                if (pendingFocusCoreId == targetCoreId && targetItem?.status !is CoreStatus.Downloading) {
+                    pendingFocusCoreId = null
+                }
+            }
+        }
     }
 
     fun onPreferenceTreeClick(
@@ -425,39 +455,90 @@ class CoresSelectionPreferences {
         category: PreferenceCategory,
         items: List<CoreManagerItem>,
         manifestLoaded: Boolean,
-    ) {
-        category.isVisible = items.isNotEmpty()
+    ): Boolean {
+        category.isVisible = items.isVisibleForSection()
         val newCoreIds = items.map { it.coreID }
-        val structureUnchanged = lastCoreIdsBySection[sectionKey] == newCoreIds
+        val structureChanged = lastCoreIdsBySection[sectionKey] != newCoreIds
 
-        if (!structureUnchanged) {
+        if (structureChanged) {
+            val desiredKeys = items.mapTo(mutableSetOf()) { corePrefKey(sectionKey, it.coreID) }
             for (i in category.preferenceCount - 1 downTo 0) {
                 val existing = category.getPreference(i)
-                if (existing.key?.startsWith(CORE_ITEM_KEY_PREFIX) == true) {
+                val existingKey = existing.key
+                if (existingKey?.startsWith(CORE_ITEM_KEY_PREFIX) == true && existingKey !in desiredKeys) {
                     category.removePreference(existing)
                 }
             }
             items.forEachIndexed { index, item ->
                 val prefKey = corePrefKey(sectionKey, item.coreID)
-                val pref =
-                    Preference(context).apply {
-                        key = prefKey
-                        title = item.coreID.coreDisplayName
-                        summary = buildCoreItemSummary(context, item, manifestLoaded)
-                        order = index
-                        isIconSpaceReserved = false
-                    }
-                category.addPreference(pref)
+                val existing = category.findPreference<Preference>(prefKey)
+                if (existing != null) {
+                    existing.order = index
+                    existing.title = item.coreID.coreDisplayName
+                    existing.summary = buildCoreItemSummary(context, item, manifestLoaded)
+                } else {
+                    val pref =
+                        Preference(context).apply {
+                            key = prefKey
+                            title = item.coreID.coreDisplayName
+                            summary = buildCoreItemSummary(context, item, manifestLoaded)
+                            order = index
+                            isIconSpaceReserved = false
+                        }
+                    category.addPreference(pref)
+                }
                 latestItemByPrefKey[prefKey] = item
+                latestPrefKeyByCoreId[item.coreID] = prefKey
             }
             lastCoreIdsBySection[sectionKey] = newCoreIds
         } else {
             items.forEach { item ->
                 val prefKey = corePrefKey(sectionKey, item.coreID)
                 latestItemByPrefKey[prefKey] = item
+                latestPrefKeyByCoreId[item.coreID] = prefKey
                 category.findPreference<Preference>(prefKey)?.apply {
                     title = item.coreID.coreDisplayName
                     summary = buildCoreItemSummary(context, item, manifestLoaded)
+                }
+            }
+        }
+        return structureChanged
+    }
+
+    private fun List<CoreManagerItem>.isVisibleForSection(): Boolean = isNotEmpty()
+
+    private fun findFocusedCoreId(
+        recyclerView: RecyclerView?,
+        focusedChild: android.view.View?,
+    ): CoreID? {
+        if (recyclerView == null || focusedChild == null) return null
+        val positionCallback = recyclerView.adapter as? PreferenceGroup.PreferencePositionCallback ?: return null
+        val focusedPosition = recyclerView.getChildAdapterPosition(focusedChild)
+        if (focusedPosition == RecyclerView.NO_POSITION) return null
+        val focusedKey =
+            latestItemByPrefKey.keys.firstOrNull { key ->
+                positionCallback.getPreferenceAdapterPosition(key) == focusedPosition
+            } ?: return null
+        return latestItemByPrefKey[focusedKey]?.coreID
+    }
+
+    private fun restoreCorePreferenceFocus(
+        recyclerView: RecyclerView,
+        targetPrefKey: String,
+    ) {
+        recyclerView.post {
+            val positionCallback = recyclerView.adapter as? PreferenceGroup.PreferencePositionCallback ?: return@post
+            val position = positionCallback.getPreferenceAdapterPosition(targetPrefKey)
+            if (position == RecyclerView.NO_POSITION) return@post
+            if (recyclerView is BaseGridView) {
+                recyclerView.selectedPosition = position
+            } else {
+                recyclerView.scrollToPosition(position)
+            }
+            recyclerView.post {
+                val targetView = recyclerView.findViewHolderForAdapterPosition(position)?.itemView
+                if (targetView != null && !targetView.hasFocus()) {
+                    targetView.requestFocus()
                 }
             }
         }
@@ -564,6 +645,7 @@ class CoresSelectionPreferences {
             }
 
         val triggerDownload: () -> Unit = {
+            pendingFocusCoreId = item.coreID
             if (supportsInAppUpdates) {
                 callbacks.onUpdateCore(item.coreID)
             } else {
@@ -584,7 +666,10 @@ class CoresSelectionPreferences {
                     choices.add(
                         TVDialogHelper.Choice(
                             label = label,
-                            onSelected = { callbacks.onUpdateCore(item.coreID) },
+                            onSelected = {
+                                pendingFocusCoreId = item.coreID
+                                callbacks.onUpdateCore(item.coreID)
+                            },
                         ),
                     )
                 }
@@ -623,7 +708,10 @@ class CoresSelectionPreferences {
                             activity = activity,
                             item = item,
                             actionsBlocked = actionsBlocked,
-                            onUpdateCore = { callbacks.onUpdateCore(item.coreID) },
+                            onUpdateCore = {
+                                pendingFocusCoreId = item.coreID
+                                callbacks.onUpdateCore(item.coreID)
+                            },
                         )
                     },
                 ),
@@ -634,7 +722,10 @@ class CoresSelectionPreferences {
             choices.add(
                 TVDialogHelper.Choice(
                     label = activity.getString(R.string.settings_core_action_revert),
-                    onSelected = { callbacks.onRevertCore(item.coreID) },
+                    onSelected = {
+                        pendingFocusCoreId = item.coreID
+                        callbacks.onRevertCore(item.coreID)
+                    },
                 ),
             )
         } else if (!actionsBlocked && item.canDeleteRemote) {
@@ -642,7 +733,10 @@ class CoresSelectionPreferences {
                 TVDialogHelper.Choice(
                     label = activity.getString(R.string.settings_core_action_delete),
                     isDestructive = true,
-                    onSelected = { callbacks.onDeleteCore(item.coreID) },
+                    onSelected = {
+                        pendingFocusCoreId = item.coreID
+                        callbacks.onDeleteCore(item.coreID)
+                    },
                 ),
             )
         }

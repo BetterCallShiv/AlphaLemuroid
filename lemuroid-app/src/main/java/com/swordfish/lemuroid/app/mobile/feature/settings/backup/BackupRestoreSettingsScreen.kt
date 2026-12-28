@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +46,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -443,163 +446,286 @@ private fun OperationProgressDialog(
     )
 
     val isAmoled = LocalAmoledBlack.current
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 480
+    val icon =
+        when {
+            isAnalyzing -> Icons.Outlined.FolderZip
+            isRestore -> Icons.Outlined.CloudDownload
+            else -> Icons.Outlined.CloudUpload
+        }
+    val titleText =
+        when {
+            isAnalyzing -> stringResource(R.string.backup_title_analyzing)
+            isRestore -> stringResource(R.string.backup_title_restoring)
+            else -> stringResource(R.string.backup_title_creating)
+        }
+    val sizeText =
+        if (totalBytes > 0 && bytesProcessed > 0) {
+            "${formatSize(bytesProcessed)} / ${formatSize(totalBytes)}"
+        } else {
+            null
+        }
+
     LemuroidDialog(
-        onDismissRequest = { /* Non-cancellable */ },
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        onDismissRequest = {},
+        properties =
+            DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = !isCompactHeight,
+            ),
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                if (isCompactHeight) {
+                    Modifier
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth()
+                } else {
+                    Modifier.fillMaxWidth()
+                },
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = if (isAmoled) 0.dp else 8.dp,
             border = amoledOverlayBorder(),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(72.dp),
-                ) {
-                    if (isAnalyzing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(72.dp),
-                            strokeWidth = 4.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                        )
-                    } else {
-                        CircularProgressIndicator(
-                            progress = { if (progress > 0f) animatedProgress else 0.5f },
-                            modifier = Modifier.size(72.dp),
-                            strokeWidth = 4.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = when {
-                                isAnalyzing -> Icons.Outlined.FolderZip
-                                isRestore -> Icons.Outlined.CloudDownload
-                                else -> Icons.Outlined.CloudUpload
-                            },
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                val titleText = when {
-                    isAnalyzing -> stringResource(R.string.backup_title_analyzing)
-                    isRestore -> stringResource(R.string.backup_title_restoring)
-                    else -> stringResource(R.string.backup_title_creating)
-                }
-
-                Text(
-                    text = titleText,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                if (!isAnalyzing && step.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = step,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                if (!isAnalyzing) {
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    LinearProgressIndicator(
-                        progress = { if (progress > 0f) animatedProgress else 0f },
-                        modifier = Modifier
+            if (isCompactHeight) {
+                Row(
+                    modifier =
+                        Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BackupProgressBadge(
+                        icon = icon,
+                        isAnalyzing = isAnalyzing,
+                        progress = progress,
+                        animatedProgress = animatedProgress,
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.width(20.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${(animatedProgress * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelLarge,
+                            text = titleText,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
                         )
 
-                        if (totalBytes > 0 && bytesProcessed > 0) {
+                        if (!isAnalyzing && step.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "${formatSize(bytesProcessed)} / ${formatSize(totalBytes)}",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = step,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
 
-                    if (estimatedRemainingSeconds > 0) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Timer,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.outline,
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            val timeStr = if (estimatedRemainingSeconds >= 60) {
-                                val mins = estimatedRemainingSeconds / 60
-                                val secs = estimatedRemainingSeconds % 60
-                                stringResource(R.string.backup_remaining_time_minutes, mins, secs)
-                            } else {
-                                stringResource(R.string.backup_remaining_time_seconds, estimatedRemainingSeconds)
-                            }
-                            Text(
-                                text = timeStr,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
+                        if (!isAnalyzing) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            BackupProgressBar(
+                                progress = if (progress > 0f) animatedProgress else 0f,
+                                percentage = (animatedProgress * 100).toInt(),
+                                sizeText = sizeText,
+                                centerContent = { BackupRemainingTime(estimatedRemainingSeconds) },
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Text(
+                            text = stringResource(R.string.backup_keep_open_notice),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
                     }
                 }
+            } else {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    BackupProgressBadge(
+                        icon = icon,
+                        isAnalyzing = isAnalyzing,
+                        progress = progress,
+                        animatedProgress = animatedProgress,
+                    )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
-                    text = stringResource(R.string.backup_keep_open_notice),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
-                )
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+
+                    if (!isAnalyzing && step.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = step,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    if (!isAnalyzing) {
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        BackupProgressBar(
+                            progress = if (progress > 0f) animatedProgress else 0f,
+                            percentage = (animatedProgress * 100).toInt(),
+                            sizeText = sizeText,
+                        )
+
+                        if (estimatedRemainingSeconds > 0) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                BackupRemainingTime(estimatedRemainingSeconds)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    Text(
+                        text = stringResource(R.string.backup_keep_open_notice),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun BackupProgressBadge(
+    icon: ImageVector,
+    isAnalyzing: Boolean,
+    progress: Float,
+    animatedProgress: Float,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(72.dp),
+    ) {
+        if (isAnalyzing) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(72.dp),
+                strokeWidth = 4.dp,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+            )
+        } else {
+            CircularProgressIndicator(
+                progress = { if (progress > 0f) animatedProgress else 0.5f },
+                modifier = Modifier.size(72.dp),
+                strokeWidth = 4.dp,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+            )
+        }
+        Box(
+            modifier =
+                Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BackupProgressBar(
+    progress: Float,
+    percentage: Int,
+    sizeText: String?,
+    centerContent: @Composable () -> Unit = {},
+) {
+    LinearProgressIndicator(
+        progress = { progress },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp)),
+        color = MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+    )
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "$percentage%",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+
+        centerContent()
+
+        if (sizeText != null) {
+            Text(
+                text = sizeText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BackupRemainingTime(estimatedRemainingSeconds: Long) {
+    if (estimatedRemainingSeconds <= 0L) return
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Outlined.Timer,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = MaterialTheme.colorScheme.outline,
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        val timeStr =
+            if (estimatedRemainingSeconds >= 60L) {
+                val mins = estimatedRemainingSeconds / 60L
+                val secs = estimatedRemainingSeconds % 60L
+                stringResource(R.string.backup_remaining_time_minutes, mins, secs)
+            } else {
+                stringResource(R.string.backup_remaining_time_seconds, estimatedRemainingSeconds)
+            }
+        Text(
+            text = timeStr,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.outline,
+        )
     }
 }
 

@@ -101,6 +101,11 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1051,6 +1056,8 @@ fun GamesCoverflowScreen(
     searchQuery: String = "",
     sortOrder: GameSortOrder = GameSortOrder.NAME_ASC,
     contentPadding: PaddingValues = PaddingValues(),
+    topBarSearchFocusRequester: FocusRequester? = null,
+    onVerticalCoverFocusRequesterChange: ((FocusRequester?) -> Unit)? = null,
     onGameClick: (Game) -> Unit,
     onGameQuickPlay: ((Game) -> Unit)? = null,
     onGameDetails: ((Game) -> Unit)? = null,
@@ -1121,8 +1128,22 @@ fun GamesCoverflowScreen(
                 },
                 requiresNameSort = { true },
             )
-        var centerItemReady by remember { mutableStateOf(false) }
+        var readyCenterPage by remember { mutableIntStateOf(-1) }
+        val centerItemReady = readyCenterPage == carouselController.targetPage
         val coverBoundsByGameId = remember { mutableStateMapOf<Int, Rect>() }
+
+        DisposableEffect(orientation, centerItemReady, carouselController) {
+            if (orientation == CarouselOrientation.VERTICAL && centerItemReady) {
+                onVerticalCoverFocusRequesterChange?.invoke(carouselController.targetFocusRequester)
+            } else if (orientation == CarouselOrientation.VERTICAL) {
+                onVerticalCoverFocusRequesterChange?.invoke(null)
+            }
+            onDispose {
+                if (orientation == CarouselOrientation.VERTICAL) {
+                    onVerticalCoverFocusRequesterChange?.invoke(null)
+                }
+            }
+        }
 
         val activeItem = games.getOrNull(pagerState.currentPage)
         LaunchedEffect(activeItem?.game?.id) {
@@ -1245,8 +1266,12 @@ fun GamesCoverflowScreen(
                             val item = games[page]
                             if (page == carouselController.targetPage) {
                                 DisposableEffect(page) {
-                                    centerItemReady = true
-                                    onDispose { centerItemReady = false }
+                                    readyCenterPage = page
+                                    onDispose {
+                                        if (readyCenterPage == page) {
+                                            readyCenterPage = -1
+                                        }
+                                    }
                                 }
                             }
                             val game = item.game
@@ -1310,6 +1335,7 @@ fun GamesCoverflowScreen(
                 ) {
                     val isWideViewport = maxWidth >= 520.dp
                     if (isWideViewport) {
+                        val playButtonFocusRequester = remember { FocusRequester() }
                         Row(
                             modifier = Modifier.fillMaxSize(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1352,8 +1378,12 @@ fun GamesCoverflowScreen(
                                     val item = games[page]
                                     if (page == carouselController.targetPage) {
                                         DisposableEffect(page) {
-                                            centerItemReady = true
-                                            onDispose { centerItemReady = false }
+                                            readyCenterPage = page
+                                            onDispose {
+                                                if (readyCenterPage == page) {
+                                                    readyCenterPage = -1
+                                                }
+                                            }
                                         }
                                     }
                                     val game = item.game
@@ -1391,6 +1421,7 @@ fun GamesCoverflowScreen(
                                             rotationXDeg = (signedOffset * 10f).coerceIn(-12f, 12f),
                                             rotationYDeg = 0f,
                                             translationYDp = 0f,
+                                            rightFocusRequester = playButtonFocusRequester,
                                             onBoundsChanged = { rect -> coverBoundsByGameId[game.id] = rect },
                                             onClickCentered = { bounds ->
                                                 launchTransition?.prepareSource(game.id, bounds, 10.dp)
@@ -1417,9 +1448,23 @@ fun GamesCoverflowScreen(
                                 activePage = pagerState.currentPage,
                                 totalCount = games.size,
                                 activeItem = activeItem,
+                                actionItem = games.getOrNull(carouselController.targetPage) ?: activeItem,
                                 systemTitle = systemTitle,
                                 isSearchActive = isSearchActive,
                                 compactHeight = layoutConfig.isCompactHeight,
+                                playButtonFocusRequester = playButtonFocusRequester,
+                                coverFocusRequester = carouselController.targetFocusRequester,
+                                coverReady = centerItemReady,
+                                topBarSearchFocusRequester = topBarSearchFocusRequester,
+                                onStepGame = { delta ->
+                                    carouselController.stepPage(
+                                        pagerState = pagerState,
+                                        scope = scope,
+                                        itemCount = games.size,
+                                        delta = delta,
+                                        requestCoverFocus = false,
+                                    )
+                                },
                                 onPlay = { game ->
                                     launchTransition?.prepareSource(game.id, coverBoundsByGameId[game.id], 10.dp)
                                     (onGameQuickPlay ?: onGameClick)(game)
@@ -1500,8 +1545,12 @@ fun GamesCoverflowScreen(
                                     val item = games[page]
                                     if (page == carouselController.targetPage) {
                                         DisposableEffect(page) {
-                                            centerItemReady = true
-                                            onDispose { centerItemReady = false }
+                                            readyCenterPage = page
+                                            onDispose {
+                                                if (readyCenterPage == page) {
+                                                    readyCenterPage = -1
+                                                }
+                                            }
                                         }
                                     }
                                     val game = item.game
@@ -1601,6 +1650,7 @@ private fun CoverflowGameCardSlot(
     rotationXDeg: Float,
     rotationYDeg: Float,
     translationYDp: Float,
+    rightFocusRequester: FocusRequester? = null,
     onBoundsChanged: (Rect) -> Unit,
     onClickCentered: (Rect?) -> Unit,
     onClickOther: () -> Unit,
@@ -1669,6 +1719,13 @@ private fun CoverflowGameCardSlot(
             modifier =
                 cardSizeModifier
                     .then(carouselController.itemFocusModifier(page))
+                    .then(
+                        if (rightFocusRequester != null && page == carouselController.targetPage) {
+                            Modifier.focusProperties { right = rightFocusRequester }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .lemuroidFocusPopOut(
                         focusedScale = 1.04f,
                         focusedElevation = if (centerFactor > 0.5f) 10.dp else 2.dp,
@@ -1732,15 +1789,33 @@ private fun VerticalCoverflowLandscapeMetadataPane(
     activePage: Int,
     totalCount: Int,
     activeItem: GameListItem?,
+    actionItem: GameListItem?,
     systemTitle: String,
     isSearchActive: Boolean,
     compactHeight: Boolean,
+    playButtonFocusRequester: FocusRequester,
+    coverFocusRequester: FocusRequester,
+    coverReady: Boolean,
+    topBarSearchFocusRequester: FocusRequester?,
+    onStepGame: (Int) -> Unit,
     onPlay: (Game) -> Unit,
     onDetails: (Game) -> Unit,
 ) {
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.CenterStart,
+    val inputModeManager = LocalInputModeManager.current
+    val detailsButtonFocusRequester = remember { FocusRequester() }
+    val playInteractionSource = remember { MutableInteractionSource() }
+    val detailsInteractionSource = remember { MutableInteractionSource() }
+    var isPlayFocused by remember { mutableStateOf(false) }
+    var isDetailsFocused by remember { mutableStateOf(false) }
+    val isPlayActiveFocus = isPlayFocused && inputModeManager.inputMode != InputMode.Touch
+    val isDetailsActiveFocus = isDetailsFocused && inputModeManager.inputMode != InputMode.Touch
+    val buttonShape = CircleShape
+    val buttonHeight = if (compactHeight) 40.dp else 44.dp
+    val latestActionItem by rememberUpdatedState(actionItem)
+
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         AnimatedContent(
             targetState = activePage to activeItem,
@@ -1787,7 +1862,7 @@ private fun VerticalCoverflowLandscapeMetadataPane(
                 val platformIconRes = gameSystem?.metaSystemID()?.imageResId
 
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(if (compactHeight) 6.dp else 10.dp),
                 ) {
                     Row(
@@ -1928,91 +2003,111 @@ private fun VerticalCoverflowLandscapeMetadataPane(
                             }
                         }
                     }
+                }
+            }
+        }
 
-                    Spacer(modifier = Modifier.height(if (compactHeight) 2.dp else 6.dp))
+        if (activeItem != null || actionItem != null) {
+            Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 16.dp))
 
-                    val inputModeManager = LocalInputModeManager.current
-                    val playInteractionSource = remember(item.game.id) { MutableInteractionSource() }
-                    val detailsInteractionSource = remember(item.game.id) { MutableInteractionSource() }
-                    var isPlayFocused by remember(item.game.id) { mutableStateOf(false) }
-                    var isDetailsFocused by remember(item.game.id) { mutableStateOf(false) }
-                    val isPlayActiveFocus = isPlayFocused && inputModeManager.inputMode != InputMode.Touch
-                    val isDetailsActiveFocus = isDetailsFocused && inputModeManager.inputMode != InputMode.Touch
-                    val buttonShape = CircleShape
-                    val buttonHeight = if (compactHeight) 40.dp else 44.dp
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Button(
-                            onClick = { onPlay(item.game) },
-                            interactionSource = playInteractionSource,
-                            shape = buttonShape,
-                            border = if (isPlayActiveFocus) BorderStroke(2.5.dp, Color.White) else null,
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
-                            modifier =
-                                Modifier
-                                    .height(buttonHeight)
-                                    .onFocusChanged { isPlayFocused = it.isFocused }
-                                    .lemuroidFocusPopOut(
-                                        focusedScale = 1.06f,
-                                        focusedElevation = 10.dp,
-                                        borderWidth = 0.dp,
-                                        shape = buttonShape,
-                                        useHasFocus = false,
-                                    )
-                                    .lemuroidPressBounce(playInteractionSource, pressedScale = 0.96f),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+            Row(
+                modifier =
+                    Modifier.onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val delta =
+                            when (event.key) {
+                                Key.DirectionUp -> -1
+                                Key.DirectionDown -> 1
+                                else -> 0
+                            }
+                        if (delta == 0) return@onPreviewKeyEvent false
+                        onStepGame(delta)
+                        true
+                    },
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = { latestActionItem?.game?.let(onPlay) },
+                    interactionSource = playInteractionSource,
+                    shape = buttonShape,
+                    border =
+                        if (isPlayActiveFocus) {
+                            BorderStroke(2.5.dp, MaterialTheme.colorScheme.onSurface)
+                        } else {
+                            null
+                        },
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
+                    modifier =
+                        Modifier
+                            .height(buttonHeight)
+                            .focusRequester(playButtonFocusRequester)
+                            .focusProperties {
+                                left = if (coverReady) coverFocusRequester else FocusRequester.Default
+                                right = detailsButtonFocusRequester
+                            }
+                            .onFocusChanged { isPlayFocused = it.isFocused }
+                            .lemuroidFocusPopOut(
+                                focusedScale = 1.06f,
+                                focusedElevation = 10.dp,
+                                borderWidth = 0.dp,
+                                shape = buttonShape,
+                                useHasFocus = false,
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.game_details_play),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
+                            .lemuroidPressBounce(playInteractionSource, pressedScale = 0.96f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.game_details_play),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                FilledTonalButton(
+                    onClick = { latestActionItem?.game?.let(onDetails) },
+                    interactionSource = detailsInteractionSource,
+                    shape = buttonShape,
+                    border =
+                        if (isDetailsActiveFocus) {
+                            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                        } else {
+                            null
+                        },
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                    modifier =
+                        Modifier
+                            .height(buttonHeight)
+                            .focusRequester(detailsButtonFocusRequester)
+                            .focusProperties {
+                                left = playButtonFocusRequester
+                                right = topBarSearchFocusRequester ?: FocusRequester.Default
+                            }
+                            .onFocusChanged { isDetailsFocused = it.isFocused }
+                            .lemuroidFocusPopOut(
+                                focusedScale = 1.06f,
+                                focusedElevation = 8.dp,
+                                borderWidth = 0.dp,
+                                shape = buttonShape,
+                                useHasFocus = false,
                             )
-                        }
-                        FilledTonalButton(
-                            onClick = { onDetails(item.game) },
-                            interactionSource = detailsInteractionSource,
-                            shape = buttonShape,
-                            border =
-                                if (isDetailsActiveFocus) {
-                                    BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                                } else {
-                                    null
-                                },
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
-                            modifier =
-                                Modifier
-                                    .height(buttonHeight)
-                                    .onFocusChanged { isDetailsFocused = it.isFocused }
-                                    .lemuroidFocusPopOut(
-                                        focusedScale = 1.06f,
-                                        focusedElevation = 8.dp,
-                                        borderWidth = 0.dp,
-                                        shape = buttonShape,
-                                        useHasFocus = false,
-                                    )
-                                    .lemuroidPressBounce(detailsInteractionSource, pressedScale = 0.96f),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Info,
-                                contentDescription = null,
-                                modifier = Modifier.size(17.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.home_continue_details),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
+                            .lemuroidPressBounce(detailsInteractionSource, pressedScale = 0.96f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.home_continue_details),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
                 }
             }
         }

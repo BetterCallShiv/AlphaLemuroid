@@ -82,6 +82,47 @@ class CarouselControllerState(
             targetPage = page
         }
     }
+
+    fun stepPage(
+        pagerState: PagerState,
+        scope: CoroutineScope,
+        itemCount: Int,
+        delta: Int,
+        requestCoverFocus: Boolean = true,
+    ): Boolean {
+        val lastIndex = itemCount - 1
+        if (lastIndex < 0 || delta == 0) return false
+        val nextPage = (targetPage + delta).coerceIn(0, lastIndex)
+        if (nextPage == targetPage) {
+            if (requestCoverFocus) {
+                pendingFocusToken += 1
+            }
+            return false
+        }
+        activeBucketIndexHint = null
+        targetPage = nextPage
+        scrollJob?.cancel()
+        val scrollGen = beginProgrammaticScroll()
+        scrollJob =
+            scope.launch {
+                try {
+                    if (abs(pagerState.currentPage - nextPage) > 2) {
+                        pagerState.scrollToPage(nextPage)
+                    } else {
+                        pagerState.animateScrollToPage(
+                            page = nextPage,
+                            animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+                        )
+                    }
+                } finally {
+                    endProgrammaticScroll(scrollGen)
+                }
+                if (requestCoverFocus && isCurrentProgrammaticScroll(scrollGen)) {
+                    pendingFocusToken += 1
+                }
+            }
+        return true
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
@@ -254,28 +295,13 @@ fun Modifier.carouselDirectionalNavigation(
             return@onPreviewKeyEvent true
         }
 
-        controllerState.activeBucketIndexHint = null
-        controllerState.targetPage = nextPage
-        controllerState.scrollJob?.cancel()
-        val scrollGen = controllerState.beginProgrammaticScroll()
-        controllerState.scrollJob =
-            scope.launch {
-                try {
-                    if (abs(pagerState.currentPage - nextPage) > 2) {
-                        pagerState.scrollToPage(nextPage)
-                    } else {
-                        pagerState.animateScrollToPage(
-                            page = nextPage,
-                            animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-                        )
-                    }
-                } finally {
-                    controllerState.endProgrammaticScroll(scrollGen)
-                }
-                if (controllerState.isCurrentProgrammaticScroll(scrollGen)) {
-                    controllerState.pendingFocusToken += 1
-                }
-            }
+        controllerState.stepPage(
+            pagerState = pagerState,
+            scope = scope,
+            itemCount = currentItemCount,
+            delta = delta,
+            requestCoverFocus = true,
+        )
         true
     }
 }

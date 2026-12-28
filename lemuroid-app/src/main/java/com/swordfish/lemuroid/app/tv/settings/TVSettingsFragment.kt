@@ -363,6 +363,7 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
                                         coreManagerVm.changeCore(system, config, appContext)
                                     },
                                 ),
+                            recyclerView = listView,
                         )
                     }
                 }

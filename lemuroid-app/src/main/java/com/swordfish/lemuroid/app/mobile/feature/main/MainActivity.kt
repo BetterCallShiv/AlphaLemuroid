@@ -76,6 +76,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -738,6 +743,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             var topBarHasFocus by remember { mutableStateOf(false) }
             val tabContentFocusRequester = remember { FocusRequester() }
             val overlayContentFocusRequester = remember { FocusRequester() }
+            val topBarSearchFocusRequester = remember { FocusRequester() }
+            var verticalCarouselCoverFocusRequester by remember { mutableStateOf<FocusRequester?>(null) }
 
             LaunchedEffect(currentRoute.showTopBar) {
                 if (!currentRoute.showTopBar) {
@@ -1301,7 +1308,25 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         topBarScrollBehavior = topBarScrollBehavior,
                         topBar = {
                             if (tabRoute.showTopBar) {
-                                Box(modifier = Modifier.onFocusChanged { topBarHasFocus = it.hasFocus }) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .onFocusChanged { topBarHasFocus = it.hasFocus }
+                                            .onPreviewKeyEvent { event ->
+                                                if (event.type == KeyEventType.KeyDown &&
+                                                    event.key == Key.DirectionDown &&
+                                                    topBarHasFocus &&
+                                                    tabRoute == MainRoute.SYSTEM_GAMES &&
+                                                    openPlatformLayoutMode == PlatformGamesLayoutMode.VERTICAL_CAROUSEL
+                                                ) {
+                                                    verticalCarouselCoverFocusRequester?.let { requester ->
+                                                        runCatching { requester.requestFocus() }.isSuccess
+                                                    } ?: false
+                                                } else {
+                                                    false
+                                                }
+                                            },
+                                ) {
                                     MainTopBar(
                                         currentRoute = tabRoute,
                                         navController = tabNavController,
@@ -1367,6 +1392,14 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         skipFocus = skipShellTopLevelFocus,
                                         searchFocusRequestToken = searchFocusRequestToken,
                                         onSearchFocusRequestHandled = { searchFocusRequestToken = 0 },
+                                        searchActionFocusRequester =
+                                            if (tabRoute == MainRoute.SYSTEM_GAMES &&
+                                                openPlatformLayoutMode == PlatformGamesLayoutMode.VERTICAL_CAROUSEL
+                                            ) {
+                                                topBarSearchFocusRequester
+                                            } else {
+                                                null
+                                            },
                                     )
                                 }
                             }
@@ -1624,6 +1657,18 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             searchQuery = if (isSystemSearchActive) systemSearchQuery else "",
                                             sortOrder = currentSortOrder,
                                             contentPadding = padding,
+                                            topBarSearchFocusRequester =
+                                                if (carouselOrientation == CarouselOrientation.VERTICAL) {
+                                                    topBarSearchFocusRequester
+                                                } else {
+                                                    null
+                                                },
+                                            onVerticalCoverFocusRequesterChange =
+                                                if (carouselOrientation == CarouselOrientation.VERTICAL) {
+                                                    { verticalCarouselCoverFocusRequester = it }
+                                                } else {
+                                                    null
+                                                },
                                             onGameClick = onGameClick,
                                             onGameQuickPlay = onGameQuickPlay,
                                             onGameDetails = { game ->

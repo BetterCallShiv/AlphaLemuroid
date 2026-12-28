@@ -79,13 +79,6 @@ class GameViewModelInput(
         val forwardToRetroView: Boolean = true,
     )
 
-    private data class MotionBatch(
-        val device: InputDevice?,
-        val shortcuts: Map<InputDevice, List<GameShortcut>>,
-        val port: Int,
-        val events: Set<SingleAxisEvent>,
-    )
-
     private data class MotionEventSnapshot(
         val device: InputDevice?,
         val source: Int,
@@ -743,12 +736,28 @@ class GameViewModelInput(
                     .mapNotNull { (ports, bindings, shortcuts, event) ->
                         ports(event.device)?.let { NTuple4(it, bindings(event.device), shortcuts, event) }
                     }
-                    .map { (port, deviceBindings, shortcuts, event) ->
+                    .scan(emptyMap<Int, Set<SingleAxisEvent>>()) { prevByPort, (port, deviceBindings, shortcuts, event) ->
+                        val prevForPort = prevByPort[port].orEmpty()
                         val triggerStates =
                             event.device.getInputClass().getAxesMap().entries
                                 .groupBy({ it.value }, { it.key })
                                 .map { (rawKeyCode, axes) ->
-                                    val pressed = axes.any { event.getAxisValue(it) > AXIS_PRESS_THRESHOLD }
+                                    val pressed =
+                                        if (rawKeyCode == KeyEvent.KEYCODE_BUTTON_L2 ||
+                                            rawKeyCode == KeyEvent.KEYCODE_BUTTON_R2
+                                        ) {
+                                            val wasPressed =
+                                                prevForPort.any {
+                                                    it.axis == rawKeyCode && it.action == KeyEvent.ACTION_DOWN
+                                                }
+                                            if (wasPressed) {
+                                                axes.any { event.getAxisValue(it) >= TRIGGER_RELEASE_THRESHOLD }
+                                            } else {
+                                                axes.any { event.getAxisValue(it) > TRIGGER_PRESS_THRESHOLD }
+                                            }
+                                        } else {
+                                            axes.any { event.getAxisValue(it) > AXIS_PRESS_THRESHOLD }
+                                        }
                                     val action = if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
                                     val boundKeyCode =
                                         deviceBindings[InputKey(rawKeyCode)]?.keyCode
@@ -779,16 +788,8 @@ class GameViewModelInput(
                                 }
                             }
 
-                        MotionBatch(
-                            device = event.device,
-                            shortcuts = shortcuts,
-                            port = port,
-                            events = (triggerStates + hatStates).toSet(),
-                        )
-                    }
-                    .scan(emptyMap<Int, Set<SingleAxisEvent>>()) { prevByPort, batch ->
-                        val prevForPort = prevByPort[batch.port].orEmpty()
-                        batch.events.minus(prevForPort).forEach {
+                        val currentEvents = (triggerStates + hatStates).toSet()
+                        currentEvents.minus(prevForPort).forEach {
                             dispatchPhysicalInput(
                                 port = it.port,
                                 rawKeyCode = it.axis,
@@ -796,11 +797,11 @@ class GameViewModelInput(
                                 action = it.action,
                                 isMotionSource = true,
                                 forwardToRetroView = it.forwardToRetroView,
-                                device = batch.device,
-                                shortcuts = batch.shortcuts,
+                                device = event.device,
+                                shortcuts = shortcuts,
                             )
                         }
-                        prevByPort + (batch.port to batch.events)
+                        prevByPort + (port to currentEvents)
                     }
             }
             .safeCollect { }
@@ -834,5 +835,7 @@ class GameViewModelInput(
 
     companion object {
         private const val CONTROLLERS_TIMEOUT_MS = 3000L
+        private const val TRIGGER_PRESS_THRESHOLD = 0.25f
+        private const val TRIGGER_RELEASE_THRESHOLD = 0.15f
     }
 }

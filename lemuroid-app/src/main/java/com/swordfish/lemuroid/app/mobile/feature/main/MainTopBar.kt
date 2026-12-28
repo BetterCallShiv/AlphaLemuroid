@@ -249,6 +249,7 @@ fun MainTopBar(
     searchFocusRequestToken: Int = 0,
     onSearchFocusRequestHandled: () -> Unit = {},
     skipFocus: Boolean = false,
+    searchActionFocusRequester: FocusRequester? = null,
 ) {
     Column {
         LemuroidTopAppBar(
@@ -291,6 +292,7 @@ fun MainTopBar(
             searchFocusRequestToken = searchFocusRequestToken,
             onSearchFocusRequestHandled = onSearchFocusRequestHandled,
             skipFocus = skipFocus,
+            searchActionFocusRequester = searchActionFocusRequester,
         )
 
         AnimatedVisibility(mainUIState.operationInProgress) {
@@ -371,6 +373,7 @@ fun LemuroidTopAppBar(
     searchFocusRequestToken: Int = 0,
     onSearchFocusRequestHandled: () -> Unit = {},
     skipFocus: Boolean = false,
+    searchActionFocusRequester: FocusRequester? = null,
 ) {
     val context = LocalContext.current
     val useInlineNavTabs = showTopNavigationTabs && route.showBottomNavigation
@@ -481,6 +484,7 @@ fun LemuroidTopAppBar(
                             onUpdateQueryString = { onSystemSearchQueryChange?.invoke(it) },
                             compactMode = compactMode,
                             skipFocus = inlineSkipFocus,
+                            closeFocusRequester = searchActionFocusRequester,
                             onClose = {
                                 if (systemSearchQuery.isNotEmpty()) {
                                     onSystemSearchQueryChange?.invoke("")
@@ -498,6 +502,7 @@ fun LemuroidTopAppBar(
                     onUpdateQueryString = { onSystemSearchQueryChange?.invoke(it) },
                     compactMode = compactMode,
                     skipFocus = inlineSkipFocus,
+                    closeFocusRequester = searchActionFocusRequester,
                     onClose = {
                         if (systemSearchQuery.isNotEmpty()) {
                             onSystemSearchQueryChange?.invoke("")
@@ -654,6 +659,7 @@ fun LemuroidTopAppBar(
             isScrapingEnabled = isScrapingEnabled,
             onNavigateTopLevel = onNavigateTopLevel,
             skipFocus = skipFocus,
+            searchActionFocusRequester = searchActionFocusRequester,
         )
     }
 
@@ -809,6 +815,7 @@ fun LemuroidTopBarActions(
     isScrapingEnabled: Boolean = true,
     onNavigateTopLevel: ((MainRoute) -> Unit)? = null,
     skipFocus: Boolean = false,
+    searchActionFocusRequester: FocusRequester? = null,
 ) {
     val actionFocusModifier =
         Modifier
@@ -824,7 +831,12 @@ fun LemuroidTopBarActions(
         if (isInSystemGames) {
             if (!isSystemSearchActive) {
                 IconButton(
-                    modifier = actionFocusModifier,
+                    modifier =
+                        if (searchActionFocusRequester != null) {
+                            actionFocusModifier.focusRequester(searchActionFocusRequester)
+                        } else {
+                            actionFocusModifier
+                        },
                     onClick = { onSystemSearchToggle?.invoke(true) },
                 ) {
                     Icon(
@@ -1342,6 +1354,7 @@ private fun LemuroidSearchView(
     onFocusRequestHandled: () -> Unit = {},
     autoFocusWhenEmpty: Boolean = true,
     skipFocus: Boolean = false,
+    closeFocusRequester: FocusRequester? = null,
     onClose: (() -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -1480,6 +1493,13 @@ private fun LemuroidSearchView(
                         modifier =
                             Modifier
                                 .skipControllerFocus(skipFocus)
+                                .then(
+                                    if (closeFocusRequester != null) {
+                                        Modifier.focusRequester(closeFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .size(32.dp),
                     ) {
                         Icon(
