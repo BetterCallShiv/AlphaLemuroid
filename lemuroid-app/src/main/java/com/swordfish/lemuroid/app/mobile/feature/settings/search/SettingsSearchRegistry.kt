@@ -439,7 +439,7 @@ object SettingsSearchRegistry {
                 id = SettingsSearchIds.FAST_FORWARD_SPEED,
                 titleRes = R.string.settings_title_fast_forward_speed,
                 categoryTitleRes = R.string.settings_category_gameplay,
-                keywords = listOf("fast forward", "turbo", "speed", "2x", "3x", "4x", "5x"),
+                keywords = listOf("fast forward", "slow motion", "slow", "turbo", "speed", "0.5x", "0.50x", "2x", "3x", "4x", "5x"),
                 targetRoute = MainRoute.SETTINGS_GAMEPLAY,
             ),
             SettingsSearchEntry(

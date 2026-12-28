@@ -1,5 +1,6 @@
 package com.swordfish.touchinput.radial.controls
 
+import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +41,7 @@ import com.swordfish.touchinput.radial.LocalLatchHapticEnabled
 import com.swordfish.touchinput.radial.LocalLatchHoldProgress
 import com.swordfish.touchinput.radial.LocalLatchedKeys
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.LocalSlowMotionLabel
 import com.swordfish.touchinput.radial.settings.trackHudBounds
 import com.swordfish.touchinput.radial.ui.GlassSurfaceShape
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
@@ -185,6 +187,7 @@ fun LemuroidControlButton(
     val latchedKeys = LocalLatchedKeys.current
     val latchHoldProgress = LocalLatchHoldProgress.current[id] ?: 0f
     val isLatched = id in latchedKeys
+    val slowMotionLabel = LocalSlowMotionLabel.current.takeIf { id == Id.Key(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) }
     val latchHapticEnabled = LocalLatchHapticEnabled.current
     val haptic = LocalHapticFeedback.current
     var wasLatched by remember(id) { mutableStateOf(isLatched) }
@@ -212,9 +215,9 @@ fun LemuroidControlButton(
             ) {
                 LemuroidButtonForeground(
                     pressed = isPressed,
-                    icon = icon,
+                    icon = icon.takeIf { slowMotionLabel == null },
                     imageVector = imageVector,
-                    label = label,
+                    label = slowMotionLabel ?: label,
                     shape = shape,
                     labelRotationDegrees = -tiltDegrees,
                     iconRotationDegrees = iconRotationDegrees,

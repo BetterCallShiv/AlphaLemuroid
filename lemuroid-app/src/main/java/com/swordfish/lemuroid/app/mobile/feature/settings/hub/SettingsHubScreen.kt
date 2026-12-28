@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.swordfish.lemuroid.app.shared.settings.GameSpeed
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -206,9 +207,8 @@ fun SettingsHubScreen(
     val autosaveEnabled = booleanPreferenceState(R.string.pref_key_autosave, true).value
     val rewindEnabled = booleanPreferenceState(R.string.pref_key_rewind_enabled, false).value
     val fastForwardSpeedIndex =
-        intIndexPreferenceState(R.string.pref_key_fast_forward_speed, 2, listOf(2, 3, 4, 5, 8, 10)).value
-    val fastForwardValues = listOf(2, 3, 4, 5, 8, 10)
-    val fastForwardMultiplier = fastForwardValues.getOrElse(fastForwardSpeedIndex) { 2 }
+        intIndexPreferenceState(R.string.pref_key_fast_forward_speed, GameSpeed.DEFAULT, GameSpeed.OPTIONS).value
+    val gameSpeed = GameSpeed.OPTIONS.getOrElse(fastForwardSpeedIndex) { GameSpeed.DEFAULT }
     val gameplaySubtitle =
         buildString {
             append(stringResource(id = R.string.settings_title_enable_autosave))
@@ -216,7 +216,7 @@ fun SettingsHubScreen(
             append(" • ")
             append(stringResource(id = R.string.settings_group_rewind))
             append(if (rewindEnabled) ": On" else ": Off")
-            append(" • ${fastForwardMultiplier}x")
+            append(" • ${GameSpeed.label(gameSpeed)}")
         }
 
     val isGles3 = remember(context) { context.getGLSLVersion() >= 3 }

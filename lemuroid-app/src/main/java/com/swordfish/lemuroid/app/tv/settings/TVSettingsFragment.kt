@@ -33,6 +33,7 @@ import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
+import com.swordfish.lemuroid.app.shared.settings.GameSpeed
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.SaveSyncPreferences
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
@@ -456,7 +457,7 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
         val rewindBufferKey = getString(R.string.pref_key_rewind_buffer_mb)
 
         findPreference<ListPreference>(ffKey)?.setOnPreferenceChangeListener { _, newValue ->
-            val speed = (newValue as? String)?.toIntOrNull()?.coerceIn(2, 10) ?: 2
+            val speed = GameSpeed.normalize((newValue as? String)?.toIntOrNull() ?: GameSpeed.DEFAULT)
             prefs.edit().putInt(ffKey, speed).apply()
             true
         }
@@ -482,14 +483,10 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
 
         val ffKey = getString(R.string.pref_key_fast_forward_speed)
         findPreference<ListPreference>(ffKey)?.let { pref ->
-            val stored = readIntOrStringInt(prefs, ffKey, 2)
-            val resolved =
-                if (stored in FAST_FORWARD_SPEED_OPTIONS) {
-                    stored
-                } else {
-                    FAST_FORWARD_SPEED_OPTIONS.minByOrNull { kotlin.math.abs(it - stored) } ?: 2
-                }
-            pref.value = resolved.toString()
+            val stored = readIntOrStringInt(prefs, ffKey, GameSpeed.DEFAULT)
+            pref.entries = GameSpeed.OPTIONS.map(GameSpeed::label).toTypedArray()
+            pref.entryValues = GameSpeed.OPTIONS.map(Int::toString).toTypedArray()
+            pref.value = GameSpeed.nearestOption(stored).toString()
         }
 
         val rewindSpeedKey = getString(R.string.pref_key_rewind_speed)
@@ -1002,7 +999,6 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
     companion object {
         private const val ROM_FOLDER_PREF_KEY_PREFIX = "tv_rom_folder_item_"
         private const val IMMEDIATE_CANCEL_THRESHOLD_MS = 200L
-        private val FAST_FORWARD_SPEED_OPTIONS = listOf(2, 3, 4, 5, 8, 10)
         private val REWIND_BUFFER_OPTIONS = listOf(32, 64, 128, 256)
     }
 

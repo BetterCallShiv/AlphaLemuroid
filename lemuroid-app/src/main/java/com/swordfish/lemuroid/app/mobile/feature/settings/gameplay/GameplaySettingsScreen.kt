@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.search.SettingsSearchIds
+import com.swordfish.lemuroid.app.shared.settings.GameSpeed
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
@@ -70,19 +71,11 @@ fun GameplaySettingsScreen(
                 state =
                     intIndexPreferenceState(
                         R.string.pref_key_fast_forward_speed,
-                        2,
-                        listOf(2, 3, 4, 5, 8, 10),
+                        GameSpeed.DEFAULT,
+                        GameSpeed.OPTIONS,
                     ),
                 title = { Text(text = stringResource(id = R.string.settings_title_fast_forward_speed)) },
-                items =
-                    listOf(
-                        stringResource(R.string.fast_forward_speed_2x),
-                        stringResource(R.string.fast_forward_speed_3x),
-                        stringResource(R.string.fast_forward_speed_4x),
-                        stringResource(R.string.fast_forward_speed_5x),
-                        stringResource(R.string.fast_forward_speed_8x),
-                        stringResource(R.string.fast_forward_speed_10x),
-                    ),
+                items = GameSpeed.OPTIONS.map(GameSpeed::label),
             )
         }
 

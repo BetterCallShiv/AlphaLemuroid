@@ -89,8 +89,6 @@
             android:persistent="false"
             app:iconSpaceReserved="false"
             app:useSimpleSummaryProvider="true"
-            android:entries="@array/pref_key_fast_forward_speed_display_names"
-            android:entryValues="@array/pref_key_fast_forward_speed_values"
             android:defaultValue="2"/>
 
         <SwitchPreference

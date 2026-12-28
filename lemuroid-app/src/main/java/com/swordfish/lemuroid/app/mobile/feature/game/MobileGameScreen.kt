@@ -47,6 +47,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +97,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalAmoledBlack
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
+import com.swordfish.lemuroid.app.shared.settings.GameSpeed
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
@@ -119,6 +121,7 @@ import com.swordfish.touchinput.radial.LocalPsxLeftJoystick
 import com.swordfish.touchinput.radial.LocalSwapThreeDsDpadJoystick
 import com.swordfish.touchinput.radial.LocalRewindActive
 import com.swordfish.touchinput.radial.LocalRewindEnabled
+import com.swordfish.touchinput.radial.LocalSlowMotionLabel
 import com.swordfish.touchinput.radial.layouts.CustomHudOverlay
 import com.swordfish.touchinput.radial.layouts.FpsCounterHudBadge
 import com.swordfish.touchinput.radial.layouts.RewindHudButton
@@ -658,6 +661,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
                 if (isVisible) {
                     val isFfEnabled = viewModel.isFastForwardEnabled.collectAsState().value
+                    val selectedGameSpeed = viewModel.selectedGameSpeed.collectAsState().value
                     val isRewindActive = viewModel.isRewindActive.collectAsState().value
                     val activeComboIds = viewModel.getActiveComboIds().collectAsState(emptySet()).value
                     val comboPressedKeys = viewModel.getComboPressedKeys().collectAsState(emptySet()).value
@@ -677,6 +681,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     CompositionLocalProvider(
                         LocalLemuroidPadTheme provides padTheme,
                         LocalFastForwardEnabled provides isFfEnabled,
+                        LocalSlowMotionLabel provides selectedGameSpeed.takeIf(GameSpeed::isSlow)?.let(GameSpeed::label),
                         LocalRewindEnabled provides isRewindFeatureEnabled,
                         LocalRewindActive provides isRewindActive,
                         LocalKeypadVisible provides isKeypadVisible,
@@ -1099,7 +1104,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             val currentSpeed = remember(selectedScope, showSpeedDialog) { viewModel.getFastForwardSpeed(selectedScope) }
             SpeedSelectorDialog(
                 title = stringResource(com.swordfish.lemuroid.R.string.settings_title_fast_forward_speed),
-                speeds = listOf(2, 3, 4, 5, 8, 10),
+                speeds = GameSpeed.OPTIONS,
+                isSpeedEnabled = { !viewModel.isGameSpeedBlocked(it) },
+                speedLabel = GameSpeed::label,
                 selectedSpeed = currentSpeed,
                 selectedScope = selectedScope,
                 systemLabel = systemLabel,
@@ -1168,6 +1175,8 @@ private fun SpeedSelectorDialog(
     selectedSpeed: Int,
     selectedScope: SettingsScope,
     systemLabel: String,
+    isSpeedEnabled: (Int) -> Boolean = { true },
+    speedLabel: (Int) -> String = { "${it}x" },
     onSelectScope: (SettingsScope) -> Unit,
     onSelectSpeed: (Int) -> Unit,
     onDismiss: () -> Unit,
@@ -1227,6 +1236,7 @@ private fun SpeedSelectorDialog(
                 }
                 speeds.forEach { speed ->
                     val isSelected = (selectedSpeed == speed)
+                    val isEnabled = isSpeedEnabled(speed)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1234,8 +1244,10 @@ private fun SpeedSelectorDialog(
                             .selectable(
                                 role = Role.RadioButton,
                                 selected = isSelected,
+                                enabled = isEnabled,
                                 onClick = { onSelectSpeed(speed) },
                             )
+                            .alpha(if (isEnabled) 1f else 0.38f)
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1244,7 +1256,7 @@ private fun SpeedSelectorDialog(
                             onClick = null,
                         )
                         Text(
-                            text = "${speed}x",
+                            text = speedLabel(speed),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             modifier = Modifier.padding(start = 16.dp),

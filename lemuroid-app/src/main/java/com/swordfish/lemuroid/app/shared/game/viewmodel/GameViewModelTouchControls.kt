@@ -1372,7 +1372,7 @@ class GameViewModelTouchControls(
                         } else {
                             releaseLeafSource(virtualKey)
                         }
-                        nextEdgeMs += halfPeriodMs
+                        nextEdgeMs += retroGameView.scaleToGameTime(halfPeriodMs)
                         val sleepMs = nextEdgeMs - SystemClock.uptimeMillis()
                         if (sleepMs > 0L) {
                             delay(sleepMs)

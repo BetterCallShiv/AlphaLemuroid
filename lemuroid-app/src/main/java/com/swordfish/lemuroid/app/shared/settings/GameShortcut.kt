@@ -46,6 +46,7 @@ enum class GameShortcutType {
             EXIT_APP -> "Exit App"
             CAPTURE_SCREENSHOT -> "Capture Screenshot"
             TOGGLE_AUDIO_MUTE -> "Mute / Unmute Audio"
+            TOGGLE_FAST_FORWARD -> "Toggle Speed"
             else -> name.split('_').joinToString(" ") { it.lowercase().replaceFirstChar { c -> c.uppercase() } }
         }
 }

@@ -32,6 +32,7 @@ import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
+import com.swordfish.lemuroid.app.shared.settings.GameSpeed
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
@@ -802,6 +803,7 @@ class BaseGameScreenViewModel(
     val showRewindSpeedDialog = MutableStateFlow(false)
     val showVulkanRestartDialog = MutableStateFlow<Int?>(null)
     val isFastForwardEnabled = MutableStateFlow(false)
+    val selectedGameSpeed = MutableStateFlow(resolvedGameplaySync().fastForwardSpeed)
     val isRewindFeatureEnabled = MutableStateFlow(false)
     val isRewindActive = MutableStateFlow(false)
     val rewindSpeedState = MutableStateFlow(1)
@@ -1047,9 +1049,8 @@ class BaseGameScreenViewModel(
             sideEffects.showToast(appContext.getString(R.string.game_toast_rewind_empty))
             return
         }
-        if (gameView.frameSpeed > 1) {
-            gameView.frameSpeed = 1
-            isFastForwardEnabled.value = false
+        if (isGameSpeedActive()) {
+            applyGameSpeed(false)
         }
         gameView.setRewinding(true, rewindSpeedState.value)
         isRewindActive.value = true
@@ -1058,19 +1059,39 @@ class BaseGameScreenViewModel(
     fun toggleFastForward() {
         val speed = getFastForwardSpeed()
         retroGameView.retroGameView?.apply {
-            val isNowFf = frameSpeed == 1
+            val isNowFf = !isGameSpeedActive()
+            if (isNowFf && isGameSpeedBlocked(speed)) {
+                sideEffects.showToast(appContext.getString(R.string.game_menu_disabled_in_hardcore))
+                return
+            }
             if (isNowFf && isRewindActive.value) {
                 setRewindActive(false)
             }
-            frameSpeed = if (isNowFf) speed else 1
-            isFastForwardEnabled.value = isNowFf
+            applyGameSpeed(isNowFf)
             val msg = if (isNowFf) {
-                appContext.getString(R.string.game_toast_fast_forward_on, speed)
+                appContext.getString(R.string.game_toast_fast_forward_on, GameSpeed.label(speed))
             } else {
                 appContext.getString(R.string.game_toast_fast_forward_off)
             }
             sideEffects.showToast(msg)
         }
+    }
+
+    fun isGameSpeedBlocked(speed: Int): Boolean = GameSpeed.isSlow(speed) && isHardcoreActive()
+
+    fun isGameSpeedActive(): Boolean {
+        val frameSpeed = retroGameView.retroGameView?.frameSpeed ?: return false
+        return frameSpeed != GameSpeed.NORMAL_FRAME_SPEED
+    }
+
+    private fun applyGameSpeed(
+        enabled: Boolean,
+        speed: Int = getFastForwardSpeed(),
+    ) {
+        val isActive = enabled && !isGameSpeedBlocked(speed)
+        retroGameView.retroGameView?.frameSpeed =
+            if (isActive) GameSpeed.toFrameSpeed(speed) else GameSpeed.NORMAL_FRAME_SPEED
+        isFastForwardEnabled.value = isActive
     }
 
     fun updateFastForwardSpeed(
@@ -1085,9 +1106,9 @@ class BaseGameScreenViewModel(
             globalKey = appContext.getString(R.string.pref_key_fast_forward_speed),
             speed = speed,
         )
-        setFastForwardSpeed(resolvedGameplaySync().fastForwardSpeed)
+        refreshGameSpeed()
         showFastForwardSpeedDialog.value = false
-        val msg = appContext.getString(R.string.game_toast_fast_forward_speed_set, speed)
+        val msg = appContext.getString(R.string.game_toast_fast_forward_speed_set, GameSpeed.label(speed))
         sideEffects.showToast(msg)
     }
 
@@ -1119,7 +1140,7 @@ class BaseGameScreenViewModel(
             retroGameView.reloadDisplayAndCoreFromProfile(game)
         }
         refreshRewindConfiguration()
-        setFastForwardSpeed(resolvedGameplaySync().fastForwardSpeed)
+        refreshGameSpeed()
     }
 
     fun getDisplayFilterState(): GameViewModelRetroGameView.DisplayFilterState {
@@ -1263,14 +1284,15 @@ class BaseGameScreenViewModel(
     }
 
     fun setFastForwardActive(enabled: Boolean) {
-        val speed = getFastForwardSpeed()
-        retroGameView.retroGameView?.apply {
-            if (enabled && isRewindActive.value) {
-                setRewindActive(false)
-            }
-            frameSpeed = if (enabled) speed else 1
-            isFastForwardEnabled.value = enabled
+        if (retroGameView.retroGameView == null) return
+        if (enabled && isGameSpeedBlocked(getFastForwardSpeed())) {
+            sideEffects.showToast(appContext.getString(R.string.game_menu_disabled_in_hardcore))
+            return
         }
+        if (enabled && isRewindActive.value) {
+            setRewindActive(false)
+        }
+        applyGameSpeed(enabled)
     }
 
     fun getAspectRatioMode(): String {
@@ -1294,11 +1316,10 @@ class BaseGameScreenViewModel(
         retroGameView.resetCoreVariablesToDefaults()
     }
 
-    fun setFastForwardSpeed(speed: Int) {
-        retroGameView.retroGameView?.apply {
-            if (frameSpeed > 1) {
-                frameSpeed = speed
-            }
+    fun refreshGameSpeed(speed: Int = getFastForwardSpeed()) {
+        selectedGameSpeed.value = speed
+        if (isGameSpeedActive()) {
+            applyGameSpeed(true, speed)
         }
     }
 

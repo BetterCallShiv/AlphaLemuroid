@@ -18,6 +18,7 @@ import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
+import com.swordfish.lemuroid.app.shared.settings.GameSpeed
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.GpuDriverSupport
@@ -51,15 +52,21 @@ object GameMenuHelper {
         fastForwardEnabled: Boolean,
         fastForwardSupported: Boolean,
         fastForwardSpeed: Int = 2,
+        game: Game? = null,
     ) {
+        val isBlocked =
+            game != null &&
+                GameSpeed.isSlow(fastForwardSpeed) &&
+                RetroAchievementsPreferences(screen.context).isHardcoreActiveFor(game.systemId)
         val preference = screen.findPreference<SwitchPreference>(FAST_FORWARD)
         preference?.isChecked = fastForwardEnabled
         preference?.isVisible = fastForwardSupported
+        preference?.isEnabled = !isBlocked
         preference?.summary =
-            if (fastForwardSupported) {
-                "${fastForwardSpeed.coerceIn(2, 10)}x"
-            } else {
-                null
+            when {
+                !fastForwardSupported -> null
+                isBlocked -> screen.context.getString(R.string.game_menu_disabled_in_hardcore)
+                else -> GameSpeed.label(fastForwardSpeed)
             }
     }
 
@@ -166,15 +173,11 @@ object GameMenuHelper {
             ffSpeedPref?.let {
                 it.isPersistent = false
                 it.isVisible = fastForwardSupported
-                val resolvedSpeed =
-                    if (gameplayValues.fastForwardSpeed in FAST_FORWARD_SPEED_OPTIONS) {
-                        gameplayValues.fastForwardSpeed
-                    } else {
-                        FAST_FORWARD_SPEED_OPTIONS.minByOrNull { opt ->
-                            kotlin.math.abs(opt - gameplayValues.fastForwardSpeed)
-                        } ?: 2
-                    }
-                it.value = resolvedSpeed.toString()
+                val savedSpeed = GameSpeed.nearestOption(gameplayValues.fastForwardSpeed)
+                val speeds = GameSpeed.OPTIONS.filter { !isHardcore || !GameSpeed.isSlow(it) || it == savedSpeed }
+                it.entries = speeds.map(GameSpeed::label).toTypedArray()
+                it.entryValues = speeds.map(Int::toString).toTypedArray()
+                it.value = savedSpeed.toString()
             }
             rewindPref?.let {
                 it.isPersistent = false
@@ -404,7 +407,7 @@ object GameMenuHelper {
         }
 
         ffSpeedPref?.setOnPreferenceChangeListener { _, newValue ->
-            val chosenSpeed = (newValue as? String)?.toIntOrNull()?.coerceIn(2, 10) ?: 2
+            val chosenSpeed = GameSpeed.normalize((newValue as? String)?.toIntOrNull() ?: GameSpeed.DEFAULT)
             val resultIntent =
                 if (game != null) {
                     GameProfileConfig.saveFastForwardSpeed(
@@ -951,5 +954,4 @@ object GameMenuHelper {
     private const val PREF_REWIND_SPEED = "pref_game_rewind_speed"
     private const val PREF_VULKAN_TRY_AGAIN = "pref_game_vulkan_try_again"
     private const val GRAPHICS_API_DEFAULT_CHOICE = "default"
-    private val FAST_FORWARD_SPEED_OPTIONS = listOf(2, 3, 4, 5, 8, 10)
 }

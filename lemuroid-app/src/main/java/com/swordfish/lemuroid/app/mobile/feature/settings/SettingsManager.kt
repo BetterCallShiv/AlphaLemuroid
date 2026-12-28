@@ -11,6 +11,7 @@ import com.swordfish.lemuroid.app.mobile.feature.main.PlatformGamesLayouts
 import com.swordfish.lemuroid.app.mobile.feature.main.PlatformLayoutMode
 import com.swordfish.lemuroid.app.mobile.feature.main.UiFullscreenMode
 import com.swordfish.lemuroid.app.mobile.shared.controller.ControllerScrollStickMode
+import com.swordfish.lemuroid.app.shared.settings.GameSpeed
 import com.swordfish.lemuroid.app.utils.settings.safeGetBoolean
 import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -147,9 +148,9 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
         withContext(Dispatchers.IO) {
             val key = getString(R.string.pref_key_fast_forward_speed)
             val asInt = runCatching { sharedPreferences.getInt(key, 2).get() }.getOrNull()
-            if (asInt != null) return@withContext asInt.coerceIn(2, 10)
+            if (asInt != null) return@withContext GameSpeed.normalize(asInt)
             val asStr = runCatching { sharedPreferences.getString(key, "2").get() }.getOrNull()
-            (asStr?.toIntOrNull() ?: 2).coerceIn(2, 10)
+            GameSpeed.normalize(asStr?.toIntOrNull() ?: GameSpeed.DEFAULT)
         }
 
     suspend fun rewindEnabled(): Boolean = booleanPreference(R.string.pref_key_rewind_enabled, false)

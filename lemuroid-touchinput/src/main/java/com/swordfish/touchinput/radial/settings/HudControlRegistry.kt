@@ -2558,7 +2558,7 @@ private fun fastForwardButtonSpec(
     defaultY: Float = 0.86f,
 ) = HudControlSpec(
     id = HudControlIds.BTN_FAST_FORWARD,
-    label = "Fast Forward",
+    label = "Speed",
     baseSizeDp = 56f,
     defaultXFraction = defaultX,
     defaultYFraction = defaultY,

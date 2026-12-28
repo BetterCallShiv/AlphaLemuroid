@@ -44,8 +44,6 @@
         android:title="@string/settings_title_fast_forward_speed"
         android:persistent="false"
         app:useSimpleSummaryProvider="true"
-        android:entries="@array/pref_key_fast_forward_speed_display_names"
-        android:entryValues="@array/pref_key_fast_forward_speed_values"
         android:defaultValue="2"
         app:isPreferenceVisible="false"/>
 

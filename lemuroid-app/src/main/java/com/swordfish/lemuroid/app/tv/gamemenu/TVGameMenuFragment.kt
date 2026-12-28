@@ -128,6 +128,7 @@ class TVGameMenuFragment(
                     fastForwardEnabled = fastForwardEnabled,
                     fastForwardSupported = fastForwardSupported,
                     fastForwardSpeed = fastForwardSpeed,
+                    game = game,
                 )
                 GameMenuHelper.setupDisplayOptions(
                     activity = activity,

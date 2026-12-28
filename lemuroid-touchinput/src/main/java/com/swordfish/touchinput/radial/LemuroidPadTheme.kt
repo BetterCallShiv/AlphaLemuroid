@@ -341,6 +341,8 @@ val LocalLemuroidPadTheme =
 
 val LocalFastForwardEnabled = compositionLocalOf { false }
 
+val LocalSlowMotionLabel = compositionLocalOf<String?> { null }
+
 val LocalRewindEnabled = compositionLocalOf { false }
 
 val LocalRewindActive = compositionLocalOf { false }

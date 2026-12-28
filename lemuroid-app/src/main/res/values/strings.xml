@@ -345,10 +345,10 @@
     <string name="game_menu_change_disk_button">Change Disk</string>
     <string name="game_menu_edit_touch_controls">Edit Controls</string>
     <string name="game_menu_mute_audio">Mute</string>
-    <string name="game_menu_fast_forward">Fast-Forward</string>
-    <string name="game_toast_fast_forward_on">Fast-Forward: %1$dx</string>
-    <string name="game_toast_fast_forward_off">Fast-Forward: Off</string>
-    <string name="game_toast_fast_forward_speed_set">Fast-Forward speed set to %1$dx</string>
+    <string name="game_menu_fast_forward">Speed</string>
+    <string name="game_toast_fast_forward_on">Speed: %1$s</string>
+    <string name="game_toast_fast_forward_off">Speed: Off</string>
+    <string name="game_toast_fast_forward_speed_set">Speed set to %1$s</string>
     <string name="game_menu_rewind">Rewind</string>
     <string name="game_menu_rewind_options_title">Rewind Options</string>
     <string name="game_toast_rewind_empty">Nothing left to rewind</string>
@@ -1038,13 +1038,7 @@
     <string name="stats_media_files_format">%1$s (%2$d files)</string>
     <string name="stats_systems_breakdown">Games by system</string>
 
-    <string name="settings_title_fast_forward_speed">Fast-forward speed</string>
-    <string name="fast_forward_speed_2x">2x</string>
-    <string name="fast_forward_speed_3x">3x</string>
-    <string name="fast_forward_speed_4x">4x</string>
-    <string name="fast_forward_speed_5x">5x</string>
-    <string name="fast_forward_speed_8x">8x</string>
-    <string name="fast_forward_speed_10x">10x</string>
+    <string name="settings_title_fast_forward_speed">Game speed</string>
     <string name="settings_title_enable_rewind">Enable rewind</string>
     <string name="settings_description_enable_rewind">Hold or toggle Rewind during gameplay on supported systems</string>
     <string name="settings_title_rewind_mode">Rewind button mode</string>

@@ -20,6 +20,7 @@ import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.game.ShaderChooser
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
+import com.swordfish.lemuroid.app.shared.settings.GameSpeed
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
@@ -201,6 +202,11 @@ class GameViewModelRetroGameView(
     fun getAspectRatioModeFlow(): StateFlow<String> = aspectRatioModeFlow.asStateFlow()
 
     fun getAspectRatioMode(): String = aspectRatioModeFlow.value
+
+    fun scaleToGameTime(millis: Long): Long {
+        val speed = retroGameView?.frameSpeed ?: return millis
+        return if (speed < GameSpeed.NORMAL_FRAME_SPEED) (millis / speed).toLong() else millis
+    }
 
     fun updateAspectRatioMode(mode: String) {
         aspectRatioModeFlow.value = mode

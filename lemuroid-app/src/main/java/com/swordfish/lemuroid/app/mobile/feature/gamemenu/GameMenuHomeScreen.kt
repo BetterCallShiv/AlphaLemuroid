@@ -92,6 +92,7 @@ import com.swordfish.lemuroid.app.shared.coreoptions.RendererOnlyOptions
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.settings.DisplayFilterCatalog
 import com.swordfish.lemuroid.app.shared.settings.GameProfileConfig
+import com.swordfish.lemuroid.app.shared.settings.GameSpeed
 import com.swordfish.lemuroid.app.shared.settings.OverscanCropConfig
 import com.swordfish.lemuroid.app.shared.settings.SettingsScope
 import com.swordfish.lemuroid.app.shared.vulkan.GpuDriverSupport
@@ -302,7 +303,7 @@ fun GameMenuHomeScreen(
                     )
                     if (gameMenuRequest.fastForwardSupported) {
                         QuickMenuToggleTile(
-                            label = if (isFastForward) "${currentSpeed}x" else "Speed",
+                            label = if (isFastForward) GameSpeed.label(currentSpeed) else stringResource(R.string.game_menu_fast_forward),
                             icon = painterResource(R.drawable.ic_menu_fast_forward),
                             checked = isFastForward,
                             enabled = true,
@@ -310,8 +311,12 @@ fun GameMenuHomeScreen(
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 val next = !isFastForward
-                                isFastForward = next
-                                onResult { putExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD, next) }
+                                if (next && isHardcore && GameSpeed.isSlow(currentSpeed)) {
+                                    Toast.makeText(context, R.string.game_menu_disabled_in_hardcore, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    isFastForward = next
+                                    onResult { putExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD, next) }
+                                }
                             },
                             onLongClick = { showSpeedDialog = true },
                         )
@@ -618,15 +623,6 @@ fun GameMenuHomeScreen(
             remember(ffRevision, showSpeedDialog) {
                 GameProfileConfig.hasFastForwardSpeedOverride(prefs, SettingsScope.SYSTEM, gameId, systemId)
             }
-        val speedOptions =
-            listOf(
-                2 to stringResource(R.string.fast_forward_speed_2x),
-                3 to stringResource(R.string.fast_forward_speed_3x),
-                4 to stringResource(R.string.fast_forward_speed_4x),
-                5 to stringResource(R.string.fast_forward_speed_5x),
-                8 to stringResource(R.string.fast_forward_speed_8x),
-                10 to stringResource(R.string.fast_forward_speed_10x),
-            )
 
         LemuroidAlertDialog(
             onDismissRequest = { showSpeedDialog = false },
@@ -743,14 +739,17 @@ fun GameMenuHomeScreen(
                             },
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
-                    speedOptions.forEach { (speedValue, label) ->
+                    GameSpeed.OPTIONS.forEach { speedValue ->
+                        val isSpeedEnabled = !isHardcore || !GameSpeed.isSlow(speedValue)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 38.dp)
+                                .alpha(if (isSpeedEnabled) 1f else 0.38f)
                                 .selectable(
                                     selected = resolvedSpeed == speedValue,
+                                    enabled = isSpeedEnabled,
                                     onClick = {
                                         GameProfileConfig.saveFastForwardSpeed(
                                             prefs,
@@ -782,7 +781,7 @@ fun GameMenuHomeScreen(
                                 onClick = null,
                             )
                             Text(
-                                text = label,
+                                text = GameSpeed.label(speedValue),
                                 modifier = Modifier.padding(start = 16.dp),
                             )
                         }

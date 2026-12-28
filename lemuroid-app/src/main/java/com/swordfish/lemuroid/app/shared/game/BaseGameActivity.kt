@@ -48,6 +48,7 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSideEffects
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
+import com.swordfish.lemuroid.app.shared.settings.GameSpeed
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.vulkan.VulkanDeviceState
 import com.swordfish.lemuroid.app.tv.game.TVGameActivity
@@ -412,7 +413,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 this.putExtra(GameMenuContract.EXTRA_FAST_FORWARD_SUPPORTED, system.fastForwardSupport)
                 this.putExtra(
                     GameMenuContract.EXTRA_FAST_FORWARD,
-                    (baseGameScreenViewModel.retroGameView.retroGameView?.frameSpeed ?: 1) > 1,
+                    baseGameScreenViewModel.isGameSpeedActive(),
                 )
                 this.putExtra(
                     GameMenuContract.EXTRA_FAST_FORWARD_SPEED,
@@ -922,8 +923,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 }
             }
             if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_FAST_FORWARD_SPEED) == true) {
-                val newSpeed = data.getIntExtra(GameMenuContract.RESULT_CHANGE_FAST_FORWARD_SPEED, 2)
-                baseGameScreenViewModel.setFastForwardSpeed(newSpeed)
+                val newSpeed = data.getIntExtra(GameMenuContract.RESULT_CHANGE_FAST_FORWARD_SPEED, GameSpeed.DEFAULT)
+                baseGameScreenViewModel.refreshGameSpeed(newSpeed)
             }
             if (data?.hasExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD) == true) {
                 val fastForwardEnabled =
@@ -931,14 +932,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                         GameMenuContract.RESULT_ENABLE_FAST_FORWARD,
                         false,
                     )
-                if (fastForwardEnabled) {
-                    baseGameScreenViewModel.setRewindActive(false)
-                }
-                baseGameScreenViewModel.isFastForwardEnabled.value = fastForwardEnabled
-                baseGameScreenViewModel.retroGameView.retroGameView?.apply {
-                    val speed = baseGameScreenViewModel.getFastForwardSpeed()
-                    this.frameSpeed = if (fastForwardEnabled) speed else 1
-                }
+                baseGameScreenViewModel.setFastForwardActive(fastForwardEnabled)
             }
             if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_REWIND_SPEED) == true) {
                 val newRewindSpeed = data.getIntExtra(GameMenuContract.RESULT_CHANGE_REWIND_SPEED, 1)

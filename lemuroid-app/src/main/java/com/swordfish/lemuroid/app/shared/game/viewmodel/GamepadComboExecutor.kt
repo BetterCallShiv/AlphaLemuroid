@@ -273,7 +273,7 @@ internal class GamepadComboExecutor(
                                 }
                             }
                         emitAll(emissions)
-                        nextEdgeMs += halfPeriodMs
+                        nextEdgeMs += retroGameView.scaleToGameTime(halfPeriodMs)
                         val sleepMs = nextEdgeMs - SystemClock.uptimeMillis()
                         if (sleepMs > 0L) {
                             delay(sleepMs)
