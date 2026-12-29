@@ -111,6 +111,7 @@ class GameDetailViewModel(
                 key == RetroAchievementsPreferences.KEY_USERNAME ||
                 key == RetroAchievementsPreferences.KEY_TOKEN ||
                 key == RetroAchievementsPreferences.KEY_HARDCORE ||
+                key == RetroAchievementsPreferences.KEY_SPECTATOR ||
                 key == RetroAchievementsPreferences.KEY_LAST_UNLOCK_SYNC_MS
             ) {
                 viewModelScope.launch { refreshAchievements() }
@@ -277,6 +278,7 @@ class GameDetailViewModel(
             }
         }
         sharedPreferences.registerOnSharedPreferenceChangeListener(raPreferenceListener)
+        RetroAchievementsManager.sendWaitingUnlocks(appContext)
         refreshAchievements()
         viewModelScope.launch {
             RetroAchievementsManager.unlockEvents.collect {

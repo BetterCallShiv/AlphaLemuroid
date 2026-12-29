@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -59,6 +60,7 @@ data class AchievementDetail(
     val numAwarded: Int? = null,
     val numAwardedHardcore: Int? = null,
     val numPlayers: Int? = null,
+    val localState: LocalUnlockState? = null,
 )
 
 private data class AchievementStatsSnapshot(
@@ -156,6 +158,7 @@ class RetroAchievementsRepository(
     }
 
     private val prefs = RetroAchievementsPreferences(context)
+    private val offlineStore = RetroAchievementsOfflineStore(context)
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -228,9 +231,11 @@ class RetroAchievementsRepository(
         }
 
         val fileStates = mutableListOf<AchievementsUiState>()
+        var candidateHashes = listOfNotNull(cachedHash)
         if (cachedHashState !is AchievementsUiState.Error && cachedHashState !is AchievementsUiState.LoginRejected) {
             val uri = android.net.Uri.parse(game.fileUri)
             val distinctHashes = computeRomMd5Hashes(game, uri).distinct()
+            candidateHashes = (candidateHashes + distinctHashes).distinct()
             Timber.d("RetroAchievements: Candidate hashes for '${game.title}': $distinctHashes")
 
             for (hash in distinctHashes) {
@@ -263,13 +268,62 @@ class RetroAchievementsRepository(
             }
         Timber.w("RetroAchievements: No achievements resolved for ${game.title}: $state")
         val fallback =
-            if (state is AchievementsUiState.Error && gameId != null) loadFromDiskCache(gameId) else null
+            if (state is AchievementsUiState.Error) {
+                gameId?.let { loadFromDiskCache(it) }
+                    ?: candidateHashes.firstNotNullOfOrNull { loadFromOfflineStore(username, it) }
+            } else {
+                null
+            }
         if (fallback != null && fallback.totalCount > 0) {
             emit(AchievementsUiState.Success(fallback))
         } else {
             emit(state)
         }
+    }.map { state ->
+        if (state is AchievementsUiState.Success) AchievementsUiState.Success(withLocalUnlocks(state.data)) else state
     }.flowOn(Dispatchers.IO)
+
+    private fun withLocalUnlocks(data: GameAchievementsData): GameAchievementsData {
+        val username = prefs.username
+        val localUnlocks = mutableMapOf<Int, Pair<LocalUnlockState, Long>>()
+        if (prefs.spectator) {
+            offlineStore.getUnlocks(username, LocalUnlockState.DEVICE_ONLY).forEach {
+                localUnlocks[it.achievementId] = LocalUnlockState.DEVICE_ONLY to it.unlockedAt
+            }
+        }
+        offlineStore.getUnlocks(username, LocalUnlockState.WAITING).forEach {
+            localUnlocks[it.achievementId] = LocalUnlockState.WAITING to it.unlockedAt
+        }
+        if (localUnlocks.isEmpty()) return data
+        val achievements =
+            data.achievements.map { achievement ->
+                val (state, unlockedAt) = localUnlocks[achievement.id] ?: return@map achievement
+                if (achievement.isUnlocked) {
+                    achievement
+                } else {
+                    achievement.copy(isUnlocked = true, unlockDate = formatUnlockDate(unlockedAt), localState = state)
+                }
+            }.sortedByDescending { it.isUnlocked }
+        return data.copy(
+            unlockedCount = achievements.count { it.isUnlocked },
+            unlockedPoints = achievements.filter { it.isUnlocked }.sumOf { it.points },
+            achievements = achievements,
+        )
+    }
+
+    private fun loadFromOfflineStore(
+        username: String,
+        gameHash: String,
+    ): GameAchievementsData? {
+        val sets = offlineStore.loadAchievementSets(username, gameHash) ?: return null
+        val gameId = runCatching { JSONObject(sets).optInt("GameId", 0) }.getOrDefault(0)
+        val unlockedMap = mutableMapOf<Int, Long>()
+        val hardcoreSet = mutableSetOf<Int>()
+        offlineStore.loadSession(username, gameId)?.let { session ->
+            runCatching { readUnlocks(JSONObject(session), unlockedMap, hardcoreSet) }
+        }
+        return parseAchievementsJson(gameId, sets, unlockedMap, hardcoreSet)
+    }
 
     private suspend fun FlowCollector<AchievementsUiState>.emitSupportedWithDeferredStats(
         outcome: HashResolutionOutcome.Supported,
@@ -342,6 +396,7 @@ class RetroAchievementsRepository(
             }
 
             Timber.i("RetroAchievements: Resolved game ID $resolvedId using achievementsets and hash $hash")
+            offlineStore.saveAchievementSets(username, hash, body.orEmpty())
             val unlockedMap = mutableMapOf<Int, Long>()
             val hardcoreSet = mutableSetOf<Int>()
             fetchUserUnlocks(resolvedId, username, token, unlockedMap, hardcoreSet)
@@ -528,6 +583,10 @@ class RetroAchievementsRepository(
         unlockedMap: MutableMap<Int, Long>,
         hardcoreSet: MutableSet<Int>,
     ) {
+        if (prefs.spectator) {
+            fetchUnlocksWithoutSession(gameId, username, token, unlockedMap, hardcoreSet)
+            return
+        }
         try {
             val sessionForm = FormBody.Builder()
                 .add("r", "startsession")
@@ -543,30 +602,91 @@ class RetroAchievementsRepository(
 
             client.newCall(sessionRequest).execute().use { resp ->
                 if (resp.isSuccessful) {
-                    val unlockJson = JSONObject(resp.body?.string() ?: "{}")
-                    val unlockArrays = listOf(
-                        (unlockJson.optJSONArray("Unlocks") ?: unlockJson.optJSONArray("UserUnlocks")) to false,
-                        unlockJson.optJSONArray("HardcoreUnlocks") to true,
-                    )
-                    for ((arr, isHardcoreArray) in unlockArrays) {
-                        if (arr == null) continue
-                        for (i in 0 until arr.length()) {
-                            val item = arr.optJSONObject(i)
-                            val id = item?.optInt("ID", 0) ?: arr.optInt(i, 0)
-                            if (id <= 0) continue
-                            val whenTs = item?.optLong("When", 0L) ?: 0L
-                            if (id !in unlockedMap || whenTs > 0L) {
-                                unlockedMap[id] = whenTs
-                            }
-                            if (isHardcoreArray) {
-                                hardcoreSet.add(id)
-                            }
-                        }
-                    }
+                    val body = resp.body?.string() ?: "{}"
+                    offlineStore.saveSession(username, gameId, body)
+                    readUnlocks(JSONObject(body), unlockedMap, hardcoreSet)
                 }
             }
         } catch (e: Exception) {
             Timber.w(e, "RetroAchievements: Could not fetch user unlocks for game $gameId")
+        }
+    }
+
+    private fun fetchUnlocksWithoutSession(
+        gameId: Int,
+        username: String,
+        token: String,
+        unlockedMap: MutableMap<Int, Long>,
+        hardcoreSet: MutableSet<Int>,
+    ) {
+        runCatching {
+            getCacheFile(gameId).takeIf { it.isFile }?.let {
+                readCachedUnlocks(JSONObject(it.readText()), unlockedMap, hardcoreSet)
+            }
+            offlineStore.loadSession(username, gameId)?.let { readUnlocks(JSONObject(it), unlockedMap, hardcoreSet) }
+        }
+        for ((hardcoreFlag, unlocksKey) in listOf("0" to "Unlocks", "1" to "HardcoreUnlocks")) {
+            try {
+                val form = FormBody.Builder()
+                    .add("r", "unlocks")
+                    .add("g", gameId.toString())
+                    .add("u", username)
+                    .add("t", token)
+                    .add("h", hardcoreFlag)
+                    .build()
+                val request = Request.Builder()
+                    .url("https://retroachievements.org/dorequest.php")
+                    .post(form)
+                    .build()
+                val body = client.newCall(request).execute().use { if (it.isSuccessful) it.body?.string() else null } ?: continue
+                val unlocks = JSONObject(body).optJSONArray("UserUnlocks") ?: continue
+                readUnlocks(JSONObject().put(unlocksKey, unlocks), unlockedMap, hardcoreSet)
+            } catch (e: Exception) {
+                Timber.w(e, "RetroAchievements: Could not read the unlocks of game $gameId")
+            }
+        }
+    }
+
+    private fun readCachedUnlocks(
+        root: JSONObject,
+        unlockedMap: MutableMap<Int, Long>,
+        hardcoreSet: MutableSet<Int>,
+    ) {
+        val unlocksObj = root.optJSONObject("unlocks")
+        unlocksObj?.keys()?.forEach { k ->
+            k.toIntOrNull()?.let { id -> unlockedMap[id] = unlocksObj.getLong(k) }
+        }
+        val hardcoreArr = root.optJSONArray("hardcore")
+        if (hardcoreArr != null) {
+            for (i in 0 until hardcoreArr.length()) {
+                hardcoreSet.add(hardcoreArr.getInt(i))
+            }
+        }
+    }
+
+    private fun readUnlocks(
+        unlockJson: JSONObject,
+        unlockedMap: MutableMap<Int, Long>,
+        hardcoreSet: MutableSet<Int>,
+    ) {
+        val unlockArrays = listOf(
+            (unlockJson.optJSONArray("Unlocks") ?: unlockJson.optJSONArray("UserUnlocks")) to false,
+            unlockJson.optJSONArray("HardcoreUnlocks") to true,
+        )
+        for ((arr, isHardcoreArray) in unlockArrays) {
+            if (arr == null) continue
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i)
+                val id = item?.optInt("ID", 0) ?: arr.optInt(i, 0)
+                if (id <= 0) continue
+                val whenTs = item?.optLong("When", 0L) ?: 0L
+                if (id !in unlockedMap || whenTs > 0L) {
+                    unlockedMap[id] = whenTs
+                }
+                if (isHardcoreArray) {
+                    hardcoreSet.add(id)
+                }
+            }
         }
     }
 
@@ -624,6 +744,13 @@ class RetroAchievementsRepository(
         }
     }
 
+    private fun formatUnlockDate(unlockedAt: Long): String? =
+        try {
+            SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(unlockedAt * 1000L))
+        } catch (e: Exception) {
+            null
+        }
+
     private fun parseAchievementItem(
         item: JSONObject,
         unlockedMap: Map<Int, Long>,
@@ -653,13 +780,7 @@ class RetroAchievementsRepository(
         }
         val isHardcore = hardcoreSet.contains(id) || item.optInt("HardcoreAchieved", 0) == 1
         val isUnlocked = isHardcore || unlockTimestamp != null || item.optInt("Achieved", 0) == 1
-        val formattedDate = unlockTimestamp?.takeIf { it > 0 }?.let { ts ->
-            try {
-                SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(ts * 1000L))
-            } catch (e: Exception) {
-                null
-            }
-        }
+        val formattedDate = unlockTimestamp?.takeIf { it > 0 }?.let { formatUnlockDate(it) }
 
         val type = item.optString("Type", "").takeIf { it.isNotBlank() && it != "null" }
         val author = item.optString("Author", "").takeIf { it.isNotBlank() && it != "null" }
@@ -1296,7 +1417,7 @@ class RetroAchievementsRepository(
     }
 
     private fun getCacheFile(gameId: Int): File {
-        val dir = File(context.cacheDir, "retroachievements")
+        val dir = File(context.cacheDir, RetroAchievementsManager.DETAILS_CACHE_DIRECTORY)
         if (!dir.exists()) dir.mkdirs()
         return File(dir, "game_$gameId.json")
     }
@@ -1342,18 +1463,9 @@ class RetroAchievementsRepository(
                 if (content.startsWith("{") && content.contains("\"patch\"")) {
                     val root = JSONObject(content)
                     val patchJson = root.getString("patch")
-                    val unlocksObj = root.optJSONObject("unlocks")
                     val unlockedMap = mutableMapOf<Int, Long>()
-                    unlocksObj?.keys()?.forEach { k ->
-                        k.toIntOrNull()?.let { id -> unlockedMap[id] = unlocksObj.getLong(k) }
-                    }
-                    val hardcoreArr = root.optJSONArray("hardcore")
                     val hardcoreSet = mutableSetOf<Int>()
-                    if (hardcoreArr != null) {
-                        for (i in 0 until hardcoreArr.length()) {
-                            hardcoreSet.add(hardcoreArr.getInt(i))
-                        }
-                    }
+                    readCachedUnlocks(root, unlockedMap, hardcoreSet)
                     val statsSnapshot = parseStatsJson(root.optJSONObject("stats"))
                     parseAchievementsJson(gameId, patchJson, unlockedMap, hardcoreSet, statsSnapshot)
                 } else {

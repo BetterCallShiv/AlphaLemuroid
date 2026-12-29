@@ -36,9 +36,15 @@ class RetroAchievementsPreferences(context: Context) {
         }
 
     var hardcore: Boolean
-        get() = prefs.getBoolean(KEY_HARDCORE, false)
+        get() = prefs.getBoolean(KEY_HARDCORE, false) && !spectator
         set(value) {
             prefs.edit().putBoolean(KEY_HARDCORE, value).commit()
+        }
+
+    var spectator: Boolean
+        get() = prefs.getBoolean(KEY_SPECTATOR, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SPECTATOR, value).commit()
         }
 
     fun isHardcoreActiveFor(systemId: String): Boolean =
@@ -169,6 +175,7 @@ class RetroAchievementsPreferences(context: Context) {
         const val KEY_USERNAME = "pref_retroachievements_username"
         const val KEY_TOKEN = "pref_retroachievements_token"
         const val KEY_HARDCORE = "pref_retroachievements_hardcore"
+        const val KEY_SPECTATOR = "pref_retroachievements_spectator"
         const val KEY_LAST_UNLOCK_SYNC_MS = "ra_last_unlock_sync_ms"
         private const val KEY_CACHE_SUMMARY_PREFIX = "ra_cache_summary_"
         private const val KEY_CACHE_GAME_ID_PREFIX = "ra_cache_game_id_"

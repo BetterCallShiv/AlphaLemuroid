@@ -25,6 +25,7 @@ data class NativeCheatSyncResult(
 object NativeCheatSyncManager {
     private const val PREF_RA_ENABLED = "pref_retroachievements_enabled"
     private const val PREF_RA_HARDCORE = "pref_retroachievements_hardcore"
+    private const val PREF_RA_SPECTATOR = "pref_retroachievements_spectator"
     val MANAGED_CORE_OPTION_KEYS =
         setOf(
             Ps2CheatSync.CORE_OPTION_CHEATS,
@@ -35,7 +36,8 @@ object NativeCheatSyncManager {
     fun isRetroAchievementsHardcoreActive(context: Context): Boolean {
         val prefs = SharedPreferencesHelper.getSharedPreferences(context)
         return prefs.getBoolean(PREF_RA_ENABLED, false) &&
-            prefs.getBoolean(PREF_RA_HARDCORE, false)
+            prefs.getBoolean(PREF_RA_HARDCORE, false) &&
+            !prefs.getBoolean(PREF_RA_SPECTATOR, false)
     }
 
     suspend fun syncForGame(

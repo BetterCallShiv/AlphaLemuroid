@@ -29,6 +29,7 @@ import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
+import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager
 import com.swordfish.lemuroid.app.tv.channel.ChannelUpdateWork
 import com.swordfish.lemuroid.app.tv.favorites.TVFavoritesFragment
 import com.swordfish.lemuroid.app.tv.games.TVGamesFragment
@@ -229,6 +230,7 @@ class MainTVActivity : BaseTVActivity(), BusyActivity {
             dismissStorageDeniedDialog()
         }
         mainViewModel?.refreshOnResume()
+        RetroAchievementsManager.sendWaitingUnlocks(this)
         if (ExternalStorageHelper.consumePermissionTransitionRequiringRescan(this)) {
             LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
         }

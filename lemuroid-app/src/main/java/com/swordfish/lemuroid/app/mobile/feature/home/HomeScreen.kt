@@ -146,6 +146,7 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     showQuickPlayButton: Boolean = false,
     onGameClick: (Game) -> Unit,
+    onGameDetails: (Game) -> Unit,
     onGamePlay: (Game) -> Unit,
     onGameLongClick: (Game) -> Unit,
     onGameFavoriteToggle: (Game, Boolean) -> Unit,
@@ -190,6 +191,7 @@ fun HomeScreen(
         state = state.value,
         showQuickPlayButton = showQuickPlayButton,
         onGameClicked = onGameClick,
+        onGameDetails = onGameDetails,
         onGamePlay = onGamePlay,
         onGameLongClick = onGameLongClick,
         onGameFavoriteToggle = onGameFavoriteToggle,
@@ -230,6 +232,7 @@ private fun HomeScreenContent(
     state: HomeViewModel.UIState,
     showQuickPlayButton: Boolean,
     onGameClicked: (Game) -> Unit,
+    onGameDetails: (Game) -> Unit,
     onGamePlay: (Game) -> Unit,
     onGameLongClick: (Game) -> Unit,
     onGameFavoriteToggle: (Game, Boolean) -> Unit,
@@ -351,6 +354,7 @@ private fun HomeScreenContent(
                 game = heroGame,
                 rating = state.ratingsByGameId[heroGame.id],
                 onClick = { onGameClicked(heroGame) },
+                onDetails = { onGameDetails(heroGame) },
                 onPlay = { onGamePlay(heroGame) },
                 onLongClick = { onGameLongClick(heroGame) },
             )
@@ -614,6 +618,7 @@ private fun ContinuePlayingHeroCard(
     game: Game,
     rating: Float? = null,
     onClick: () -> Unit,
+    onDetails: () -> Unit,
     onPlay: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -914,7 +919,7 @@ private fun ContinuePlayingHeroCard(
                         }
 
                         FilledTonalButton(
-                            onClick = onClick,
+                            onClick = onDetails,
                             interactionSource = detailsInteractionSource,
                             border =
                                 if (isDetailsActiveFocus) {

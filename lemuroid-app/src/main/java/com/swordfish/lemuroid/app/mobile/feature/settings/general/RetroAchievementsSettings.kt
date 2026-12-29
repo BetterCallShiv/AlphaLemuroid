@@ -62,6 +62,11 @@ fun RetroAchievementsSettings(highlightKey: String? = null) {
         default = false,
     )
 
+    val spectatorState = booleanPreferenceState(
+        key = RetroAchievementsPreferences.KEY_SPECTATOR,
+        default = false,
+    )
+
     var currentUsername by remember { mutableStateOf(raPrefs.username) }
     var currentToken by remember { mutableStateOf(raPrefs.token) }
     val isLoggedIn = currentUsername.isNotEmpty() && currentToken.isNotEmpty()
@@ -145,11 +150,22 @@ fun RetroAchievementsSettings(highlightKey: String? = null) {
 
             LemuroidSettingsSwitch(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.RA_HARDCORE, highlightKey),
+                enabled = !spectatorState.value,
                 state = hardcoreState,
                 title = { Text(text = stringResource(id = R.string.settings_title_retroachievements_hardcore)) },
                 subtitle = { Text(text = stringResource(id = R.string.settings_desc_retroachievements_hardcore)) },
                 onCheckedChange = { isHardcore ->
                     raPrefs.hardcore = isHardcore
+                },
+            )
+
+            LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.RA_SPECTATOR, highlightKey),
+                state = spectatorState,
+                title = { Text(text = stringResource(id = R.string.settings_title_retroachievements_spectator)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_desc_retroachievements_spectator)) },
+                onCheckedChange = { isSpectator ->
+                    raPrefs.spectator = isSpectator
                 },
             )
         }

@@ -187,6 +187,7 @@ import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcut
 import com.swordfish.lemuroid.app.shared.settings.UiNavigationShortcutType
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
+import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager
 import com.swordfish.lemuroid.app.shared.scraper.BatchScraperScheduler
 import com.swordfish.lemuroid.app.shared.settings.ScreenRotation
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
@@ -284,6 +285,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             coreUpdater,
             directoriesManager,
         )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        RetroAchievementsManager.sendWaitingUnlocks(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1640,6 +1646,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                             ),
                                         showQuickPlayButton = gridQuickPlay,
                                         onGameClick = onGameClick,
+                                        onGameDetails = openGameDetails,
                                         onGamePlay = onGameQuickPlay,
                                         onGameLongClick = onGameLongClick,
                                         onGameFavoriteToggle = onGameFavoriteToggle,

@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
 import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
@@ -16,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,14 +25,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import java.net.URLDecoder
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicLong
 
 data class AchievementUnlockNotification(
@@ -59,6 +67,7 @@ data class AchievementProgressNotification(
 
 object RetroAchievementsManager : RetroAchievementsListener {
     internal const val WARNING_ACHIEVEMENT_ID = 101_000_001
+    internal const val DETAILS_CACHE_DIRECTORY = "retroachievements"
     internal const val UNSUPPORTED_GAME_ID_OFFSET = 1_000_000_000
     internal const val GAMECUBE_CONSOLE_ID = 16
     internal const val WII_CONSOLE_ID = 19
@@ -69,6 +78,18 @@ object RetroAchievementsManager : RetroAchievementsListener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private const val SERVER_CLIENT_ERROR = -1
     private const val SERVER_RETRYABLE_CLIENT_ERROR = -2
+    private const val SERVER_OK = 200
+    private const val SERVER_ERROR = 500
+    private const val SERVER_URL = "https://retroachievements.org/dorequest.php"
+    private const val REQUEST_LOGIN = "login2"
+    private const val REQUEST_ACHIEVEMENT_SETS = "achievementsets"
+    private const val REQUEST_START_SESSION = "startsession"
+    private const val REQUEST_UNLOCKS = "unlocks"
+    private const val REQUEST_AWARD = "awardachievement"
+    private const val REQUEST_PING = "ping"
+    private const val SESSION_START_RETRY_DELAY_MS = 1000L
+    private val RETRYABLE_STATUS_CODES = setOf(401, 403, 408, 429)
+    private val UNKNOWN_ACHIEVEMENT_STATUS_CODES = setOf(404, 422)
     private const val HARDCORE_BLOCKED_DESCRIPTION = "Hardcore unlocks cannot be earned"
     internal val USER_AGENT =
         "AlphaLemuroid/${BuildConfig.VERSION_NAME.substringBefore('-')} (Android ${Build.VERSION.RELEASE})"
@@ -133,6 +154,18 @@ object RetroAchievementsManager : RetroAchievementsListener {
 
     @Volatile
     private var isCasualSession: Boolean = false
+
+    @Volatile
+    private var isOfflineSession: Boolean = false
+
+    @Volatile
+    private var isCompletionShown: Boolean = false
+    private val waitingUnlocksMutex = Mutex()
+
+    private data class ServerAnswer(
+        val statusCode: Int,
+        val body: String,
+    )
     private var currentGameFileStamp: String? = null
     private var cachedBannerShown: Boolean = false
     private var cachedSummary: CachedGameSummary? = null
@@ -150,6 +183,8 @@ object RetroAchievementsManager : RetroAchievementsListener {
         currentGameHashKeys = emptyList()
         currentGameHash = ""
         isCasualSession = false
+        isOfflineSession = false
+        isCompletionShown = false
         cachedBannerShown = false
         cachedSummary = null
         _bannerState.value = null
@@ -177,6 +212,8 @@ object RetroAchievementsManager : RetroAchievementsListener {
         val targetContext = context?.applicationContext ?: appContext
         if (targetContext != null) {
             val prefs = RetroAchievementsPreferences(targetContext)
+            RetroAchievementsOfflineStore(targetContext).clearSavedGames()
+            File(targetContext.cacheDir, DETAILS_CACHE_DIRECTORY).deleteRecursively()
             prefs.username = ""
             prefs.token = ""
         }
@@ -205,6 +242,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
             return
         }
 
+        sendWaitingUnlocks(context)
         activeLoadJob?.cancel()
         val loadGeneration = sessionGeneration.incrementAndGet()
         currentGameKeys = listOf(gameFileName, gameTitle, gamePath).filter { it.isNotEmpty() }.distinct()
@@ -217,6 +255,8 @@ object RetroAchievementsManager : RetroAchievementsListener {
             ).distinct()
         currentGameHash = ""
         isCasualSession = false
+        isOfflineSession = false
+        isCompletionShown = false
         cachedBannerShown = false
         cachedSummary = null
         _bannerState.value = null
@@ -291,6 +331,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
             currentGameHash = resolvedHash
             currentGamePath = gamePath
             currentConsoleId = consoleId
+            isCasualSession = !latestPrefs.hardcore
             currentGameFileStamp = fileStamp
 
             Timber.i("Initializing RetroAchievements for user: ${latestPrefs.username}, hardcore: ${latestPrefs.hardcore}, consoleId: $consoleId")
@@ -607,9 +648,15 @@ object RetroAchievementsManager : RetroAchievementsListener {
         }
         activePreferences?.markUnlockUpdated()
 
+        val isSpectator = activePreferences?.spectator == true
         val banner = AchievementBannerNotification(
             category = "ACHIEVEMENT UNLOCKED",
-            categoryResId = R.string.ra_achievement_unlocked,
+            categoryResId =
+                when {
+                    isSpectator -> R.string.ra_unlocked_on_device
+                    isOfflineSession -> R.string.ra_unlocked_offline
+                    else -> R.string.ra_achievement_unlocked
+                },
             title = title,
             subtitle = description,
             badgeUrl = finalBadgeUrl,
@@ -617,6 +664,10 @@ object RetroAchievementsManager : RetroAchievementsListener {
         )
         showBanner(banner)
         _unlockEvents.tryEmit(AchievementUnlockNotification(id, title, description, points, finalBadgeUrl))
+        val summary = cachedSummary
+        if ((isSpectator || isOfflineSession) && summary != null && summary.unlockedAchievements >= summary.totalAchievements) {
+            onGameMastered()
+        }
     }
 
     private fun continueAsCasual(badgeUrl: String) {
@@ -634,10 +685,14 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 badgeLabel = "",
             ),
         )
+        Timber.i("RetroAchievements does not allow hardcore for this app; continuing in casual mode.")
+        restartAsCasual(preferences)
+    }
+
+    private fun restartAsCasual(preferences: RetroAchievementsPreferences) {
         val loadGeneration = sessionGeneration.get()
         activeLoadJob = scope.launch(Dispatchers.IO) {
             if (sessionGeneration.get() != loadGeneration) return@launch
-            Timber.i("RetroAchievements does not allow hardcore for this app; continuing in casual mode.")
             LibretroDroid.initRetroAchievements(
                 preferences.username,
                 preferences.token,
@@ -664,8 +719,19 @@ object RetroAchievementsManager : RetroAchievementsListener {
 
     override fun onGameMastered() {
         if (isDisabledAndShutdown()) return
-        val msg = appContext?.getString(R.string.ra_game_mastered) ?: "Mastery! All achievements completed!"
-        _statusMessages.tryEmit(msg)
+        val context = appContext ?: return
+        if (isCompletionShown) return
+        isCompletionShown = true
+        showBanner(
+            AchievementBannerNotification(
+                category = "",
+                categoryResId = R.string.ra_banner_category,
+                title = context.getString(if (isCasualSession) R.string.ra_game_completed else R.string.ra_game_mastered),
+                subtitle = cachedSummary?.title.orEmpty(),
+                badgeUrl = cachedSummary?.badgeUrl.orEmpty(),
+                badgeLabel = "",
+            ),
+        )
     }
 
     override fun onServerRequest(
@@ -675,6 +741,16 @@ object RetroAchievementsManager : RetroAchievementsListener {
         requestId: Long,
     ) {
         scope.launch {
+            val parameters = parseParameters(postData)
+            if (parameters["r"] == REQUEST_ACHIEVEMENT_SETS && currentGameHash.isEmpty()) {
+                currentGameHash = parameters["m"].orEmpty()
+            }
+            val localAnswer = answerWithoutServer(parameters)
+            if (localAnswer != null) {
+                LibretroDroid.sendRetroAchievementsServerResponse(requestId, localAnswer.statusCode, localAnswer.body)
+                return@launch
+            }
+            rememberWaitingUnlock(parameters)
             try {
                 val requestBuilder = Request.Builder()
                     .url(url)
@@ -686,18 +762,24 @@ object RetroAchievementsManager : RetroAchievementsListener {
                     requestBuilder.get()
                 }
 
-                okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
-                    val statusCode = response.code
-                    val body = response.body?.string() ?: ""
-                    Timber.d(
-                        "RetroAchievements HTTP response (%d) for %s (%d bytes)",
-                        statusCode,
-                        sanitizeUrlForLog(url),
-                        body.length,
-                    )
-                    LibretroDroid.sendRetroAchievementsServerResponse(requestId, statusCode, body)
-                }
+                val request = requestBuilder.build()
+                val answer = if (isSessionStart(parameters)) executeSessionStart(request) else execute(request)
+                Timber.d(
+                    "RetroAchievements HTTP response (%d) for %s (%d bytes)",
+                    answer.statusCode,
+                    sanitizeUrlForLog(url),
+                    answer.body.length,
+                )
+                val body = handleServerAnswer(parameters, answer)
+                LibretroDroid.sendRetroAchievementsServerResponse(requestId, answer.statusCode, body)
             } catch (e: Exception) {
+                val offlineBody = if (e is IOException) findOfflineAnswer(parameters) else null
+                if (offlineBody != null) {
+                    if (!continueOffline()) {
+                        LibretroDroid.sendRetroAchievementsServerResponse(requestId, SERVER_OK, offlineBody)
+                    }
+                    return@launch
+                }
                 Timber.e(
                     "RetroAchievements HTTP call failed for %s: %s",
                     sanitizeUrlForLog(url),
@@ -707,6 +789,242 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 LibretroDroid.sendRetroAchievementsServerResponse(requestId, statusCode, "")
             }
         }
+    }
+
+    fun sendWaitingUnlocks(context: Context) {
+        val applicationContext = context.applicationContext
+        scope.launch(Dispatchers.IO) {
+            if (!waitingUnlocksMutex.tryLock()) return@launch
+            try {
+                val preferences = RetroAchievementsPreferences(applicationContext)
+                if (!preferences.enabled || preferences.spectator) return@launch
+                if (preferences.username.isBlank() || preferences.token.isBlank()) return@launch
+                val sentCount = sendWaitingUnlocks(preferences, RetroAchievementsOfflineStore(applicationContext))
+                if (sentCount > 0) {
+                    preferences.markUnlockUpdated()
+                    withContext(Dispatchers.Main) {
+                        val message = applicationContext.getString(R.string.ra_offline_sent, sentCount)
+                        Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            } finally {
+                waitingUnlocksMutex.unlock()
+            }
+        }
+    }
+
+    private suspend fun sendWaitingUnlocks(
+        preferences: RetroAchievementsPreferences,
+        store: RetroAchievementsOfflineStore,
+    ): Int {
+        val username = preferences.username
+        var sentCount = 0
+        for (unlock in store.getUnlocks(username, LocalUnlockState.WAITING)) {
+            val answer =
+                try {
+                    execute(buildLateUnlockRequest(username, preferences.token, unlock))
+                } catch (e: IOException) {
+                    Timber.i("RetroAchievements: Still offline, keeping the waiting unlocks.")
+                    return sentCount
+                }
+            if (answer.statusCode in RETRYABLE_STATUS_CODES || answer.statusCode >= SERVER_ERROR) return sentCount
+            if (!isSettled(answer)) continue
+            store.removeUnlock(username, LocalUnlockState.WAITING, unlock.achievementId)
+            if (isAwarded(answer)) {
+                sentCount++
+            }
+        }
+        return sentCount
+    }
+
+    private fun buildLateUnlockRequest(
+        username: String,
+        token: String,
+        unlock: LocalUnlock,
+    ): Request {
+        val achievementId = unlock.achievementId.toString()
+        val elapsedSeconds = (System.currentTimeMillis() / 1000L - unlock.unlockedAt).coerceAtLeast(1L)
+        val signature =
+            MessageDigest.getInstance("MD5")
+                .digest("$achievementId${username}0$achievementId$elapsedSeconds".toByteArray())
+                .joinToString("") { "%02x".format(it) }
+        val form =
+            FormBody.Builder()
+                .add("r", REQUEST_AWARD)
+                .add("u", username)
+                .add("t", token)
+                .add("a", achievementId)
+                .add("h", "0")
+                .add("m", unlock.gameHash)
+                .add("o", elapsedSeconds.toString())
+                .add("v", signature)
+                .build()
+        return Request.Builder().url(SERVER_URL).post(form).build()
+    }
+
+    private fun execute(request: Request): ServerAnswer =
+        okHttpClient.newCall(request).execute().use { ServerAnswer(it.code, it.body?.string().orEmpty()) }
+
+    private suspend fun executeSessionStart(request: Request): ServerAnswer =
+        try {
+            executeOrFail(request)
+        } catch (e: IOException) {
+            delay(SESSION_START_RETRY_DELAY_MS)
+            executeOrFail(request)
+        }
+
+    private fun executeOrFail(request: Request): ServerAnswer {
+        val answer = execute(request)
+        if (answer.statusCode >= SERVER_ERROR) throw IOException("Server error ${answer.statusCode}")
+        return answer
+    }
+
+    private fun isAwarded(answer: ServerAnswer): Boolean =
+        answer.statusCode == SERVER_OK &&
+            runCatching { JSONObject(answer.body).optBoolean("Success", false) }.getOrDefault(false)
+
+    private fun isSettled(answer: ServerAnswer): Boolean {
+        if (isAwarded(answer) || answer.statusCode in UNKNOWN_ACHIEVEMENT_STATUS_CODES) return true
+        val error = runCatching { JSONObject(answer.body).optString("Error") }.getOrDefault("")
+        return answer.statusCode == SERVER_OK && error.contains("already", ignoreCase = true)
+    }
+
+    private fun parseParameters(postData: String?): Map<String, String> =
+        postData.orEmpty().split("&").filter { it.contains("=") }.associate { part ->
+            val value = part.substringAfter("=")
+            part.substringBefore("=") to runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
+        }
+
+    private fun isSessionStart(parameters: Map<String, String>): Boolean =
+        parameters["r"] == REQUEST_ACHIEVEMENT_SETS || parameters["r"] == REQUEST_START_SESSION
+
+    private suspend fun answerWithoutServer(parameters: Map<String, String>): ServerAnswer? {
+        val request = parameters["r"] ?: return null
+        val preferences = activePreferences ?: return null
+        if (isOfflineSession && isSessionStart(parameters)) {
+            findOfflineAnswer(parameters)?.let { return ServerAnswer(SERVER_OK, it) }
+        }
+        if (!preferences.spectator) return null
+        return when (request) {
+            REQUEST_LOGIN, REQUEST_ACHIEVEMENT_SETS -> null
+            REQUEST_START_SESSION -> ServerAnswer(SERVER_OK, buildSpectatorSession(preferences, parameters))
+            REQUEST_AWARD -> {
+                rememberUnlock(parameters, LocalUnlockState.DEVICE_ONLY)
+                val body = JSONObject().put("Success", true).put("Score", 0).put("SoftcoreScore", 0)
+                body.put("AchievementID", parameters["a"]?.toIntOrNull() ?: 0).put("AchievementsRemaining", 1)
+                ServerAnswer(SERVER_OK, body.toString())
+            }
+            REQUEST_PING -> ServerAnswer(SERVER_OK, JSONObject().put("Success", true).toString())
+            else -> ServerAnswer(SERVER_CLIENT_ERROR, "")
+        }
+    }
+
+    private suspend fun buildSpectatorSession(
+        preferences: RetroAchievementsPreferences,
+        parameters: Map<String, String>,
+    ): String {
+        val username = preferences.username
+        val gameId = parameters["g"]?.toIntOrNull() ?: 0
+        val store = appContext?.let { RetroAchievementsOfflineStore(it) } ?: return JSONObject().put("Success", true).toString()
+        val knownUnlocks =
+            try {
+                val form =
+                    FormBody.Builder()
+                        .add("r", REQUEST_UNLOCKS)
+                        .add("u", username)
+                        .add("t", preferences.token)
+                        .add("g", gameId.toString())
+                        .add("h", "0")
+                        .build()
+                val answer = execute(Request.Builder().url(SERVER_URL).post(form).build())
+                val unlocks = runCatching { JSONObject(answer.body).optJSONArray("UserUnlocks") }.getOrNull()
+                (0 until (unlocks?.length() ?: 0)).map { unlocks!!.optInt(it, 0) }
+            } catch (e: IOException) {
+                emptyList()
+            }
+        return store.mergeUnlocks(username, store.loadSession(username, gameId), LocalUnlockState.entries, knownUnlocks)
+    }
+
+    private fun rememberWaitingUnlock(parameters: Map<String, String>) {
+        if (parameters["r"] == REQUEST_AWARD) {
+            rememberUnlock(parameters, LocalUnlockState.WAITING)
+        }
+    }
+
+    private fun rememberUnlock(
+        parameters: Map<String, String>,
+        state: LocalUnlockState,
+    ) {
+        val context = appContext ?: return
+        val achievementId = parameters["a"]?.toIntOrNull() ?: return
+        val unlockedAt = System.currentTimeMillis() / 1000L - (parameters["o"]?.toLongOrNull() ?: 0L)
+        RetroAchievementsOfflineStore(context).addUnlock(
+            username = parameters["u"].orEmpty(),
+            state = state,
+            unlock = LocalUnlock(achievementId, parameters["m"].orEmpty(), unlockedAt),
+        )
+    }
+
+    private fun handleServerAnswer(
+        parameters: Map<String, String>,
+        answer: ServerAnswer,
+    ): String {
+        val context = appContext ?: return answer.body
+        val username = parameters["u"].orEmpty()
+        val store = RetroAchievementsOfflineStore(context)
+        when (parameters["r"]) {
+            REQUEST_ACHIEVEMENT_SETS -> store.saveAchievementSets(username, parameters["m"].orEmpty(), answer.body)
+            REQUEST_START_SESSION -> {
+                if (answer.statusCode != SERVER_OK) return answer.body
+                store.saveSession(username, parameters["g"]?.toIntOrNull() ?: 0, answer.body)
+                return store.mergeUnlocks(username, answer.body, listOf(LocalUnlockState.WAITING))
+            }
+            REQUEST_AWARD -> {
+                if (isSettled(answer)) {
+                    store.removeUnlock(username, LocalUnlockState.WAITING, parameters["a"]?.toIntOrNull() ?: 0)
+                }
+            }
+        }
+        return answer.body
+    }
+
+    private fun findOfflineAnswer(parameters: Map<String, String>): String? {
+        val context = appContext ?: return null
+        val username = parameters["u"].orEmpty()
+        val store = RetroAchievementsOfflineStore(context)
+        return when (parameters["r"]) {
+            REQUEST_ACHIEVEMENT_SETS -> store.loadAchievementSets(username, parameters["m"].orEmpty())
+            REQUEST_START_SESSION -> {
+                val gameId = parameters["g"]?.toIntOrNull() ?: 0
+                val states =
+                    if (activePreferences?.spectator == true) LocalUnlockState.entries else listOf(LocalUnlockState.WAITING)
+                store.mergeUnlocks(username, store.loadSession(username, gameId), states)
+            }
+            else -> null
+        }
+    }
+
+    private fun continueOffline(): Boolean {
+        val context = appContext ?: return false
+        val preferences = activePreferences ?: return false
+        if (isOfflineSession) return false
+        isOfflineSession = true
+        if (!preferences.spectator) {
+            showBanner(
+                AchievementBannerNotification(
+                    category = "",
+                    categoryResId = R.string.ra_banner_category,
+                    title = context.getString(R.string.ra_offline_session_title),
+                    subtitle = context.getString(R.string.ra_offline_session_desc),
+                    badgeUrl = "",
+                    badgeLabel = "",
+                ),
+            )
+        }
+        if (isCasualSession) return false
+        isCasualSession = true
+        restartAsCasual(preferences)
+        return true
     }
 
     private fun sanitizeUrlForLog(url: String): String {

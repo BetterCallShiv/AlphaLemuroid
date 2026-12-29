@@ -101,6 +101,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.retroachievements.AchievementDetail
 import com.swordfish.lemuroid.app.shared.retroachievements.AchievementsUiState
 import com.swordfish.lemuroid.app.shared.retroachievements.GameAchievementsData
+import com.swordfish.lemuroid.app.shared.retroachievements.LocalUnlockState
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager
 import com.swordfish.lemuroid.app.shared.retroachievements.UnsupportedVersionReason
 import java.text.NumberFormat
@@ -586,6 +587,19 @@ fun GameDetailAchievementsCard(
 }
 
 @Composable
+private fun unlockedOnText(
+    unlockDate: String,
+    localState: LocalUnlockState?,
+): String {
+    val unlockedOn = stringResource(R.string.ra_game_details_unlocked_on, unlockDate)
+    return when (localState) {
+        LocalUnlockState.WAITING -> stringResource(R.string.ra_unlock_waiting, unlockedOn)
+        LocalUnlockState.DEVICE_ONLY -> stringResource(R.string.ra_unlock_device_only, unlockedOn)
+        null -> unlockedOn
+    }
+}
+
+@Composable
 fun AchievementBadgeThumbnail(
     badgeUrl: String,
     title: String,
@@ -830,7 +844,7 @@ fun AchievementDetailDialog(
                     ) {
                         if (achievement.isUnlocked) {
                             val statusText = achievement.unlockDate?.let {
-                                stringResource(R.string.ra_game_details_unlocked_on, it)
+                                unlockedOnText(it, achievement.localState)
                             } ?: stringResource(R.string.ra_achievement_unlocked)
                             Text(
                                 text = stringResource(R.string.ra_unlocked_trophy_format, statusText),
@@ -1259,7 +1273,7 @@ fun AchievementsListBottomSheet(
                                 if (item.isUnlocked && !item.unlockDate.isNullOrBlank()) {
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = stringResource(R.string.ra_game_details_unlocked_on, item.unlockDate),
+                                        text = unlockedOnText(item.unlockDate, item.localState),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = GoldAccent.copy(alpha = 0.85f),
                                     )

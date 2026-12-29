@@ -94,6 +94,7 @@ object SettingsSearchIds {
     const val RA_ENABLE = "ra_enable"
     const val RA_ACCOUNT = "ra_account"
     const val RA_HARDCORE = "ra_hardcore"
+    const val RA_SPECTATOR = "ra_spectator"
 
     // System & Cores (+ Advanced sub-page)
     const val CORES_SELECTION = "cores_selection"
@@ -729,6 +730,14 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_desc_retroachievements_hardcore,
                 categoryTitleRes = R.string.settings_category_retroachievements,
                 keywords = listOf("hardcore", "cheats", "save states", "retroachievements"),
+                targetRoute = MainRoute.SETTINGS_RETROACHIEVEMENTS,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.RA_SPECTATOR,
+                titleRes = R.string.settings_title_retroachievements_spectator,
+                subtitleRes = R.string.settings_desc_retroachievements_spectator,
+                categoryTitleRes = R.string.settings_category_retroachievements,
+                keywords = listOf("spectator", "offline", "private", "local", "retroachievements"),
                 targetRoute = MainRoute.SETTINGS_RETROACHIEVEMENTS,
             ),
             // System, Cores & Advanced
