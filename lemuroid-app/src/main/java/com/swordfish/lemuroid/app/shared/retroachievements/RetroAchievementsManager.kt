@@ -67,7 +67,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private const val SERVER_CLIENT_ERROR = -1
     private const val SERVER_RETRYABLE_CLIENT_ERROR = -2
-    private const val USER_AGENT = "RetroArch/1.19.0 (Android) rcheevos/11.7.0"
+    private const val USER_AGENT = "RetroArch/1.22.2 (Android) rcheevos/12.5.0"
 
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor { chain ->

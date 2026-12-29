@@ -622,7 +622,7 @@ fun AchievementBadgeThumbnail(
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(finalUrl)
-                    .addHeader("User-Agent", "RetroArch/1.19.0 (Android) rcheevos/11.7.0")
+                    .addHeader("User-Agent", "RetroArch/1.22.2 (Android) rcheevos/12.5.0")
                     .crossfade(true)
                     .build(),
                 contentDescription = title,
@@ -698,7 +698,7 @@ fun AchievementDetailDialog(
                         AsyncImage(
                             model = ImageRequest.Builder(LocalContext.current)
                                 .data(finalUrl)
-                                .addHeader("User-Agent", "RetroArch/1.19.0 (Android) rcheevos/11.7.0")
+                                .addHeader("User-Agent", "RetroArch/1.22.2 (Android) rcheevos/12.5.0")
                                 .crossfade(true)
                                 .build(),
                             contentDescription = achievement.title,
