@@ -1124,6 +1124,8 @@
     <string name="ra_banner_category">ACHIEVEMENTS</string>
     <string name="ra_achievements_summary_unlocked">%1$d of %2$d Unlocked (%3$d/%4$d pts)</string>
     <string name="ra_achievements_summary_available">%1$d Achievements Available (%2$d pts)</string>
+    <string name="ra_casual_session_title">Playing in casual mode</string>
+    <string name="ra_casual_session_desc">RetroAchievements doesn\'t count hardcore for this app yet</string>
     <string name="ra_game_mastered">Mastery! All achievements completed!</string>
     <string name="ra_settings_logged_in">Logged In</string>
     <string name="ra_settings_account_format">Account: %1$s</string>

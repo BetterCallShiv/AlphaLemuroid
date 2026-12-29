@@ -101,6 +101,7 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.amoledOverlayBorder
 import com.swordfish.lemuroid.app.shared.retroachievements.AchievementDetail
 import com.swordfish.lemuroid.app.shared.retroachievements.AchievementsUiState
 import com.swordfish.lemuroid.app.shared.retroachievements.GameAchievementsData
+import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager
 import com.swordfish.lemuroid.app.shared.retroachievements.UnsupportedVersionReason
 import java.text.NumberFormat
 import java.util.Locale
@@ -622,7 +623,7 @@ fun AchievementBadgeThumbnail(
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(finalUrl)
-                    .addHeader("User-Agent", "RetroArch/1.22.2 (Android) rcheevos/12.5.0")
+                    .addHeader("User-Agent", RetroAchievementsManager.USER_AGENT)
                     .crossfade(true)
                     .build(),
                 contentDescription = title,
@@ -698,7 +699,7 @@ fun AchievementDetailDialog(
                         AsyncImage(
                             model = ImageRequest.Builder(LocalContext.current)
                                 .data(finalUrl)
-                                .addHeader("User-Agent", "RetroArch/1.22.2 (Android) rcheevos/12.5.0")
+                                .addHeader("User-Agent", RetroAchievementsManager.USER_AGENT)
                                 .crossfade(true)
                                 .build(),
                             contentDescription = achievement.title,

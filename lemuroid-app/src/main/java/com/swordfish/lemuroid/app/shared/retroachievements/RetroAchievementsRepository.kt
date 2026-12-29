@@ -161,7 +161,7 @@ class RetroAchievementsRepository(
         .readTimeout(20, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()
-                .header("User-Agent", "RetroArch/1.22.2 (Android) rcheevos/12.5.0")
+                .header("User-Agent", RetroAchievementsManager.USER_AGENT)
                 .build()
             chain.proceed(request)
         }

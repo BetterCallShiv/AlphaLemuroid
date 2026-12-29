@@ -3,7 +3,9 @@ package com.swordfish.lemuroid.app.shared.retroachievements
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import androidx.documentfile.provider.DocumentFile
+import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.common.kotlin.hasSevenZipMagicHeader
 import com.swordfish.lemuroid.common.kotlin.openUriInputStream
@@ -67,7 +69,9 @@ object RetroAchievementsManager : RetroAchievementsListener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private const val SERVER_CLIENT_ERROR = -1
     private const val SERVER_RETRYABLE_CLIENT_ERROR = -2
-    private const val USER_AGENT = "RetroArch/1.22.2 (Android) rcheevos/12.5.0"
+    private const val HARDCORE_BLOCKED_DESCRIPTION = "Hardcore unlocks cannot be earned"
+    internal val USER_AGENT =
+        "AlphaLemuroid/${BuildConfig.VERSION_NAME.substringBefore('-')} (Android ${Build.VERSION.RELEASE})"
 
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor { chain ->
@@ -124,6 +128,11 @@ object RetroAchievementsManager : RetroAchievementsListener {
     private var currentGameKeys = listOf<String>()
     private var currentGameHashKeys = listOf<String>()
     private var currentGameHash: String = ""
+    private var currentGamePath: String = ""
+    private var currentConsoleId: Int = 0
+
+    @Volatile
+    private var isCasualSession: Boolean = false
     private var currentGameFileStamp: String? = null
     private var cachedBannerShown: Boolean = false
     private var cachedSummary: CachedGameSummary? = null
@@ -140,6 +149,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
         currentGameKeys = emptyList()
         currentGameHashKeys = emptyList()
         currentGameHash = ""
+        isCasualSession = false
         cachedBannerShown = false
         cachedSummary = null
         _bannerState.value = null
@@ -206,6 +216,7 @@ object RetroAchievementsManager : RetroAchievementsListener {
                 gamePath.takeIf { it.isNotEmpty() && !it.startsWith("/virtual/") },
             ).distinct()
         currentGameHash = ""
+        isCasualSession = false
         cachedBannerShown = false
         cachedSummary = null
         _bannerState.value = null
@@ -278,6 +289,8 @@ object RetroAchievementsManager : RetroAchievementsListener {
             }
 
             currentGameHash = resolvedHash
+            currentGamePath = gamePath
+            currentConsoleId = consoleId
             currentGameFileStamp = fileStamp
 
             Timber.i("Initializing RetroAchievements for user: ${latestPrefs.username}, hardcore: ${latestPrefs.hardcore}, consoleId: $consoleId")
@@ -556,6 +569,10 @@ object RetroAchievementsManager : RetroAchievementsListener {
         if (isDisabledAndShutdown()) return
         Timber.i("RetroAchievements Achievement Unlocked! ID=$id, Title='$title', Points=$points, Badge=$badgeName")
         val finalBadgeUrl = if (badgeUrl.isNotEmpty()) badgeUrl else "https://media.retroachievements.org/Badge/$badgeName.png"
+        if (id >= WARNING_ACHIEVEMENT_ID && description.startsWith(HARDCORE_BLOCKED_DESCRIPTION)) {
+            continueAsCasual(finalBadgeUrl)
+            return
+        }
         if (id >= WARNING_ACHIEVEMENT_ID || (points == 0 && title.equals("Unsupported Game Version", ignoreCase = true))) {
             showBanner(
                 AchievementBannerNotification(
@@ -600,6 +617,39 @@ object RetroAchievementsManager : RetroAchievementsListener {
         )
         showBanner(banner)
         _unlockEvents.tryEmit(AchievementUnlockNotification(id, title, description, points, finalBadgeUrl))
+    }
+
+    private fun continueAsCasual(badgeUrl: String) {
+        val context = appContext ?: return
+        val preferences = activePreferences ?: return
+        if (isCasualSession) return
+        isCasualSession = true
+        showBanner(
+            AchievementBannerNotification(
+                category = "",
+                categoryResId = R.string.ra_banner_category,
+                title = context.getString(R.string.ra_casual_session_title),
+                subtitle = context.getString(R.string.ra_casual_session_desc),
+                badgeUrl = badgeUrl,
+                badgeLabel = "",
+            ),
+        )
+        val loadGeneration = sessionGeneration.get()
+        activeLoadJob = scope.launch(Dispatchers.IO) {
+            if (sessionGeneration.get() != loadGeneration) return@launch
+            Timber.i("RetroAchievements does not allow hardcore for this app; continuing in casual mode.")
+            LibretroDroid.initRetroAchievements(
+                preferences.username,
+                preferences.token,
+                false,
+                this@RetroAchievementsManager,
+            )
+            LibretroDroid.loadRetroAchievementsGame(
+                currentConsoleId,
+                currentGameHash,
+                currentGamePath,
+            )
+        }
     }
 
     override fun onAchievementProgress(
