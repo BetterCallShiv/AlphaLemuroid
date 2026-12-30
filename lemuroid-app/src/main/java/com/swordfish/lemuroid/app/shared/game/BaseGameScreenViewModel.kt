@@ -62,6 +62,7 @@ import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
+import com.swordfish.lemuroid.lib.storage.local.ArchivedGameIcons
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.RetroView
@@ -592,6 +593,13 @@ class BaseGameScreenViewModel(
             try {
                 retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
                 hasRenderedFrame = true
+                launch(Dispatchers.IO) {
+                    ArchivedGameIcons.rememberVitaPackage(
+                        appContext,
+                        game,
+                        DirectoriesManager(appContext).getSystemDirectory(),
+                    )
+                }
                 refreshRewindConfiguration()
                 if (!isHardcore) {
                     CheatManager.applyCheats(

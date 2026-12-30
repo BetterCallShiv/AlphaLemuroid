@@ -17,6 +17,7 @@ import com.swordfish.lemuroid.app.utils.settings.safeGetString
 import com.swordfish.lemuroid.app.utils.settings.safeGetStringSet
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.dao.DataFileDao
+import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -53,8 +54,9 @@ object GameIcons {
     private val dreamcastSystems = setOf(SystemID.DREAMCAST.dbname)
     private val gameCubeSystems = setOf(SystemID.GAMECUBE.dbname)
     private val wiiSystems = setOf(SystemID.WII.dbname)
-    private val dreamcastIconExtensions = setOf("chd", "gdi", "cue")
-    private val gameCubeIconExtensions = setOf("iso", "gcm")
+    private val dreamcastIconExtensions = setOf("chd", "gdi", "cue", "m3u")
+    private val gameCubeIconExtensions = setOf("iso", "gcm", "rvz", "ciso", "gcz", "m3u")
+    private val descriptorExtensions = setOf("gdi", "cue", "m3u")
     private val wiiIconExtensions = setOf("iso", "wbfs", "rvz", "wia", "ciso", "gcz")
 
     class Icon(
@@ -85,7 +87,7 @@ object GameIcons {
     var refreshVersion by mutableIntStateOf(0)
         private set
 
-    fun isDynamic(game: Game): Boolean = game.systemId in wiiSystems || ArchivedGameIcons.isArchived(game)
+    fun isDynamic(game: Game): Boolean = game.systemId in wiiSystems || ArchivedGameIcons.isRemembered(game)
 
     internal fun registerDynamicDrawable(drawable: GameIconDrawable) {
         dynamicDrawables.removeAll { it.get() == null || it.get() === drawable }
@@ -119,9 +121,8 @@ object GameIcons {
 
     fun isSupported(game: Game): Boolean =
         when (game.systemId) {
-            in javaSystems, in nintendoSystems, in pspSystems -> true
+            in javaSystems, in nintendoSystems, in pspSystems, in vitaSystems -> true
             in ps1Systems -> game.fileName.endsWith(".pbp", ignoreCase = true)
-            in vitaSystems -> !game.fileName.endsWith(".pkg", ignoreCase = true)
             in dreamcastSystems -> extensionOf(game.fileName) in dreamcastIconExtensions
             in gameCubeSystems -> extensionOf(game.fileName) in gameCubeIconExtensions
             in wiiSystems -> extensionOf(game.fileName) in wiiIconExtensions
@@ -229,7 +230,7 @@ object GameIcons {
             getCached(key)?.let { return it }
             val icon =
                 runCatching {
-                    if (ArchivedGameIcons.isArchived(game)) {
+                    if (ArchivedGameIcons.isRemembered(game)) {
                         return@runCatching iconFromBitmap(ArchivedGameIcons.read(context, game)?.let { decode(it) })
                     }
                     when (game.systemId) {
@@ -309,23 +310,25 @@ object GameIcons {
         context: Context,
         game: Game,
     ): Icon {
-        val ext = extensionOf(game.fileName)
-        val dataFiles =
-            if (ext == "gdi" || ext == "cue") {
-                runCatching { dataFileDaoProvider?.invoke()?.selectDataFilesForGame(game.id).orEmpty() }
-                    .getOrDefault(emptyList())
-            } else {
-                emptyList()
-            }
-        val decoded = DocumentFileParser.readDreamcastIcon(context, Uri.parse(game.fileUri), game.fileName, dataFiles)
+        val decoded =
+            DocumentFileParser.readDreamcastIcon(context, Uri.parse(game.fileUri), game.fileName, dataFilesOf(game))
         return iconFromBitmap(decoded?.let { toBitmap(it) })
     }
+
+    private fun dataFilesOf(game: Game): List<DataFile> =
+        if (extensionOf(game.fileName) in descriptorExtensions) {
+            runCatching { dataFileDaoProvider?.invoke()?.selectDataFilesForGame(game.id).orEmpty() }
+                .getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
 
     private fun loadGameCubeIcon(
         context: Context,
         game: Game,
     ): Icon {
-        val decoded = DocumentFileParser.readGameCubeIcon(context, Uri.parse(game.fileUri), game.fileName)
+        val decoded =
+            DocumentFileParser.readGameCubeIcon(context, Uri.parse(game.fileUri), game.fileName, dataFilesOf(game))
         return iconFromBitmap(decoded?.let { toBitmap(it) })
     }
 

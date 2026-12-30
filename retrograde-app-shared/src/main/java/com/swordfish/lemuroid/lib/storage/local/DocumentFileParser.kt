@@ -51,6 +51,9 @@ object DocumentFileParser {
     private const val DREAMCAST_ICON_NAME = "0GDTEX.PVR"
     private const val DREAMCAST_BASE_SECTOR = 45000L
     private const val MAX_DREAMCAST_PVR_BYTES = 1024 * 1024
+    private const val PLAYLIST_EXTENSION = "m3u"
+    private const val GAMECUBE_DISC_SIZE = 1_459_978_240L
+    private val GAMECUBE_PACKED_EXTENSIONS = setOf("rvz", "ciso", "gcz")
     private const val MAX_DESCRIPTOR_BYTES = 256 * 1024
     private const val MAX_PLAYSTATION_ICON_BYTES = 2 * 1024 * 1024
     private const val MAX_ARCHIVED_PBP_ICON_END = 4L * 1024L * 1024L
@@ -516,6 +519,10 @@ object DocumentFileParser {
         dataFiles: List<DataFile> = emptyList(),
     ): DiscIconDecoders.DecodedIcon? {
         val ext = fileName.substringAfterLast('.', "").lowercase()
+        if (ext == PLAYLIST_EXTENSION) {
+            val (discName, discUri) = resolvePlaylistDisc(context, fileUri, dataFiles) ?: return null
+            return readDreamcastIcon(context, discUri, discName, dataFiles)
+        }
         if (ext != "chd" && ext != "gdi" && ext != "cue") return null
         return runCatching {
             val pvrBytes =
@@ -535,11 +542,23 @@ object DocumentFileParser {
         context: Context,
         fileUri: Uri,
         fileName: String,
+        dataFiles: List<DataFile> = emptyList(),
     ): DiscIconDecoders.DecodedIcon? {
         val ext = fileName.substringAfterLast('.', "").lowercase()
-        if (ext != "iso" && ext != "gcm") return null
+        if (ext == PLAYLIST_EXTENSION) {
+            val (discName, discUri) = resolvePlaylistDisc(context, fileUri, dataFiles) ?: return null
+            return readGameCubeIcon(context, discUri, discName, dataFiles)
+        }
+        val isPacked = ext in GAMECUBE_PACKED_EXTENSIONS
+        if (!isPacked && ext != "iso" && ext != "gcm") return null
         return runCatching {
             openReadOnlyDescriptor(context, fileUri)?.use { descriptor ->
+                if (isPacked) {
+                    return@runCatching DiscIconDecoders.readGameCubeOpeningBnr(
+                        LibretroDroidDiscSource(descriptor),
+                        GAMECUBE_DISC_SIZE,
+                    )
+                }
                 FileInputStream(descriptor.fileDescriptor).use { input ->
                     val channel = input.channel
                     DiscIconDecoders.readGameCubeOpeningBnr(FileDiscSource(channel), channel.size())
@@ -773,6 +792,26 @@ object DocumentFileParser {
         }
         return tracks
     }
+
+    private fun resolvePlaylistDisc(
+        context: Context,
+        playlistUri: Uri,
+        dataFiles: List<DataFile>,
+    ): Pair<String, Uri>? =
+        runCatching {
+            val discName =
+                readDescriptorText(context, playlistUri)
+                    ?.lineSequence()
+                    ?.map { it.removePrefix("\uFEFF").trim() }
+                    ?.firstOrNull { it.isNotEmpty() && !it.startsWith("#") }
+                    ?.substringAfterLast('/')
+                    ?.substringAfterLast('\\')
+                    ?.takeIf { it.isNotEmpty() && !it.endsWith(".$PLAYLIST_EXTENSION", ignoreCase = true) }
+                    ?: return@runCatching null
+            resolveTrackUri(playlistUri, discName, dataFiles)?.let { discName to it }
+        }.onFailure {
+            Timber.w(it, "Failed reading the playlist %s", playlistUri)
+        }.getOrNull()
 
     private fun resolveTrackUri(
         descriptorUri: Uri,
