@@ -91,6 +91,8 @@ import com.swordfish.lemuroid.app.utils.android.rememberAllFilesAccessLauncher
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
+import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
+import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.settingsHighlightTarget
 import com.swordfish.lemuroid.lib.storage.DataFolderMigrationManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -530,6 +532,18 @@ private fun PlayHistorySettings(
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_group_play_history)) },
     ) {
+        LemuroidSettingsSwitch(
+            modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.RECORD_PLAY_ACTIVITY, highlightKey),
+            state = booleanPreferenceState(R.string.pref_key_record_play_activity, true),
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Timer,
+                    contentDescription = null,
+                )
+            },
+            title = { Text(text = stringResource(id = R.string.settings_title_record_play_activity)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_record_play_activity)) },
+        )
         LemuroidSettingsMenuLink(
             modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.RESET_TOTAL_PLAYTIME, highlightKey),
             enabled = canModifyPlayHistory,

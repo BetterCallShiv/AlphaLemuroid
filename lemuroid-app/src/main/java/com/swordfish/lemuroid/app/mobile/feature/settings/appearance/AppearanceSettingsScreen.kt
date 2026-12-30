@@ -390,6 +390,12 @@ fun AppearanceSettingsScreen(
                 subtitle = { Text(text = stringResource(id = R.string.settings_description_home_show_discover)) },
             )
             LemuroidSettingsSwitch(
+                modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.HOME_SHOW_PLAY_ACTIVITY, highlightKey),
+                state = booleanPreferenceState(R.string.pref_key_home_show_play_activity, true),
+                title = { Text(text = stringResource(id = R.string.settings_title_home_show_play_activity)) },
+                subtitle = { Text(text = stringResource(id = R.string.settings_description_home_show_play_activity)) },
+            )
+            LemuroidSettingsSwitch(
                 modifier = Modifier.settingsHighlightTarget(SettingsSearchIds.HOME_SHOW_LIBRARY_STATS, highlightKey),
                 state = booleanPreferenceState(R.string.pref_key_home_show_library_stats, true),
                 title = { Text(text = stringResource(id = R.string.settings_title_home_show_library_stats)) },

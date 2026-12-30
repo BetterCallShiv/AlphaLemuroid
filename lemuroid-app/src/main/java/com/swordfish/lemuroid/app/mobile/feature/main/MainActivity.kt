@@ -124,6 +124,8 @@ import com.swordfish.lemuroid.app.mobile.feature.home.HomeViewModel
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToGameDetails
 import com.swordfish.lemuroid.app.mobile.feature.search.SearchScreen
 import com.swordfish.lemuroid.app.mobile.feature.search.SearchViewModel
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.PlayActivityScreen
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.PlayActivityViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.feature.settings.about.AboutScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.about.AppUpdateDialog
@@ -679,7 +681,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             LaunchedEffect(currentRoute, isCurrentRouteReady) {
                 if (!isCurrentRouteReady) return@LaunchedEffect
                 val preserveShellState =
-                    currentRoute == MainRoute.GAME_DETAILS || currentRoute.root == MainRoute.SETTINGS
+                    currentRoute == MainRoute.GAME_DETAILS ||
+                        currentRoute == MainRoute.PLAY_ACTIVITY ||
+                        currentRoute.root == MainRoute.SETTINGS
                 if (currentRoute != MainRoute.SEARCH && !preserveShellState) {
                     mainViewModel.changeQueryString("")
                 }
@@ -1324,8 +1328,10 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 enterTransition = {
                     val targetIsSettings = TabTransitionSpec.isSettingsRoute(targetState.destination.route)
                     val initialIsSettings = TabTransitionSpec.isSettingsRoute(initialState.destination.route)
+                    val targetIsPlayActivity = targetState.destination.route == MainRoute.PLAY_ACTIVITY.route
+                    val initialIsShell = initialState.destination.route == MainRoute.MAIN_SHELL.route
                     when {
-                        targetIsSettings && !initialIsSettings ->
+                        (targetIsSettings && !initialIsSettings) || (initialIsShell && targetIsPlayActivity) ->
                             slideInHorizontally(
                                 animationSpec = tween(260, easing = FastOutSlowInEasing),
                             ) { it }
@@ -1340,8 +1346,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     val initialIsShell = initialState.destination.route == MainRoute.MAIN_SHELL.route
                     val targetIsSettings = TabTransitionSpec.isSettingsRoute(targetState.destination.route)
                     val initialIsSettings = TabTransitionSpec.isSettingsRoute(initialState.destination.route)
+                    val targetIsPlayActivity = targetState.destination.route == MainRoute.PLAY_ACTIVITY.route
                     when {
-                        initialIsShell && targetIsSettings ->
+                        initialIsShell && (targetIsSettings || targetIsPlayActivity) ->
                             slideOutHorizontally(
                                 animationSpec = tween(260, easing = FastOutSlowInEasing),
                             ) { -(it * 0.12f).roundToInt() } +
@@ -1357,8 +1364,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     val targetIsShell = targetState.destination.route == MainRoute.MAIN_SHELL.route
                     val initialIsSettings = TabTransitionSpec.isSettingsRoute(initialState.destination.route)
                     val targetIsSettings = TabTransitionSpec.isSettingsRoute(targetState.destination.route)
+                    val initialIsPlayActivity = initialState.destination.route == MainRoute.PLAY_ACTIVITY.route
                     when {
-                        targetIsShell && initialIsSettings ->
+                        targetIsShell && (initialIsSettings || initialIsPlayActivity) ->
                             slideInHorizontally(
                                 animationSpec = tween(240, easing = FastOutSlowInEasing),
                             ) { -(it * 0.12f).roundToInt() } +
@@ -1374,8 +1382,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     val initialIsSettings = TabTransitionSpec.isSettingsRoute(initialState.destination.route)
                     val targetIsShell = targetState.destination.route == MainRoute.MAIN_SHELL.route
                     val targetIsSettings = TabTransitionSpec.isSettingsRoute(targetState.destination.route)
+                    val initialIsPlayActivity = initialState.destination.route == MainRoute.PLAY_ACTIVITY.route
                     when {
-                        initialIsSettings && targetIsShell ->
+                        (initialIsSettings || initialIsPlayActivity) && targetIsShell ->
                             slideOutHorizontally(
                                 animationSpec = tween(240, easing = FastOutSlowInEasing),
                             ) { it }
@@ -1652,6 +1661,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                         onGameFavoriteToggle = onGameFavoriteToggle,
                                         onOpenCoreSelection = { rootNavController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
                                         onOpenAppearanceSettings = { rootNavController.navigateToRoute(MainRoute.SETTINGS_APPEARANCE) },
+                                        onOpenPlayActivity = { rootNavController.navigateToRoute(MainRoute.PLAY_ACTIVITY) },
                                         missingCoresCount = missingCoresCardCount,
                                         onDownloadMissingCores = { mainViewModel.onDownloadMissingCoresFromCard() },
                                         onDismissMissingCores = { mainViewModel.onDismissMissingCoresCard() },
@@ -2225,6 +2235,35 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             modifier = Modifier.padding(settingsPadding),
                         )
                     }
+                }
+                composable(MainRoute.PLAY_ACTIVITY) {
+                    val isActiveTarget = transition.targetState == EnterExitState.Visible
+                    if (isActiveTarget) {
+                        BackHandler {
+                            rootNavController.popBackStack()
+                        }
+                    }
+                    PlayActivityScreen(
+                        viewModel =
+                            viewModel(
+                                factory = PlayActivityViewModel.Factory(applicationContext, retrogradeDb),
+                            ),
+                        onBack = { rootNavController.popBackStack() },
+                        onGameDetails = openGameDetails,
+                        contentFocusRequester = if (isActiveTarget) overlayContentFocusRequester else null,
+                        onContentFocusChanged =
+                            if (isActiveTarget) {
+                                { overlayContentHasFocus = it }
+                            } else {
+                                null
+                            },
+                        onTopBarFocusChanged =
+                            if (isActiveTarget) {
+                                { topBarHasFocus = it }
+                            } else {
+                                null
+                            },
+                    )
                 }
                 composable(MainRoute.GAME_DETAILS) { entry ->
                     val gameId = entry.arguments?.getInt("gameId") ?: return@composable

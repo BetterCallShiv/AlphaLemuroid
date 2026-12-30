@@ -6,10 +6,16 @@ import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,11 +49,13 @@ import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -55,6 +64,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,11 +84,16 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -109,6 +124,11 @@ import coil.request.ImageRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.DeletePlayActivityEntryDialog
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.PlayActivityEntry
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.PlayActivityRow
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.PlayActivityTimeRange
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.playActivityTimeRangeLabel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.CoverBlurredBackdrop
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidDropdownMenu
@@ -122,6 +142,7 @@ import com.swordfish.lemuroid.app.mobile.shared.controller.GameDetailsButtonIcon
 import com.swordfish.lemuroid.app.mobile.shared.controller.RegisterControllerScrollTarget
 import com.swordfish.lemuroid.app.mobile.shared.controller.controllerSelectedGame
 import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnGroup
+import com.swordfish.lemuroid.app.mobile.shared.controller.focusReturnItem
 import com.swordfish.lemuroid.app.mobile.shared.controller.trackControllerTextInputFocus
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.shared.covers.rememberCoverUrl
@@ -152,6 +173,7 @@ fun HomeScreen(
     onGameFavoriteToggle: (Game, Boolean) -> Unit,
     onOpenCoreSelection: () -> Unit,
     onOpenAppearanceSettings: () -> Unit,
+    onOpenPlayActivity: () -> Unit = {},
     missingCoresCount: Int = 0,
     onDownloadMissingCores: () -> Unit = {},
     onDismissMissingCores: () -> Unit = {},
@@ -197,6 +219,7 @@ fun HomeScreen(
         onGameFavoriteToggle = onGameFavoriteToggle,
         onOpenCoreSelection = onOpenCoreSelection,
         onOpenAppearanceSettings = onOpenAppearanceSettings,
+        onOpenPlayActivity = onOpenPlayActivity,
         missingCoresCount = missingCoresCount,
         onDownloadMissingCores = onDownloadMissingCores,
         onDismissMissingCores = onDismissMissingCores,
@@ -219,6 +242,8 @@ fun HomeScreen(
         onDeleteCollection = { viewModel.deleteCollection(it) },
         onShuffleTopRated = { viewModel.shuffleTopRated() },
         onShuffleDiscovery = { viewModel.shuffleDiscovery() },
+        onPlayActivityTimeRangeSelected = { viewModel.setPlayActivityTimeRange(it) },
+        onDeletePlayActivityEntry = { viewModel.deletePlayActivityEntry(it) },
         onLibraryStatsOpened = {
             viewModel.refreshMediaStats()
             viewModel.refreshSystemRomSizes()
@@ -238,6 +263,7 @@ private fun HomeScreenContent(
     onGameFavoriteToggle: (Game, Boolean) -> Unit,
     onOpenCoreSelection: () -> Unit,
     onOpenAppearanceSettings: () -> Unit,
+    onOpenPlayActivity: () -> Unit,
     missingCoresCount: Int,
     onDownloadMissingCores: () -> Unit,
     onDismissMissingCores: () -> Unit,
@@ -255,10 +281,13 @@ private fun HomeScreenContent(
     onDeleteCollection: (GameCollection) -> Unit,
     onShuffleTopRated: () -> Unit,
     onShuffleDiscovery: () -> Unit,
+    onPlayActivityTimeRangeSelected: (PlayActivityTimeRange) -> Unit,
+    onDeletePlayActivityEntry: (Long) -> Unit,
     onLibraryStatsOpened: () -> Unit,
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var showLibraryStatsDialog by remember { mutableStateOf(false) }
+    var sessionToDelete by remember { mutableStateOf<PlayActivityEntry?>(null) }
     var collectionToRename by remember { mutableStateOf<GameCollection?>(null) }
     var collectionToDelete by remember { mutableStateOf<GameCollection?>(null) }
     val scrollState = rememberScrollState()
@@ -266,6 +295,7 @@ private fun HomeScreenContent(
     AcquireControllerModalBlock(
         showCreateDialog ||
             showLibraryStatsDialog ||
+            sessionToDelete != null ||
             collectionToRename != null ||
             collectionToDelete != null,
     )
@@ -493,6 +523,20 @@ private fun HomeScreenContent(
             )
         }
 
+        if (
+            state.showPlayActivitySection &&
+            !state.showNoGamesCard &&
+            (state.libraryStats.totalPlayTimeMs > 0L || state.playActivitySummary.totalSessionCount > 0)
+        ) {
+            PlayActivityCard(
+                summary = state.playActivitySummary,
+                onTimeRangeSelected = onPlayActivityTimeRangeSelected,
+                onSessionGameClick = onGameDetails,
+                onDeleteSessionClick = { sessionToDelete = it },
+                onViewAllClick = onOpenPlayActivity,
+            )
+        }
+
         if (state.showLibraryStatsSection && !state.showNoGamesCard && state.libraryStats.totalGames > 0) {
             LibraryStatsSummaryCard(
                 stats = state.libraryStats,
@@ -508,6 +552,17 @@ private fun HomeScreenContent(
                 onOpenAppearanceSettings = onOpenAppearanceSettings,
             )
         }
+    }
+
+    sessionToDelete?.let { session ->
+        DeletePlayActivityEntryDialog(
+            session = session,
+            onConfirm = {
+                onDeletePlayActivityEntry(session.id)
+                sessionToDelete = null
+            },
+            onDismiss = { sessionToDelete = null },
+        )
     }
 
     if (showLibraryStatsDialog) {
@@ -1374,6 +1429,264 @@ private fun CollectionNameDialog(
             }
         },
     )
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun PlayActivityCard(
+    summary: HomeViewModel.PlayActivitySummary,
+    onTimeRangeSelected: (PlayActivityTimeRange) -> Unit,
+    onSessionGameClick: (Game) -> Unit,
+    onDeleteSessionClick: (PlayActivityEntry) -> Unit,
+    onViewAllClick: () -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "playActivityChevron",
+    )
+    val headerInteractionSource = remember { MutableInteractionSource() }
+    val avgMetric =
+        if (summary.rangeSessionCount > 0 && summary.averageSessionMs > 0L) {
+            PlayTimeFormatter.format(summary.averageSessionMs)
+        } else {
+            stringResource(R.string.home_play_activity_empty_metric)
+        }
+    val rangeMetricValue =
+        if (summary.selectedRange == PlayActivityTimeRange.ALL_TIME) {
+            summary.totalSessionCount.toString()
+        } else {
+            PlayTimeFormatter.format(summary.rangePlayTimeMs)
+        }
+    val rangeMetricLabel =
+        when (summary.selectedRange) {
+            PlayActivityTimeRange.TODAY -> stringResource(R.string.home_play_activity_date_today)
+            PlayActivityTimeRange.SEVEN_DAYS -> stringResource(R.string.home_play_activity_last_7_days)
+            PlayActivityTimeRange.MONTH -> stringResource(R.string.home_play_activity_metric_month)
+            PlayActivityTimeRange.YEAR -> stringResource(R.string.home_play_activity_metric_year)
+            PlayActivityTimeRange.ALL_TIME -> stringResource(R.string.home_play_activity_metric_sessions)
+        }
+
+    ElevatedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .focusReturnItem()
+                    .focusProperties {
+                        left = FocusRequester.Cancel
+                        right = FocusRequester.Cancel
+                    }
+                    .lemuroidFocusPopOut(
+                        focusedScale = 1.02f,
+                        focusedElevation = 0.dp,
+                        borderWidth = 1.5.dp,
+                        shape = RoundedCornerShape(10.dp),
+                        useHasFocus = false,
+                    )
+                    .clickable(
+                        interactionSource = headerInteractionSource,
+                        indication = LocalIndication.current,
+                    ) {
+                        expanded = !expanded
+                    }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.home_play_activity),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (summary.rangeSessionCount > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                text = pluralStringResource(
+                                    R.plurals.home_play_activity_count,
+                                    summary.rangeSessionCount,
+                                    summary.rangeSessionCount,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Default.ExpandMore,
+                        contentDescription = stringResource(
+                            if (expanded) R.string.action_collapse else R.string.action_expand,
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .rotate(chevronRotation),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StatMetricTile(
+                    value = rangeMetricValue,
+                    label = rangeMetricLabel,
+                    modifier = Modifier.weight(1f),
+                )
+                StatMetricTile(
+                    value = avgMetric,
+                    label = stringResource(R.string.home_play_activity_avg_session),
+                    modifier = Modifier.weight(1f),
+                )
+                StatMetricTile(
+                    value = PlayTimeFormatter.format(summary.totalPlayTimeMs),
+                    label = stringResource(R.string.home_play_activity_total_time),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HorizontalDivider()
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val ranges = PlayActivityTimeRange.entries
+                        itemsIndexed(ranges) { index, range ->
+                            FilterChip(
+                                selected = summary.selectedRange == range,
+                                onClick = { onTimeRangeSelected(range) },
+                                label = {
+                                    Text(
+                                        text =
+                                            when (range) {
+                                                PlayActivityTimeRange.MONTH -> stringResource(R.string.home_play_activity_metric_month)
+                                                PlayActivityTimeRange.YEAR -> stringResource(R.string.home_play_activity_metric_year)
+                                                else -> playActivityTimeRangeLabel(range)
+                                            },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                    )
+                                },
+                                modifier = Modifier
+                                    .focusProperties {
+                                        if (index == 0) left = FocusRequester.Cancel
+                                        if (index == ranges.lastIndex) right = FocusRequester.Cancel
+                                    }
+                                    .lemuroidFocusPopOut(
+                                        focusedScale = 1.04f,
+                                        focusedElevation = 0.dp,
+                                        borderWidth = 1.5.dp,
+                                        shape = RoundedCornerShape(8.dp),
+                                        useHasFocus = false,
+                                    ),
+                            )
+                        }
+                    }
+
+                    if (summary.totalSessionCount == 0) {
+                        Text(
+                            text = stringResource(R.string.home_play_activity_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                        )
+                    } else if (summary.recentSessions.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.home_play_activity_empty_for_range),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                        )
+                    } else {
+                        summary.recentSessions.forEach { session ->
+                            key(session.id) {
+                                PlayActivityRow(
+                                    session = session,
+                                    referenceTimeMs = summary.referenceTimeMs,
+                                    onClick = session.game?.let { game -> { onSessionGameClick(game) } },
+                                    onDeleteClick = { onDeleteSessionClick(session) },
+                                    blockLeftFocus = true,
+                                )
+                            }
+                        }
+                    }
+
+                    if (summary.totalSessionCount > 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(
+                                onClick = onViewAllClick,
+                                modifier = Modifier
+                                    .focusReturnItem()
+                                    .focusProperties {
+                                        left = FocusRequester.Cancel
+                                        right = FocusRequester.Cancel
+                                    }
+                                    .lemuroidFocusPopOut(
+                                        focusedScale = 1.04f,
+                                        focusedElevation = 0.dp,
+                                        borderWidth = 1.5.dp,
+                                        shape = RoundedCornerShape(8.dp),
+                                        useHasFocus = false,
+                                    ),
+                            ) {
+                                Text(text = stringResource(R.string.home_play_activity_view_all))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

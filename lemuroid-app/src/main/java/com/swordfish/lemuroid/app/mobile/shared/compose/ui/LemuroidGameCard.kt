@@ -189,6 +189,7 @@ fun LemuroidGameCard(
             if (showTitle) {
                 LemuroidGameTexts(
                     game = game,
+                    showDeveloper = false,
                     titleMaxLines = 1,
                     titleMinLines = 1,
                     subtitleTopSpacingDp = 4,

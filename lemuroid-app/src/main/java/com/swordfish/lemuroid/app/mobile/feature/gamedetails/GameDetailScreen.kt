@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -51,6 +52,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -63,12 +65,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.Bookmarks
@@ -100,6 +105,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -114,6 +120,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -129,7 +136,12 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.LocalMainLayoutConfig
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.DeletePlayActivityEntryDialog
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.PlayActivityEntry
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.formatPlayActivityDate
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidAlertDialog
+import com.swordfish.lemuroid.app.utils.games.PlayTimeFormatter
+import com.swordfish.lemuroid.lib.library.db.entity.PlaySession
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LocalGameLaunchTransition
@@ -172,10 +184,12 @@ fun GameDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val achievementsState by viewModel.achievementsState.collectAsState()
+    val gameSessions by viewModel.playSessions.collectAsState()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var isHardcore by remember { mutableStateOf(RetroAchievementsPreferences(context).hardcore) }
     var hasPaused by remember { mutableStateOf(false) }
+    var sessionsReferenceTimeMs by remember { mutableStateOf(System.currentTimeMillis()) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -183,6 +197,7 @@ fun GameDetailScreen(
                 Lifecycle.Event.ON_PAUSE -> hasPaused = true
                 Lifecycle.Event.ON_RESUME -> {
                     isHardcore = RetroAchievementsPreferences(context).hardcore
+                    sessionsReferenceTimeMs = System.currentTimeMillis()
                     if (hasPaused) {
                         hasPaused = false
                         viewModel.refreshAchievements(showProgress = false)
@@ -217,6 +232,7 @@ fun GameDetailScreen(
     var failedUrls by remember(state.screenshotUrls) { mutableStateOf(setOf<String>()) }
     var showManualLanguagePicker by remember { mutableStateOf(false) }
     var showEditMetadataDialog by rememberSaveable { mutableStateOf(false) }
+    var showGameSessionsDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(manualState.error) {
         if (manualState.error != null) {
@@ -703,10 +719,27 @@ fun GameDetailScreen(
                     label = stringResource(R.string.game_details_last_played),
                     value = lastPlayedText,
                 )
-                if (game.totalPlayTimeMs > 0L) {
+                if (game.totalPlayTimeMs > 0L || gameSessions.isNotEmpty()) {
+                    val displayedPlayTimeMs = maxOf(game.totalPlayTimeMs, gameSessions.sumOf { it.durationMs })
+                    val formattedTime = PlayTimeFormatter.format(displayedPlayTimeMs)
+                    val playtimeValue =
+                        if (gameSessions.isNotEmpty()) {
+                            stringResource(
+                                R.string.game_details_playtime_with_activity_format,
+                                formattedTime,
+                                pluralStringResource(
+                                    R.plurals.home_play_activity_count,
+                                    gameSessions.size,
+                                    gameSessions.size,
+                                ),
+                            )
+                        } else {
+                            formattedTime
+                        }
                     DetailInfoRow(
                         label = stringResource(R.string.game_details_playtime),
-                        value = com.swordfish.lemuroid.app.utils.games.PlayTimeFormatter.format(game.totalPlayTimeMs),
+                        value = playtimeValue,
+                        onClick = if (gameSessions.isNotEmpty()) { { showGameSessionsDialog = true } } else null,
                     )
                 }
                 val isCustomMarker = details?.scraperSource == "Custom"
@@ -1672,6 +1705,16 @@ fun GameDetailScreen(
             )
         }
 
+        if (showGameSessionsDialog) {
+            GamePlayActivityDialog(
+                game = game,
+                sessions = gameSessions,
+                referenceTimeMs = sessionsReferenceTimeMs,
+                onDeleteSession = { viewModel.deletePlaySession(it) },
+                onDismiss = { showGameSessionsDialog = false },
+            )
+        }
+
     }
 }
 
@@ -1944,29 +1987,264 @@ private fun InlineGameplayVideoCard(
 }
 
 @Composable
+private fun GamePlayActivityDialog(
+    game: Game,
+    sessions: List<PlaySession>,
+    referenceTimeMs: Long,
+    onDeleteSession: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var pendingDelete by remember { mutableStateOf<PlaySession?>(null) }
+    val totalSessionDurationMs = remember(sessions) { sessions.sumOf { it.durationMs } }
+    val avgDurationMs = if (sessions.isNotEmpty()) totalSessionDurationMs / sessions.size else 0L
+
+    LemuroidAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(text = stringResource(R.string.home_play_activity))
+                    Text(
+                        text = game.displayName(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GameSessionStatChip(
+                        value = PlayTimeFormatter.format(totalSessionDurationMs),
+                        label = stringResource(R.string.home_play_activity_total_time),
+                        modifier = Modifier.weight(1f),
+                    )
+                    GameSessionStatChip(
+                        value = sessions.size.toString(),
+                        label = stringResource(R.string.home_play_activity_metric_sessions),
+                        modifier = Modifier.weight(1f),
+                    )
+                    GameSessionStatChip(
+                        value =
+                            if (avgDurationMs > 0L) {
+                                PlayTimeFormatter.format(avgDurationMs)
+                            } else {
+                                stringResource(R.string.home_play_activity_empty_metric)
+                            },
+                        label = stringResource(R.string.home_play_activity_avg_session),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                if (sessions.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.game_details_play_activity_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(sessions, key = { it.id }) { session ->
+                            val dateLabel = formatPlayActivityDate(session.endedAt, referenceTimeMs, includeTime = true)
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = dateLabel,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                    ) {
+                                        Text(
+                                            text = PlayTimeFormatter.format(session.durationMs),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { pendingDelete = session },
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .lemuroidFocusPopOut(
+                                                focusedScale = 1.1f,
+                                                focusedElevation = 0.dp,
+                                                borderWidth = 1.5.dp,
+                                                shape = CircleShape,
+                                                useHasFocus = false,
+                                            ),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.DeleteOutline,
+                                            contentDescription = stringResource(R.string.home_play_activity_delete_action),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.close))
+            }
+        },
+    )
+
+    pendingDelete?.let { session ->
+        DeletePlayActivityEntryDialog(
+            session = PlayActivityEntry(
+                id = session.id,
+                game = game,
+                displayTitle = game.displayName(),
+                systemId = session.systemId,
+                startedAt = session.startedAt,
+                endedAt = session.endedAt,
+                durationMs = session.durationMs,
+            ),
+            onConfirm = {
+                onDeleteSession(session.id)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null },
+        )
+    }
+}
+
+@Composable
+private fun GameSessionStatChip(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
 private fun DetailInfoRow(
     label: String,
     value: String,
+    onClick: (() -> Unit)? = null,
 ) {
+    val rowShape = RoundedCornerShape(8.dp)
+    val rowModifier =
+        if (onClick != null) {
+            Modifier
+                .fillMaxWidth()
+                .clip(rowShape)
+                .lemuroidFocusPopOut(
+                    focusedScale = 1.02f,
+                    focusedElevation = 0.dp,
+                    borderWidth = 1.5.dp,
+                    shape = rowShape,
+                    useHasFocus = false,
+                )
+                .clickable(onClick = onClick)
+                .padding(vertical = 6.dp)
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+        }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
+        modifier = rowModifier,
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier.padding(start = 16.dp),
-        )
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = if (onClick != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (onClick != null) {
+                Icon(
+                    imageVector = Icons.Filled.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
     }
 }
 

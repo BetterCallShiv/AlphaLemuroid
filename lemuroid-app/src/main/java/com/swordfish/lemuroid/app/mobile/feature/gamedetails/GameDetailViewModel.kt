@@ -26,6 +26,7 @@ import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
 import com.swordfish.lemuroid.lib.library.db.entity.GameWithDetails
+import com.swordfish.lemuroid.lib.library.db.entity.PlaySession
 import com.swordfish.lemuroid.lib.scraper.AlphaLemuroidClient
 import com.swordfish.lemuroid.lib.scraper.MediaQualityTarget
 import com.swordfish.lemuroid.lib.scraper.MediaStorageManager
@@ -37,6 +38,7 @@ import com.swordfish.lemuroid.app.shared.retroachievements.AchievementsUiState
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsManager
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsPreferences
 import com.swordfish.lemuroid.app.shared.retroachievements.RetroAchievementsRepository
+import com.swordfish.lemuroid.app.shared.playactivity.PlayActivityThumbnailManager
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
@@ -103,6 +105,22 @@ class GameDetailViewModel(
     private val sharedPreferences = SharedPreferencesHelper.getSharedPreferences(appContext)
     private val _achievementsState = MutableStateFlow<AchievementsUiState>(AchievementsUiState.Disabled)
     val achievementsState: StateFlow<AchievementsUiState> = _achievementsState.asStateFlow()
+    val playSessions: StateFlow<List<PlaySession>> =
+        retrogradeDb.playSessionDao()
+            .selectSessionsForGame(gameId)
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList(),
+            )
+
+    fun deletePlaySession(sessionId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            retrogradeDb.playSessionDao().deleteById(sessionId)
+            val activeKeys = retrogradeDb.playSessionDao().selectDistinctThumbnailKeys().toSet()
+            PlayActivityThumbnailManager.pruneOrphaned(appContext, activeKeys)
+        }
+    }
     private var achievementsJob: Job? = null
     private val raPreferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -602,6 +620,7 @@ class GameDetailViewModel(
             CoverAspectRatioCache.invalidate(game.coverFrontUrl)
             CoverAspectRatioCache.invalidate(newCoverFrontUrl)
             appContext.imageLoader.memoryCache?.clear()
+            PlayActivityThumbnailManager.refreshForGameAsync(appContext, retrogradeDb, updatedGame)
             true
         }
     }
@@ -626,9 +645,10 @@ class GameDetailViewModel(
                 }
             }
 
+            val clearedGame = game.copy(customName = null, customCoverUri = null)
             retrogradeDb.withTransaction {
                 retrogradeDb.gameDao().update(
-                    listOf(game.copy(customName = null, customCoverUri = null)),
+                    listOf(clearedGame),
                 )
                 if (existing?.scraperSource == "Custom") {
                     retrogradeDb.gameDetailsDao().deleteDetailsForGame(game.id)
@@ -637,6 +657,7 @@ class GameDetailViewModel(
             CoverAspectRatioCache.invalidate(game.customCoverUri)
             CoverAspectRatioCache.invalidate(game.coverFrontUrl)
             appContext.imageLoader.memoryCache?.clear()
+            PlayActivityThumbnailManager.refreshForGameAsync(appContext, retrogradeDb, clearedGame)
             true
         }
     }
@@ -924,15 +945,22 @@ class GameDetailViewModel(
                     (finalBoxArtUri != null && finalBoxArtUri != latestGame.coverFrontUrl) ||
                         resolvedExistingCover != latestGame.coverFrontUrl
 
-                if (nextTitle != null || shouldUpdateCover) {
-                    val updatedGame = latestGame.copy(
-                        title = nextTitle ?: latestGame.title,
-                        coverFrontUrl = if (finalBoxArtUri != null) finalBoxArtUri else resolvedExistingCover,
-                    )
-                    retrogradeDb.gameDao().update(listOf(updatedGame))
-                }
+                val updatedGameForThumb =
+                    if (nextTitle != null || shouldUpdateCover) {
+                        val updatedGame = latestGame.copy(
+                            title = nextTitle ?: latestGame.title,
+                            coverFrontUrl = if (finalBoxArtUri != null) finalBoxArtUri else resolvedExistingCover,
+                        )
+                        retrogradeDb.gameDao().update(listOf(updatedGame))
+                        updatedGame
+                    } else {
+                        latestGame
+                    }
                 if (force) {
                     appContext.imageLoader.memoryCache?.clear()
+                }
+                if (shouldUpdateCover || force) {
+                    PlayActivityThumbnailManager.refreshForGameAsync(appContext, retrogradeDb, updatedGameForThumb)
                 }
             } else {
                 val existing = retrogradeDb.gameDetailsDao().getGameDetailsDirect(game.id)

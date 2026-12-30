@@ -675,7 +675,10 @@ class LemuroidLibrary(
         }
 
     suspend fun resetTotalPlayTime() {
-        retrogradedb.gameDao().resetTotalPlayTime()
+        retrogradedb.withTransaction {
+            retrogradedb.gameDao().resetTotalPlayTime()
+            retrogradedb.playSessionDao().deleteAll()
+        }
     }
 
     suspend fun clearRecentPlayHistory() {

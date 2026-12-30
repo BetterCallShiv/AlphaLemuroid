@@ -17,6 +17,7 @@ object SettingsSearchIds {
     const val CHANGE_DATA_FOLDER = "change_data_folder"
     const val SAVE_SYNC = "save_sync"
     const val BACKUP_RESTORE = "backup_restore"
+    const val RECORD_PLAY_ACTIVITY = "record_play_activity"
     const val RESET_TOTAL_PLAYTIME = "reset_total_playtime"
     const val CLEAR_RECENT_HISTORY = "clear_recent_history"
 
@@ -39,6 +40,7 @@ object SettingsSearchIds {
     const val HOME_SHOW_TOP_RATED = "home_show_top_rated"
     const val HOME_SHOW_COLLECTIONS = "home_show_collections"
     const val HOME_SHOW_DISCOVER = "home_show_discover"
+    const val HOME_SHOW_PLAY_ACTIVITY = "home_show_play_activity"
     const val HOME_SHOW_LIBRARY_STATS = "home_show_library_stats"
 
     // Gameplay & Saves
@@ -192,6 +194,14 @@ object SettingsSearchRegistry {
                 categoryTitleRes = R.string.settings_category_library_storage,
                 keywords = listOf("export", "import", "zip", "backup", "restore", "saves", "states"),
                 targetRoute = MainRoute.SETTINGS_BACKUP_RESTORE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.RECORD_PLAY_ACTIVITY,
+                titleRes = R.string.settings_title_record_play_activity,
+                subtitleRes = R.string.settings_description_record_play_activity,
+                categoryTitleRes = R.string.settings_category_library_storage,
+                keywords = listOf("play activity", "activity", "play sessions", "sessions", "record", "history", "tracking", "privacy"),
+                targetRoute = MainRoute.SETTINGS_STORAGE,
             ),
             SettingsSearchEntry(
                 id = SettingsSearchIds.RESET_TOTAL_PLAYTIME,
@@ -384,6 +394,14 @@ object SettingsSearchRegistry {
                 subtitleRes = R.string.settings_description_home_show_discover,
                 categoryTitleRes = R.string.settings_category_appearance,
                 keywords = listOf("home", "home screen", "discover", "section", "hide", "show"),
+                targetRoute = MainRoute.SETTINGS_APPEARANCE,
+            ),
+            SettingsSearchEntry(
+                id = SettingsSearchIds.HOME_SHOW_PLAY_ACTIVITY,
+                titleRes = R.string.settings_title_home_show_play_activity,
+                subtitleRes = R.string.settings_description_home_show_play_activity,
+                categoryTitleRes = R.string.settings_category_appearance,
+                keywords = listOf("home", "home screen", "play activity", "activity", "sessions", "play sessions", "playtime", "history", "recent", "section", "hide", "show"),
                 targetRoute = MainRoute.SETTINGS_APPEARANCE,
             ),
             SettingsSearchEntry(

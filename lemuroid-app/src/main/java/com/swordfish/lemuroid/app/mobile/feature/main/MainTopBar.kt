@@ -703,7 +703,7 @@ fun LemuroidTopAppBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CompactCollapsibleTopBar(
+internal fun CompactCollapsibleTopBar(
     scrollBehavior: TopAppBarScrollBehavior?,
     barHeight: androidx.compose.ui.unit.Dp,
     hasLeadingIcon: Boolean,
@@ -1350,7 +1350,7 @@ private fun PlatformLayoutMenuItem(
 }
 
 @Composable
-private fun LemuroidSearchView(
+internal fun LemuroidSearchView(
     query: String,
     placeholder: String,
     onUpdateQueryString: (String) -> Unit,

@@ -12,8 +12,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.PlayActivityEntry
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.PlayActivityTimeRange
+import com.swordfish.lemuroid.app.mobile.feature.playactivity.toPlayActivityEntry
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
+import com.swordfish.lemuroid.app.shared.playactivity.PlayActivityThumbnailManager
 import com.swordfish.lemuroid.app.shared.settings.StorageFrameworkPickerLauncher
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.library.CoreID
@@ -21,6 +25,8 @@ import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.SystemRomSizeCache
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.dao.LibraryStatsRaw
+import com.swordfish.lemuroid.lib.library.db.dao.PlaySessionSummaryRaw
+import com.swordfish.lemuroid.lib.library.db.dao.PlaySessionWithGame
 import com.swordfish.lemuroid.lib.library.db.dao.SystemCount
 import com.swordfish.lemuroid.lib.library.db.entity.CollectionWithGames
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -48,8 +54,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     appContext: Context,
     private val retrogradeDb: RetrogradeDatabase,
@@ -58,9 +65,11 @@ class HomeViewModel(
     companion object {
         const val CAROUSEL_MAX_ITEMS = 10
         const val TOP_RATED_POOL_SIZE = 50
+        const val CARD_PREVIEW_SESSIONS = 6
         const val DEBOUNCE_TIME = 100L
         private const val PREF_MICROPHONE_BANNER_DISMISSED = "home_microphone_banner_dismissed"
         private const val PREF_ALL_FILES_ACCESS_BANNER_DISMISSED = "home_all_files_access_banner_dismissed"
+        private const val PREF_HOME_PLAY_ACTIVITY_RANGE = "home_play_activity_time_range"
     }
 
     class Factory(
@@ -88,6 +97,17 @@ class HomeViewModel(
         val systemRomBytes: Map<String, Long> = emptyMap(),
     )
 
+    data class PlayActivitySummary(
+        val selectedRange: PlayActivityTimeRange = PlayActivityTimeRange.TODAY,
+        val totalPlayTimeMs: Long = 0L,
+        val rangePlayTimeMs: Long = 0L,
+        val averageSessionMs: Long = 0L,
+        val rangeSessionCount: Int = 0,
+        val totalSessionCount: Int = 0,
+        val recentSessions: List<PlayActivityEntry> = emptyList(),
+        val referenceTimeMs: Long = System.currentTimeMillis(),
+    )
+
     data class UIState(
         val isLoading: Boolean = true,
         val continuePlayingGame: Game? = null,
@@ -98,6 +118,7 @@ class HomeViewModel(
         val collections: List<CollectionWithGames> = emptyList(),
         val ratingsByGameId: Map<Int, Float> = emptyMap(),
         val libraryStats: LibraryStats = LibraryStats(),
+        val playActivitySummary: PlayActivitySummary = PlayActivitySummary(),
         val indexInProgress: Boolean = true,
         val showNoNotificationPermissionCard: Boolean = false,
         val showNoMicrophonePermissionCard: Boolean = false,
@@ -107,6 +128,7 @@ class HomeViewModel(
         val showTopRatedSection: Boolean = true,
         val showCollectionsSection: Boolean = true,
         val showDiscoverSection: Boolean = true,
+        val showPlayActivitySection: Boolean = true,
         val showLibraryStatsSection: Boolean = true,
     ) {
         val hasAnyVisibleSection: Boolean
@@ -117,6 +139,7 @@ class HomeViewModel(
                 (showTopRatedSection && topRatedGames.isNotEmpty()) ||
                 (showCollectionsSection && !showNoGamesCard) ||
                 (showDiscoverSection && discoveryGames.isNotEmpty()) ||
+                (showPlayActivitySection && !showNoGamesCard && (libraryStats.totalPlayTimeMs > 0L || playActivitySummary.totalSessionCount > 0)) ||
                 (showLibraryStatsSection && !showNoGamesCard && libraryStats.totalGames > 0)
     }
 
@@ -141,12 +164,21 @@ class HomeViewModel(
         val showTopRated: Boolean,
         val showCollections: Boolean,
         val showDiscover: Boolean,
+        val showPlayActivity: Boolean,
         val showLibraryStats: Boolean,
+    )
+
+    private data class PlayActivitySnapshot(
+        val range: PlayActivityTimeRange,
+        val summary: PlaySessionSummaryRaw,
+        val recent: List<PlaySessionWithGame>,
+        val referenceTimeMs: Long,
     )
 
     private data class HomeUiInputs(
         val flags: NotificationFlags,
         val stats: StatsBundle,
+        val sessions: PlayActivitySnapshot,
         val sections: HomeSectionsVisibility,
     )
 
@@ -161,6 +193,14 @@ class HomeViewModel(
     private var romSizeJob: Job? = null
     private val discoveryShuffleSeed = MutableStateFlow(0)
     private val topRatedShuffleSeed = MutableStateFlow(0)
+    private val sessionWindowRefreshTrigger = MutableStateFlow(System.currentTimeMillis())
+    private val selectedSessionRange =
+        MutableStateFlow(
+            sharedPreferences.getString(PREF_HOME_PLAY_ACTIVITY_RANGE, null)
+                ?.let { saved -> runCatching { PlayActivityTimeRange.valueOf(saved) }.getOrNull() }
+                ?: PlayActivityTimeRange.TODAY,
+        )
+    private val backfilledSessionThumbSignatures = ConcurrentHashMap<Int, String>()
     private val microphonePermissionEnabledState = MutableStateFlow(true)
     private val microphoneBannerDismissedState =
         MutableStateFlow(sharedPreferences.getBoolean(PREF_MICROPHONE_BANNER_DISMISSED, false))
@@ -184,6 +224,10 @@ class HomeViewModel(
             ),
             showDiscoverSection = sharedPreferences.getBoolean(
                 applicationContext.getString(R.string.pref_key_home_show_discover),
+                true,
+            ),
+            showPlayActivitySection = sharedPreferences.getBoolean(
+                applicationContext.getString(R.string.pref_key_home_show_play_activity),
                 true,
             ),
             showLibraryStatsSection = sharedPreferences.getBoolean(
@@ -214,6 +258,8 @@ class HomeViewModel(
         notificationsPermissionEnabledState.value = isNotificationsPermissionGranted(context)
         microphonePermissionEnabledState.value = isMicrophonePermissionGranted(context)
         allFilesAccessEnabledState.value = ExternalStorageHelper.hasAllFilesAccess(context)
+        sessionWindowRefreshTrigger.value = System.currentTimeMillis()
+        backfillMissingPlayActivityThumbnails(uiStates.value.playActivitySummary.recentSessions)
         if (ExternalStorageHelper.consumePermissionTransitionRequiringRescan(context)) {
             LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
         }
@@ -324,6 +370,55 @@ class HomeViewModel(
         }
     }
 
+    fun setPlayActivityTimeRange(range: PlayActivityTimeRange) {
+        selectedSessionRange.value = range
+        sharedPreferences.edit().putString(PREF_HOME_PLAY_ACTIVITY_RANGE, range.name).apply()
+    }
+
+    fun deletePlayActivityEntry(sessionId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            retrogradeDb.playSessionDao().deleteById(sessionId)
+            val activeKeys = retrogradeDb.playSessionDao().selectDistinctThumbnailKeys().toSet()
+            PlayActivityThumbnailManager.pruneOrphaned(applicationContext, activeKeys)
+        }
+    }
+
+    private fun backfillMissingPlayActivityThumbnails(sessions: List<PlayActivityEntry>) {
+        if (sessions.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val entriesByGame = LinkedHashMap<Int, PlayActivityEntry>()
+            for (entry in sessions) {
+                val game = entry.game ?: continue
+                val existing = entriesByGame[game.id]
+                if (existing == null || (existing.thumbnailKey != null && entry.thumbnailKey == null)) {
+                    entriesByGame[game.id] = entry
+                }
+            }
+            val candidates = mutableListOf<Game>()
+            for (entry in entriesByGame.values) {
+                val game = entry.game ?: continue
+                if (!PlayActivityThumbnailManager.needsRefresh(applicationContext, game, entry.thumbnailKey)) {
+                    continue
+                }
+                val signature = PlayActivityThumbnailManager.artworkSignature(applicationContext, game)
+                if (backfilledSessionThumbSignatures.put(game.id, signature) == signature) {
+                    continue
+                }
+                candidates.add(game)
+            }
+            candidates.forEach { game ->
+                when (val result = PlayActivityThumbnailManager.ensureThumbnail(applicationContext, game)) {
+                    is PlayActivityThumbnailManager.ThumbnailResult.Ready ->
+                        retrogradeDb.playSessionDao().updateThumbnailKeyForGame(game.id, result.key)
+                    PlayActivityThumbnailManager.ThumbnailResult.NoArtwork ->
+                        retrogradeDb.playSessionDao().clearThumbnailKeyForGame(game.id)
+                    PlayActivityThumbnailManager.ThumbnailResult.Failed ->
+                        backfilledSessionThumbSignatures.remove(game.id)
+                }
+            }
+        }
+    }
+
     private fun isNotificationsPermissionGranted(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return true
@@ -357,6 +452,7 @@ class HomeViewModel(
     ): UIState {
         val flags = inputs.flags
         val statsBundle = inputs.stats
+        val sessionsSnapshot = inputs.sessions
         val sections = inputs.sections
         val noGames = statsBundle.raw.totalGames == 0
         val continuePlaying = (recentGames + favoritesGames)
@@ -368,18 +464,32 @@ class HomeViewModel(
             recentGames
         }
 
+        val unifiedTotalPlayTimeMs =
+            maxOf(statsBundle.raw.totalPlayTimeMs, sessionsSnapshot.summary.totalDurationMs)
+
         val libraryStats = LibraryStats(
             totalGames = statsBundle.raw.totalGames,
             totalSystems = statsBundle.raw.totalSystems,
             playedGames = statsBundle.raw.playedGames,
             favoriteGames = statsBundle.raw.favoriteGames,
             scrapedGames = statsBundle.raw.scrapedGames,
-            totalPlayTimeMs = statsBundle.raw.totalPlayTimeMs,
+            totalPlayTimeMs = unifiedTotalPlayTimeMs,
             collectionsCount = collections.size,
             mediaStorageBytes = statsBundle.mediaStats.totalBytes,
             mediaFileCount = statsBundle.mediaStats.fileCount,
             systemBreakdown = statsBundle.systems.sortedByDescending { it.count },
             systemRomBytes = statsBundle.systemRomBytes,
+        )
+
+        val playActivitySummary = PlayActivitySummary(
+            selectedRange = sessionsSnapshot.range,
+            totalPlayTimeMs = unifiedTotalPlayTimeMs,
+            rangePlayTimeMs = sessionsSnapshot.summary.rangeDurationMs,
+            averageSessionMs = sessionsSnapshot.summary.rangeAverageDurationMs,
+            rangeSessionCount = sessionsSnapshot.summary.rangeSessions,
+            totalSessionCount = sessionsSnapshot.summary.totalSessions,
+            recentSessions = sessionsSnapshot.recent.map { it.toPlayActivityEntry() },
+            referenceTimeMs = sessionsSnapshot.referenceTimeMs,
         )
 
         return UIState(
@@ -392,6 +502,7 @@ class HomeViewModel(
             collections = collections,
             ratingsByGameId = statsBundle.ratingsByGameId,
             libraryStats = libraryStats,
+            playActivitySummary = playActivitySummary,
             indexInProgress = flags.indexInProgress,
             showNoNotificationPermissionCard = !flags.notificationsPermissionEnabled,
             showNoMicrophonePermissionCard = flags.showMicrophoneCard,
@@ -401,6 +512,7 @@ class HomeViewModel(
             showTopRatedSection = sections.showTopRated,
             showCollectionsSection = sections.showCollections,
             showDiscoverSection = sections.showDiscover,
+            showPlayActivitySection = sections.showPlayActivity,
             showLibraryStatsSection = sections.showLibraryStats,
         )
     }
@@ -458,8 +570,28 @@ class HomeViewModel(
                 StatsBundle(raw, systems, mediaStats, romBytes, topRated, ratingsMap)
             }
 
-            val flagsAndStatsFlow = combine(notificationsFlow, statsFlow, homeSectionsVisibility()) { flags, stats, sections ->
-                HomeUiInputs(flags, stats, sections)
+            val sessionsFlow = combine(
+                sessionWindowRefreshTrigger,
+                selectedSessionRange,
+            ) { now, range ->
+                now to range
+            }.flatMapLatest { (now, range) ->
+                val cutoff = range.cutoffEpochMs(now)
+                combine(
+                    retrogradeDb.playSessionDao().selectSummary(cutoff),
+                    retrogradeDb.playSessionDao().selectRecentSessionsSince(cutoff, CARD_PREVIEW_SESSIONS),
+                ) { summary, recent ->
+                    PlayActivitySnapshot(range, summary, recent, now)
+                }
+            }
+
+            val flagsAndStatsFlow = combine(
+                notificationsFlow,
+                statsFlow,
+                sessionsFlow,
+                homeSectionsVisibility(),
+            ) { flags, stats, sessions, sections ->
+                HomeUiInputs(flags, stats, sessions, sections)
             }
 
             val uiStatesFlow = combine(
@@ -474,7 +606,10 @@ class HomeViewModel(
             uiStatesFlow
                 .debounce(DEBOUNCE_TIME)
                 .flowOn(Dispatchers.IO)
-                .collect { uiStates.value = it }
+                .collect { state ->
+                    uiStates.value = state
+                    backfillMissingPlayActivityThumbnails(state.playActivitySummary.recentSessions)
+                }
         }
     }
 
@@ -493,13 +628,17 @@ class HomeViewModel(
                 .getBoolean(applicationContext.getString(R.string.pref_key_home_show_discover), true)
                 .asFlow(),
             flowSharedPreferences
+                .getBoolean(applicationContext.getString(R.string.pref_key_home_show_play_activity), true)
+                .asFlow(),
+            flowSharedPreferences
                 .getBoolean(applicationContext.getString(R.string.pref_key_home_show_library_stats), true)
                 .asFlow(),
-        ) { showTopRated, showCollections, showDiscover, showLibraryStats ->
+        ) { showTopRated, showCollections, showDiscover, showPlayActivity, showLibraryStats ->
             HomeSectionsVisibility(
                 showTopRated = showTopRated,
                 showCollections = showCollections,
                 showDiscover = showDiscover,
+                showPlayActivity = showPlayActivity,
                 showLibraryStats = showLibraryStats,
             )
         }

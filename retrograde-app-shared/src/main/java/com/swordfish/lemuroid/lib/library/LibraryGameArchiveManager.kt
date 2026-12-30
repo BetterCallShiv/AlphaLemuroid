@@ -49,6 +49,7 @@ class LibraryGameArchiveManager(
         val details: GameDetails?,
         val cheats: List<ArchivedCheat>,
         val collectionIds: List<Int>,
+        val playSessionIds: List<Long> = emptyList(),
     ) {
         fun isWorthPreserving(): Boolean {
             return game.isFavorite ||
@@ -58,7 +59,8 @@ class LibraryGameArchiveManager(
                 game.customCoverUri != null ||
                 details != null ||
                 cheats.isNotEmpty() ||
-                collectionIds.isNotEmpty()
+                collectionIds.isNotEmpty() ||
+                playSessionIds.isNotEmpty()
         }
     }
 
@@ -81,6 +83,7 @@ class LibraryGameArchiveManager(
         val details: ArchivedGameDetails? = null,
         val cheats: List<ArchivedCheat> = emptyList(),
         val collectionIds: List<Int> = emptyList(),
+        val playSessionIds: List<Long> = emptyList(),
         val archivedAtMs: Long = System.currentTimeMillis(),
     )
 
@@ -138,11 +141,13 @@ class LibraryGameArchiveManager(
             )
         }
         val collectionIds = db.collectionDao().getCollectionIdsForGameSync(game.id)
+        val playSessionIds = db.playSessionDao().selectIdsForGameSync(game.id)
         return GameDataSnapshot(
             game = game,
             details = details,
             cheats = cheats,
             collectionIds = collectionIds,
+            playSessionIds = playSessionIds,
         )
     }
 
@@ -189,6 +194,10 @@ class LibraryGameArchiveManager(
             cheats = snapshot.cheats,
             collectionIds = snapshot.collectionIds,
         )
+
+        if (snapshot.playSessionIds.isNotEmpty()) {
+            db.playSessionDao().reassignGameId(oldGame.id, targetGame.id, updatedGame.displayName())
+        }
 
         if (!sameFileName) {
             migrateGameSaveFiles(oldGame.systemId, oldGame.fileName, targetGame)
@@ -363,6 +372,7 @@ class LibraryGameArchiveManager(
                         details = archivedDetails,
                         cheats = snapshot.cheats,
                         collectionIds = snapshot.collectionIds,
+                        playSessionIds = snapshot.playSessionIds,
                         archivedAtMs = now,
                     ),
                 )
@@ -423,6 +433,12 @@ class LibraryGameArchiveManager(
             collectionIds = matched.collectionIds,
             archiveKey = matched.archiveId,
         )
+
+        if (matched.playSessionIds.isNotEmpty()) {
+            matched.playSessionIds.chunked(500).forEach { chunk ->
+                db.playSessionDao().relinkOrphanedSessions(chunk, game.id, updatedGame.displayName())
+            }
+        }
 
         if (!sameFileName) {
             migrateGameSaveFiles(matched.systemId, matched.fileName, game)

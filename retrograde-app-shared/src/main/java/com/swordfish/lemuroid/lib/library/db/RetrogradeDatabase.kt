@@ -27,12 +27,14 @@ import com.swordfish.lemuroid.lib.library.db.dao.DataFileDao
 import com.swordfish.lemuroid.lib.library.db.dao.GameDao
 import com.swordfish.lemuroid.lib.library.db.dao.GameDetailsDao
 import com.swordfish.lemuroid.lib.library.db.dao.GameSearchDao
+import com.swordfish.lemuroid.lib.library.db.dao.PlaySessionDao
 import com.swordfish.lemuroid.lib.library.db.entity.Cheat
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollection
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollectionCrossRef
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
+import com.swordfish.lemuroid.lib.library.db.entity.PlaySession
 
 @Database(
     entities = [
@@ -42,8 +44,9 @@ import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
         GameDetails::class,
         GameCollection::class,
         GameCollectionCrossRef::class,
+        PlaySession::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 abstract class RetrogradeDatabase : RoomDatabase() {
@@ -60,6 +63,8 @@ abstract class RetrogradeDatabase : RoomDatabase() {
     abstract fun gameDetailsDao(): GameDetailsDao
 
     abstract fun collectionDao(): CollectionDao
+
+    abstract fun playSessionDao(): PlaySessionDao
 
     fun gameSearchDao() = GameSearchDao(gameSearchDaoInternal())
 

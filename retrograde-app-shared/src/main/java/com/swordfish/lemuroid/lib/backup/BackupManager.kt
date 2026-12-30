@@ -18,6 +18,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollection
 import com.swordfish.lemuroid.lib.library.db.entity.GameCollectionCrossRef
 import com.swordfish.lemuroid.lib.library.db.entity.GameDetails
+import com.swordfish.lemuroid.lib.library.db.entity.PlaySession
 import com.swordfish.lemuroid.lib.overlay.BezelCutoutDetector
 import com.swordfish.lemuroid.lib.overlay.OverlayPreferences
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -161,6 +162,22 @@ class BackupManager(
         } else {
             0
         }
+        val playSessionCount = if (options.includeUserData) {
+            runCatching { retrogradeDatabase.playSessionDao().selectAllSync().size }.getOrDefault(0)
+        } else {
+            0
+        }
+        if (options.includeUserData) {
+            val sessionThumbsDir = File(appContext.filesDir, SESSION_THUMBS_DIR_NAME)
+            if (sessionThumbsDir.isDirectory) {
+                sessionThumbsDir.listFiles()?.forEach { file ->
+                    if (file.isFile) {
+                        uncompressedBytes += file.length()
+                        estimatedCompressedBytes += (file.length() * 0.98).toLong()
+                    }
+                }
+            }
+        }
         if (options.includeUserData) {
             val countedCoverNames = HashSet<String>()
             allGames.forEach { game ->
@@ -189,7 +206,7 @@ class BackupManager(
             0
         }
 
-        val jsonBytes = (userDataCount * 300L) + (gameDetailsCount * 600L) + (collectionCount * 250L) + (cheatCount * 150L) + 10_000L
+        val jsonBytes = (userDataCount * 300L) + (gameDetailsCount * 600L) + (collectionCount * 250L) + (playSessionCount * 200L) + (cheatCount * 150L) + 10_000L
         uncompressedBytes += jsonBytes
         estimatedCompressedBytes += (jsonBytes * 0.3).toLong()
 
@@ -216,6 +233,7 @@ class BackupManager(
             userDataCount = userDataCount,
             gameDetailsCount = gameDetailsCount,
             collectionCount = collectionCount,
+            playSessionCount = playSessionCount,
             customCoverCount = customCoverCount,
             mediaFileCount = mediaCount,
             overlayFileCount = overlayCount,
@@ -239,6 +257,7 @@ class BackupManager(
             var userDataCount = 0
             var gameDetailsCount = 0
             var collectionCount = 0
+            var playSessionCount = 0
             var customCoverCount = 0
             var mediaCount = 0
             var totalUncompressedBytes = 0L
@@ -454,6 +473,43 @@ class BackupManager(
                         )
                     val colBytes = addTextToZip(collectionsJson, BackupManifest.COLLECTIONS_FILE_NAME, zipOut)
                     reportProgress(stepSavesAndData, colBytes)
+
+                    val allPlaySessions = retrogradeDatabase.playSessionDao().selectAllSync()
+                    val exportedPlaySessions = allPlaySessions.map { session ->
+                        val game = session.gameId?.let { gameIdToGame[it] }
+                        ExportedPlaySession(
+                            fileName = game?.let { LibraryGameArchiveManager.identityName(it) },
+                            baseName = game?.let { LibraryGameArchiveManager.identityBase(it) },
+                            systemId = session.systemId,
+                            gameTitle = game?.displayName() ?: session.gameTitle,
+                            startedAt = session.startedAt,
+                            endedAt = session.endedAt,
+                            durationMs = session.durationMs,
+                            title = game?.let { javaCopyTitle(it) },
+                            thumbnailKey = session.thumbnailKey,
+                        )
+                    }
+                    playSessionCount = exportedPlaySessions.size
+                    if (exportedPlaySessions.isNotEmpty()) {
+                        val playSessionsJson =
+                            json.encodeToString(
+                                ListSerializer(ExportedPlaySession.serializer()),
+                                exportedPlaySessions,
+                            )
+                        val psBytes = addTextToZip(playSessionsJson, BackupManifest.PLAY_SESSIONS_FILE_NAME, zipOut)
+                        reportProgress(stepSavesAndData, psBytes)
+
+                        val sessionThumbsDir = File(appContext.filesDir, SESSION_THUMBS_DIR_NAME)
+                        if (sessionThumbsDir.isDirectory) {
+                            exportedPlaySessions.mapNotNull { it.thumbnailKey }.distinct().forEach { key ->
+                                val thumbFile = File(sessionThumbsDir, "$key.webp")
+                                if (thumbFile.isFile && thumbFile.length() > 0L) {
+                                    addFileToZip(thumbFile, "$SESSION_THUMBS_ZIP_PREFIX$key.webp", zipOut)
+                                    reportProgress(stepSavesAndData, thumbFile.length())
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (options.includeCheats) {
@@ -511,6 +567,7 @@ class BackupManager(
                         userDataCount = userDataCount,
                         gameDetailsCount = gameDetailsCount,
                         collectionCount = collectionCount,
+                        playSessionCount = playSessionCount,
                         customCoverCount = customCoverCount,
                         mediaCount = mediaCount,
                         overlayCount = overlayCount,
@@ -582,6 +639,7 @@ class BackupManager(
         var userDataRestored = 0
         var gameDetailsRestored = 0
         var collectionsRestored = 0
+        var playSessionsRestored = 0
         var customCoversRestored = 0
         var cheatsRestored = 0
         var mediaRestored = 0
@@ -612,6 +670,7 @@ class BackupManager(
             var userDataJson: String? = null
             var gameDetailsJson: String? = null
             var collectionsJson: String? = null
+            var playSessionsJson: String? = null
             var cheatsJson: String? = null
             var settingsJson: String? = null
 
@@ -658,6 +717,16 @@ class BackupManager(
                         }
                         name == BackupManifest.COLLECTIONS_FILE_NAME -> {
                             collectionsJson = zipIn.bufferedReader().readText()
+                        }
+                        name == BackupManifest.PLAY_SESSIONS_FILE_NAME -> {
+                            playSessionsJson = zipIn.bufferedReader().readText()
+                        }
+                        name.startsWith(SESSION_THUMBS_ZIP_PREFIX) -> {
+                            val rel = name.removePrefix(SESSION_THUMBS_ZIP_PREFIX)
+                            val dest = resolveSafeZipTarget(File(appContext.filesDir, SESSION_THUMBS_DIR_NAME), rel)
+                            if (dest != null && !dest.exists()) {
+                                extractEntryToFile(zipIn, dest)
+                            }
                         }
                         name == BackupManifest.CHEATS_FILE_NAME -> {
                             cheatsJson = zipIn.bufferedReader().readText()
@@ -746,6 +815,7 @@ class BackupManager(
                 !userDataJson.isNullOrEmpty() ||
                 !gameDetailsJson.isNullOrEmpty() ||
                 !collectionsJson.isNullOrEmpty() ||
+                !playSessionsJson.isNullOrEmpty() ||
                 !cheatsJson.isNullOrEmpty() ||
                 !settingsJson.isNullOrEmpty()
             ) {
@@ -962,6 +1032,93 @@ class BackupManager(
                     }
                 }
             }
+            if (!playSessionsJson.isNullOrEmpty()) {
+                val exportedPlaySessions = runCatching {
+                    json.decodeFromString(
+                        ListSerializer(ExportedPlaySession.serializer()),
+                        playSessionsJson!!,
+                    )
+                }.getOrDefault(emptyList())
+
+                if (exportedPlaySessions.isNotEmpty()) {
+                    val playSessionDao = retrogradeDatabase.playSessionDao()
+                    val existingSessions = playSessionDao.selectAllSync().toMutableList()
+                    val toUpsert = mutableListOf<PlaySession>()
+                    for (item in exportedPlaySessions) {
+                        if (item.durationMs <= 0L) continue
+                        val match = item.fileName?.let { fileName ->
+                            gameLookup.find(
+                                fileName = fileName,
+                                systemId = item.systemId,
+                                baseName = item.baseName ?: fileName.substringBeforeLast('.'),
+                                title = item.title ?: item.gameTitle,
+                                allowNormalized = true,
+                            )
+                        }
+                        val resolvedTitle = match?.displayName() ?: item.gameTitle
+                        val matchIndex =
+                            existingSessions.indexOfFirst { existing ->
+                                if (existing.systemId != item.systemId) return@indexOfFirst false
+                                val sameGame =
+                                    when {
+                                        match != null && existing.gameId != null -> existing.gameId == match.id
+                                        else ->
+                                            existing.gameTitle.equals(resolvedTitle, ignoreCase = true) ||
+                                                existing.gameTitle.equals(item.gameTitle, ignoreCase = true)
+                                    }
+                                if (!sameGame) return@indexOfFirst false
+                                existing.startedAt == item.startedAt ||
+                                    (existing.startedAt <= item.endedAt && item.startedAt <= existing.endedAt)
+                            }
+                        if (matchIndex >= 0) {
+                            val existing = existingSessions[matchIndex]
+                            val mergedStartedAt = minOf(existing.startedAt, item.startedAt)
+                            val mergedEndedAt = maxOf(existing.endedAt, item.endedAt)
+                            val needsUpgrade =
+                                item.durationMs > existing.durationMs ||
+                                    mergedStartedAt < existing.startedAt ||
+                                    mergedEndedAt > existing.endedAt ||
+                                    (existing.gameId == null && match != null) ||
+                                    (existing.thumbnailKey == null && item.thumbnailKey != null)
+                            if (needsUpgrade) {
+                                val upgraded =
+                                    existing.copy(
+                                        gameId = existing.gameId ?: match?.id,
+                                        gameTitle = if (existing.gameId == null && match != null) resolvedTitle else existing.gameTitle,
+                                        startedAt = mergedStartedAt,
+                                        endedAt = mergedEndedAt,
+                                        durationMs = maxOf(existing.durationMs, item.durationMs),
+                                        thumbnailKey = existing.thumbnailKey ?: item.thumbnailKey,
+                                    )
+                                existingSessions[matchIndex] = upgraded
+                                val existingUpsertIdx = toUpsert.indexOfFirst { it === existing }
+                                if (existingUpsertIdx >= 0) {
+                                    toUpsert[existingUpsertIdx] = upgraded
+                                } else {
+                                    toUpsert.add(upgraded)
+                                }
+                            }
+                            continue
+                        }
+                        val inserted =
+                            PlaySession(
+                                gameId = match?.id,
+                                gameTitle = resolvedTitle,
+                                systemId = item.systemId,
+                                startedAt = item.startedAt,
+                                endedAt = item.endedAt,
+                                durationMs = item.durationMs,
+                                thumbnailKey = item.thumbnailKey,
+                            )
+                        existingSessions.add(inserted)
+                        toUpsert.add(inserted)
+                    }
+                    if (toUpsert.isNotEmpty()) {
+                        playSessionDao.insertAll(toUpsert)
+                        playSessionsRestored = toUpsert.size
+                    }
+                }
+            }
             if (!cheatsJson.isNullOrEmpty()) {
                 val exportedCheats = runCatching {
                     json.decodeFromString(
@@ -1063,6 +1220,7 @@ class BackupManager(
                 userDataRestored = userDataRestored,
                 gameDetailsRestored = gameDetailsRestored,
                 collectionsRestored = collectionsRestored,
+                playSessionsRestored = playSessionsRestored,
                 customCoversRestored = customCoversRestored,
                 cheatsRestored = cheatsRestored,
                 mediaRestored = mediaRestored,
@@ -1079,6 +1237,7 @@ class BackupManager(
                 userDataRestored = userDataRestored,
                 gameDetailsRestored = gameDetailsRestored,
                 collectionsRestored = collectionsRestored,
+                playSessionsRestored = playSessionsRestored,
                 customCoversRestored = customCoversRestored,
                 cheatsRestored = cheatsRestored,
                 mediaRestored = mediaRestored,
@@ -1453,6 +1612,8 @@ class BackupManager(
         private const val GAME_ICONS_OPTION_NINTENDO = "nintendo"
         private const val GAME_ICONS_OPTION_JAVA = "java"
         private const val GAME_ICONS_NONE = "__NONE__"
+        private const val SESSION_THUMBS_DIR_NAME = "session_thumbs"
+        private const val SESSION_THUMBS_ZIP_PREFIX = "session-thumbs/"
 
         private fun migrateLegacyGameIconPrefs(
             decoded: Map<String, Any>,

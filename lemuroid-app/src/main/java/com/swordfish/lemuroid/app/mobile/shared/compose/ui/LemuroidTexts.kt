@@ -32,6 +32,7 @@ fun LemuroidGameTexts(
     game: Game,
     rating: Float? = null,
     publisher: String? = null,
+    showDeveloper: Boolean = true,
     titleMaxLines: Int = 1,
     titleMinLines: Int = 1,
     subtitleTopSpacingDp: Int = 0,
@@ -42,8 +43,8 @@ fun LemuroidGameTexts(
 
     if (validRating == null) {
         val subtitle =
-            remember(game.id, game.developer, publisher) {
-                GameUtils.getGameSubtitle(context, game, publisher)
+            remember(game.id, game.developer, publisher, showDeveloper) {
+                GameUtils.getGameSubtitle(context, game, publisher, includeStudio = showDeveloper)
             }
         LemuroidTexts(
             modifier = modifier,
@@ -63,7 +64,12 @@ fun LemuroidGameTexts(
         val formattedRating = remember(validRating) {
             String.format(Locale.US, "%.1f", validRating)
         }
-        val developer = publisher?.trim()?.takeIf { it.isNotEmpty() } ?: game.developer?.trim()?.takeIf { it.isNotEmpty() }
+        val developer =
+            if (showDeveloper) {
+                publisher?.trim()?.takeIf { it.isNotEmpty() } ?: game.developer?.trim()?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
 
         val titleStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, lineHeight = 21.sp)
         val subtitleStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp)

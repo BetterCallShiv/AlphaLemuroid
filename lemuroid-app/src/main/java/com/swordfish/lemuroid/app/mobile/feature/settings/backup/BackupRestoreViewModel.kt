@@ -276,6 +276,9 @@ class BackupRestoreViewModel(
                     if (result.collectionsRestored > 0) {
                         append(if (result.collectionsRestored == 1) app.getString(com.swordfish.lemuroid.R.string.backup_restore_summary_collections_singular) else app.getString(com.swordfish.lemuroid.R.string.backup_restore_summary_collections_plural, result.collectionsRestored))
                     }
+                    if (result.playSessionsRestored > 0) {
+                        append(if (result.playSessionsRestored == 1) app.getString(com.swordfish.lemuroid.R.string.backup_restore_summary_play_activity_singular) else app.getString(com.swordfish.lemuroid.R.string.backup_restore_summary_play_activity_plural, result.playSessionsRestored))
+                    }
                     if (result.customCoversRestored > 0) {
                         append(if (result.customCoversRestored == 1) app.getString(com.swordfish.lemuroid.R.string.backup_restore_summary_custom_covers_singular) else app.getString(com.swordfish.lemuroid.R.string.backup_restore_summary_custom_covers_plural, result.customCoversRestored))
                     }

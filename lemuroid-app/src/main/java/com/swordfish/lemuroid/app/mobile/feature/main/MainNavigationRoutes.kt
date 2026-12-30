@@ -131,6 +131,13 @@ enum class MainRoute(
         route = "home",
         titleId = R.string.title_home,
     ),
+    PLAY_ACTIVITY(
+        route = "home/play-activity",
+        titleId = R.string.home_play_activity,
+        parent = HOME,
+        showBottomNavigation = false,
+        showTopBar = false,
+    ),
     FAVORITES(
         route = "favorites",
         titleId = R.string.favorites,

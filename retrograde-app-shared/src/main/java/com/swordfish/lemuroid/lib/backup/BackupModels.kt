@@ -25,6 +25,7 @@ data class BackupManifest(
         const val CHEATS_FILE_NAME = "cheats.json"
         const val GAMEDETAILS_FILE_NAME = "gamedetails.json"
         const val COLLECTIONS_FILE_NAME = "collections.json"
+        const val PLAY_SESSIONS_FILE_NAME = "play_sessions.json"
     }
 }
 
@@ -36,6 +37,7 @@ data class BackupStats(
     val userDataCount: Int = 0,
     val gameDetailsCount: Int = 0,
     val collectionCount: Int = 0,
+    val playSessionCount: Int = 0,
     val customCoverCount: Int = 0,
     val mediaCount: Int = 0,
     val overlayCount: Int = 0,
@@ -126,6 +128,19 @@ data class ExportedCollection(
 )
 
 @Serializable
+data class ExportedPlaySession(
+    val fileName: String? = null,
+    val baseName: String? = null,
+    val systemId: String,
+    val gameTitle: String,
+    val startedAt: Long,
+    val endedAt: Long,
+    val durationMs: Long,
+    val title: String? = null,
+    val thumbnailKey: String? = null,
+)
+
+@Serializable
 data class BackupOptions(
     val includeSaves: Boolean = true,
     val includeStates: Boolean = true,
@@ -146,6 +161,7 @@ data class BackupEstimate(
     val userDataCount: Int,
     val gameDetailsCount: Int = 0,
     val collectionCount: Int = 0,
+    val playSessionCount: Int = 0,
     val customCoverCount: Int = 0,
     val mediaFileCount: Int,
     val overlayFileCount: Int = 0,
@@ -159,6 +175,7 @@ data class RestoreResult(
     val userDataRestored: Int = 0,
     val gameDetailsRestored: Int = 0,
     val collectionsRestored: Int = 0,
+    val playSessionsRestored: Int = 0,
     val customCoversRestored: Int = 0,
     val cheatsRestored: Int = 0,
     val mediaRestored: Int = 0,

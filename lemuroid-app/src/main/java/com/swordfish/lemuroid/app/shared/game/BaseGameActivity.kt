@@ -128,6 +128,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private lateinit var baseGameScreenViewModel: BaseGameScreenViewModel
 
     private val startGameTime = System.currentTimeMillis()
+    private var accumulatedPlayTimeMs: Long = 0L
+    private var foregroundResumeElapsedMs: Long = 0L
     private var sessionId: Long = 0L
     private var finishTriggered = false
     private var isRestoredSession = false
@@ -190,6 +192,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         }
         waitingForMicPermission = savedInstanceState?.getBoolean(STATE_WAITING_MIC_PERMISSION, false) == true
         pendingLoadSave = savedInstanceState?.getBoolean(STATE_PENDING_LOAD_SAVE, false) == true
+        accumulatedPlayTimeMs = savedInstanceState?.getLong(STATE_ACCUMULATED_PLAY_TIME_MS, 0L) ?: 0L
         val requestLoadSave = intent.getBooleanExtra(EXTRA_LOAD_SAVE, false)
         val defaultAutoSaveValidFrom = if (requestLoadSave) 0L else startGameTime
         isRestoredSession = savedInstanceState != null
@@ -651,7 +654,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private fun performSuccessfulActivityFinish(exitApp: Boolean = false) {
         val resultIntent =
             Intent().apply {
-                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
+                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, currentSessionDurationMs())
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
                 putExtra(PLAY_GAME_RESULT_EXIT_APP, exitApp)
@@ -668,7 +671,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_ERROR, exception.message)
-                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
+                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, currentSessionDurationMs())
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
                 putExtra(PLAY_GAME_RESULT_SESSION_STARTED, hasRenderedFrame)
@@ -699,7 +702,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     putExtra(PLAY_GAME_RESULT_SYSTEM_ID, game.systemId)
                     putExtra(PLAY_GAME_RESULT_GAME_ID, game.id)
                 }
-                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
+                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, currentSessionDurationMs())
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
                 putExtra(PLAY_GAME_RESULT_SESSION_STARTED, hasRenderedFrame)
@@ -772,7 +775,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private fun performReloadGame(loadSave: Boolean) {
         val resultIntent =
             Intent().apply {
-                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
+                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, currentSessionDurationMs())
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
                 putExtra(PLAY_GAME_RESULT_RESTART, true)
@@ -788,7 +791,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         if (finishTriggered) return
         val resultIntent =
             Intent().apply {
-                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
+                putExtra(PLAY_GAME_RESULT_SESSION_DURATION, currentSessionDurationMs())
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
                 putExtra(PLAY_GAME_RESULT_RESTART, true)
@@ -840,11 +843,36 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (foregroundResumeElapsedMs == 0L) {
+            foregroundResumeElapsedMs = SystemClock.elapsedRealtime()
+        }
+    }
+
     override fun onPause() {
+        pausePlayTimeTracking()
         if (!finishTriggered && !isFinishing && !isChangingConfigurations) {
             baseGameScreenViewModel.requestPauseSave()
         }
         super.onPause()
+    }
+
+    private fun pausePlayTimeTracking() {
+        if (foregroundResumeElapsedMs > 0L) {
+            accumulatedPlayTimeMs += (SystemClock.elapsedRealtime() - foregroundResumeElapsedMs).coerceAtLeast(0L)
+            foregroundResumeElapsedMs = 0L
+        }
+    }
+
+    private fun currentSessionDurationMs(): Long {
+        val activeSegment =
+            if (foregroundResumeElapsedMs > 0L) {
+                (SystemClock.elapsedRealtime() - foregroundResumeElapsedMs).coerceAtLeast(0L)
+            } else {
+                0L
+            }
+        return (accumulatedPlayTimeMs + activeSegment).coerceAtLeast(0L)
     }
 
     override fun onStop() {
@@ -862,6 +890,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         )
         outState.putBoolean(STATE_WAITING_MIC_PERMISSION, waitingForMicPermission)
         outState.putBoolean(STATE_PENDING_LOAD_SAVE, pendingLoadSave)
+        outState.putLong(STATE_ACCUMULATED_PLAY_TIME_MS, currentSessionDurationMs())
     }
 
     override fun onDestroy() {
@@ -1031,6 +1060,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         private const val STATE_AUTO_SAVE_VALID_FROM = "STATE_AUTO_SAVE_VALID_FROM"
         private const val STATE_WAITING_MIC_PERMISSION = "STATE_WAITING_MIC_PERMISSION"
         private const val STATE_PENDING_LOAD_SAVE = "STATE_PENDING_LOAD_SAVE"
+        private const val STATE_ACCUMULATED_PLAY_TIME_MS = "STATE_ACCUMULATED_PLAY_TIME_MS"
         private const val PREF_MIC_PERMISSION_PROMPTED = "pref_key_nds_mic_permission_prompted"
         private const val EXTRA_LEANBACK = "LEANBACK"
         private const val EXTRA_SYSTEM_CORE_CONFIG = "EXTRA_SYSTEM_CORE_CONFIG"

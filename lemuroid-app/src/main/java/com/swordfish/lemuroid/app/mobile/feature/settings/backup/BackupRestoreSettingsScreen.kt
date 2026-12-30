@@ -382,6 +382,10 @@ private fun ConfirmRestoreDialog(
                         append("\n")
                         append(if (stats.collectionCount == 1) stringResource(R.string.backup_item_collection_singular) else stringResource(R.string.backup_item_collection_plural, stats.collectionCount))
                     }
+                    if (stats.playSessionCount > 0) {
+                        append("\n")
+                        append(if (stats.playSessionCount == 1) stringResource(R.string.backup_item_play_activity_singular) else stringResource(R.string.backup_item_play_activity_plural, stats.playSessionCount))
+                    }
                     if (stats.customCoverCount > 0) {
                         append("\n")
                         append(if (stats.customCoverCount == 1) stringResource(R.string.backup_item_custom_cover_singular) else stringResource(R.string.backup_item_custom_cover_plural, stats.customCoverCount))
@@ -844,6 +848,10 @@ private fun BackupSuccessDialog(
                         if (stats.collectionCount > 0) {
                             append("\n")
                             append(if (stats.collectionCount == 1) stringResource(R.string.backup_item_collection_singular) else stringResource(R.string.backup_item_collection_plural, stats.collectionCount))
+                        }
+                        if (stats.playSessionCount > 0) {
+                            append("\n")
+                            append(if (stats.playSessionCount == 1) stringResource(R.string.backup_item_play_activity_singular) else stringResource(R.string.backup_item_play_activity_plural, stats.playSessionCount))
                         }
                         if (stats.customCoverCount > 0) {
                             append("\n")

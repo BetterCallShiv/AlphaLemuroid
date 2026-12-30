@@ -16,6 +16,7 @@ import com.swordfish.lemuroid.app.shared.game.GameProcessLock
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.scraper.BatchScraperScheduler
+import com.swordfish.lemuroid.app.shared.playactivity.PlayActivityThumbnailManager
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
 import com.swordfish.lemuroid.app.shared.settings.StorageFrameworkPickerLauncher
 import com.swordfish.lemuroid.lib.backup.BackupManager
@@ -553,7 +554,10 @@ class SettingsViewModel(
     fun resetTotalPlayTime() =
         runPlayHistoryMutation(
             successMessageRes = R.string.toast_playtime_reset,
-            mutation = { lemuroidLibrary.resetTotalPlayTime() },
+            mutation = {
+                lemuroidLibrary.resetTotalPlayTime()
+                PlayActivityThumbnailManager.pruneOrphaned(context, emptySet())
+            },
         )
 
     fun clearRecentPlayHistory() =

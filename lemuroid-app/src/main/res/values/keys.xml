@@ -291,6 +291,8 @@
     <string translatable="false" name="pref_key_home_show_top_rated">home_show_top_rated</string>
     <string translatable="false" name="pref_key_home_show_collections">home_show_collections</string>
     <string translatable="false" name="pref_key_home_show_discover">home_show_discover</string>
+    <string translatable="false" name="pref_key_home_show_play_activity">home_show_play_activity</string>
+    <string translatable="false" name="pref_key_record_play_activity">record_play_activity</string>
     <string translatable="false" name="pref_key_home_show_library_stats">home_show_library_stats</string>
     <string translatable="false" name="pref_key_original_cover_grid">original_cover_grid</string>
     <string translatable="false" name="pref_key_game_icons">game_icons</string>
