@@ -1817,6 +1817,9 @@
     <string name="logging_filter_app">App</string>
     <string name="logging_search_hint">Filter logs…</string>
     <string name="logging_empty_state">No logs to display</string>
+    <string name="logging_line_count">%1$d lines</string>
+    <string name="logging_no_share_target">No share target</string>
+    <string name="logging_picker_unavailable">picker unavailable</string>
 
     <string name="settings_title_gpu_drivers">Custom GPU Driver</string>
     <string name="settings_gpu_driver_system">System Driver</string>

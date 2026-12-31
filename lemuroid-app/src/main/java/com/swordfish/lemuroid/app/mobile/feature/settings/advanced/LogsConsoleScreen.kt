@@ -154,7 +154,10 @@ internal fun rememberSaveLogsLauncher(viewModel: AdvancedSettingsViewModel): () 
                     }.onFailure {
                         Toast.makeText(
                             context,
-                            context.getString(R.string.logging_export_failed, it.message ?: "No share target"),
+                            context.getString(
+                                R.string.logging_export_failed,
+                                it.message ?: context.getString(R.string.logging_no_share_target),
+                            ),
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -172,7 +175,10 @@ internal fun rememberSaveLogsLauncher(viewModel: AdvancedSettingsViewModel): () 
             }.onFailure { err ->
                 Toast.makeText(
                     context,
-                    context.getString(R.string.logging_export_failed, err.message ?: "picker unavailable"),
+                    context.getString(
+                        R.string.logging_export_failed,
+                        err.message ?: context.getString(R.string.logging_picker_unavailable),
+                    ),
                     Toast.LENGTH_LONG,
                 ).show()
             }
@@ -757,7 +763,7 @@ private fun LogStatusSummary(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "$lineCount lines",
+                text = stringResource(R.string.logging_line_count, lineCount),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
