@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">다시 시작 필요</string>
     <string name="vulkan_restart_required_message">새 해상도를 적용하려면 게임을 다시 시작하세요.</string>
     <string name="vulkan_restart_required_renderer_message">새 렌더러를 적용하려면 게임을 다시 시작하세요.</string>
-    <string name="settings_title_immersive_mode">전체 화면 모드</string>
+    <string name="settings_title_immersive_mode">몰입형 모드</string>
     <string name="settings_description_immersive_mode">게임 화면에 따라 배경 색상을 동적으로 변경합니다</string>
     <string name="settings_title_gamepad_settings">외장 장치</string>
     <string name="settings_description_gamepad_settings">외장 게임패드와 키보드를 설정합니다</string>
@@ -195,7 +195,7 @@
     <string name="settings_title_enable_rumble">진동</string>
     <string name="settings_description_enable_rumble">지원되는 게임과 컨트롤러에서 진동을 사용합니다</string>
     <string name="settings_title_enable_device_rumble">장치 진동</string>
-    <string name="settings_description_enable_device_rumble">연결된 컨트롤러가 없을 경우 장치를 진동합니다</string>
+    <string name="settings_description_enable_device_rumble">연결된 컨트롤러가 없을 경우 장치가 대신 진동합니다</string>
     <string name="reset_settings_warning_message_title">확실한가요?</string>
     <string name="reset_settings_warning_message_description">AlphaLemuroid 설정을 초기 설정으로 되돌립니다. 게임 세이브와 상태저장은 보존됩니다.</string>
     <string name="settings_title_save_sync">클라우드 저장</string>
@@ -525,7 +525,7 @@
     <string name="vita_firmware_part_preinst">사전 설치 패키지</string>
     <string name="vita_firmware_part_font">글꼴 패키지</string>
     <string name="game_loader_error_vita_firmware_space">PS Vita 펌웨어를 위한 여유 공간이 부족합니다. %1$s 필요, %2$s 남음.</string>
-    <string name="vita_run_mode_question">압축 파일에서 실행할까요, 설치할까요?</string>
+    <string name="vita_run_mode_question">파일에서 바로 실행할까요, 설치할까요?</string>
     <string name="vita_run_mode_install_note">설치하면 성능이 향상될 수 있지만 게임 사본이 하나 더 저장됩니다(공간 두 배 사용).</string>
     <string name="vita_run_mode_space">%1$s 더 필요 · %2$s 남음</string>
     <string name="vita_run_mode_no_space">설치하려면 %1$s이(가) 필요하지만 %2$s만 남아 있습니다.</string>
@@ -612,7 +612,7 @@
     <string name="game_shortcut_toggle_speed">속도 전환</string>
     <string name="game_shortcut_quit">라이브러리로 나가기</string>
     <string name="game_shortcut_exit_app">앱 종료</string>
-    <string name="game_shortcut_reset">초기화</string>
+    <string name="game_shortcut_reset">리셋</string>
     <string name="game_shortcut_capture_screenshot">스크린샷 찍기</string>
     <string name="game_shortcut_toggle_audio_mute">오디오 음소거 / 해제</string>
     <string name="ui_shortcut_previous_tab">이전 탭</string>
@@ -628,7 +628,7 @@
     <string name="game_edit_touch_controls_error_not_visible">터치 컨트롤을 변경하려면 게임패드 연결을 해제해주세요</string>
     <string name="game_interactory_busy">현재 작업이 완료될 때까지 기다려주세요</string>
     <string name="game_interactor_notification_permission_required">계속하려면 홈에서 알림 사용을 허용해주세요</string>
-    <string name="game_process_another_game_running">다른 게임을 시작하려면 먼저 실행중인 게임을 종료해주세요</string>
+    <string name="game_process_another_game_running">다른 게임을 시작하려면 먼저 실행 중인 게임을 종료해주세요</string>
     <string name="game_microphone_permission_denied">마이크 권한이 거부되었습니다. DS 마이크 입력을 사용할 수 없습니다.</string>
     <string name="mobile_settings_help">도움말</string>
     <string name="mobile_settings_support">지원</string>
@@ -683,7 +683,7 @@
     <string name="shader_filter_desc_smuberstep">경계를 둥글게 처리하는 5차 에르미트 픽셀 확대</string>
     <string name="shader_filter_desc_pixellate">내부 흐림 없는 정확한 픽셀 면적 적분</string>
     <string name="shader_filter_desc_sharp_bilinear">깔끔한 경계를 유지하는 선명한 정수배 사전 확대</string>
-    <string name="shader_filter_desc_crt_geom">곡면 프레임, Lanczos 스캔라인, 헐레이션 및 섀도 마스크</string>
+    <string name="shader_filter_desc_crt_geom">곡면 프레임, Lanczos 스캔라인, 헐레이션 및 애퍼처 마스크</string>
     <string name="shader_filter_desc_fake_crt_geom">둥근 모서리와 RGB 마스크를 적용한 빠른 CRT 곡면</string>
     <string name="shader_filter_desc_zfast_crt">밝기에 따라 마스크가 변하는 빠른 CRT 스캔라인</string>
     <string name="shader_filter_desc_dot">백라이트 빛을 더한 도트 매트릭스 격자</string>
@@ -1692,7 +1692,7 @@
     <string name="settings_gpu_driver_import_duplicate">드라이버가 이미 설치되어 있습니다: %1$s</string>
     <string name="settings_gpu_driver_import_invalid">잘못된 드라이버 패키지: %1$s</string>
     <string name="settings_gpu_driver_import_unsupported_api">Android API %1$d 이상 필요(장치는 API %2$d)</string>
-    <string name="settings_gpu_driver_import_unsupported_binary">지원되지 않는 드라이버 압축 파일: %1$s</string>
+    <string name="settings_gpu_driver_import_unsupported_binary">지원되지 않는 드라이버 파일: %1$s</string>
     <string name="settings_gpu_driver_import_error">가져오기 실패: %1$s</string>
     <string name="settings_gpu_driver_test_passed">드라이버 검증됨: %1$s(Vulkan %2$s)</string>
     <string name="settings_gpu_driver_test_failed">드라이버를 로드하지 못했습니다(%1$s)</string>

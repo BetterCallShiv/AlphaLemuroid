@@ -133,7 +133,7 @@
     <string name="settings_description_core_settings">Konfigurera eller återställ alternativ och anpassningar för varje kärna</string>
     <string name="settings_core_action_download">Ladda ner</string>
     <string name="settings_core_action_update">Uppdatera</string>
-    <string name="settings_core_action_revert">Återgå</string>
+    <string name="settings_core_action_revert">Återställ version</string>
     <string name="settings_core_action_retry">Försök igen</string>
     <string name="settings_core_action_delete">Radera</string>
     <string name="settings_core_action_check_updates">Sök efter uppdateringar</string>
@@ -1508,7 +1508,7 @@
     <string name="overlay_importing">Importerar…</string>
     <string name="overlay_imported_count">Importerade överlägg: %1$d</string>
     <string name="overlay_scope_game">Det här spelet</string>
-    <string name="overlay_scope_system">Hela %1$s</string>
+    <string name="overlay_scope_system">Alla %1$s-spel</string>
     <string name="overlay_scope_global">Globalt</string>
     <string name="overlay_filter_all">Alla</string>
     <string name="overlay_filter_bezels">Ramar</string>

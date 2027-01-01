@@ -27,8 +27,8 @@
     <string name="touch_hud_editor_group_dpad">Групиши крстић</string>
     <string name="touch_hud_editor_split_arrows">Раздвоји стрелице</string>
     <string name="touch_hud_editor_group_arrows">Групиши стрелице</string>
-    <string name="touch_hud_editor_split_keypad">Раздвоји тастатуру</string>
-    <string name="touch_hud_editor_group_keypad">Групиши тастатуру</string>
+    <string name="touch_hud_editor_split_keypad">Раздвоји нумеричку тастатуру</string>
+    <string name="touch_hud_editor_group_keypad">Групиши нумеричку тастатуру</string>
     <string name="touch_hud_editor_split_buttons">Раздвоји тастере</string>
     <string name="touch_hud_editor_group_buttons">Групиши тастере</string>
     <string name="touch_hud_editor_split_cpad">Раздвоји C тастере</string>

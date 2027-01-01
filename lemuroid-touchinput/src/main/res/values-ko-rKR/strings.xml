@@ -13,7 +13,7 @@
     <string name="touch_hud_editor_fit_screen">게임에 맞춤</string>
     <string name="touch_hud_editor_show_hidden">편집기에 숨긴 항목 표시</string>
     <string name="touch_hud_editor_grid_toggle">격자 표시 전환</string>
-    <string name="touch_hud_editor_snap_mode">맞춤</string>
+    <string name="touch_hud_editor_snap_mode">스냅</string>
     <string name="touch_hud_editor_free_mode">자유</string>
     <string name="touch_hud_editor_dock_toggle">도구 모음 이동</string>
     <string name="touch_hud_editor_custom_active_note">사용자 지정 HUD를 사용 중입니다. 고급 HUD 편집기에서 편집하거나 초기화하세요</string>
@@ -64,11 +64,11 @@
     <string name="touch_hud_editor_style_glass">유리</string>
     <string name="touch_hud_editor_style_flat">플랫</string>
     <string name="touch_hud_editor_set_global">전역으로 설정</string>
-    <string name="touch_hud_editor_add_combo">콤보</string>
+    <string name="touch_hud_editor_add_combo">버튼 조합</string>
     <string name="touch_hud_editor_add_quick_save">빠른 저장</string>
     <string name="touch_hud_editor_add_quick_load">빠른 불러오기</string>
-    <string name="touch_hud_editor_combo_create_title">콤보 버튼 추가</string>
-    <string name="touch_hud_editor_combo_edit_title">콤보 버튼 편집</string>
+    <string name="touch_hud_editor_combo_create_title">버튼 조합 추가</string>
+    <string name="touch_hud_editor_combo_edit_title">버튼 조합 편집</string>
     <string name="touch_hud_editor_combo_edit">편집</string>
     <string name="touch_hud_editor_combo_delete">삭제</string>
     <string name="touch_hud_editor_combo_mode_hold">누르고 있기</string>

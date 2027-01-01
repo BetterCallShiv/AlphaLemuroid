@@ -7,7 +7,7 @@
     <string name="controller_genesis_3">預設（3 鍵）</string>
     <string name="controller_genesis_6">預設（6 鍵）</string>
     <string name="controller_default">預設</string>
-    <string name="controller_dualshock">雙類比</string>
+    <string name="controller_dualshock">DualShock</string>
     <string name="controller_standard">標準</string>
     <string name="controller_landscape">橫向</string>
     <string name="controller_portrait">直向</string>
@@ -59,7 +59,7 @@
     <string name="setting_mupen64plus_pak2">玩家 2 擴充包</string>
     <string name="setting_pcsx_rearmed_frameskip">跳過影格</string>
     <string name="setting_pcsx_rearmed_neon_enhancement_enable">增強解析度（2x）</string>
-    <string name="setting_pcsx_rearmed_psxclock">CPU 時鐘（%）</string>
+    <string name="setting_pcsx_rearmed_psxclock">CPU 時脈（%）</string>
     <string name="setting_pcsx_rearmed_screen_centering">螢幕置中 / 無邊框</string>
     <string name="setting_pcsx_rearmed_show_overscan">水平過掃描</string>
     <string name="setting_pcsx_rearmed_dithering">遞色</string>
@@ -105,7 +105,7 @@
     <string name="setting_azahar_texture_filter">紋理濾鏡</string>
     <string name="setting_azahar_audio_emulation">聲音模擬</string>
     <string name="setting_azahar_shader_cache">著色器快取</string>
-    <string name="setting_azahar_cpu_clock">CPU 時鐘速度（%）</string>
+    <string name="setting_azahar_cpu_clock">CPU 時脈速度（%）</string>
     <string name="setting_picodrive_input1">輸入裝置 1</string>
     <string name="setting_picodrive_frameskip">跳過影格</string>
     <string name="setting_picodrive_sprlim">無精靈圖數量限制</string>
@@ -115,7 +115,7 @@
     <string name="setting_sgx_nospritelimit">無精靈圖數量限制</string>
     <string name="setting_vb_color_mode">調色盤</string>
     <string name="setting_vb_3dmode">3D 模式（重新啟動）</string>
-    <string name="setting_vb_anaglyph_preset">紅藍 3D 預設</string>
+    <string name="setting_vb_anaglyph_preset">互補色 3D 預設</string>
     <string name="setting_vb_right_analog_to_digital">將右搖桿用作右方向鍵</string>
     <string name="setting_pokemini_palette">調色盤</string>
     <string name="setting_pokemini_lcdmode">LCD 模式</string>
@@ -143,7 +143,7 @@
     <string name="setting_a5200_pause_is_reset">將 Pause 用作 Reset</string>
     <string name="setting_a5200_input_hack">控制器修改</string>
     <string name="setting_a5200_analog_response">搖桿回應</string>
-    <string name="setting_a5200_enable_new_pokey">高保真 POKEY（重新啟動）</string>
+    <string name="setting_a5200_enable_new_pokey">高傳真 POKEY（重新啟動）</string>
     <string name="setting_opera_high_resolution">高解析度 CEL 渲染</string>
     <string name="setting_opera_region">地區 / 視訊模式</string>
     <string name="setting_opera_cd_speed">CD-ROM 速度</string>
@@ -153,13 +153,13 @@
     <string name="setting_opera_dsp_threaded">DSP 音訊使用獨立執行緒</string>
     <string name="setting_virtualjaguar_internal_resolution">內部解析度（重新啟動）</string>
     <string name="setting_virtualjaguar_true_color">全彩（24 位元 Gouraud）</string>
-    <string name="setting_virtualjaguar_usefastblitter">Blitter 實現方式</string>
+    <string name="setting_virtualjaguar_usefastblitter">Blitter 實作方式</string>
     <string name="setting_virtualjaguar_pal">PAL 視訊模式（重新啟動）</string>
     <string name="setting_virtualjaguar_widescreen">延展為 16:9 寬螢幕</string>
     <string name="setting_virtualjaguar_risc_idle_skip">RISC 閒置迴圈加速</string>
     <string name="setting_virtualjaguar_frameskip">跳過影格</string>
-    <string name="setting_virtualjaguar_m68k_clock_scale">M68K 時鐘倍率</string>
-    <string name="setting_virtualjaguar_risc_clock_scale">RISC（GPU/DSP）時鐘倍率</string>
+    <string name="setting_virtualjaguar_m68k_clock_scale">M68K 時脈倍率</string>
+    <string name="setting_virtualjaguar_risc_clock_scale">RISC（GPU/DSP）時脈倍率</string>
     <string name="setting_virtualjaguar_bios">卡帶 BIOS 模式（重新啟動）</string>
     <string name="setting_virtualjaguar_bios_type">卡帶 BIOS 類型（重新啟動）</string>
     <string name="setting_virtualjaguar_cd_boot_mode">CD 啟動模式（重新啟動）</string>
@@ -252,7 +252,7 @@
     <string name="value_vb_color_black_cyan">黑色和青色</string>
     <string name="value_vb_color_black_green">黑色和綠色</string>
     <string name="value_vb_color_black_yellow">黑色和黃色</string>
-    <string name="value_vb_3dmode_anaglyph">紅藍立體</string>
+    <string name="value_vb_3dmode_anaglyph">互補色 3D</string>
     <string name="value_vb_3dmode_sidebyside">左右並排</string>
     <string name="value_vb_3dmode_vli">垂直交錯</string>
     <string name="value_vb_3dmode_hli">水平交錯</string>
@@ -404,7 +404,7 @@
     <string name="setting_pce_fast_nospritelimit">無精靈圖數量限制</string>
     <string name="setting_pce_fast_joypad_type">控制器類型</string>
     <string name="setting_pce_fast_cdbios">CD BIOS（重新啟動）</string>
-    <string name="setting_pce_fast_cdimagecache">CD 鏡像快取（重新啟動）</string>
+    <string name="setting_pce_fast_cdimagecache">CD 映像檔快取（重新啟動）</string>
     <string name="setting_pce_fast_adpcmlp">ADPCM 低通濾波器</string>
     <string name="setting_pce_fast_cdignoreerrors">忽略 CD 讀取錯誤</string>
     <string name="setting_pce_fast_ocmultiplier">CPU 超頻（重新啟動）</string>
@@ -444,7 +444,7 @@
     <string name="setting_dolphin_widescreen">寬螢幕（重新啟動）</string>
     <string name="setting_dolphin_ir_mode">指標控制</string>
     <string name="setting_dolphin_language">系統語言（重新啟動）</string>
-    <string name="setting_dolphin_cpu_clock_rate">CPU 時鐘速度</string>
+    <string name="setting_dolphin_cpu_clock_rate">CPU 時脈速度</string>
     <string name="setting_dolphin_cpu_core">CPU 核心（重新啟動）</string>
     <string name="setting_dolphin_main_cpu_thread">雙核（重新啟動）</string>
     <string name="setting_dolphin_fastmem">Fastmem（重新啟動）</string>
@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">著色器編譯通知</string>
     <string name="setting_vita3k_cpu_opt">CPU 最佳化（重新啟動）</string>
     <string name="setting_vita3k_content_subdirs">子資料夾中的更新和 DLC（重新啟動）</string>
-    <string name="value_vita3k_pkg_mode_run">從壓縮檔執行</string>
+    <string name="value_vita3k_pkg_mode_run">從檔案執行</string>
     <string name="value_vita3k_pkg_mode_install">安裝</string>
     <string name="value_vita3k_lang_english_us">英語（美國）</string>
     <string name="value_vita3k_lang_english_uk">英語（英國）</string>
@@ -535,7 +535,7 @@
     <string name="value_vita3k_delay_30">30 ms</string>
     <string name="setting_armsx2_ee_cycle_skip">CPU 週期跳過（速度最佳化）</string>
     <string name="setting_armsx2_widescreen_patches">寬螢幕修補檔（重新啟動）</string>
-    <string name="setting_armsx2_no_interlacing_patches">去交錯修補檔（重新啟動）</string>
+    <string name="setting_armsx2_no_interlacing_patches">停用交錯掃描修補檔（重新啟動）</string>
     <string name="setting_armsx2_deinterlacing">去交錯</string>
     <string name="setting_armsx2_fast_boot">快速啟動（重新啟動）</string>
     <string name="setting_armsx2_blending_accuracy">混合精度</string>

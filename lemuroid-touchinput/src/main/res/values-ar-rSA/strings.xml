@@ -64,11 +64,11 @@
     <string name="touch_hud_editor_style_glass">زجاجي</string>
     <string name="touch_hud_editor_style_flat">مسطح</string>
     <string name="touch_hud_editor_set_global">تعيين للكل</string>
-    <string name="touch_hud_editor_add_combo">كومبو</string>
+    <string name="touch_hud_editor_add_combo">مجموعة أزرار</string>
     <string name="touch_hud_editor_add_quick_save">حفظ سريع</string>
     <string name="touch_hud_editor_add_quick_load">تحميل سريع</string>
-    <string name="touch_hud_editor_combo_create_title">إضافة زر كومبو</string>
-    <string name="touch_hud_editor_combo_edit_title">تعديل زر الكومبو</string>
+    <string name="touch_hud_editor_combo_create_title">إضافة مجموعة أزرار</string>
+    <string name="touch_hud_editor_combo_edit_title">تعديل مجموعة الأزرار</string>
     <string name="touch_hud_editor_combo_edit">تعديل</string>
     <string name="touch_hud_editor_combo_delete">حذف</string>
     <string name="touch_hud_editor_combo_mode_hold">ضغط مستمر</string>

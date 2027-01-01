@@ -27,8 +27,8 @@
     <string name="touch_hud_editor_group_dpad">組合方向鍵</string>
     <string name="touch_hud_editor_split_arrows">拆分箭頭鍵</string>
     <string name="touch_hud_editor_group_arrows">組合箭頭鍵</string>
-    <string name="touch_hud_editor_split_keypad">拆分鍵盤</string>
-    <string name="touch_hud_editor_group_keypad">組合鍵盤</string>
+    <string name="touch_hud_editor_split_keypad">拆分數字鍵盤</string>
+    <string name="touch_hud_editor_group_keypad">組合數字鍵盤</string>
     <string name="touch_hud_editor_split_buttons">拆分按鍵</string>
     <string name="touch_hud_editor_group_buttons">組合按鍵</string>
     <string name="touch_hud_editor_split_cpad">拆分 C 鍵</string>
@@ -48,7 +48,7 @@
     <string name="touch_hud_editor_import_error_empty">請先貼上或輸入 HUD 版面配置 JSON</string>
     <string name="touch_hud_editor_import_error_json">無效的 HUD 版面配置 JSON</string>
     <string name="touch_hud_editor_import_error_format">無法識別的版面配置格式</string>
-    <string name="touch_hud_editor_import_error_version">版面配置版本 %1$d 比此應用程式版本支援的更新</string>
+    <string name="touch_hud_editor_import_error_version">版面配置版本 %1$d 高於此應用程式支援的版本</string>
     <string name="touch_hud_editor_import_error_payload">版面配置 JSON 缺少控制項或螢幕</string>
     <string name="touch_hud_editor_import_mismatch_title">版面配置不符</string>
     <string name="touch_hud_editor_import_mismatch_message">此版面配置是為 %1$s（%2$s）匯出的，但您正在編輯 %3$s（%4$s）。%6$d 個項目中有 %5$d 個相符。</string>
@@ -64,11 +64,11 @@
     <string name="touch_hud_editor_style_glass">玻璃</string>
     <string name="touch_hud_editor_style_flat">扁平</string>
     <string name="touch_hud_editor_set_global">設為全域</string>
-    <string name="touch_hud_editor_add_combo">連續技</string>
+    <string name="touch_hud_editor_add_combo">組合鍵</string>
     <string name="touch_hud_editor_add_quick_save">快速儲存</string>
     <string name="touch_hud_editor_add_quick_load">快速讀取</string>
-    <string name="touch_hud_editor_combo_create_title">新增連續技按鍵</string>
-    <string name="touch_hud_editor_combo_edit_title">編輯連續技按鍵</string>
+    <string name="touch_hud_editor_combo_create_title">新增組合鍵按鍵</string>
+    <string name="touch_hud_editor_combo_edit_title">編輯組合鍵按鍵</string>
     <string name="touch_hud_editor_combo_edit">編輯</string>
     <string name="touch_hud_editor_combo_delete">刪除</string>
     <string name="touch_hud_editor_combo_mode_hold">按住</string>

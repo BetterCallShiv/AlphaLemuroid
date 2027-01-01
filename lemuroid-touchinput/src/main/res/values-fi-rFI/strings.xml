@@ -27,8 +27,8 @@
     <string name="touch_hud_editor_group_dpad">Ryhmitä DPAD</string>
     <string name="touch_hud_editor_split_arrows">Jaa nuolet</string>
     <string name="touch_hud_editor_group_arrows">Ryhmitä nuolet</string>
-    <string name="touch_hud_editor_split_keypad">Jaa näppäimistö</string>
-    <string name="touch_hud_editor_group_keypad">Ryhmitä näppäimistö</string>
+    <string name="touch_hud_editor_split_keypad">Jaa numeronäppäimet</string>
+    <string name="touch_hud_editor_group_keypad">Ryhmitä numeronäppäimet</string>
     <string name="touch_hud_editor_split_buttons">Jaa painikkeet</string>
     <string name="touch_hud_editor_group_buttons">Ryhmitä painikkeet</string>
     <string name="touch_hud_editor_split_cpad">Jaa C-painikkeet</string>
@@ -52,7 +52,7 @@
     <string name="touch_hud_editor_import_error_payload">Asettelun JSON ei sisällä ohjaimia eikä näyttöä</string>
     <string name="touch_hud_editor_import_mismatch_title">Asettelu ei vastaa</string>
     <string name="touch_hud_editor_import_mismatch_message">Tämä asettelu vietiin kohteelle %1$s (%2$s), mutta muokkaat kohdetta %3$s (%4$s). %5$d/%6$d ohjainta vastaa.</string>
-    <string name="touch_hud_editor_import_missing_controls">Puuttuvia ohjaimia: %3$s (%1$d/%2$d vastaa). Oletus säilytettiin: %4$s.</string>
+    <string name="touch_hud_editor_import_missing_controls">Ohjaimia puuttuu kohteesta %3$s (%1$d/%2$d vastaa). Oletus säilytettiin: %4$s.</string>
     <string name="touch_hud_editor_import_extra_controls">Käyttämättömät ohjaimet (%1$d) ohitetaan: %2$s.</string>
     <string name="touch_hud_editor_import_anyway">Tuo silti</string>
     <string name="touch_hud_editor_close">Sulje</string>

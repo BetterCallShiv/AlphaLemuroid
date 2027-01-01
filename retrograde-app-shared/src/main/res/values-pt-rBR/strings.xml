@@ -19,8 +19,8 @@
     <string name="controller_wii_classic_pro">Classic Controller Pro</string>
     <string name="controller_wii_gamecube">Controle de GameCube</string>
     <string name="controller_dos_auto">Auto</string>
-    <string name="controller_dos_mouse_left">Mouse com Stick Esquerdo</string>
-    <string name="controller_dos_mouse_right">Mouse com Stick Direito</string>
+    <string name="controller_dos_mouse_left">Mouse com analógico esquerdo</string>
+    <string name="controller_dos_mouse_right">Mouse com analógico direito</string>
     <!-- Core settings titles -->
     <string name="setting_stella_filter">Efeito de TV</string>
     <string name="setting_stella_crop_hoverscan">Cortar overscan horizontal</string>

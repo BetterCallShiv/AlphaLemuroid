@@ -115,7 +115,7 @@
     <string name="setting_sgx_nospritelimit">无精灵数量限制</string>
     <string name="setting_vb_color_mode">调色板</string>
     <string name="setting_vb_3dmode">3D 模式（重启）</string>
-    <string name="setting_vb_anaglyph_preset">红蓝 3D 预设</string>
+    <string name="setting_vb_anaglyph_preset">互补色 3D 预设</string>
     <string name="setting_vb_right_analog_to_digital">将右摇杆用作右方向键</string>
     <string name="setting_pokemini_palette">调色板</string>
     <string name="setting_pokemini_lcdmode">LCD 模式</string>
@@ -200,7 +200,7 @@
     <string name="value_mupen64plus_cpucore_cachedinterpreter">带缓存的解释器</string>
     <string name="value_mupen64plus_bilinearmode_standard">标准</string>
     <string name="value_mupen64plus_bilinearmode_3point">3 点</string>
-    <string name="value_mupen64plus_mupen64plus_pak1_memory">记忆</string>
+    <string name="value_mupen64plus_mupen64plus_pak1_memory">记忆卡</string>
     <string name="value_mupen64plus_mupen64plus_pak1_rumble">振动</string>
     <string name="value_mupen64plus_mupen64plus_pak1_none">无</string>
     <string name="value_mupen64plus_mupen64plus_pak2_none">无</string>
@@ -252,7 +252,7 @@
     <string name="value_vb_color_black_cyan">黑色和青色</string>
     <string name="value_vb_color_black_green">黑色和绿色</string>
     <string name="value_vb_color_black_yellow">黑色和黄色</string>
-    <string name="value_vb_3dmode_anaglyph">红蓝立体</string>
+    <string name="value_vb_3dmode_anaglyph">互补色 3D</string>
     <string name="value_vb_3dmode_sidebyside">左右并排</string>
     <string name="value_vb_3dmode_vli">垂直交错</string>
     <string name="value_vb_3dmode_hli">水平交错</string>
@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">着色器编译通知</string>
     <string name="setting_vita3k_cpu_opt">CPU 优化（重启）</string>
     <string name="setting_vita3k_content_subdirs">子文件夹中的更新和 DLC（重启）</string>
-    <string name="value_vita3k_pkg_mode_run">从压缩包运行</string>
+    <string name="value_vita3k_pkg_mode_run">从文件运行</string>
     <string name="value_vita3k_pkg_mode_install">安装</string>
     <string name="value_vita3k_lang_english_us">英语（美国）</string>
     <string name="value_vita3k_lang_english_uk">英语（英国）</string>
@@ -535,7 +535,7 @@
     <string name="value_vita3k_delay_30">30 ms</string>
     <string name="setting_armsx2_ee_cycle_skip">CPU 周期跳过（速度优化）</string>
     <string name="setting_armsx2_widescreen_patches">宽屏补丁（重启）</string>
-    <string name="setting_armsx2_no_interlacing_patches">去隔行补丁（重启）</string>
+    <string name="setting_armsx2_no_interlacing_patches">禁用隔行扫描补丁（重启）</string>
     <string name="setting_armsx2_deinterlacing">去隔行</string>
     <string name="setting_armsx2_fast_boot">快速启动（重启）</string>
     <string name="setting_armsx2_blending_accuracy">混合精度</string>

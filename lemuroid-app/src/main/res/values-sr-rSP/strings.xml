@@ -11,7 +11,7 @@
     <string name="rescan">Поново скенирај</string>
     <string name="stop">Заустави</string>
     <string name="none">Нема</string>
-    <string name="directory">Директоријум</string>
+    <string name="directory">Фасцикла</string>
     <string name="rom_folders">ROM фасцикле</string>
     <string name="rom_folders_count">ROM фасцикле (%1$d)</string>
     <string name="add_rom_folder">Додај фасциклу</string>
@@ -29,12 +29,12 @@
     <string name="back">Назад</string>
     <string name="close">Затвори</string>
     <string name="retry">Покушај поново</string>
-    <string name="game_page_search_suggestion">Претражите по називу, жанру, програмеру, години или CRC32 хешу</string>
+    <string name="game_page_search_suggestion">Претражите по називу, жанру, развојном студију, години или CRC32 хешу</string>
     <string name="settings_category_general">Опште</string>
     <string name="settings_category_input">Улаз</string>
     <string name="settings_category_misc">Разно</string>
     <string name="settings_title_enable_autosave">Аутоматско чување стања</string>
-    <string name="settings_description_enable_autosave">Сачувај стање када излазим преко менија игре</string>
+    <string name="settings_description_enable_autosave">Сачувај стање при изласку преко менија игре</string>
     <string name="settings_title_back_opens_menu">Назад отвара мени паузе</string>
     <string name="settings_description_back_opens_menu">Покрет или тастер Назад отвара мени паузе уместо тренутног изласка</string>
     <string name="settings_title_vita_exit_warning">Упозори при изласку из PS Vita игара</string>
@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Потребно је поновно покретање</string>
     <string name="vulkan_restart_required_message">Поново покрените игру да бисте применили нову резолуцију.</string>
     <string name="vulkan_restart_required_renderer_message">Поново покрените игру да бисте применили нови рендерер.</string>
-    <string name="settings_title_immersive_mode">Режим преко целог екрана</string>
+    <string name="settings_title_immersive_mode">Имерзивни режим</string>
     <string name="settings_description_immersive_mode">Динамички боји позадину на основу слике игре</string>
     <string name="settings_title_gamepad_settings">Спољни уређаји</string>
     <string name="settings_description_gamepad_settings">Подесите спољне гејмпаде и тастатуре</string>
@@ -203,7 +203,7 @@
     <string name="settings_save_sync_refresh">Ручна синхронизација</string>
     <string name="settings_save_sync_refresh_description">Уради ручну синхронизацију сада.\n%1$s</string>
     <string name="settings_save_sync_enable_auto">Аутоматска синхронизација</string>
-    <string name="settings_save_sync_enable_auto_description">Аутоматски уради синхронизацију пре и после играчке сесије када си повезан на Wi-Fi</string>
+    <string name="settings_save_sync_enable_auto_description">Аутоматски уради синхронизацију пре и после играчке сесије када сте повезани на Wi-Fi</string>
     <string name="settings_save_sync_configure">Подесите %1$s</string>
     <string name="settings_save_sync_include_saves">Синхронизуј чувања унутар игре</string>
     <string name="settings_save_sync_include_saves_description">%1$s на уређају</string>
@@ -231,7 +231,7 @@
     <string name="toast_delete_rom_partial">Уклоњено из библиотеке: %1$s (ROM датотека није могла да се избрише из складишта)</string>
     <string name="game_context_menu_custom_name_dialog_title">Постави сопствени назив</string>
     <string name="home_notification_title">Омогући обавештења</string>
-    <string name="home_notification_message">AlphaLemuroid користи обавештења да бисте знали када игра или операције ради у позадини.</string>
+    <string name="home_notification_message">AlphaLemuroid користи обавештења да бисте знали када игра или операција ради у позадини.</string>
     <string name="home_notification_action">Омогући</string>
     <string name="home_microphone_title">Омогући микрофон</string>
     <string name="home_microphone_message">Nintendo DS игре могу користити микрофон да би пружиле одређене функционалности.</string>
@@ -241,9 +241,9 @@
     <string name="home_all_files_message">Дајте потпун приступ складишту за брже скенирање библиотеке и тренутно учитавање великих игара са дискова.</string>
     <string name="settings_title_all_files_access">Приступ свим датотекама</string>
     <string name="settings_description_all_files_access_granted">Омогућено — потпун приступ датотекама у свим ROM фасциклама</string>
-    <string name="home_empty_title">Изаберите директоријум са ROM-овима</string>
-    <string name="home_empty_message">AlphaLemuroid мора да скенира директоријум са ROM датотекама.\nОво може потрајати до неколико минута.</string>
-    <string name="home_empty_action">Изаберите директоријум</string>
+    <string name="home_empty_title">Изаберите фасциклу са ROM-овима</string>
+    <string name="home_empty_message">AlphaLemuroid мора да скенира фасциклу са ROM датотекама.\nОво може потрајати до неколико минута.</string>
+    <string name="home_empty_action">Изаберите фасциклу</string>
     <string name="home_notification_desmume_deprecated_title">DeSmuME се повлачи из употребе</string>
     <string name="home_notification_desmume_deprecated_message">Сачувајте унутар игре па онда пређите на melonDS да задржите свој напредак. Стања чувања се неће пребацити и моћи ће да се користе само унутар DeSmuME-а.</string>
     <string name="home_notification_desmume_deprecated_action">Пређите на melonDS</string>
@@ -516,7 +516,7 @@
         \n\u2022 Идите у AlphaLemuroid подешавања и извршите враћање на фабричка подешавања
         \n\nАко ништа од овога не помогне, могуће је да овај уређај не подржава ову игру/језгро.
     </string>
-    <string name="game_loader_error_missing_bios">Делује као да Вам недостаје неопходни BIOS; ставите их у ваш ROM директоријум и поново скенирајте. Потребне датотеке: %1$s</string>
+    <string name="game_loader_error_missing_bios">Делује као да Вам недостаје неопходни BIOS; ставите их у Вашу ROM фасциклу и поново скенирајте. Потребне датотеке: %1$s</string>
     <string name="ps2_error_missing_bios">Ова игра захтева PS2 BIOS. Одговара било који регион. Додирните Увези BIOS да бисте га додали.</string>
     <string name="ps2_bios_not_found">У изабраним датотекама није пронађен PS2 BIOS.</string>
     <string name="ps2_bios_refused_ps1">Није увезено: PS1 BIOS, а не PS2</string>
@@ -529,7 +529,7 @@
     <string name="vita_firmware_part_preinst">прединсталирани пакет</string>
     <string name="vita_firmware_part_font">пакет фонтова</string>
     <string name="game_loader_error_vita_firmware_space">Нема довољно слободног простора за инсталацију PS Vita фирмвера. Потребно: %1$s, доступно: %2$s.</string>
-    <string name="vita_run_mode_question">Покренути из архиве или инсталирати?</string>
+    <string name="vita_run_mode_question">Покренути из датотеке или инсталирати?</string>
     <string name="vita_run_mode_install_note">Инсталација може побољшати перформансе, али чува другу копију игре (двоструко више простора).</string>
     <string name="vita_run_mode_space">Потребно је још %1$s · слободно: %2$s</string>
     <string name="vita_run_mode_no_space">За инсталацију је потребно %1$s, а слободно је само %2$s.</string>
@@ -564,7 +564,7 @@
     </plurals>
     <string name="system_all_title">Све игре</string>
     <string name="system_all_games_title">Све игре</string>
-    <string name="tv_folder_picker_title">Изаберите директоријум са ROM-овима</string>
+    <string name="tv_folder_picker_title">Изаберите фасциклу са ROM-овима</string>
     <string name="tv_folder_picker_action_choose">Изаберите</string>
     <string name="tv_folder_picker_action_cancel">Откажи</string>
     <string name="tv_folder_storage_primary">Примарно складиште</string>
@@ -574,11 +574,11 @@
     <string name="tv_home_section_recents">Скорашње</string>
     <string name="tv_home_section_systems">Системи</string>
     <string name="tv_home_section_settings">Подешавања</string>
-    <string name="gamepad_binding_update_title">Асоцирај \"RetroPad %1$s\"</string>
+    <string name="gamepad_binding_update_title">Повежи \"RetroPad %1$s\"</string>
     <string name="gamepad_binding_update_description">Притисните тастер на Вашем \"%1$s\"</string>
     <string name="java_phone_key_update_title">Повежи „%1$s“</string>
     <string name="java_phone_key_update_description">Притисните тастер или померите десну палицу на „%1$s“</string>
-    <string name="shortcut_binding_update_title">Асоцирај \"Пречица %1$s\"</string>
+    <string name="shortcut_binding_update_title">Повежи \"Пречица %1$s\"</string>
     <string name="shortcut_binding_update_description">Притисните тастер или комбинацију тастера на „%1$s“</string>
     <string name="shortcut_binding_live_keys">Детектовано: %1$s</string>
     <string name="shortcut_binding_reserved_key">%1$s је резервисано за навигацију у апликацији.</string>
@@ -632,7 +632,7 @@
     <string name="vita_pkg_licence_missing">Недостаје лиценца. Ставите .zrif, .rif или work.bin датотеку ове игре поред PKG-а.</string>
     <string name="vita_pkg_licence_invalid">Неважећа лиценца. Замените .zrif, .rif или work.bin датотеку поред PKG-а оном која припада овој игри.</string>
     <string name="game_edit_touch_controls_error_not_visible">Искључите гејмпад да бисте изменили контроле на додир</string>
-    <string name="game_interactory_busy">Сачекајте за текуће операције да се заврше</string>
+    <string name="game_interactory_busy">Сачекајте да се текуће операције заврше</string>
     <string name="game_interactor_notification_permission_required">Омогућите обавештења на Почетку да бисте наставили</string>
     <string name="game_process_another_game_running">Затворите тренутну игру пре покретања друге</string>
     <string name="game_microphone_permission_denied">Приступ микрофону је одбијен. DS унос са микрофона је онемогућен.</string>
@@ -689,7 +689,7 @@
     <string name="shader_filter_desc_smuberstep">Квинтичко Ермитово скалирање пиксела са заобљеним прелазима</string>
     <string name="shader_filter_desc_pixellate">Прецизна интеграција површине пиксела без унутрашњег замућења</string>
     <string name="shader_filter_desc_sharp_bilinear">Оштрина уз целобројно предскалирање и чисте разломљене ивице</string>
-    <string name="shader_filter_desc_crt_geom">Закривљен рам, Ланцошеве линије скенирања, одсјај и маска сенке</string>
+    <string name="shader_filter_desc_crt_geom">Закривљен рам, Ланцошеве линије скенирања, одсјај и апертурна маска</string>
     <string name="shader_filter_desc_fake_crt_geom">Брзи закривљени CRT са заобљеним угловима и RGB маском</string>
     <string name="shader_filter_desc_zfast_crt">Брзе CRT линије скенирања са маском према осветљености</string>
     <string name="shader_filter_desc_dot">Мрежа тачкасте матрице са позадинским осветљењем</string>
@@ -891,7 +891,7 @@
     <string name="edit_metadata_tab_info">Детаљи</string>
     <string name="edit_metadata_tab_media">Слике</string>
     <string name="edit_metadata_field_title">Наслов</string>
-    <string name="edit_metadata_field_developer">Програмер / издавач</string>
+    <string name="edit_metadata_field_developer">Развојни студио / издавач</string>
     <string name="edit_metadata_field_release">Датум изласка</string>
     <string name="edit_metadata_field_rating">Оцена (0–5)</string>
     <string name="edit_metadata_field_genres">Жанрови / ознаке</string>
@@ -926,9 +926,9 @@
     <string name="sort_order_release_date_desc">Датум изласка (најновије)</string>
     <string name="sort_order_release_date_asc">Датум изласка (најстарије)</string>
     <string name="sort_order_recently_added">Недавно додате</string>
-    <string name="sort_order_developer_asc">Програмер (А–Ш)</string>
+    <string name="sort_order_developer_asc">Развојни студио (А–Ш)</string>
     <string name="filter_genre_all">Све</string>
-    <string name="search_hint_games">Претражите назив, жанр, програмера, годину или CRC32</string>
+    <string name="search_hint_games">Претражите назив, жанр, развојни студио, годину или CRC32</string>
     <string name="search_hint_game_or_genre">Претражите назив, жанр, годину или CRC32</string>
     <string name="search_recent_title">Недавне претраге</string>
     <string name="search_recent_clear">Обриши</string>
@@ -936,7 +936,7 @@
     <string name="home_continue_details">Детаљи</string>
     <string name="home_top_rated">Најбоље оцењене</string>
     <string name="home_collections">Колекције</string>
-    <string name="home_collections_new">Ново</string>
+    <string name="home_collections_new">Нова</string>
     <string name="home_collections_empty_title">Организујте своју библиотеку</string>
     <string name="home_collections_empty_subtitle">Направите сопствене листе или почните од готове листе испод.</string>
     <string name="home_collection_empty_hint">Дуго притисните игру да бисте је додали овде.</string>
@@ -1385,19 +1385,19 @@
     <string name="settings_game_icons_nintendo">DS и 3DS</string>
     <string name="settings_game_icons_psp_ps1">PSP и PS1</string>
     <string name="settings_description_game_icons">Прикажи икону из датотеке игре уместо омота</string>
-    <string name="settings_title_carousel_view">Приказ рингишпила</string>
-    <string name="settings_description_carousel_view">Прегледајте системе и игре у хоризонталном рингишпилу</string>
+    <string name="settings_title_carousel_view">Приказ карусела</string>
+    <string name="settings_description_carousel_view">Прегледајте системе и игре у хоризонталном каруселу</string>
     <string name="settings_title_platform_layout">Распоред платформи</string>
     <string name="settings_description_platform_layout">Изаберите како се платформе приказују на картици Системи</string>
     <string name="settings_title_platform_games_layout">Распоред игара (унутар платформи)</string>
     <string name="settings_description_platform_games_layout">Изаберите како се игре приказују унутар платформе</string>
     <string name="layout_mode_grid">Мрежа</string>
     <string name="layout_mode_list">Листа</string>
-    <string name="layout_mode_horizontal_carousel">Хоризонтални рингишпил</string>
-    <string name="layout_mode_vertical_carousel">Вертикални рингишпил</string>
+    <string name="layout_mode_horizontal_carousel">Хоризонтални карусел</string>
+    <string name="layout_mode_vertical_carousel">Вертикални карусел</string>
     <string name="layout_mode_use_default">Користи подразумевано</string>
-    <string name="settings_title_carousel_cover_size">Величина омота у рингишпилу</string>
-    <string name="settings_description_carousel_cover_size">Изаберите величину омота у рингишпилима игара</string>
+    <string name="settings_title_carousel_cover_size">Величина омота у каруселу</string>
+    <string name="settings_description_carousel_cover_size">Изаберите величину омота у каруселима игара</string>
     <string name="carousel_cover_size_small">Мала</string>
     <string name="carousel_cover_size_medium">Средња</string>
     <string name="carousel_cover_size_large">Велика</string>

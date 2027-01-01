@@ -8,8 +8,8 @@
     <string name="recent">Recents</string>
     <string name="favorites">Preferits</string>
     <string name="discover">Descobreix</string>
-    <string name="rescan">Tornar a escanejar</string>
-    <string name="stop">Aturar</string>
+    <string name="rescan">Torna a escanejar</string>
+    <string name="stop">Atura</string>
     <string name="none">Cap</string>
     <string name="directory">Carpeta</string>
     <string name="rom_folders">Carpetes de ROM</string>
@@ -118,7 +118,7 @@
     <string name="settings_title_immersive_mode">Mode immersiu</string>
     <string name="settings_description_immersive_mode">Acoloreix dinàmicament el fons segons les imatges del joc</string>
     <string name="settings_title_gamepad_settings">Dispositius externs</string>
-    <string name="settings_description_gamepad_settings">Configura gamepads i teclats externs</string>
+    <string name="settings_description_gamepad_settings">Configura comandaments i teclats externs</string>
     <string name="settings_retropad_button_name">RetroPad %1$s</string>
     <string name="settings_gamepad_category_enabled">Dispositius habilitats</string>
     <string name="settings_gamepad_category_general">General</string>
@@ -241,8 +241,8 @@
     <string name="home_all_files_message">Concediu accés complet a l\'emmagatzematge per escanejar la biblioteca més de pressa i carregar a l\'instant els jocs de disc grans.</string>
     <string name="settings_title_all_files_access">Accés a tots els fitxers</string>
     <string name="settings_description_all_files_access_granted">Activat — s\'utilitza l\'accés complet a fitxers a les carpetes de ROM</string>
-    <string name="home_empty_title">Seleccioneu el directori de ROM</string>
-    <string name="home_empty_message">L\'AlphaLemuroid ha d\'escanejar un directori que contingui fitxers ROM.\nAixò pot trigar uns minuts.</string>
+    <string name="home_empty_title">Seleccioneu la carpeta de ROM</string>
+    <string name="home_empty_message">L\'AlphaLemuroid ha d\'escanejar una carpeta que contingui fitxers ROM.\nAixò pot trigar uns minuts.</string>
     <string name="home_empty_action">Seleccioneu la carpeta</string>
     <string name="home_notification_desmume_deprecated_title">El DeSmuME es retirarà aviat</string>
     <string name="home_notification_desmume_deprecated_message">Deseu la partida dins del joc i canvieu al melonDS per conservar el progrés. Els estats desats no es transferiran i només funcionen amb el DeSmuME.</string>
@@ -412,7 +412,7 @@
     <string name="cheat_clear_all_failed">No s\'han pogut esborrar els trucs: %1$s</string>
     <string name="cheat_menu_more">Més opcions</string>
     <string name="game_loading_preparing_game">Preparant joc…</string>
-    <string name="game_toast_settings_button_using_gamepad">S\'ha detectat el gamepad. Accediu al menú de configuració amb %1$s.</string>
+    <string name="game_toast_settings_button_using_gamepad">S\'ha detectat el comandament. Accediu al menú de configuració amb %1$s.</string>
     <string name="game_toast_save_state_failed">No es pot desar l\'estat d\'aquest joc</string>
     <string name="game_toast_load_state_failed">No es pot carregar aquest estat</string>
     <string name="game_toast_quick_save_loaded">Càrrega ràpida feta</string>
@@ -496,7 +496,7 @@
     <string name="core_settings_import_success">Nuclis amb la configuració importada: %1$d</string>
     <string name="core_settings_import_success_games">Importat: nuclis (%1$d) i ajustos propis de jocs (%2$d)</string>
     <string name="core_settings_import_3ds_active_game_hint">Tanqueu el joc en execució per actualitzar el sobrenom de la 3DS.</string>
-    <string name="game_menu_title">Menú de jocs</string>
+    <string name="game_menu_title">Menú del joc</string>
     <string name="notification_channel_name">Totes les notificacions</string>
     <string name="library_index_notification_title">Escaneig de ROMs en curs</string>
     <string name="library_index_notification_message">Això pot trigar uns minuts</string>
@@ -516,7 +516,7 @@
         \n\u2022 Aneu a la configuració de l\'AlphaLemuroid i feu un restabliment de fàbrica
         \n\nSi res d\'això no funciona, és possible que aquest dispositiu no admeti aquest joc/nucli.
     </string>
-    <string name="game_loader_error_missing_bios">Sembla que falta la BIOS necessària. Poseu-la al directori de ROM i torneu a escanejar. Fitxers necessaris: %1$s</string>
+    <string name="game_loader_error_missing_bios">Sembla que falta la BIOS necessària. Poseu-la a la carpeta de ROM i torneu a escanejar. Fitxers necessaris: %1$s</string>
     <string name="ps2_error_missing_bios">Aquest joc necessita una BIOS de PS2. Serveix qualsevol regió. Toqueu Importa la BIOS per afegir-la.</string>
     <string name="ps2_bios_not_found">No s\'ha trobat cap BIOS de PS2 als fitxers seleccionats.</string>
     <string name="ps2_bios_refused_ps1">No importada: BIOS de PS1, no de PS2</string>
@@ -529,7 +529,7 @@
     <string name="vita_firmware_part_preinst">paquet preinstal·lat</string>
     <string name="vita_firmware_part_font">paquet de tipus de lletra</string>
     <string name="game_loader_error_vita_firmware_space">No hi ha prou espai lliure per instal·lar el firmware de la PS Vita. Necessari: %1$s, disponible: %2$s.</string>
-    <string name="vita_run_mode_question">Voleu executar des de l\'arxiu o instal·lar?</string>
+    <string name="vita_run_mode_question">Voleu executar-lo des del fitxer o instal·lar-lo?</string>
     <string name="vita_run_mode_install_note">Instal·lar pot millorar el rendiment, però conserva una segona còpia del joc (el doble d\'espai).</string>
     <string name="vita_run_mode_space">Calen %1$s més · %2$s lliures</string>
     <string name="vita_run_mode_no_space">La instal·lació necessita %1$s, però només hi ha %2$s lliures.</string>
@@ -564,7 +564,7 @@
     </plurals>
     <string name="system_all_title">Tots els jocs</string>
     <string name="system_all_games_title">Tots els jocs</string>
-    <string name="tv_folder_picker_title">Seleccioneu el directori de ROM</string>
+    <string name="tv_folder_picker_title">Seleccioneu la carpeta de ROM</string>
     <string name="tv_folder_picker_action_choose">Selecciona</string>
     <string name="tv_folder_picker_action_cancel">Cancel·la</string>
     <string name="tv_folder_storage_primary">Emmagatzematge principal</string>
@@ -981,8 +981,8 @@
     <string name="home_play_activity_calendar_today">Avui</string>
     <string name="home_play_activity_calendar_clear_date">Esborra la data</string>
     <string name="home_play_activity_streak_hint">Les ratxes compten els dies amb almenys 10 minuts</string>
-    <string name="home_play_activity_top_game_label">Joc principal</string>
-    <string name="home_play_activity_top_platform_label">Sistema principal</string>
+    <string name="home_play_activity_top_game_label">Joc més jugat</string>
+    <string name="home_play_activity_top_platform_label">Sistema més jugat</string>
     <string name="home_play_activity_longest_label">Partida més llarga</string>
     <string name="home_play_activity_streak_label">Ratxa actual</string>
     <string name="home_play_activity_best_streak_label">Millor ratxa</string>
@@ -1037,7 +1037,7 @@
         <item quantity="many">%1$d jocs</item>
         <item quantity="other">%1$d jocs</item>
     </plurals>
-    <string name="home_play_activity_dialog_top_game_label">Joc principal</string>
+    <string name="home_play_activity_dialog_top_game_label">Joc més jugat</string>
     <string name="home_play_activity_dialog_filter_system">Filtra</string>
     <string name="game_details_play_activity_empty">No hi ha activitat registrada per a aquest joc.</string>
     <string name="home_play_activity_range_7_days">7 dies</string>
@@ -1521,7 +1521,7 @@
     <string name="overlay_importing">S\'està important…</string>
     <string name="overlay_imported_count">Superposicions importades: %1$d</string>
     <string name="overlay_scope_game">Aquest joc</string>
-    <string name="overlay_scope_system">Tot %1$s</string>
+    <string name="overlay_scope_system">Tots els jocs de %1$s</string>
     <string name="overlay_scope_global">Global</string>
     <string name="overlay_filter_all">Tots</string>
     <string name="overlay_filter_bezels">Marcs</string>

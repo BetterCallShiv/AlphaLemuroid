@@ -29,7 +29,7 @@
     <string name="installing_core_notification_title">Aktualizují se jádra z Play</string>
     <string name="installing_core_notification_message">Aktuální stav zjistíte v aplikaci Obchod Google Play</string>
     <string name="game_loader_error_load_core">Jádro Libretro nebylo načteno. Vyzkoušejte následující:\n
-        \n\u2022 Zapněte připojení k internetu a znovu naskenujte své hry
-        \n\u2022 Ujistěte se, že Google Play Store je nainstalován a běží
-        \n\u2022 Čekejte na dokončení zbývajících operací v Google Play Store</string>
+        \n\u2022 Zapněte připojení k internetu a znovu prohledejte své hry
+        \n\u2022 Ujistěte se, že Obchod Google Play je nainstalován a běží
+        \n\u2022 Počkejte na dokončení zbývajících operací v Obchodě Google Play</string>
 </resources>

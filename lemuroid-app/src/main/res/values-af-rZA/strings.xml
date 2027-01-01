@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Herbegin nodig</string>
     <string name="vulkan_restart_required_message">Die nuwe resolusie word gebruik nadat die speletjie herbegin is.</string>
     <string name="vulkan_restart_required_renderer_message">Die nuwe weergewer word gebruik nadat die speletjie herbegin is.</string>
-    <string name="settings_title_immersive_mode">Volskermmodus</string>
+    <string name="settings_title_immersive_mode">Immersiewe modus</string>
     <string name="settings_description_immersive_mode">Kleur die agtergrond dinamies volgens die speletjie se beeld</string>
     <string name="settings_title_gamepad_settings">Eksterne toestelle</string>
     <string name="settings_description_gamepad_settings">Stel eksterne kontroleerders en sleutelborde op</string>
@@ -133,7 +133,7 @@
     <string name="settings_description_core_settings">Stel opsies en aanpassings vir elke kern op of stel dit terug</string>
     <string name="settings_core_action_download">Laai af</string>
     <string name="settings_core_action_update">Werk by</string>
-    <string name="settings_core_action_revert">Keer terug</string>
+    <string name="settings_core_action_revert">Herstel vorige weergawe</string>
     <string name="settings_core_action_retry">Probeer weer</string>
     <string name="settings_core_action_delete">Vee uit</string>
     <string name="settings_core_action_check_updates">Kyk vir bywerkings</string>
@@ -205,7 +205,7 @@
     <string name="settings_save_sync_enable_auto">Outomatiese sinkronisering</string>
     <string name="settings_save_sync_enable_auto_description">Sinkroniseer outomaties voor en ná \'n speelsessie wanneer jy aan Wi-Fi gekoppel is</string>
     <string name="settings_save_sync_configure">Stel %1$s op</string>
-    <string name="settings_save_sync_include_saves">Sinkroniseer speletjies wat in die speletjie gestoor is</string>
+    <string name="settings_save_sync_include_saves">Sinkroniseer stoorlêers van speletjies</string>
     <string name="settings_save_sync_include_saves_description">%1$s op toestel</string>
     <string name="settings_save_sync_include_states">Sinkroniseer toestande</string>
     <string name="settings_save_sync_include_states_description">Geriefliker, maar swaarder en minder betroubaar. Kies watter kerne/stelsels jy wil sinkroniseer</string>
@@ -1238,7 +1238,7 @@
     <string name="backup_options_userdata">Biblioteekdata en kulkodes</string>
     <string name="backup_options_userdata_desc">Gunstelinge, versamelings, omslagkuns, speeltyd, eie name en kulkodes</string>
     <string name="backup_options_settings">Programinstellings en kontroles</string>
-    <string name="backup_options_settings_desc">Kernopsies, skakeerders, skerm en kontroleeruitlegte</string>
+    <string name="backup_options_settings_desc">Kernopsies, skakeerders, skerm en kontroleerderuitlegte</string>
     <string name="backup_options_credentials">Sluit aanmeldbesonderhede in</string>
     <string name="backup_options_credentials_desc">RetroAchievements-token en ScreenScraper-wagwoord</string>
     <string name="backup_options_media">Sluit afgelaaide media in</string>
@@ -1508,7 +1508,7 @@
     <string name="overlay_importing">Voer in…</string>
     <string name="overlay_imported_count">Ingevoerde oorlegte: %1$d</string>
     <string name="overlay_scope_game">Hierdie speletjie</string>
-    <string name="overlay_scope_system">Hele %1$s</string>
+    <string name="overlay_scope_system">Alle %1$s-speletjies</string>
     <string name="overlay_scope_global">Algemeen</string>
     <string name="overlay_filter_all">Alles</string>
     <string name="overlay_filter_bezels">Rame</string>
@@ -1594,7 +1594,7 @@
     <string name="settings_group_library_grid">Biblioteekrooster en uitleg</string>
     <string name="settings_group_quick_play_speed">Vinnige speel en spoed</string>
     <string name="settings_group_rewind">Spoel terug</string>
-    <string name="settings_group_rendering_shaders">Weergawe en skakeerders</string>
+    <string name="settings_group_rendering_shaders">Weergewing en skakeerders</string>
     <string name="settings_group_screen_layout">Skerm en uitleg</string>
     <string name="settings_group_touch_controls">Raakkontroles</string>
     <string name="settings_group_controllers_devices">Kontroleerders en toestelle</string>
@@ -1630,7 +1630,7 @@
     <string name="threeds_nand_status_ready">Skermsleutelbord gereed (%1$s)</string>
     <string name="threeds_nand_status_missing_font">Sleutelbordapplet gevind (%1$s) • Gedeelde lettertipe ontbreek</string>
     <string name="threeds_nand_status_encrypted">Geënkripteerde 3DS NAND bespeur (%1$s) • Gedekripteerde dump nodig</string>
-    <string name="threeds_nand_status_not_installed">Nie geïnstalleer nie • HLE-bynaam word as rugsteun gebruik</string>
+    <string name="threeds_nand_status_not_installed">Nie geïnstalleer nie • HLE-bynaam word as terugval gebruik</string>
     <string name="threeds_nand_dialog_title">3DS-stelsellêers</string>
     <string name="threeds_nand_dialog_desc">Azahar aktiveer LLE-applets outomaties wanneer geldige 3DS NAND-stelseltitels geïnstalleer is.</string>
     <string name="threeds_nand_banner_ready">3DS-skermsleutelbord gereed (%1$s). Azahar sal die regte 3DS-sleutelbord in speletjies oopmaak.</string>
@@ -1661,7 +1661,7 @@
     <string name="threeds_nand_import_failed">3DS-invoer het misluk: %1$s</string>
     <string name="settings_category_logging">Diagnostiek en loglêers</string>
     <string name="settings_title_live_logs">Lewendige loglêers</string>
-    <string name="logging_session_title">Loginskrywing in program</string>
+    <string name="logging_session_title">Log in program</string>
     <string name="logging_start">Begin</string>
     <string name="logging_status_recording">Neem op • %1$s</string>
     <string name="logging_status_stopped">Gestop • %1$s</string>

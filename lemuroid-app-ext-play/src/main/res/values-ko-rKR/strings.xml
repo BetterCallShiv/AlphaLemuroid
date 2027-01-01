@@ -31,5 +31,5 @@
     <string name="game_loader_error_load_core">Libretro 코어가 로드되지 않았습니다. 다음 조치를 취해보세요:\n
         \n\u2022 인터넷 연결 상태를 확인하고 게임을 다시 검색
         \n\u2022 Google Play 스토어가 설치되어 있고 실행 중인지 확인
-        \n\u2022 Google Play 스토어 앱의 진행중인 작업이 끝날 때까지 기다리기</string>
+        \n\u2022 Google Play 스토어 앱의 진행 중인 작업이 끝날 때까지 기다리기</string>
 </resources>

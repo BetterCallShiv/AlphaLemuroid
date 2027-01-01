@@ -2,7 +2,7 @@
 <resources>
     <string name="title_home">Kezdőlap</string>
     <string name="title_search">Keresés</string>
-    <string name="title_systems">Konzolok</string>
+    <string name="title_systems">Rendszerek</string>
     <string name="title_games">Játékok</string>
     <string name="title_settings">Beállítások</string>
     <string name="recent">Legutóbbiak</string>
@@ -11,7 +11,7 @@
     <string name="rescan">Újraolvasás</string>
     <string name="stop">Megállítás</string>
     <string name="none">Nincs</string>
-    <string name="directory">Könyvtár</string>
+    <string name="directory">Mappa</string>
     <string name="rom_folders">ROM-mappák</string>
     <string name="rom_folders_count">ROM-mappák (%1$d)</string>
     <string name="add_rom_folder">Mappa hozzáadása</string>
@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Újraindítás szükséges</string>
     <string name="vulkan_restart_required_message">Az új felbontás alkalmazásához indítsd újra a játékot.</string>
     <string name="vulkan_restart_required_renderer_message">Az új renderelő alkalmazásához indítsd újra a játékot.</string>
-    <string name="settings_title_immersive_mode">Teljes képernyős mód</string>
+    <string name="settings_title_immersive_mode">Immerzív mód</string>
     <string name="settings_description_immersive_mode">A háttér dinamikus színezése a játék képe alapján</string>
     <string name="settings_title_gamepad_settings">Külső eszközök</string>
     <string name="settings_description_gamepad_settings">Külső gamepadek és billentyűzetek beállítása</string>
@@ -241,9 +241,9 @@
     <string name="home_all_files_message">Adj teljes tárhely-hozzáférést a könyvtár gyorsabb beolvasásához és a nagy lemezes játékok azonnali betöltéséhez.</string>
     <string name="settings_title_all_files_access">Hozzáférés minden fájlhoz</string>
     <string name="settings_description_all_files_access_granted">Engedélyezve — teljes fájlhozzáférés minden ROM-mappában</string>
-    <string name="home_empty_title">ROM-könyvtár kiválasztása</string>
-    <string name="home_empty_message">Az AlphaLemuroidnak be kell olvasnia egy ROM-fájlokat tartalmazó könyvtárat.\nEz néhány percig is eltarthat.</string>
-    <string name="home_empty_action">Könyvtár kiválasztása</string>
+    <string name="home_empty_title">ROM-mappa kiválasztása</string>
+    <string name="home_empty_message">Az AlphaLemuroidnak be kell olvasnia egy ROM-fájlokat tartalmazó mappát.\nEz néhány percig is eltarthat.</string>
+    <string name="home_empty_action">Mappa kiválasztása</string>
     <string name="home_notification_desmume_deprecated_title">A DeSmuME hamarosan megszűnik</string>
     <string name="home_notification_desmume_deprecated_message">Ments a játékon belül, majd válts a melonDS-re, hogy ne vesszen el az előrehaladásod. A mentett állapotok nem kerülnek át, és csak a DeSmuME-vel működnek.</string>
     <string name="home_notification_desmume_deprecated_action">Váltás melonDS-re</string>
@@ -514,7 +514,7 @@
         \n\u2022 Az AlphaLemuroid beállításaiban végezz gyári visszaállítást
         \n\nHa egyik sem segít, lehet, hogy ezt a játékot/magot nem támogatja az eszköz.
     </string>
-    <string name="game_loader_error_missing_bios">Úgy tűnik, hiányzik a szükséges BIOS. Másold a ROM-könyvtárba, majd indíts újraolvasást. Szükséges fájlok: %1$s</string>
+    <string name="game_loader_error_missing_bios">Úgy tűnik, hiányzik a szükséges BIOS. Másold a ROM-mappába, majd indíts újraolvasást. Szükséges fájlok: %1$s</string>
     <string name="ps2_error_missing_bios">Ehhez a játékhoz PS2 BIOS szükséges. Bármelyik régió megfelel. Hozzáadásához koppints a BIOS importálása lehetőségre.</string>
     <string name="ps2_bios_not_found">A kiválasztott fájlok között nincs PS2 BIOS.</string>
     <string name="ps2_bios_refused_ps1">Nem importálva: PS1 BIOS, nem PS2</string>
@@ -561,7 +561,7 @@
     </plurals>
     <string name="system_all_title">Összes játék</string>
     <string name="system_all_games_title">Összes játék</string>
-    <string name="tv_folder_picker_title">ROM-könyvtár kiválasztása</string>
+    <string name="tv_folder_picker_title">ROM-mappa kiválasztása</string>
     <string name="tv_folder_picker_action_choose">Kiválasztás</string>
     <string name="tv_folder_picker_action_cancel">Mégse</string>
     <string name="tv_folder_storage_primary">Elsődleges tárhely</string>
@@ -956,8 +956,8 @@
     <string name="home_play_activity_last_7_days">Utolsó 7 nap</string>
     <string name="home_play_activity_metric_month">Ebben a hónapban</string>
     <string name="home_play_activity_metric_year">Idén</string>
-    <string name="home_play_activity_metric_sessions">Munkamenetek</string>
-    <string name="home_play_activity_avg_session">Átl. munkamenet</string>
+    <string name="home_play_activity_metric_sessions">Játékalkalmak</string>
+    <string name="home_play_activity_avg_session">Átl. játékalkalom</string>
     <string name="home_play_activity_empty">A tevékenység legalább 1 perc játék után jelenik meg itt.</string>
     <string name="home_play_activity_empty_for_range">Ebben az időszakban nincs játéktevékenység.</string>
     <string name="home_play_activity_empty_filtered">Nincs a jelenlegi szűrőknek megfelelő tevékenység.</string>
@@ -979,7 +979,7 @@
     <string name="home_play_activity_streak_hint">A sorozatba azok a napok számítanak, amelyeken legalább 10 percet játszottál</string>
     <string name="home_play_activity_top_game_label">Legtöbbet játszott játék</string>
     <string name="home_play_activity_top_platform_label">Legtöbbet használt rendszer</string>
-    <string name="home_play_activity_longest_label">Leghosszabb játék</string>
+    <string name="home_play_activity_longest_label">Leghosszabb játékalkalom</string>
     <string name="home_play_activity_streak_label">Jelenlegi sorozat</string>
     <string name="home_play_activity_best_streak_label">Legjobb sorozat</string>
     <plurals name="home_play_activity_days_count">
@@ -1015,8 +1015,8 @@
         <item quantity="other">%1$d / %2$d nap • Még %3$d nap a rekord beállításához</item>
     </plurals>
     <string name="home_play_activity_dialog_open_calendar">Naptár</string>
-    <string name="home_play_activity_dialog_avg_multiplier_format">Az átlagod %1$s-szorosa</string>
-    <string name="home_play_activity_dialog_longest_subtitle_format">Leghosszabb munkamenet • %1$s</string>
+    <string name="home_play_activity_dialog_avg_multiplier_format">%1$s× az átlagod</string>
+    <string name="home_play_activity_dialog_longest_subtitle_format">Leghosszabb játékalkalom • %1$s</string>
     <string name="home_play_activity_dialog_period_share_format">A játékidőd %1$d%%-a • %2$s</string>
     <string name="home_play_activity_dialog_removed_from_library">Eltávolítva a könyvtárból</string>
     <string name="home_play_activity_dialog_game_details">Részletek</string>
@@ -1049,15 +1049,15 @@
     <string name="home_play_activity_group_by_game">Csoportosítás játék szerint</string>
     <string name="home_play_activity_delete_action">Törlés</string>
     <string name="home_play_activity_delete_all_action">Összes törlése</string>
-    <string name="home_play_activity_delete_single_title">Törlöd a játékmunkamenetet?</string>
-    <string name="home_play_activity_delete_single_message">Eltávolítod ezt a munkamenetet (%1$s) innen: %2$s? A mentéseidet és a teljes játékidőt ez nem érinti.</string>
+    <string name="home_play_activity_delete_single_title">Törlöd a játékalkalmat?</string>
+    <string name="home_play_activity_delete_single_message">Eltávolítod ezt a játékalkalmat (%1$s) innen: %2$s? A mentéseidet és a teljes játékidőt ez nem érinti.</string>
     <string name="home_play_activity_delete_group_title">Törlöd a játék tevékenységét?</string>
     <string name="home_play_activity_delete_group_message">Eltávolítasz %1$s bejegyzést innen: %2$s? A mentéseidet és a teljes játékidőt ez nem érinti.</string>
     <string name="home_play_activity_delete_all_title">Törlöd az összes játéktevékenységet?</string>
     <string name="home_play_activity_delete_all_message">Eltávolítod az összes bejegyzést (%1$s) a játéktevékenységből? A mentéseidet és a teljes játékidőt ez nem érinti.</string>
     <plurals name="home_play_activity_count">
-        <item quantity="one">%1$d munkamenet</item>
-        <item quantity="other">%1$d munkamenet</item>
+        <item quantity="one">%1$d játékalkalom</item>
+        <item quantity="other">%1$d játékalkalom</item>
     </plurals>
     <string name="home_library_stats">Könyvtárstatisztika</string>
     <string name="stats_played">Játszva</string>
@@ -1251,11 +1251,11 @@
     <string name="backup_restore_confirm_title">Visszaállítod a biztonsági mentést?</string>
     <string name="backup_restore_confirm_msg">Mentés dátuma: %1$s\nVerzió: %2$s\n\nA mentés tartalma:\n%3$s</string>
     <string name="backup_restore_success">A visszaállítás befejeződött!</string>
-    <string name="backup_restore_success_details">Visszaállítva:\n• Mentésfájlok: %1$d\n• Állapotmentések: %2$d\n• Könyvtárelemek: %3$d\n• Csalások: %4$d\n• Beállítások frissítve</string>
+    <string name="backup_restore_success_details">Visszaállítva:\n• Mentésfájlok: %1$d\n• Mentett állapotok: %2$d\n• Könyvtárelemek: %3$d\n• Csalások: %4$d\n• Beállítások frissítve</string>
     <string name="backup_create_success">A biztonsági mentés elkészült!</string>
     <string name="backup_overwrite_saves">Meglévő mentések és állapotok felülírása</string>
     <string name="backup_overwrite_saves_desc">Lecseréli a helyi mentéseket, ha szerepelnek a biztonsági mentésben</string>
-    <string name="backup_action_backup">Mentés</string>
+    <string name="backup_action_backup">Biztonsági mentés</string>
     <string name="backup_action_restore">Visszaállítás</string>
     <string name="backup_title_analyzing">Biztonsági mentés elemzése</string>
     <string name="backup_step_preparing">Biztonsági mentés előkészítése…</string>
@@ -1274,8 +1274,8 @@
     <string name="backup_archived_items_label">Mentett elemek:</string>
     <string name="backup_item_save_singular">• 1 mentésfájl</string>
     <string name="backup_item_save_plural">• %1$d mentésfájl</string>
-    <string name="backup_item_state_singular">• 1 állapotmentés</string>
-    <string name="backup_item_state_plural">• %1$d állapotmentés</string>
+    <string name="backup_item_state_singular">• 1 mentett állapot</string>
+    <string name="backup_item_state_plural">• %1$d mentett állapot</string>
     <string name="backup_item_userdata_singular">• 1 könyvtárelem</string>
     <string name="backup_item_userdata_plural">• %1$d könyvtárelem</string>
     <string name="backup_item_game_stats_singular">• 1 könyvtárbeli játék statisztikával</string>
@@ -1304,8 +1304,8 @@
     <string name="backup_restore_summary_header">A visszaállítás befejeződött!\n\n</string>
     <string name="backup_restore_summary_saves_singular">• 1 mentésfájl\n</string>
     <string name="backup_restore_summary_saves_plural">• %1$d mentésfájl\n</string>
-    <string name="backup_restore_summary_states_singular">• 1 állapotmentés\n</string>
-    <string name="backup_restore_summary_states_plural">• %1$d állapotmentés\n</string>
+    <string name="backup_restore_summary_states_singular">• 1 mentett állapot\n</string>
+    <string name="backup_restore_summary_states_plural">• %1$d mentett állapot\n</string>
     <string name="backup_restore_summary_games_singular">• 1 könyvtárbeli játék frissítve\n</string>
     <string name="backup_restore_summary_games_plural">• %1$d könyvtárbeli játék frissítve\n</string>
     <string name="backup_restore_summary_details_singular">• 1 játék részletei visszaállítva\n</string>
@@ -1413,12 +1413,12 @@
     <string name="settings_title_home_show_discover">Felfedezés megjelenítése</string>
     <string name="settings_description_home_show_discover">A Felfedezés szakasz megjelenítése a Kezdőlapon</string>
     <string name="settings_title_home_show_play_activity">Játéktevékenység megjelenítése</string>
-    <string name="settings_description_home_show_play_activity">A tevékenység összegzésének és a legutóbbi munkameneteknek a megjelenítése a Kezdőlapon</string>
+    <string name="settings_description_home_show_play_activity">A tevékenység összegzésének és a legutóbbi játékalkalmaknak a megjelenítése a Kezdőlapon</string>
     <string name="settings_title_home_show_library_stats">Könyvtárstatisztika megjelenítése</string>
     <string name="settings_description_home_show_library_stats">A könyvtárstatisztika összegzésének megjelenítése a Kezdőlapon</string>
     <string name="settings_group_play_history">Játékelőzmények és statisztika</string>
     <string name="settings_title_record_play_activity">Játéktevékenység követése</string>
-    <string name="settings_description_record_play_activity">Munkamenetek mentése a tevékenységi előzményekhez és diagramokhoz</string>
+    <string name="settings_description_record_play_activity">Játékalkalmak mentése a tevékenységi előzményekhez és diagramokhoz</string>
     <string name="settings_title_reset_total_playtime">Teljes játékidő nullázása</string>
     <string name="settings_description_reset_total_playtime">Minden játék idejét nullázza, és törli a játéktevékenységet</string>
     <string name="settings_reset_total_playtime_confirm_title">Nullázod a teljes játékidőt?</string>

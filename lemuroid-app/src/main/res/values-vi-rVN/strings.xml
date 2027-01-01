@@ -75,7 +75,7 @@
     <string name="game_menu_overscan_crop">Cắt viền</string>
     <string name="overscan_crop_off">Tắt (0%)</string>
     <string name="overscan_crop_summary_uniform">Tất cả các cạnh: %1$d%%</string>
-    <string name="overscan_crop_summary_edges">T %1$d%% · Tr %2$d%% · P %3$d%% · D %4$d%%</string>
+    <string name="overscan_crop_summary_edges">Trái %1$d%% · Trên %2$d%% · Phải %3$d%% · Dưới %4$d%%</string>
     <string name="overscan_crop_dialog_subtitle">Cắt viền đen quanh hình ảnh trên mọi lõi theo thời gian thực</string>
     <string name="overscan_crop_link_edges">Liên kết các cạnh</string>
     <string name="overscan_crop_all_edges_label">Tất cả các cạnh: %1$d%%</string>
@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Cần khởi động lại</string>
     <string name="vulkan_restart_required_message">Độ phân giải mới sẽ được áp dụng sau khi khởi động lại trò chơi.</string>
     <string name="vulkan_restart_required_renderer_message">Trình kết xuất mới sẽ được áp dụng sau khi khởi động lại trò chơi.</string>
-    <string name="settings_title_immersive_mode">Chế độ toàn màn hình</string>
+    <string name="settings_title_immersive_mode">Chế độ đắm chìm</string>
     <string name="settings_description_immersive_mode">Tô màu nền linh động theo hình ảnh của trò chơi</string>
     <string name="settings_title_gamepad_settings">Thiết bị bên ngoài</string>
     <string name="settings_description_gamepad_settings">Thiết lập gamepad và bàn phím bên ngoài</string>
@@ -298,7 +298,7 @@
     <string name="game_menu_state_overwrite_title">Ghi đè trạng thái lưu?</string>
     <string name="game_menu_state_overwrite_msg">Bạn có chắc muốn ghi đè \"%1$s\" không?</string>
     <string name="game_menu_state_action_overwrite">Ghi đè</string>
-    <string name="game_menu_change_disk_button">Đổi ổ đĩa</string>
+    <string name="game_menu_change_disk_button">Đổi đĩa</string>
     <string name="game_menu_edit_touch_controls">Chỉnh sửa điều khiển</string>
     <string name="touch_controls_horizontal_margin">Lề ngang</string>
     <string name="touch_controls_vertical_margin">Lề dọc</string>
@@ -315,7 +315,7 @@
     <string name="game_toast_rewind_disabled">Đã tắt tua lại</string>
     <string name="game_toast_rewind_speed_set">Đã đặt tốc độ tua lại thành %1$dx</string>
     <string name="game_badge_rewinding">Đang tua lại %1$dx</string>
-    <string name="game_menu_change_disk_disk">Ổ đĩa %1$s</string>
+    <string name="game_menu_change_disk_disk">Đĩa %1$s</string>
     <string name="game_menu_tilt_sensor">Cảm biến nghiêng</string>
     <string name="game_menu_cheats">Mã gian lận</string>
     <string name="game_menu_add_cheat">Thêm mã gian lận</string>
@@ -418,7 +418,7 @@
     <string name="game_toast_screenshot_failed">Không thể lưu ảnh chụp màn hình</string>
     <string name="empty_view_default">Không có mục nào</string>
     <string name="core_settings_title">Cài đặt của lõi</string>
-    <string name="core_settings_category_preferences">Tuỳ chọn</string>
+    <string name="core_settings_category_preferences">Tùy chọn</string>
     <string name="core_settings_category_controllers">Điều khiển</string>
     <string name="core_settings_controller">Điều khiển %1$s</string>
     <string name="core_settings_active_core_label">Lõi đang dùng</string>
@@ -502,13 +502,13 @@
     <string name="game_running_notification_title_alternative">Trò chơi đang chạy</string>
     <string name="game_running_notification_message">Hãy bảo đảm rằng bạn lưu tiến trình của bạn</string>
     <string name="game_loader_error_gl_incompatible">Lõi này yêu cầu một phiên bản OpenGL ES không được thiết bị của bạn hỗ trợ.</string>
-    <string name="game_loader_error_load_game">Có gì đó tệ đã xảy ra khi đang tải trò chơi của bạn. Hãy đảm bảo rằng ROM này được AlphaLemuroid hỗ trợ và quét lại các trò chơi của bạn.</string>
+    <string name="game_loader_error_load_game">Đã xảy ra lỗi khi đang tải trò chơi của bạn. Hãy đảm bảo rằng ROM này được AlphaLemuroid hỗ trợ và quét lại các trò chơi của bạn.</string>
     <string name="game_loader_error_core_missing">Lõi của trò chơi này chưa được cài đặt hoặc không thể tải. Hãy kết nối internet rồi thử lại, hoặc mở Trình quản lý lõi.</string>
     <string name="game_loader_error_save">Có gì đó tệ đã xảy ra với tệp lưu của bạn. Nếu vấn đề này vẫn tiếp diễn, hãy thử tắt tự động lưu.</string>
     <string name="game_loader_error_unsupported_architecture">Thiết bị của bạn không hỗ trợ lõi này.</string>
-    <string name="game_loader_error_generic">Có gì đó tệ đã xảy ra. Hãy thử những điều sau:\n
+    <string name="game_loader_error_generic">Đã xảy ra lỗi. Hãy thử những điều sau:\n
         \n\u2022 Tắt tự động lưu và chạy lại trò chơi
-        \n\u2022 Đi đến cài đặt của Android và xoá bộ nhớ đệm của ứng dụng
+        \n\u2022 Đi đến cài đặt của Android và xóa bộ nhớ đệm của ứng dụng
         \n\u2022 Đi đến cài đặt của AlphaLemuroid và thực hiện đặt lại dữ liệu gốc
         \n\nNếu tất cả những điều trên không được, thì có thể là Trò chơi/Lõi này không được thiết bị hỗ trợ.
     </string>
@@ -551,7 +551,7 @@
     <string name="dialog_delete_vita_message_unknown">Xóa vĩnh viễn \"%1$s\" (%2$s) khỏi thiết bị? Các bản lưu của bạn vẫn được giữ lại. Không thể hoàn tác thao tác này.</string>
     <string name="game_loader_error_encrypted_3ds">ROM Nintendo 3DS này đã bị mã hóa nên không thể khởi động. Vui lòng dùng ROM đã giải mã (.3ds, .cci hoặc .cxi).</string>
     <string name="game_loader_error_azahar_required">Định dạng Nintendo 3DS này (.zcci, .zcxi, .z3dsx, .bcci, .bcxi) cần lõi Azahar. Hãy chuyển lõi 3DS sang Azahar trong Cài đặt.</string>
-    <string name="game_shortcut_error">Có gì đó tệ đã xảy ra khi đang tải trò chơi của bạn. Vui lòng đảm bảo rằng trò chơi này vẫn tồn tại trong thư viện của bạn.</string>
+    <string name="game_shortcut_error">Đã xảy ra lỗi khi đang tải trò chơi của bạn. Vui lòng đảm bảo rằng trò chơi này vẫn tồn tại trong thư viện của bạn.</string>
     <string name="dialog_saf_not_found">Thiết bị này không hỗ trợ trình chọn tệp StorageAccessFramework. Vui lòng sao chép các tệp ROM đã giải nén vào %1$s theo cách thủ công và nhấn Quét lại.</string>
     <plurals name="system_grid_details">
         <item quantity="other">%1$s trò chơi</item>
@@ -642,7 +642,7 @@
     </string>
     <string name="lemuroid_crash_disclamer">Có vẻ như lõi Libretro đã gặp một vấn đề không mong đợi. Nếu vấn đề vẫn tiếp diễn thì vui lòng thử những điều sau:\n
         \n\u2022 Tắt tự động lưu và chạy lại trò chơi
-        \n\u2022 Đi đến cài đặt của Android và xoá bộ nhớ đệm của ứng dụng
+        \n\u2022 Đi đến cài đặt của Android và xóa bộ nhớ đệm của ứng dụng
         \n\u2022 Đi đến cài đặt của AlphaLemuroid và thực hiện đặt lại dữ liệu gốc
         \n\nNếu tất cả những điều trên không được, thì có thể là Trò chơi/Lõi này không được thiết bị hỗ trợ.
     </string>
@@ -973,7 +973,7 @@
     <string name="home_play_activity_calendar_today">Hôm nay</string>
     <string name="home_play_activity_calendar_clear_date">Xóa ngày</string>
     <string name="home_play_activity_streak_hint">Chuỗi ngày tính các ngày chơi từ 10 phút trở lên</string>
-    <string name="home_play_activity_top_game_label">Trò chơi hàng đầu</string>
+    <string name="home_play_activity_top_game_label">Trò chơi được chơi nhiều nhất</string>
     <string name="home_play_activity_top_platform_label">Hệ máy hàng đầu</string>
     <string name="home_play_activity_longest_label">Phiên dài nhất</string>
     <string name="home_play_activity_streak_label">Chuỗi hiện tại</string>
@@ -1015,7 +1015,7 @@
     <plurals name="home_play_activity_dialog_games_count">
         <item quantity="other">%1$d trò chơi</item>
     </plurals>
-    <string name="home_play_activity_dialog_top_game_label">Trò chơi hàng đầu</string>
+    <string name="home_play_activity_dialog_top_game_label">Trò chơi được chơi nhiều nhất</string>
     <string name="home_play_activity_dialog_filter_system">Lọc</string>
     <string name="game_details_play_activity_empty">Chưa ghi nhận hoạt động chơi nào cho trò chơi này.</string>
     <string name="home_play_activity_range_7_days">7 ngày</string>
@@ -1486,7 +1486,7 @@
     <string name="data_folder_action_switch_anyway">Vẫn chuyển</string>
     <string name="game_menu_overlay">Lớp phủ</string>
     <string name="settings_title_overlays">Lớp phủ &amp; khung viền</string>
-    <string name="settings_description_overlays">Khung viền RetroArch .cfg, khung ảnh &amp; bàn phím cảm ứng tùy chỉnh</string>
+    <string name="settings_description_overlays">Khung viền RetroArch .cfg, khung ảnh &amp; nút cảm ứng tùy chỉnh</string>
     <string name="overlay_none">Không có</string>
     <string name="overlay_enable">Bật lớp phủ</string>
     <string name="overlay_import">Nhập (.zip / .png / .cfg)</string>
@@ -1500,7 +1500,7 @@
     <string name="overlay_filter_all">Tất cả</string>
     <string name="overlay_filter_bezels">Khung viền</string>
     <string name="overlay_filter_effects">Hiệu ứng</string>
-    <string name="overlay_filter_gamepads">Bàn phím cảm ứng</string>
+    <string name="overlay_filter_gamepads">Nút cảm ứng</string>
     <string name="overlay_badge_bezel">Khung viền</string>
     <string name="overlay_badge_effect">Hiệu ứng</string>
     <string name="overlay_badge_touch">Cảm ứng</string>

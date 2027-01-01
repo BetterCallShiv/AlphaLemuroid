@@ -29,7 +29,7 @@
     <string name="installing_core_notification_title">S\'estan actualitzant els nuclis des de Play</string>
     <string name="installing_core_notification_message">Reviseu l\'aplicació Google Play Store per veure l\'estat actual</string>
     <string name="game_loader_error_load_core">El nucli de Libretro no s\'ha carregat. Proveu el següent:\n
-        \n\u2022 Activa la connexió a Internet i torna a escanejar els teus jocs
+        \n\u2022 Activeu la connexió a Internet i torneu a escanejar els vostres jocs
         \n\u2022 Assegureu-vos que Google Play Store estigui instal·lat i en funcionament
         \n\u2022 Espereu que les operacions pendents a l\'aplicació Google Play Store es completin</string>
 </resources>

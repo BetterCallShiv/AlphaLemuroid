@@ -2,10 +2,10 @@
 <resources>
     <string name="game_system_title_arcade">Arcade</string>
     <string name="local_storage">Archivio Locale</string>
-    <string name="controller_arcade_4">Predefinito (4 bottoni)</string>
-    <string name="controller_arcade_6">Predefinito (6 bottoni)</string>
-    <string name="controller_genesis_3">Predefinito (3 bottoni)</string>
-    <string name="controller_genesis_6">Predefinito (6 bottoni)</string>
+    <string name="controller_arcade_4">Predefinito (4 pulsanti)</string>
+    <string name="controller_arcade_6">Predefinito (6 pulsanti)</string>
+    <string name="controller_genesis_3">Predefinito (3 pulsanti)</string>
+    <string name="controller_genesis_6">Predefinito (6 pulsanti)</string>
     <string name="controller_default">Predefinito</string>
     <string name="controller_dualshock">DualShock</string>
     <string name="controller_standard">Standard</string>
@@ -99,7 +99,7 @@
     <string name="setting_citra_resolution_factor">Scaling della risoluzione</string>
     <string name="setting_citra_region_value">Regione del sistema</string>
     <string name="setting_citra_language">Lingua del sistema</string>
-    <string name="setting_citra_use_acc_mul">Moltiplicazione accurata degli shaders</string>
+    <string name="setting_citra_use_acc_mul">Moltiplicazione accurata degli shader</string>
     <string name="setting_citra_use_acc_geo_shaders">Shaders geometrici accurati</string>
     <string name="setting_azahar_is_new_3ds">Modello di console (riavvio)</string>
     <string name="setting_azahar_texture_filter">Filtro texture</string>
@@ -574,7 +574,7 @@
     <string name="value_nano_j2me_auto">Automatico</string>
     <string name="value_nano_j2me_scale_1">Disattivato</string>
     <string name="value_nano_j2me_filter_nearest">Nessuno</string>
-    <string name="value_nano_j2me_filter_smooth">Lineare</string>
+    <string name="value_nano_j2me_filter_smooth">Sfumato</string>
     <string name="value_nano_j2me_filter_pixel_art">Pixel art</string>
     <string name="value_nano_j2me_device_generic">Generico</string>
     <string name="value_nano_j2me_fps_unlimited">Illimitata</string>

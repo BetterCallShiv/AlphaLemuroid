@@ -34,7 +34,7 @@
     <string name="settings_category_input">Intrări</string>
     <string name="settings_category_misc">Diverse</string>
     <string name="settings_title_enable_autosave">Salvare automată a stării</string>
-    <string name="settings_description_enable_autosave">Salvează starea la ieșirea din meniul jocului</string>
+    <string name="settings_description_enable_autosave">Salvează starea la ieșirea prin meniul jocului</string>
     <string name="settings_title_back_opens_menu">Butonul Înapoi deschide meniul de pauză</string>
     <string name="settings_description_back_opens_menu">Deschide meniul de pauză cu gestul sau butonul Înapoi în loc să iasă imediat</string>
     <string name="settings_title_vita_exit_warning">Avertizare la ieșirea din jocurile PS Vita</string>
@@ -53,10 +53,10 @@
     <string name="touch_hud_style_flat">Plat</string>
     <string name="settings_title_tilt_sensitivity">Sensibilitate senzor înclinare</string>
     <string name="settings_title_hd_quality">Calitate mod HD</string>
-    <string name="settings_title_maximum_cache_usage">Dimensiune limita cache</string>
+    <string name="settings_title_maximum_cache_usage">Limita dimensiunii cache-ului</string>
     <string name="settings_title_hd_mode">Modul HD</string>
     <string name="settings_description_hd_mode">Aplică filtrul de upscaling post-processing</string>
-    <string name="settings_description_hd_quality">Reglaţi calitatea modului HD</string>
+    <string name="settings_description_hd_quality">Reglați calitatea modului HD</string>
     <string name="settings_hd_quality_low">Scăzută</string>
     <string name="settings_hd_quality_medium">Medie</string>
     <string name="settings_hd_quality_high">Ridicată</string>
@@ -118,7 +118,7 @@
     <string name="settings_title_immersive_mode">Mod imersiv</string>
     <string name="settings_description_immersive_mode">Colorează dinamic fundalul în funcție de imaginile jocului</string>
     <string name="settings_title_gamepad_settings">Dispozitive externe</string>
-    <string name="settings_description_gamepad_settings">Configurați gamepad-urile externe și tastaturile</string>
+    <string name="settings_description_gamepad_settings">Configurați controllerele externe și tastaturile</string>
     <string name="settings_retropad_button_name">RetroPad %1$s</string>
     <string name="settings_gamepad_category_enabled">Dispozitive activate</string>
     <string name="settings_gamepad_category_general">Setări generale</string>
@@ -191,7 +191,7 @@
     <string name="settings_title_low_latency_video">Preferă video cu latență mică</string>
     <string name="settings_description_low_latency_video">Reduce întârzierea comenzilor pe dispozitivele compatibile când se folosește Vulkan. Poate consuma mai multă baterie.</string>
     <string name="settings_title_direct_game_load">Încărcare directă a jocului</string>
-    <string name="settings_description_direct_game_load">Reduce timpul de încărcare şi utilizarea cache-ului pe consolele suportate.</string>
+    <string name="settings_description_direct_game_load">Reduce timpul de încărcare și utilizarea cache-ului pe consolele suportate.</string>
     <string name="settings_title_enable_rumble">Vibrație</string>
     <string name="settings_description_enable_rumble">Activează vibrația în jocurile și controllerele care o suportă</string>
     <string name="settings_title_enable_device_rumble">Vibrare dispozitiv</string>
@@ -212,8 +212,8 @@
     <string name="game_context_menu_add_to_favorites">Adaugă la favorite</string>
     <string name="game_context_menu_remove_from_favorites">Șterge din favorite</string>
     <string name="game_context_menu_remove_from_recents">Elimină din recente</string>
-    <string name="game_context_menu_resume">Reluaţi</string>
-    <string name="game_context_menu_restart">Reporniţi</string>
+    <string name="game_context_menu_resume">Reluați</string>
+    <string name="game_context_menu_restart">Reporniți</string>
     <string name="game_context_menu_game_info">Informații despre joc</string>
     <string name="game_context_menu_create_shortcut">Fixează în lansator</string>
     <string name="game_context_menu_choose_game">Alege jocul</string>
@@ -241,9 +241,9 @@
     <string name="home_all_files_message">Acordați acces complet la stocare pentru o scanare mai rapidă a bibliotecii și încărcarea imediată a jocurilor mari pe disc.</string>
     <string name="settings_title_all_files_access">Acces la toate fișierele</string>
     <string name="settings_description_all_files_access_granted">Activat — se folosește accesul complet la fișiere în dosarele cu ROM-uri</string>
-    <string name="home_empty_title">Alegeți directorul de ROM-uri</string>
-    <string name="home_empty_message">AlphaLemuroid trebuie să scaneze un director care conține fișiere ROM.\nAcest lucru ar putea dura până la câteva minute.</string>
-    <string name="home_empty_action">Selectare director</string>
+    <string name="home_empty_title">Alegeți dosarul de ROM-uri</string>
+    <string name="home_empty_message">AlphaLemuroid trebuie să scaneze un dosar care conține fișiere ROM.\nAcest lucru ar putea dura până la câteva minute.</string>
+    <string name="home_empty_action">Selectare dosar</string>
     <string name="home_notification_desmume_deprecated_title">DeSmuME va fi retras în curând</string>
     <string name="home_notification_desmume_deprecated_message">Salvați în joc, apoi comutați la melonDS pentru a vă păstra progresul. Stările salvate nu vor fi transferate și funcționează doar cu DeSmuME.</string>
     <string name="home_notification_desmume_deprecated_action">Comutați la melonDS</string>
@@ -284,7 +284,7 @@
     <string name="core_download_error_manifest">Lista de nuclee nu a putut fi încărcată. Verificați conexiunea și încercați din nou.</string>
     <string name="game_menu_save">Salvare</string>
     <string name="game_menu_load">Încărcare</string>
-    <string name="game_menu_restart">Reporniţi</string>
+    <string name="game_menu_restart">Reporniți</string>
     <string name="game_menu_quit">Ieși</string>
     <string name="game_menu_settings">Setări</string>
     <string name="game_menu_state">Starea %1$s</string>
@@ -361,21 +361,21 @@
     <string name="cheat_switched_off_restart_dialog_message">Codul cheat este dezactivat, dar efectele lui pot rămâne în joc până la repornire. Jocul va începe de la început, așa că salvați mai întâi în joc pentru a vă păstra progresul. Încărcarea unei stări salvate create cu codul activ readuce efectele.</string>
     <string name="cheat_3ds_missing_title_id_title">Title ID 3DS nedetectat</string>
     <string name="cheat_3ds_missing_title_id_desc">Title ID-ul ROM-urilor 3DS comprimate (.zcci/.zcxi) nu poate fi citit automat. Folosiți Caută online și importați o dată codurile jocului pentru a asocia Title ID-ul cu codurile cheat și modurile.</string>
-    <string name="cheat_3ds_mods_title">Moduri ExeFS / LayeredFS</string>
+    <string name="cheat_3ds_mods_title">Mod-uri ExeFS / LayeredFS</string>
     <string name="cheat_3ds_mods_subtitle">Instalați moduri .ips, .bps sau .zip pentru 60 FPS, patch-uri sau înlocuiri RomFS</string>
     <string name="cheat_3ds_mods_import">Importă un mod</string>
     <string name="cheat_3ds_mods_empty">Niciun mod 3DS instalat pentru acest joc</string>
-    <string name="cheat_3ds_mods_import_success">Modul „%1$s” a fost instalat</string>
-    <string name="cheat_3ds_mods_delete_title">Șterge modul</string>
-    <string name="cheat_3ds_mods_delete_message">Eliminați „%1$s” din modurile 3DS ale acestui joc?</string>
+    <string name="cheat_3ds_mods_import_success">Mod-ul „%1$s” a fost instalat</string>
+    <string name="cheat_3ds_mods_delete_title">Șterge mod-ul</string>
+    <string name="cheat_3ds_mods_delete_message">Eliminați „%1$s” din mod-urile 3DS ale acestui joc?</string>
     <string name="cheat_3ds_mods_kind_exefs_patch">Patch ExeFS</string>
     <string name="cheat_3ds_mods_kind_archive">Pachet de mod</string>
     <string name="cheat_3ds_mods_kind_manual">ExeFS manual</string>
-    <string name="cheat_3ds_mods_import_failed">Importul modului 3DS a eșuat</string>
-    <string name="cheat_3ds_mods_toggle_failed">Activarea sau dezactivarea modului a eșuat: %1$s</string>
-    <string name="cheat_3ds_mods_delete_failed">Ștergerea modului a eșuat: %1$s</string>
+    <string name="cheat_3ds_mods_import_failed">Importul mod-ului 3DS a eșuat</string>
+    <string name="cheat_3ds_mods_toggle_failed">Activarea sau dezactivarea mod-ului a eșuat: %1$s</string>
+    <string name="cheat_3ds_mods_delete_failed">Ștergerea mod-ului a eșuat: %1$s</string>
     <string name="cheat_3ds_mods_files_count">Fișiere: %1$d</string>
-    <string name="cheat_3ds_mods_need_title_id">Asociați un Title ID prin Caută online înainte de a importa moduri 3DS.</string>
+    <string name="cheat_3ds_mods_need_title_id">Asociați un Title ID prin Caută online înainte de a importa mod-uri 3DS.</string>
     <string name="cheat_search_online">Caută online</string>
     <string name="cheat_search_online_hint">Căutați coduri pentru joc…</string>
     <string name="cheat_search_online_loading">Se încarcă codurile online…</string>
@@ -412,7 +412,7 @@
     <string name="cheat_clear_all_failed">Ștergerea codurilor cheat a eșuat: %1$s</string>
     <string name="cheat_menu_more">Mai multe opțiuni</string>
     <string name="game_loading_preparing_game">Se pregătește jocul…</string>
-    <string name="game_toast_settings_button_using_gamepad">Gamepad detectat. Acces la meniul Setări cu %1$s.</string>
+    <string name="game_toast_settings_button_using_gamepad">Controller detectat. Acces la meniul Setări cu %1$s.</string>
     <string name="game_toast_save_state_failed">Nu se poate salva starea acestui joc</string>
     <string name="game_toast_load_state_failed">Această stare nu poate fi încărcată</string>
     <string name="game_toast_quick_save_loaded">Încărcare rapidă efectuată</string>
@@ -516,7 +516,7 @@
         \n\u2022 Mergeți în setările AlphaLemuroid și efectuați o resetare la valorile din fabrică
         \n\nDacă nimic nu funcționează, este posibil ca acest joc/nucleu să nu fie suportat de acest dispozitiv.
     </string>
-    <string name="game_loader_error_missing_bios">Se pare că lipsește BIOS-ul necesar. Puneți-l în directorul de ROM-uri și rescanați. Fișiere necesare: %1$s</string>
+    <string name="game_loader_error_missing_bios">Se pare că lipsește BIOS-ul necesar. Puneți-l în dosarul de ROM-uri și rescanați. Fișiere necesare: %1$s</string>
     <string name="ps2_error_missing_bios">Acest joc necesită un BIOS PS2. Merge orice regiune. Atingeți Importă BIOS pentru a-l adăuga.</string>
     <string name="ps2_bios_not_found">Niciun BIOS PS2 găsit în fișierele selectate.</string>
     <string name="ps2_bios_refused_ps1">Neimportat: BIOS PS1, nu PS2</string>
@@ -529,7 +529,7 @@
     <string name="vita_firmware_part_preinst">pachetul preinstalat</string>
     <string name="vita_firmware_part_font">pachetul de fonturi</string>
     <string name="game_loader_error_vita_firmware_space">Nu este suficient spațiu liber pentru a instala firmware-ul PS Vita. Necesar: %1$s, disponibil: %2$s.</string>
-    <string name="vita_run_mode_question">Rulați din arhivă sau instalați?</string>
+    <string name="vita_run_mode_question">Rulați din fișier sau instalați?</string>
     <string name="vita_run_mode_install_note">Instalarea poate îmbunătăți performanța, dar păstrează o a doua copie a jocului (spațiu dublu).</string>
     <string name="vita_run_mode_space">Necesită încă %1$s · %2$s liberi</string>
     <string name="vita_run_mode_no_space">Instalarea necesită %1$s, dar sunt liberi doar %2$s.</string>
@@ -564,7 +564,7 @@
     </plurals>
     <string name="system_all_title">Toate jocurile</string>
     <string name="system_all_games_title">Toate jocurile</string>
-    <string name="tv_folder_picker_title">Selectează directorul ROM-urilor</string>
+    <string name="tv_folder_picker_title">Selectează dosarul ROM-urilor</string>
     <string name="tv_folder_picker_action_choose">Selectați</string>
     <string name="tv_folder_picker_action_cancel">Anulați</string>
     <string name="tv_folder_storage_primary">Stocare principală</string>
@@ -981,9 +981,9 @@
     <string name="home_play_activity_calendar_today">Azi</string>
     <string name="home_play_activity_calendar_clear_date">Șterge data</string>
     <string name="home_play_activity_streak_hint">Seriile numără zilele cu cel puțin 10 minute</string>
-    <string name="home_play_activity_top_game_label">Jocul preferat</string>
-    <string name="home_play_activity_top_platform_label">Sistemul preferat</string>
-    <string name="home_play_activity_longest_label">Cea mai lungă partidă</string>
+    <string name="home_play_activity_top_game_label">Cel mai jucat joc</string>
+    <string name="home_play_activity_top_platform_label">Cel mai folosit sistem</string>
+    <string name="home_play_activity_longest_label">Cea mai lungă sesiune</string>
     <string name="home_play_activity_streak_label">Seria curentă</string>
     <string name="home_play_activity_best_streak_label">Cea mai bună serie</string>
     <plurals name="home_play_activity_days_count">
@@ -1037,7 +1037,7 @@
         <item quantity="few">%1$d jocuri</item>
         <item quantity="other">%1$d de jocuri</item>
     </plurals>
-    <string name="home_play_activity_dialog_top_game_label">Jocul preferat</string>
+    <string name="home_play_activity_dialog_top_game_label">Cel mai jucat joc</string>
     <string name="home_play_activity_dialog_filter_system">Filtrează</string>
     <string name="game_details_play_activity_empty">Nicio activitate înregistrată pentru acest joc.</string>
     <string name="home_play_activity_range_7_days">7 zile</string>
@@ -1189,11 +1189,11 @@
     <string name="ra_stats_players_hardcore">%1$s (%2$s) din %3$s</string>
     <string name="ra_stats_players_total">%1$s din %2$s</string>
     <string name="ra_stats_unlock_rate">Rată de deblocare: %1$.2f %%</string>
-    <string name="ra_bar_hint_hardcore_counts">Hardcore: %1$s jucători (%2$.2f %%)</string>
+    <string name="ra_bar_hint_hardcore_counts">Hardcore: jucători %1$s (%2$.2f %%)</string>
     <string name="ra_bar_hint_hardcore_pct">Hardcore: %1$.2f %% dintre jucători</string>
-    <string name="ra_bar_hint_softcore_counts">Casual: %1$s jucători (%2$.2f %%)</string>
+    <string name="ra_bar_hint_softcore_counts">Casual: jucători %1$s (%2$.2f %%)</string>
     <string name="ra_bar_hint_softcore_pct">Casual: %1$.2f %% dintre jucători</string>
-    <string name="ra_bar_hint_locked_counts">Blocată: %1$s jucători (%2$.2f %%)</string>
+    <string name="ra_bar_hint_locked_counts">Blocată: jucători %1$s (%2$.2f %%)</string>
     <string name="ra_bar_hint_locked_pct">Blocată: %1$.2f %% dintre jucători</string>
     <string name="ra_view_on_web">Vezi</string>
     <string name="ra_game_details_progress">Deblocate: %1$d din %2$d (%3$d/%4$d pct.)</string>
@@ -1521,7 +1521,7 @@
     <string name="overlay_importing">Se importă…</string>
     <string name="overlay_imported_count">Overlay-uri importate: %1$d</string>
     <string name="overlay_scope_game">Acest joc</string>
-    <string name="overlay_scope_system">Tot %1$s</string>
+    <string name="overlay_scope_system">Toate jocurile %1$s</string>
     <string name="overlay_scope_global">Global</string>
     <string name="overlay_filter_all">Toate</string>
     <string name="overlay_filter_bezels">Rame</string>

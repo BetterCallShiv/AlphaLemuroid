@@ -11,7 +11,7 @@
     <string name="rescan">再スキャン</string>
     <string name="stop">停止</string>
     <string name="none">なし</string>
-    <string name="directory">ディレクトリ</string>
+    <string name="directory">フォルダ</string>
     <string name="rom_folders">ROMフォルダ</string>
     <string name="rom_folders_count">ROMフォルダ (%1$d)</string>
     <string name="add_rom_folder">フォルダを追加</string>
@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">再起動が必要です</string>
     <string name="vulkan_restart_required_message">新しい解像度を適用するには、ゲームを再起動してください。</string>
     <string name="vulkan_restart_required_renderer_message">新しいレンダラーを適用するには、ゲームを再起動してください。</string>
-    <string name="settings_title_immersive_mode">全画面モード</string>
+    <string name="settings_title_immersive_mode">没入モード</string>
     <string name="settings_description_immersive_mode">ゲームのビジュアルに基づいて背景を動的に色付けします</string>
     <string name="settings_title_gamepad_settings">外部デバイス</string>
     <string name="settings_description_gamepad_settings">外部のゲームパッドとキーボードを設定します</string>
@@ -241,9 +241,9 @@
     <string name="home_all_files_message">ストレージへのフルアクセスを許可すると、ライブラリのスキャンが速くなり、大容量のディスクゲームもすぐに読み込めます。</string>
     <string name="settings_title_all_files_access">すべてのファイルへのアクセス</string>
     <string name="settings_description_all_files_access_granted">有効 — すべてのROMフォルダにフルアクセスできます</string>
-    <string name="home_empty_title">ROMディレクトリを選択</string>
-    <string name="home_empty_message">AlphaLemuroidはROMファイルが入ったディレクトリをスキャンする必要があります。\nこれには数分かかる場合があります。</string>
-    <string name="home_empty_action">ディレクトリを選択</string>
+    <string name="home_empty_title">ROMフォルダを選択</string>
+    <string name="home_empty_message">AlphaLemuroidはROMファイルが入ったフォルダをスキャンする必要があります。\nこれには数分かかる場合があります。</string>
+    <string name="home_empty_action">フォルダを選択</string>
     <string name="home_notification_desmume_deprecated_title">DeSmuMEは提供終了予定です</string>
     <string name="home_notification_desmume_deprecated_message">進行状況を引き継ぐには、ゲーム内でセーブしてからmelonDSに切り替えてください。一時保存データは引き継がれず、DeSmuMEでのみ使用できます。</string>
     <string name="home_notification_desmume_deprecated_action">melonDSに切り替える</string>
@@ -399,8 +399,8 @@
     <string name="cheat_status_valid">有効</string>
     <string name="cheat_status_duplicate">重複 (スキップ)</string>
     <string name="cheat_status_unsupported">非対応</string>
-    <string name="cheat_status_invalid">無効</string>
-    <string name="cheat_disabled">無効</string>
+    <string name="cheat_status_invalid">不正</string>
+    <string name="cheat_disabled">オフ</string>
     <string name="cheat_clear_all">すべてのチートを削除</string>
     <string name="cheat_clear_all_title">すべてのチートを削除しますか？</string>
     <string name="cheat_clear_all_message">このゲームのチート%1$d件をすべて削除してもよろしいですか？この操作は取り消せません。</string>
@@ -507,12 +507,12 @@
     <string name="game_loader_error_save">セーブファイルに問題が発生しました。問題が解決しない場合は、自動保存を無効にしてみてください。</string>
     <string name="game_loader_error_unsupported_architecture">このコアはお使いのデバイスではサポートされていません。</string>
     <string name="game_loader_error_generic">何か問題が発生しました。以下の対処をお試しください：\n
-        \n\u2022 オートセーブを無効にして、ゲームを再実行する
+        \n\u2022 自動保存を無効にして、ゲームを再実行する
         \n\u2022 Androidの設定からアプリのキャッシュを削除する
-        \n\u2022 AlphaLemuroidの設定で「工場出荷時にリセット」を実行する
+        \n\u2022 AlphaLemuroidの設定で「初期化」を実行する
         \n\n上記を試しても解決しない場合、このゲームやコアがこの端末でサポートされていない可能性があります。
     </string>
-    <string name="game_loader_error_missing_bios">必要なBIOSが見つかりません。ROMディレクトリにBIOSを入れて、再スキャンしてください。必要なファイル: %1$s</string>
+    <string name="game_loader_error_missing_bios">必要なBIOSが見つかりません。ROMフォルダにBIOSを入れて、再スキャンしてください。必要なファイル: %1$s</string>
     <string name="ps2_error_missing_bios">このゲームにはPS2のBIOSが必要です。どの地域のものでもかまいません。「BIOSをインポート」をタップして追加してください。</string>
     <string name="ps2_bios_not_found">選択したファイルにPS2のBIOSが見つかりません。</string>
     <string name="ps2_bios_refused_ps1">未インポート: PS2ではなくPS1のBIOSです</string>
@@ -525,7 +525,7 @@
     <string name="vita_firmware_part_preinst">プリインストールパッケージ</string>
     <string name="vita_firmware_part_font">フォントパッケージ</string>
     <string name="game_loader_error_vita_firmware_space">PS Vitaのファームウェア用の空き容量が足りません。必要: %1$s、空き: %2$s。</string>
-    <string name="vita_run_mode_question">アーカイブから実行しますか？それともインストールしますか？</string>
+    <string name="vita_run_mode_question">ファイルから直接実行しますか？それともインストールしますか？</string>
     <string name="vita_run_mode_install_note">インストールするとパフォーマンスが向上する場合がありますが、ゲームのコピーがもう1つ保存されます (容量は2倍)。</string>
     <string name="vita_run_mode_space">あと%1$s必要 · 空き%2$s</string>
     <string name="vita_run_mode_no_space">インストールには%1$s必要ですが、空きは%2$sのみです。</string>
@@ -554,11 +554,11 @@
     <string name="game_shortcut_error">ゲームの読み込み中に問題が発生しました。このゲームがまだライブラリに存在していることを確認してください。</string>
     <string name="dialog_saf_not_found">このデバイスはStorageAccessFrameworkのファイル選択に対応していません。圧縮されていないROMファイルを手動で%1$sにコピーし、「再スキャン」を押してください。</string>
     <plurals name="system_grid_details">
-        <item quantity="other">%1$s ゲーム</item>
+        <item quantity="other">%1$s本のゲーム</item>
     </plurals>
     <string name="system_all_title">すべてのゲーム</string>
     <string name="system_all_games_title">すべてのゲーム</string>
-    <string name="tv_folder_picker_title">ROMディレクトリを選択</string>
+    <string name="tv_folder_picker_title">ROMフォルダを選択</string>
     <string name="tv_folder_picker_action_choose">選択</string>
     <string name="tv_folder_picker_action_cancel">キャンセル</string>
     <string name="tv_folder_storage_primary">プライマリストレージ</string>
@@ -683,7 +683,7 @@
     <string name="shader_filter_desc_smuberstep">丸みのある変化を付ける5次エルミート補間のピクセル拡大</string>
     <string name="shader_filter_desc_pixellate">内部のぼけがない正確なピクセル面積積分</string>
     <string name="shader_filter_desc_sharp_bilinear">端数の境界もきれいな、シャープな整数倍の前処理拡大</string>
-    <string name="shader_filter_desc_crt_geom">湾曲したフレーム、Lanczos走査線、ハレーション、シャドウマスク</string>
+    <string name="shader_filter_desc_crt_geom">湾曲したフレーム、Lanczos走査線、ハレーション、アパーチャマスク</string>
     <string name="shader_filter_desc_fake_crt_geom">角丸とRGBマスク付きの高速なCRT湾曲</string>
     <string name="shader_filter_desc_zfast_crt">明るさに応じたマスク付きの高速なCRT走査線</string>
     <string name="shader_filter_desc_dot">バックライトの光を加えたドットマトリクスグリッド</string>
@@ -1692,7 +1692,7 @@
     <string name="settings_gpu_driver_import_duplicate">ドライバーはすでにインストールされています: %1$s</string>
     <string name="settings_gpu_driver_import_invalid">無効なドライバーパッケージ: %1$s</string>
     <string name="settings_gpu_driver_import_unsupported_api">Android API %1$d以上が必要です (デバイスはAPI %2$d)</string>
-    <string name="settings_gpu_driver_import_unsupported_binary">非対応のドライバーアーカイブ: %1$s</string>
+    <string name="settings_gpu_driver_import_unsupported_binary">非対応のドライバーファイル: %1$s</string>
     <string name="settings_gpu_driver_import_error">インポートに失敗しました: %1$s</string>
     <string name="settings_gpu_driver_test_passed">ドライバーを検証しました: %1$s (Vulkan %2$s)</string>
     <string name="settings_gpu_driver_test_failed">ドライバーを読み込めませんでした (%1$s)</string>

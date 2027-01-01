@@ -11,7 +11,7 @@
     <string name="rescan">Сканировать повторно</string>
     <string name="stop">Остановить</string>
     <string name="none">Нет</string>
-    <string name="directory">Каталог</string>
+    <string name="directory">Папка</string>
     <string name="rom_folders">Папки с ROM</string>
     <string name="rom_folders_count">Папки с ROM (%1$d)</string>
     <string name="add_rom_folder">Добавить папку</string>
@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Требуется перезапуск</string>
     <string name="vulkan_restart_required_message">Перезапустите игру, чтобы применить новое разрешение.</string>
     <string name="vulkan_restart_required_renderer_message">Перезапустите игру, чтобы применить новый рендерер.</string>
-    <string name="settings_title_immersive_mode">Полноэкранный режим</string>
+    <string name="settings_title_immersive_mode">Режим погружения</string>
     <string name="settings_description_immersive_mode">Динамически меняет цвет фона в соответствии с изображением игры</string>
     <string name="settings_title_gamepad_settings">Внешние устройства</string>
     <string name="settings_description_gamepad_settings">Настройка внешних геймпадов и клавиатур</string>
@@ -241,9 +241,9 @@
     <string name="home_all_files_message">Предоставьте полный доступ к хранилищу, чтобы библиотека сканировалась быстрее, а большие игры с дисков загружались мгновенно.</string>
     <string name="settings_title_all_files_access">Доступ ко всем файлам</string>
     <string name="settings_description_all_files_access_granted">Включено — полный доступ к файлам во всех папках с ROM</string>
-    <string name="home_empty_title">Выберите каталог ROM-файлов</string>
-    <string name="home_empty_message">AlphaLemuroid необходимо отсканировать каталог, содержащий ROM-файлы.\nЭто может занять несколько минут.</string>
-    <string name="home_empty_action">Выберите каталог</string>
+    <string name="home_empty_title">Выберите папку ROM-файлов</string>
+    <string name="home_empty_message">AlphaLemuroid необходимо отсканировать папку, содержащую ROM-файлы.\nЭто может занять несколько минут.</string>
+    <string name="home_empty_action">Выберите папку</string>
     <string name="home_notification_desmume_deprecated_title">DeSmuME вскоре будет удалён</string>
     <string name="home_notification_desmume_deprecated_message">Сохранитесь внутри игры, затем переключитесь на melonDS, чтобы не потерять прогресс. Сохранённые состояния не переносятся и работают только с DeSmuME.</string>
     <string name="home_notification_desmume_deprecated_action">Переключиться на melonDS</string>
@@ -471,8 +471,8 @@
     <string name="core_settings_export_summary_all">Изменено установленных ядер: %1$d из %2$d</string>
     <string name="core_settings_export_summary_core">%1$s • Изменено настроек: %2$d</string>
     <string name="core_settings_export_include_games">Переопределения для игр (%1$d)</string>
-    <string name="core_settings_export_include_unmodified">Включить неизменённые ядра (всего %1$d)</string>
-    <string name="core_settings_export_nothing_notice">Изменённых ядер нет. Включите «Включить неизменённые ядра», чтобы экспортировать значения по умолчанию.</string>
+    <string name="core_settings_export_include_unmodified">Добавить неизменённые ядра (всего %1$d)</string>
+    <string name="core_settings_export_nothing_notice">Изменённых ядер нет. Включите «Добавить неизменённые ядра», чтобы экспортировать значения по умолчанию.</string>
     <string name="core_settings_export_action">Экспорт</string>
     <string name="core_settings_export_success">Ядер с экспортированными настройками: %1$d</string>
     <string name="core_settings_export_failed">Ошибка экспорта: %1$s</string>
@@ -518,7 +518,7 @@
         \n\u2022 Перейдите в настройки AlphaLemuroid и выполните сброс настроек
         \n\nЕсли ничего из вышеперечисленного не сработало, возможно, эта игра/ядро не поддерживается вашим устройством.
     </string>
-    <string name="game_loader_error_missing_bios">Отсутствуют требуемые файлы BIOS, поместите их в каталог с ROM-файлами и пересканируйте. Требуемые файлы: %1$s</string>
+    <string name="game_loader_error_missing_bios">Отсутствуют требуемые файлы BIOS, поместите их в папку с ROM-файлами и пересканируйте. Требуемые файлы: %1$s</string>
     <string name="ps2_error_missing_bios">Для этой игры нужен BIOS PS2. Подойдёт любой регион. Нажмите «Импортировать BIOS», чтобы добавить его.</string>
     <string name="ps2_bios_not_found">В выбранных файлах нет BIOS PS2.</string>
     <string name="ps2_bios_refused_ps1">Не импортировано: это BIOS PS1, а не PS2</string>
@@ -531,7 +531,7 @@
     <string name="vita_firmware_part_preinst">пакет предустановки</string>
     <string name="vita_firmware_part_font">пакет шрифтов</string>
     <string name="game_loader_error_vita_firmware_space">Недостаточно места для установки прошивки PS Vita. Нужно %1$s, доступно %2$s.</string>
-    <string name="vita_run_mode_question">Запустить из архива или установить?</string>
+    <string name="vita_run_mode_question">Запустить из файла или установить?</string>
     <string name="vita_run_mode_install_note">Установка может повысить производительность, но создаёт вторую копию игры (занимает вдвое больше места).</string>
     <string name="vita_run_mode_space">Нужно ещё %1$s · свободно %2$s</string>
     <string name="vita_run_mode_no_space">Для установки нужно %1$s, но свободно только %2$s.</string>
@@ -567,7 +567,7 @@
     </plurals>
     <string name="system_all_title">Все игры</string>
     <string name="system_all_games_title">Все игры</string>
-    <string name="tv_folder_picker_title">Выберите каталог ROM-файлов</string>
+    <string name="tv_folder_picker_title">Выберите папку ROM-файлов</string>
     <string name="tv_folder_picker_action_choose">Выбрать</string>
     <string name="tv_folder_picker_action_cancel">Отмена</string>
     <string name="tv_folder_storage_primary">Основное хранилище</string>
@@ -681,7 +681,7 @@
     <string name="shader_filter_category_handheld">Портативная консоль</string>
     <string name="shader_filter_category_smoothing">Сглаживание</string>
     <string name="shader_filter_category_sharpening">Чёткость</string>
-    <string name="shader_filter_desc_auto">Подбирается под тип экрана системы (CRT для телевизора, LCD для портативных консолей)</string>
+    <string name="shader_filter_desc_auto">Подбирается под тип экрана системы (ЭЛТ для телевизора, ЖК для портативных консолей)</string>
     <string name="shader_filter_desc_off">Отключает шейдерные эффекты</string>
     <string name="shader_filter_desc_sharp">Чёткое масштабирование по ближайшему соседу с мягким сглаживанием краёв</string>
     <string name="shader_filter_desc_smooth">Стандартный аппаратный билинейный фильтр</string>
@@ -692,11 +692,11 @@
     <string name="shader_filter_desc_smuberstep">Масштабирование пикселей по квинтике Эрмита со скруглёнными переходами</string>
     <string name="shader_filter_desc_pixellate">Точное интегрирование площади пикселя без внутреннего размытия</string>
     <string name="shader_filter_desc_sharp_bilinear">Чёткость за счёт целочисленного предмасштабирования и чистых дробных краёв</string>
-    <string name="shader_filter_desc_crt_geom">Изогнутая рамка, строки развёртки Ланцоша, ореол и теневая маска</string>
-    <string name="shader_filter_desc_fake_crt_geom">Быстрый изогнутый экран CRT со скруглёнными углами и маской RGB</string>
-    <string name="shader_filter_desc_zfast_crt">Быстрые строки развёртки CRT с маской, зависящей от яркости</string>
+    <string name="shader_filter_desc_crt_geom">Изогнутая рамка, строки развёртки Ланцоша, ореол и апертурная маска</string>
+    <string name="shader_filter_desc_fake_crt_geom">Быстрый изогнутый экран ЭЛТ со скруглёнными углами и маской RGB</string>
+    <string name="shader_filter_desc_zfast_crt">Быстрые строки развёртки ЭЛТ с маской, зависящей от яркости</string>
     <string name="shader_filter_desc_dot">Сетка точечной матрицы с подсветкой</string>
-    <string name="shader_filter_desc_lcd_grid_v2">Точная матрица LCD с субпикселями RGB и тёмными промежутками между строками</string>
+    <string name="shader_filter_desc_lcd_grid_v2">Точная ЖК-матрица с субпикселями RGB и тёмными промежутками между строками</string>
     <string name="shader_filter_desc_retro_v2">Чёткая пиксельная сетка с подсветкой и учётом плотности краёв</string>
     <string name="shader_filter_desc_sabr">Однопроходное векторное сглаживание краёв 5x5</string>
     <string name="shader_filter_desc_supereagle">Классическое ядро 2x для диагонального сглаживания спрайтов</string>
@@ -1048,7 +1048,7 @@
         <item quantity="many">%1$d игр</item>
         <item quantity="other">%1$d игры</item>
     </plurals>
-    <string name="home_play_activity_dialog_top_game_label">Самая запускаемая игра</string>
+    <string name="home_play_activity_dialog_top_game_label">Больше всего времени в игре</string>
     <string name="home_play_activity_dialog_filter_system">Фильтр</string>
     <string name="game_details_play_activity_empty">Для этой игры нет записей активности.</string>
     <string name="home_play_activity_range_7_days">7 дней</string>
@@ -1194,7 +1194,7 @@
     <string name="ra_game_details_hardcore">HARDCORE</string>
     <string name="ra_game_details_softcore">CASUAL</string>
     <string name="ra_type_progression">Прогресс</string>
-    <string name="ra_type_missable">Можно пропустить</string>
+    <string name="ra_type_missable">Можно упустить</string>
     <string name="ra_type_win_condition">Условие победы</string>
     <string name="ra_status_locked">Не получено</string>
     <string name="ra_rarity_format">%1$.1f %% игроков</string>
@@ -1265,9 +1265,9 @@
     <string name="backup_options_userdata_desc">Избранное, коллекции, обложки, время в игре, свои названия и читы</string>
     <string name="backup_options_settings">Настройки приложения и управление</string>
     <string name="backup_options_settings_desc">Параметры ядер, шейдеры, экран и раскладки контроллеров</string>
-    <string name="backup_options_credentials">Включить данные аккаунтов</string>
+    <string name="backup_options_credentials">Добавить данные аккаунтов</string>
     <string name="backup_options_credentials_desc">Токен RetroAchievements и пароль ScreenScraper</string>
-    <string name="backup_options_media">Включить скачанные медиафайлы</string>
+    <string name="backup_options_media">Добавить скачанные медиафайлы</string>
     <string name="backup_options_media_desc">Обложки, скриншоты и баннеры</string>
     <string name="backup_estimated_size">Примерный размер копии: %1$s</string>
     <string name="backup_available_space">Свободно в хранилище: %1$s</string>

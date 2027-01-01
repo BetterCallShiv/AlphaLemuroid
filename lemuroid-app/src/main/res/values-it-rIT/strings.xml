@@ -631,7 +631,7 @@
     <string name="tv_game_message_vita_touch">I giochi PS Vita che richiedono il touchscreen non sono giocabili sulla TV.</string>
     <string name="vita_pkg_licence_missing">Licenza mancante. Metti il file .zrif, .rif o work.bin del gioco accanto al PKG.</string>
     <string name="vita_pkg_licence_invalid">Licenza non valida. Sostituisci il file .zrif, .rif o work.bin accanto al PKG con quello di questo gioco.</string>
-    <string name="game_edit_touch_controls_error_not_visible">Disconnetti il tuo controller per modificare i controlli touch</string>
+    <string name="game_edit_touch_controls_error_not_visible">Disconnetti il controller per modificare i comandi touch</string>
     <string name="game_interactory_busy">Attendere che le operazioni in sospeso siano completate</string>
     <string name="game_interactor_notification_permission_required">Abilita le notifiche da Home per continuare</string>
     <string name="game_process_another_game_running">Chiudi il gioco attuale prima di avviarne un altro</string>
@@ -652,8 +652,8 @@
     \n\u2022 Vai nelle impostazioni di AlphaLemuroid e ripristina le impostazioni di fabbrica
     \n\n Se niente di tutto ciò ha funzionato, questo Gioco/Core potrebbe non essere supportato da questo dispositivo.
     </string>
-    <string name="ps2_state_other_core_version_title">Impossibile caricare il salvataggio</string>
-    <string name="ps2_state_other_core_version">Questo salvataggio è stato creato con un\'altra versione del core PS2 e non può essere caricato. I salvataggi sulla memory card funzionano ancora.</string>
+    <string name="ps2_state_other_core_version_title">Impossibile caricare lo stato salvato</string>
+    <string name="ps2_state_other_core_version">Questo stato è stato creato con un\'altra versione del core PS2 e non può essere caricato. I salvataggi sulla memory card funzionano ancora.</string>
     <string name="java_state_not_loaded">Questo stato salvato è stato probabilmente creato con un\'altra versione del core Java o con altre impostazioni, quindi non può essere caricato. I salvataggi fatti nel gioco funzionano ancora.</string>
     <string name="java_restart_required_message">Le nuove impostazioni verranno usate dopo il riavvio del gioco. Riprenderai da dove sei ora.</string>
     <string name="java_restart_required_progress_message">Le nuove impostazioni verranno usate dopo il riavvio del gioco. Il gioco ripartirà dall\'inizio: restano solo i salvataggi fatti nel gioco.</string>
@@ -670,7 +670,7 @@
     <string name="shader_filter_names_auto">Automatico</string>
     <string name="shader_filter_names_off">Disattivato</string>
     <string name="shader_filter_names_sharp">Nitido</string>
-    <string name="shader_filter_names_smooth">Lineare</string>
+    <string name="shader_filter_names_smooth">Sfumato</string>
     <string name="shader_filter_names_crt">CRT</string>
     <string name="shader_filter_names_lcd">LCD</string>
     <string name="shader_filter_category_classic">Classico</string>
@@ -919,7 +919,7 @@
     <string name="controller_letter_jump_requires_name_sort">Ordina per nome per saltare a una lettera</string>
     <string name="sort_order_rating_desc">Voto (alto → basso)</string>
     <string name="sort_order_rating_asc">Voto (basso → alto)</string>
-    <string name="sort_order_most_rated">Più votati</string>
+    <string name="sort_order_most_rated">Voto più alto</string>
     <string name="sort_order_recently_played">Giocati di recente</string>
     <string name="sort_order_most_played">Più giocati</string>
     <string name="sort_order_favorites_first">Prima i preferiti</string>
@@ -934,7 +934,7 @@
     <string name="search_recent_clear">Cancella</string>
     <string name="home_continue_playing">Continua a giocare</string>
     <string name="home_continue_details">Dettagli</string>
-    <string name="home_top_rated">I più votati</string>
+    <string name="home_top_rated">I più apprezzati</string>
     <string name="home_collections">Raccolte</string>
     <string name="home_collections_new">Nuova</string>
     <string name="home_collections_empty_title">Organizza la tua libreria</string>
@@ -981,8 +981,8 @@
     <string name="home_play_activity_calendar_today">Oggi</string>
     <string name="home_play_activity_calendar_clear_date">Cancella data</string>
     <string name="home_play_activity_streak_hint">Le serie contano i giorni con almeno 10 minuti di gioco</string>
-    <string name="home_play_activity_top_game_label">Gioco preferito</string>
-    <string name="home_play_activity_top_platform_label">Sistema preferito</string>
+    <string name="home_play_activity_top_game_label">Gioco più giocato</string>
+    <string name="home_play_activity_top_platform_label">Sistema più usato</string>
     <string name="home_play_activity_longest_label">Partita più lunga</string>
     <string name="home_play_activity_streak_label">Serie attuale</string>
     <string name="home_play_activity_best_streak_label">Serie migliore</string>
@@ -1419,8 +1419,8 @@
     <string name="settings_title_ui_launch_animations">Animazione di avvio</string>
     <string name="settings_description_ui_launch_animations">Animazione di zoom all\'avvio del gioco</string>
     <string name="settings_group_home_screen">Schermata Home</string>
-    <string name="settings_title_home_show_top_rated">Mostra I più votati</string>
-    <string name="settings_description_home_show_top_rated">Mostra la sezione I più votati nella schermata Home</string>
+    <string name="settings_title_home_show_top_rated">Mostra I più apprezzati</string>
+    <string name="settings_description_home_show_top_rated">Mostra la sezione I più apprezzati nella schermata Home</string>
     <string name="settings_title_home_show_collections">Mostra Raccolte</string>
     <string name="settings_description_home_show_collections">Mostra le raccolte personalizzate nella schermata Home</string>
     <string name="settings_title_home_show_discover">Mostra Scopri</string>
@@ -1521,7 +1521,7 @@
     <string name="overlay_importing">Importazione…</string>
     <string name="overlay_imported_count">Overlay importati: %1$d</string>
     <string name="overlay_scope_game">Questo gioco</string>
-    <string name="overlay_scope_system">Tutto %1$s</string>
+    <string name="overlay_scope_system">Tutti i giochi %1$s</string>
     <string name="overlay_scope_global">Globale</string>
     <string name="overlay_filter_all">Tutti</string>
     <string name="overlay_filter_bezels">Cornici</string>
@@ -1574,7 +1574,7 @@
     <string name="profile_scope_game">Questo gioco</string>
     <string name="profile_scope_global">Globale</string>
     <string name="profile_apply_to_system">Applica a %1$s</string>
-    <string name="profile_apply_to_global">Applica a tutti</string>
+    <string name="profile_apply_to_global">Applica a livello globale</string>
     <string name="profile_clear_overrides">Cancella personalizzazioni</string>
     <string name="profile_applied_toast">Applicato a %1$s</string>
     <string name="profile_cleared_toast">Personalizzazioni cancellate</string>

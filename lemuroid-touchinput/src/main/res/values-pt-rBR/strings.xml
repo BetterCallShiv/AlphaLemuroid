@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="touch_customize_button_done">Concluído</string>
-    <string name="touch_customize_button_reset">Reiniciar</string>
+    <string name="touch_customize_button_reset">Redefinir</string>
     <string name="touch_customize_button_advanced_hud">Editor avançado de HUD</string>
     <string name="touch_customize_info">Segure e Arraste os controles para alterar a posição e tamanho</string>
     <string name="touch_hud_editor_game_screen">Tela do jogo</string>
@@ -27,8 +27,8 @@
     <string name="touch_hud_editor_group_dpad">Agrupar direcional</string>
     <string name="touch_hud_editor_split_arrows">Separar setas</string>
     <string name="touch_hud_editor_group_arrows">Agrupar setas</string>
-    <string name="touch_hud_editor_split_keypad">Separar teclado</string>
-    <string name="touch_hud_editor_group_keypad">Agrupar teclado</string>
+    <string name="touch_hud_editor_split_keypad">Separar teclado numérico</string>
+    <string name="touch_hud_editor_group_keypad">Agrupar teclado numérico</string>
     <string name="touch_hud_editor_split_buttons">Separar botões</string>
     <string name="touch_hud_editor_group_buttons">Agrupar botões</string>
     <string name="touch_hud_editor_split_cpad">Separar botões C</string>

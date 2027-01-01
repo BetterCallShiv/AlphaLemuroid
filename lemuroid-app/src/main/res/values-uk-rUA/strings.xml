@@ -11,7 +11,7 @@
     <string name="rescan">Сканувати знову</string>
     <string name="stop">Зупинити</string>
     <string name="none">Немає</string>
-    <string name="directory">Каталог</string>
+    <string name="directory">Папка</string>
     <string name="rom_folders">Папки з ROM</string>
     <string name="rom_folders_count">Папки з ROM (%1$d)</string>
     <string name="add_rom_folder">Додати папку</string>
@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Потрібен перезапуск</string>
     <string name="vulkan_restart_required_message">Перезапустіть гру, щоб застосувати нову роздільну здатність.</string>
     <string name="vulkan_restart_required_renderer_message">Перезапустіть гру, щоб застосувати новий рендерер.</string>
-    <string name="settings_title_immersive_mode">Повноекранний режим</string>
+    <string name="settings_title_immersive_mode">Режим занурення</string>
     <string name="settings_description_immersive_mode">Динамічно змінює колір фону відповідно до зображення гри</string>
     <string name="settings_title_gamepad_settings">Зовнішні пристрої</string>
     <string name="settings_description_gamepad_settings">Налаштування зовнішніх ґеймпадів та клавіатур</string>
@@ -241,9 +241,9 @@
     <string name="home_all_files_message">Надайте повний доступ до сховища, щоб бібліотека сканувалася швидше, а великі ігри з дисків завантажувалися миттєво.</string>
     <string name="settings_title_all_files_access">Доступ до всіх файлів</string>
     <string name="settings_description_all_files_access_granted">Увімкнено — повний доступ до файлів в усіх папках з ROM</string>
-    <string name="home_empty_title">Виберіть каталог ROM</string>
-    <string name="home_empty_message">AlphaLemuroid потрібно просканувати каталог із ROM-файлами.\nЦе може тривати кілька хвилин.</string>
-    <string name="home_empty_action">Виберіть каталог</string>
+    <string name="home_empty_title">Виберіть папку ROM</string>
+    <string name="home_empty_message">AlphaLemuroid потрібно просканувати папку з ROM-файлами.\nЦе може тривати кілька хвилин.</string>
+    <string name="home_empty_action">Виберіть папку</string>
     <string name="home_notification_desmume_deprecated_title">Підтримку DeSmuME буде припинено</string>
     <string name="home_notification_desmume_deprecated_message">Збережіться всередині гри, потім перемкніться на melonDS, щоб не втратити прогрес. Збережені стани не переносяться й працюють лише з DeSmuME.</string>
     <string name="home_notification_desmume_deprecated_action">Перемкнути на melonDS</string>
@@ -304,7 +304,7 @@
     <string name="game_menu_state_overwrite_title">Перезаписати збережений стан?</string>
     <string name="game_menu_state_overwrite_msg">Перезаписати «%1$s»?</string>
     <string name="game_menu_state_action_overwrite">Перезаписати</string>
-    <string name="game_menu_change_disk_button">Змінити Диск</string>
+    <string name="game_menu_change_disk_button">Змінити диск</string>
     <string name="game_menu_edit_touch_controls">Змінити елементи керування</string>
     <string name="touch_controls_horizontal_margin">Горизонтальний відступ</string>
     <string name="touch_controls_vertical_margin">Вертикальний відступ</string>
@@ -507,18 +507,18 @@
     <string name="save_sync_notification_message">Це може зайняти кілька хвилин</string>
     <string name="game_running_notification_title_alternative">Гра працює</string>
     <string name="game_running_notification_message">Переконайтеся, що ви зберегли свій прогрес</string>
-    <string name="game_loader_error_gl_incompatible">Це ядро потребує версію OpenGL ES яка не підтримується вашим пристроєм.</string>
+    <string name="game_loader_error_gl_incompatible">Це ядро потребує версії OpenGL ES, яка не підтримується вашим пристроєм.</string>
     <string name="game_loader_error_load_game">Під час завантаження гри сталася помилка. Переконайтеся, що AlphaLemuroid підтримує цей ROM, і проскануйте ігри знову.</string>
     <string name="game_loader_error_core_missing">Ядро для цієї гри не встановлено або не завантажилося. Підключіться до інтернету та спробуйте знову або відкрийте «Менеджер ядер».</string>
     <string name="game_loader_error_save">Сталася помилка з файлом збереження. Якщо проблема не зникне, спробуйте вимкнути автозбереження.</string>
     <string name="game_loader_error_unsupported_architecture">Це ядро не підтримується вашим пристроєм.</string>
     <string name="game_loader_error_generic">Сталася помилка. Спробуйте таке:\n
         \n\u2022 Вимкніть автозбереження й запустіть гру знову
-        \n\u2022 Відкрийте налаштування Android і очистьте кеш програми
+        \n\u2022 Відкрийте налаштування Android і очистьте кеш застосунку
         \n\u2022 Відкрийте налаштування AlphaLemuroid і виконайте скидання до заводських налаштувань
         \n\nЯкщо нічого з переліченого не допомогло, можливо, ця гра або ядро не підтримується на вашому пристрої.
     </string>
-    <string name="game_loader_error_missing_bios">Схоже, бракує потрібного BIOS. Помістіть його в каталог із ROM-файлами та проскануйте знову. Потрібні файли: %1$s</string>
+    <string name="game_loader_error_missing_bios">Схоже, бракує потрібного BIOS. Помістіть його у папку з ROM-файлами та проскануйте знову. Потрібні файли: %1$s</string>
     <string name="ps2_error_missing_bios">Для цієї гри потрібен BIOS PS2. Підійде будь-який регіон. Натисніть «Імпортувати BIOS», щоб додати його.</string>
     <string name="ps2_bios_not_found">У вибраних файлах немає BIOS PS2.</string>
     <string name="ps2_bios_refused_ps1">Не імпортовано: це BIOS PS1, а не PS2</string>
@@ -531,7 +531,7 @@
     <string name="vita_firmware_part_preinst">пакет передвстановлення</string>
     <string name="vita_firmware_part_font">пакет шрифтів</string>
     <string name="game_loader_error_vita_firmware_space">Недостатньо місця для встановлення прошивки PS Vita. Потрібно %1$s, доступно %2$s.</string>
-    <string name="vita_run_mode_question">Запустити з архіву чи встановити?</string>
+    <string name="vita_run_mode_question">Запустити з файлу чи встановити?</string>
     <string name="vita_run_mode_install_note">Встановлення може підвищити швидкодію, але створює другу копію гри (займає вдвічі більше місця).</string>
     <string name="vita_run_mode_space">Потрібно ще %1$s · вільно %2$s</string>
     <string name="vita_run_mode_no_space">Для встановлення потрібно %1$s, але вільно лише %2$s.</string>
@@ -567,14 +567,14 @@
     </plurals>
     <string name="system_all_title">Усі ігри</string>
     <string name="system_all_games_title">Усі ігри</string>
-    <string name="tv_folder_picker_title">Вибрати директорію з ROM</string>
+    <string name="tv_folder_picker_title">Вибрати папку з ROM</string>
     <string name="tv_folder_picker_action_choose">Обрати</string>
     <string name="tv_folder_picker_action_cancel">Відміна</string>
     <string name="tv_folder_storage_primary">Основне сховище</string>
     <string name="tv_folder_storage_secondary">Вторинне сховище %1$s</string>
     <string name="tv_folder_storage_title">Обрати сховище</string>
     <string name="tv_home_section_favorites">Обране</string>
-    <string name="tv_home_section_recents">Нещодавні</string>
+    <string name="tv_home_section_recents">Останні</string>
     <string name="tv_home_section_systems">Системи</string>
     <string name="tv_home_section_settings">Налаштування</string>
     <string name="gamepad_binding_update_title">Пов\'язати \"RetroPad %1$s\"</string>
@@ -651,7 +651,7 @@
     </string>
     <string name="lemuroid_crash_disclamer">Схоже, у ядрі Libretro сталася неочікувана помилка. Якщо вона повторюється, спробуйте таке:\n
         \n\u2022 Вимкніть автозбереження й запустіть гру знову
-        \n\u2022 Відкрийте налаштування Android і очистьте кеш програми
+        \n\u2022 Відкрийте налаштування Android і очистьте кеш застосунку
         \n\u2022 Відкрийте налаштування AlphaLemuroid і виконайте скидання до заводських налаштувань
         \n\nЯкщо нічого з переліченого не допомогло, можливо, ця гра або ядро не підтримується на вашому пристрої.
     </string>
@@ -674,8 +674,8 @@
     <string name="shader_filter_names_off">Вимк.</string>
     <string name="shader_filter_names_sharp">Різкий</string>
     <string name="shader_filter_names_smooth">Згладжений</string>
-    <string name="shader_filter_names_crt">Ефект \"старого\" телевізора</string>
-    <string name="shader_filter_names_lcd">LCD дисплей</string>
+    <string name="shader_filter_names_crt">CRT</string>
+    <string name="shader_filter_names_lcd">LCD</string>
     <string name="shader_filter_category_classic">Класичний</string>
     <string name="shader_filter_category_interpolation">Інтерполяція</string>
     <string name="shader_filter_category_handheld">Портативна консоль</string>
@@ -692,7 +692,7 @@
     <string name="shader_filter_desc_smuberstep">Масштабування пікселів за квінтикою Ерміта із заокругленими переходами</string>
     <string name="shader_filter_desc_pixellate">Точне інтегрування площі пікселя без внутрішнього розмиття</string>
     <string name="shader_filter_desc_sharp_bilinear">Чіткість завдяки цілочисловому передмасштабуванню та чистим дробовим краям</string>
-    <string name="shader_filter_desc_crt_geom">Вигнута рамка, рядки розгортки Ланцоша, ореол і тіньова маска</string>
+    <string name="shader_filter_desc_crt_geom">Вигнута рамка, рядки розгортки Ланцоша, ореол і апертурна маска</string>
     <string name="shader_filter_desc_fake_crt_geom">Швидкий вигнутий екран CRT із заокругленими кутами та маскою RGB</string>
     <string name="shader_filter_desc_zfast_crt">Швидкі рядки розгортки CRT з маскою, залежною від яскравості</string>
     <string name="shader_filter_desc_dot">Сітка точкової матриці з підсвіткою</string>
@@ -711,9 +711,9 @@
     <string name="shader_filter_tv_names_smuberstep">Інтерполяція — Smuberstep</string>
     <string name="shader_filter_tv_names_pixellate">Інтерполяція — Pixellate</string>
     <string name="shader_filter_tv_names_sharp_bilinear">Інтерполяція — Sharp-Bilinear</string>
-    <string name="shader_filter_tv_names_crt_geom">Ефект \"старого\" телевізора — CRT-Geom</string>
-    <string name="shader_filter_tv_names_fake_crt_geom">Ефект \"старого\" телевізора — Fake-CRT-Geom</string>
-    <string name="shader_filter_tv_names_zfast_crt">Ефект \"старого\" телевізора — ZFastCRT</string>
+    <string name="shader_filter_tv_names_crt_geom">CRT — CRT-Geom</string>
+    <string name="shader_filter_tv_names_fake_crt_geom">CRT — Fake-CRT-Geom</string>
+    <string name="shader_filter_tv_names_zfast_crt">CRT — ZFastCRT</string>
     <string name="shader_filter_tv_names_dot">Портативна консоль — DOT</string>
     <string name="shader_filter_tv_names_lcd_grid_v2">Портативна консоль — LCD-Grid-V2</string>
     <string name="shader_filter_tv_names_retro_v2">Портативна консоль — Retro-V2</string>
@@ -1048,7 +1048,7 @@
         <item quantity="many">%1$d ігор</item>
         <item quantity="other">%1$d гри</item>
     </plurals>
-    <string name="home_play_activity_dialog_top_game_label">Найчастіше запускана гра</string>
+    <string name="home_play_activity_dialog_top_game_label">Найбільше часу в грі</string>
     <string name="home_play_activity_dialog_filter_system">Фільтр</string>
     <string name="game_details_play_activity_empty">Для цієї гри немає записів активності.</string>
     <string name="home_play_activity_range_7_days">7 днів</string>
@@ -1194,7 +1194,7 @@
     <string name="ra_game_details_hardcore">HARDCORE</string>
     <string name="ra_game_details_softcore">CASUAL</string>
     <string name="ra_type_progression">Прогрес</string>
-    <string name="ra_type_missable">Можна пропустити</string>
+    <string name="ra_type_missable">Можна проґавити</string>
     <string name="ra_type_win_condition">Умова перемоги</string>
     <string name="ra_status_locked">Не отримано</string>
     <string name="ra_rarity_format">%1$.1f %% гравців</string>

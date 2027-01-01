@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Uudelleenkäynnistys vaaditaan</string>
     <string name="vulkan_restart_required_message">Uusi tarkkuus otetaan käyttöön, kun peli on käynnistetty uudelleen.</string>
     <string name="vulkan_restart_required_renderer_message">Uusi renderöijä otetaan käyttöön, kun peli on käynnistetty uudelleen.</string>
-    <string name="settings_title_immersive_mode">Koko näytön tila</string>
+    <string name="settings_title_immersive_mode">Immersiivinen tila</string>
     <string name="settings_description_immersive_mode">Värittää taustan dynaamisesti pelin kuvan perusteella</string>
     <string name="settings_title_gamepad_settings">Ulkoiset laitteet</string>
     <string name="settings_description_gamepad_settings">Määritä ulkoiset peliohjaimet ja näppäimistöt</string>
@@ -360,13 +360,13 @@
     <string name="cheat_3ds_missing_title_id_title">3DS:n Title ID:tä ei löytynyt</string>
     <string name="cheat_3ds_missing_title_id_desc">Pakattujen 3DS-ROMien (.zcci/.zcxi) Title ID:tä ei voi lukea automaattisesti. Käytä Hae verkosta -toimintoa ja tuo pelin huijaukset kerran, niin Title ID linkitetään huijauksiin ja modeihin.</string>
     <string name="cheat_3ds_mods_title">ExeFS- / LayeredFS-modit</string>
-    <string name="cheat_3ds_mods_subtitle">Asenna .ips-, .bps- tai .zip-modeja: 60 FPS, korjaukset tai RomFS-korvaukset</string>
+    <string name="cheat_3ds_mods_subtitle">Asenna .ips-, .bps- tai .zip-modeja: 60 FPS, korjaustiedostot tai RomFS-korvaukset</string>
     <string name="cheat_3ds_mods_import">Tuo modi</string>
     <string name="cheat_3ds_mods_empty">Tälle pelille ei ole asennettu 3DS-modeja</string>
     <string name="cheat_3ds_mods_import_success">Modi \"%1$s\" asennettu</string>
     <string name="cheat_3ds_mods_delete_title">Poista modi</string>
     <string name="cheat_3ds_mods_delete_message">Poistetaanko \"%1$s\" tämän pelin 3DS-modeista?</string>
-    <string name="cheat_3ds_mods_kind_exefs_patch">ExeFS-korjaus</string>
+    <string name="cheat_3ds_mods_kind_exefs_patch">ExeFS-korjaustiedosto</string>
     <string name="cheat_3ds_mods_kind_archive">Modipaketti</string>
     <string name="cheat_3ds_mods_kind_manual">Manuaalinen ExeFS</string>
     <string name="cheat_3ds_mods_import_failed">3DS-modin tuonti epäonnistui</string>
@@ -402,7 +402,7 @@
     <string name="cheat_status_duplicate">Kaksoiskappale (ohitettu)</string>
     <string name="cheat_status_unsupported">Ei tuettu</string>
     <string name="cheat_status_invalid">Virheellinen</string>
-    <string name="cheat_disabled">Pois Käytöstä</string>
+    <string name="cheat_disabled">Pois käytöstä</string>
     <string name="cheat_clear_all">Tyhjennä kaikki huijaukset</string>
     <string name="cheat_clear_all_title">Tyhjennetäänkö kaikki huijaukset?</string>
     <string name="cheat_clear_all_message">Haluatko varmasti poistaa tämän pelin kaikki %1$d huijausta? Tätä ei voi kumota.</string>
@@ -606,7 +606,7 @@
     <string name="settings_title_controller_scroll_stick">Vieritä analogisauvalla</string>
     <string name="controller_scroll_stick_right">Oikea sauva (oletus)</string>
     <string name="controller_scroll_stick_left">Vasen sauva</string>
-    <string name="controller_scroll_stick_off">Pois Käytöstä</string>
+    <string name="controller_scroll_stick_off">Pois käytöstä</string>
     <string name="settings_title_swap_menu_buttons">Vaihda A ja B valikoissa</string>
     <string name="settings_description_swap_menu_buttons">B vahvistaa, A palaa takaisin. Ei vaikuta peleihin.</string>
     <string name="shortcut_list_empty">Määrityksiä ei ole.</string>
@@ -727,7 +727,7 @@
     <string name="haptic_feedback_mode_names_none">Ei mitään</string>
     <string name="haptic_feedback_mode_names_press">Paina</string>
     <string name="haptic_feedback_mode_names_press_release">Paina ja vapauta</string>
-    <string name="tilt_configuration_disabled">Pois Käytöstä</string>
+    <string name="tilt_configuration_disabled">Pois käytöstä</string>
     <string name="tilt_configuration_cross">DPAD</string>
     <string name="tilt_configuration_analog_left">Vasen analogisauva</string>
     <string name="tilt_configuration_analog_right">Oikea analogisauva</string>
@@ -1518,7 +1518,7 @@
     <string name="overlay_badge_effect">Tehoste</string>
     <string name="overlay_badge_touch">Kosketus</string>
     <string name="overlay_pages_count">%1$d sivua</string>
-    <string name="overlay_opacity">Kehyksen ja ulkoasun peittävyys</string>
+    <string name="overlay_opacity">Kehyksen ja skinin peittävyys</string>
     <string name="overlay_effect_opacity">Juovien ja tehosteiden peittävyys</string>
     <string name="overlay_clear_all_layers">Ei mitään (tyhjennä kaikki kerrokset)</string>
     <string name="overlay_active_layers">Aktiiviset kerrokset</string>
@@ -1526,8 +1526,8 @@
     <string name="overlay_scale">Skaalaus</string>
     <string name="overlay_auto_fit_cutout">Sovita peli kehyksen aukkoon</string>
     <string name="overlay_auto_fit_cutout_desc">Sovittaa pelinäytön automaattisesti kehyksen läpinäkyvään ikkunaan</string>
-    <string name="overlay_avoid_display_cutout">Pidä ulkoasut ja kehykset erossa lovesta</string>
-    <string name="overlay_avoid_display_cutout_desc">Pitää kosketusulkoasut ja kehykset loven alapuolella pystyasennossa ja erossa kameran aukoista vaaka-asennossa</string>
+    <string name="overlay_avoid_display_cutout">Pidä skinit ja kehykset erossa lovesta</string>
+    <string name="overlay_avoid_display_cutout_desc">Pitää kosketusskinit ja kehykset loven alapuolella pystyasennossa ja erossa kameran aukoista vaaka-asennossa</string>
     <string name="overlay_hide_builtin_controls">Piilota sisäänrakennettu kosketusohjaus</string>
     <string name="overlay_hide_builtin_controls_desc">Piilottaa AlphaLemuroidin oletuspainikkeet, kun käytössä on interaktiivinen peitekuva</string>
     <string name="overlay_hide_on_gamepad">Piilota kosketuspeitekuvat ohjainta käytettäessä</string>
@@ -1574,7 +1574,7 @@
     <string name="settings_title_scraper_mode">Hakutapa</string>
     <string name="settings_scraper_mode_automatic">Automaattinen</string>
     <string name="settings_scraper_mode_manual">Manuaalinen</string>
-    <string name="settings_scraper_mode_disabled">Pois Käytöstä</string>
+    <string name="settings_scraper_mode_disabled">Pois käytöstä</string>
     <string name="settings_media_storage_metadata_present">0 mediatiedostoa • Tietokantatietueita: %1$d</string>
     <string name="settings_media_storage_also_clear_metadata">Tyhjennä myös haetut pelitiedot ja arvosanat</string>
     <string name="settings_media_storage_also_clear_metadata_desc">Säilyttää omat nimet, omat kannet, suosikit ja peliajan</string>
@@ -1610,7 +1610,7 @@
     <string name="settings_hub_summary_amoled_suffix">AMOLED-musta</string>
     <string name="settings_hub_summary_ra_connected">Kirjautuneena: %1$s</string>
     <string name="settings_hub_summary_ra_not_signed_in">Käytössä • Ei kirjautuneena</string>
-    <string name="settings_hub_summary_ra_disabled">Pois Käytöstä</string>
+    <string name="settings_hub_summary_ra_disabled">Pois käytöstä</string>
     <string name="search_hint_settings">Hae asetuksista…</string>
     <string name="settings_search_empty">Asetuksia ei löytynyt</string>
     <string name="settings_search_in_category">kohteessa %1$s</string>

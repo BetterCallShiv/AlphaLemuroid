@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Je nutný restart</string>
     <string name="vulkan_restart_required_message">Nové rozlišení se použije po restartu hry.</string>
     <string name="vulkan_restart_required_renderer_message">Nový renderer se použije po restartu hry.</string>
-    <string name="settings_title_immersive_mode">Celoobrazovkový režim</string>
+    <string name="settings_title_immersive_mode">Pohlcující režim</string>
     <string name="settings_description_immersive_mode">Dynamicky barví pozadí podle obrazu hry</string>
     <string name="settings_title_gamepad_settings">Externí zařízení</string>
     <string name="settings_description_gamepad_settings">Nastavit externí gamepady a klávesnice</string>
@@ -531,7 +531,7 @@
     <string name="vita_firmware_part_preinst">předinstalovaný balíček</string>
     <string name="vita_firmware_part_font">balíček písem</string>
     <string name="game_loader_error_vita_firmware_space">K instalaci firmwaru PS Vita není dost volného místa. Potřeba: %1$s, dostupné: %2$s.</string>
-    <string name="vita_run_mode_question">Spustit z archivu, nebo nainstalovat?</string>
+    <string name="vita_run_mode_question">Spustit ze souboru, nebo nainstalovat?</string>
     <string name="vita_run_mode_install_note">Instalace může zlepšit výkon, ale ponechá druhou kopii hry (dvojnásobné místo).</string>
     <string name="vita_run_mode_space">Chybí ještě %1$s · volné: %2$s</string>
     <string name="vita_run_mode_no_space">Instalace vyžaduje %1$s, ale volné je jen %2$s.</string>
@@ -692,7 +692,7 @@
     <string name="shader_filter_desc_smuberstep">Kvintické Hermitovo škálování pixelů se zaoblenými přechody</string>
     <string name="shader_filter_desc_pixellate">Přesná integrace plochy pixelu bez vnitřního rozmazání</string>
     <string name="shader_filter_desc_sharp_bilinear">Ostrost díky celočíselnému předškálování a čistým zlomkovým hranám</string>
-    <string name="shader_filter_desc_crt_geom">Zakřivený rámeček, řádkování Lanczos, halo a stínová maska</string>
+    <string name="shader_filter_desc_crt_geom">Zakřivený rámeček, řádkování Lanczos, halo a aperturní maska</string>
     <string name="shader_filter_desc_fake_crt_geom">Rychlá zakřivená obrazovka CRT se zaoblenými rohy a maskou RGB</string>
     <string name="shader_filter_desc_zfast_crt">Rychlé řádkování CRT s maskou přizpůsobenou jasu</string>
     <string name="shader_filter_desc_dot">Podsvícená mřížka bodové matice</string>
@@ -705,7 +705,7 @@
     <string name="shader_filter_desc_scalefx">6úrovňová víceprůchodová interpolace zachovávající původní barvy palety</string>
     <string name="shader_filter_desc_scalefx_hybrid">ScaleFX v kombinaci s opačným vyhlazením na neinterpolovaných pixelech</string>
     <string name="shader_filter_desc_scalefx_raa">Vylepšené zvětšení ScaleFX 3x s dvouprůchodovým opačným vyhlazením</string>
-    <string name="shader_filter_desc_ffx_cas">Doostření AMD podle kontrastu s jasnými detaily bez svatozáří</string>
+    <string name="shader_filter_desc_ffx_cas">Doostření AMD podle kontrastu s jasnými detaily bez halo efektu</string>
     <string name="shader_filter_tv_names_aann">Interpolace — AANN</string>
     <string name="shader_filter_tv_names_pixel_aa">Interpolace — Pixel AA</string>
     <string name="shader_filter_tv_names_smuberstep">Interpolace — Smuberstep</string>
@@ -940,7 +940,7 @@
     <string name="home_continue_details">Podrobnosti</string>
     <string name="home_top_rated">Nejlépe hodnocené</string>
     <string name="home_collections">Kolekce</string>
-    <string name="home_collections_new">Nové</string>
+    <string name="home_collections_new">Nová</string>
     <string name="home_collections_empty_title">Uspořádejte si knihovnu</string>
     <string name="home_collections_empty_subtitle">Vytvořte si vlastní seznamy nebo níže vyberte hotový seznam pro začátek.</string>
     <string name="home_collection_empty_hint">Dlouhým stisknutím přidáte hru do této kolekce.</string>

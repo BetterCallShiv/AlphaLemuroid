@@ -159,8 +159,8 @@
     <string name="setting_virtualjaguar_frameskip">Képkocka-kihagyás</string>
     <string name="setting_virtualjaguar_m68k_clock_scale">M68K órajelszorzó</string>
     <string name="setting_virtualjaguar_risc_clock_scale">RISC (GPU/DSP) órajelszorzó</string>
-    <string name="setting_virtualjaguar_bios">Kazetta-BIOS módja (újraindítás)</string>
-    <string name="setting_virtualjaguar_bios_type">Kazetta-BIOS típusa (újraindítás)</string>
+    <string name="setting_virtualjaguar_bios">Cartridge-BIOS módja (újraindítás)</string>
+    <string name="setting_virtualjaguar_bios_type">Cartridge-BIOS típusa (újraindítás)</string>
     <string name="setting_virtualjaguar_cd_boot_mode">CD-rendszerindítási mód (újraindítás)</string>
     <string name="value_gambatte_mix_frames_disabled">Letiltva</string>
     <string name="value_gambatte_mix_frames_mix">Egyszerű</string>
@@ -188,7 +188,7 @@
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_rgb">RGB</string>
     <string name="value_genesis_plus_gx_overscan_disabled">Letiltva</string>
     <string name="value_genesis_plus_gx_overscan_topbottom">Fent/Lent</string>
-    <string name="value_genesis_plus_gx_overscan_leftright">Balra/Jobbra</string>
+    <string name="value_genesis_plus_gx_overscan_leftright">Bal/Jobb</string>
     <string name="value_genesis_plus_gx_overscan_full">Teljes</string>
     <string name="value_genesis_plus_gx_left_border_disabled">Letiltva</string>
     <string name="value_genesis_plus_gx_left_border_left">Csak bal szegély</string>
@@ -423,7 +423,7 @@
     <string name="setting_bluemsx_nospritelimits">Nincs sprite-korlát</string>
     <string name="setting_bluemsx_ym2413_enable">YM2413 FM-hang (újraindítás)</string>
     <string name="setting_bluemsx_additional_cart">Hangmodul (újraindítás)</string>
-    <string name="setting_bluemsx_cartmapper">Kazetta mappere (újraindítás)</string>
+    <string name="setting_bluemsx_cartmapper">Cartridge mapper (újraindítás)</string>
     <string name="setting_bluemsx_auto_rewind_cas">Kazetta automatikus visszatekerése</string>
     <string name="setting_bluemsx_rtc_source">Valós idejű óra (újraindítás)</string>
     <string name="setting_bluemsx_sound_io_enable">Be-/kimeneti hang</string>

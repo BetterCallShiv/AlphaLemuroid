@@ -54,7 +54,7 @@
     <string name="setting_mupen64plus_overscan_left">Overscan links van core (herstart vereist)</string>
     <string name="setting_mupen64plus_overscan_right">Overscan rechts van core (herstart vereist)</string>
     <string name="setting_mupen64plus_cpucore">Dynamische recompiler</string>
-    <string name="setting_mupen64plus_BilinearMode">Bilinear modus</string>
+    <string name="setting_mupen64plus_BilinearMode">Bilineaire modus</string>
     <string name="setting_mupen64plus_pak1">Speler 1 Pak</string>
     <string name="setting_mupen64plus_pak2">Speler 2 Pak</string>
     <string name="setting_pcsx_rearmed_frameskip">Frameskip</string>

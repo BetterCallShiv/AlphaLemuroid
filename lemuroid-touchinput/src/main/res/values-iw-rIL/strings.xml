@@ -64,11 +64,11 @@
     <string name="touch_hud_editor_style_glass">זכוכית</string>
     <string name="touch_hud_editor_style_flat">שטוח</string>
     <string name="touch_hud_editor_set_global">הגדרה כללית</string>
-    <string name="touch_hud_editor_add_combo">קומבו</string>
+    <string name="touch_hud_editor_add_combo">שילוב</string>
     <string name="touch_hud_editor_add_quick_save">שמירה מהירה</string>
     <string name="touch_hud_editor_add_quick_load">טעינה מהירה</string>
-    <string name="touch_hud_editor_combo_create_title">הוספת לחצן קומבו</string>
-    <string name="touch_hud_editor_combo_edit_title">עריכת לחצן קומבו</string>
+    <string name="touch_hud_editor_combo_create_title">הוספת לחצן שילוב</string>
+    <string name="touch_hud_editor_combo_edit_title">עריכת לחצן שילוב</string>
     <string name="touch_hud_editor_combo_edit">עריכה</string>
     <string name="touch_hud_editor_combo_delete">מחיקה</string>
     <string name="touch_hud_editor_combo_mode_hold">החזקה</string>

@@ -11,7 +11,7 @@
     <string name="rescan">Επανασάρωση</string>
     <string name="stop">Διακοπή</string>
     <string name="none">Κανένα</string>
-    <string name="directory">Κατάλογος</string>
+    <string name="directory">Φάκελος</string>
     <string name="rom_folders">Φάκελοι ROM</string>
     <string name="rom_folders_count">Φάκελοι ROM (%1$d)</string>
     <string name="add_rom_folder">Προσθήκη φακέλου</string>
@@ -34,7 +34,7 @@
     <string name="settings_category_input">Είσοδος</string>
     <string name="settings_category_misc">Διάφορα</string>
     <string name="settings_title_enable_autosave">Αυτόματη αποθήκευση κατάστασης</string>
-    <string name="settings_description_enable_autosave">Αποθήκευση κατάστασης κατά την έξοδο από το μενού παιχνιδιού</string>
+    <string name="settings_description_enable_autosave">Αποθήκευση κατάστασης κατά την έξοδο μέσω του μενού παιχνιδιού</string>
     <string name="settings_title_back_opens_menu">Το Πίσω ανοίγει το μενού παύσης</string>
     <string name="settings_description_back_opens_menu">Η κίνηση ή το κουμπί Πίσω ανοίγει το μενού παύσης αντί για άμεση έξοδο</string>
     <string name="settings_title_vita_exit_warning">Προειδοποίηση κατά την έξοδο από παιχνίδια PS Vita</string>
@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Απαιτείται επανεκκίνηση</string>
     <string name="vulkan_restart_required_message">Επανεκκινήστε το παιχνίδι για να εφαρμοστεί η νέα ανάλυση.</string>
     <string name="vulkan_restart_required_renderer_message">Επανεκκινήστε το παιχνίδι για να εφαρμοστεί ο νέος renderer.</string>
-    <string name="settings_title_immersive_mode">Λειτουργία πλήρους οθόνης</string>
+    <string name="settings_title_immersive_mode">Λειτουργία εμβύθισης</string>
     <string name="settings_description_immersive_mode">Χρωματίζει δυναμικά το φόντο με βάση την εικόνα του παιχνιδιού</string>
     <string name="settings_title_gamepad_settings">Εξωτερικές συσκευές</string>
     <string name="settings_description_gamepad_settings">Ρύθμιση εξωτερικών gamepads και πληκτρολογίων</string>
@@ -310,13 +310,13 @@
     <string name="game_toast_fast_forward_on">Ταχύτητα: %1$s</string>
     <string name="game_toast_fast_forward_off">Ταχύτητα: Ανενεργή</string>
     <string name="game_toast_fast_forward_speed_set">Η ταχύτητα ορίστηκε σε %1$s</string>
-    <string name="game_menu_rewind">Επαναφορά χρόνου</string>
-    <string name="game_menu_rewind_options_title">Επιλογές επαναφοράς χρόνου</string>
-    <string name="game_toast_rewind_empty">Δεν είναι δυνατή η περαιτέρω επαναφορά</string>
-    <string name="game_toast_rewind_enabled">Η επαναφορά χρόνου ενεργοποιήθηκε</string>
-    <string name="game_toast_rewind_disabled">Η επαναφορά χρόνου απενεργοποιήθηκε</string>
-    <string name="game_toast_rewind_speed_set">Η ταχύτητα επαναφοράς ορίστηκε σε %1$dx</string>
-    <string name="game_badge_rewinding">Επαναφορά χρόνου %1$dx</string>
+    <string name="game_menu_rewind">Κίνηση προς τα πίσω</string>
+    <string name="game_menu_rewind_options_title">Επιλογές κίνησης προς τα πίσω</string>
+    <string name="game_toast_rewind_empty">Δεν είναι δυνατή η περαιτέρω κίνηση προς τα πίσω</string>
+    <string name="game_toast_rewind_enabled">Η κίνηση προς τα πίσω ενεργοποιήθηκε</string>
+    <string name="game_toast_rewind_disabled">Η κίνηση προς τα πίσω απενεργοποιήθηκε</string>
+    <string name="game_toast_rewind_speed_set">Η ταχύτητα κίνησης προς τα πίσω ορίστηκε σε %1$dx</string>
+    <string name="game_badge_rewinding">Κίνηση προς τα πίσω %1$dx</string>
     <string name="game_menu_change_disk_disk">Δίσκος %1$s</string>
     <string name="game_menu_tilt_sensor">Αισθητήρας Κλίσης</string>
     <string name="game_menu_cheats">Cheat</string>
@@ -527,7 +527,7 @@
     <string name="vita_firmware_part_preinst">προεγκατεστημένο πακέτο</string>
     <string name="vita_firmware_part_font">πακέτο γραμματοσειρών</string>
     <string name="game_loader_error_vita_firmware_space">Δεν υπάρχει αρκετός ελεύθερος χώρος για το υλικολογισμικό PS Vita. Απαιτούνται %1$s, διαθέσιμα %2$s.</string>
-    <string name="vita_run_mode_question">Εκτέλεση από το συμπιεσμένο αρχείο ή εγκατάσταση;</string>
+    <string name="vita_run_mode_question">Εκτέλεση από το αρχείο ή εγκατάσταση;</string>
     <string name="vita_run_mode_install_note">Η εγκατάσταση μπορεί να βελτιώσει την απόδοση, αλλά κρατά δεύτερο αντίγραφο του παιχνιδιού (διπλάσιος χώρος).</string>
     <string name="vita_run_mode_space">Απαιτούνται ακόμη %1$s · ελεύθερα %2$s</string>
     <string name="vita_run_mode_no_space">Για την εγκατάσταση απαιτούνται %1$s, αλλά είναι ελεύθερα μόνο %2$s.</string>
@@ -646,7 +646,7 @@
     <string name="lemuroid_crash_disclamer">Φαίνεται ότι ο πυρήνας του Libretro αντιμετωπίζει ένα απροσδόκητο πρόβλημα. Αν το πρόβλημα παραμείνει, δοκιμάστε τα εξής:\n
         \n\u2022 Απενεργοποιήστε την αυτόματη αποθήκευση και εκτελέστε ξανά το παιχνίδι
         \n\u2022 Πηγαίνετε στις ρυθμίσεις Android και καθαρίστε την μνήμη cache της εφαρμογής
-        \n\u2022 Πηγαίνετε στις ρυθμίσεις AlphaLemuroid και εκτελέστε την Επαναφορά Εργοστασίων Ρυθμίσεων 
+        \n\u2022 Πηγαίνετε στις ρυθμίσεις AlphaLemuroid και εκτελέστε την Επαναφορά εργοστασιακών ρυθμίσεων 
         \n\n Αν καμία από τις παραπάνω λειτουργίες δεν λειτουργήσει, τότε ενδεχομένως το παιχνίδι/πυρήνας δεν υποστηρίζεται από αυτήν τη συσκευή.
     </string>
     <string name="ps2_state_other_core_version_title">Δεν ήταν δυνατή η φόρτωση της κατάστασης</string>
@@ -686,7 +686,7 @@
     <string name="shader_filter_desc_smuberstep">Πεμπτοβάθμια κλιμάκωση pixel Hermite με στρογγυλεμένες μεταβάσεις</string>
     <string name="shader_filter_desc_pixellate">Ακριβής ολοκλήρωση επιφάνειας pixel χωρίς εσωτερική θόλωση</string>
     <string name="shader_filter_desc_sharp_bilinear">Οξύτητα με ακέραια προκλιμάκωση και καθαρά κλασματικά άκρα</string>
-    <string name="shader_filter_desc_crt_geom">Καμπύλο πλαίσιο, γραμμές σάρωσης Lanczos, φωτοστέφανο και μάσκα σκιάς</string>
+    <string name="shader_filter_desc_crt_geom">Καμπύλο πλαίσιο, γραμμές σάρωσης Lanczos, φωτοστέφανο και μάσκα διαφράγματος</string>
     <string name="shader_filter_desc_fake_crt_geom">Γρήγορη καμπύλη CRT με στρογγυλεμένες γωνίες και μάσκα RGB</string>
     <string name="shader_filter_desc_zfast_crt">Γρήγορες γραμμές σάρωσης CRT με μάσκα ανάλογη της φωτεινότητας</string>
     <string name="shader_filter_desc_dot">Πλέγμα κουκκίδων με οπίσθιο φωτισμό</string>
@@ -863,7 +863,7 @@
     <string name="game_details_filename">Όνομα αρχείου</string>
     <string name="game_details_rom_size">Μέγεθος</string>
     <string name="game_details_ra_game_id">ID παιχνιδιού RA</string>
-    <string name="game_details_last_played">Τελευταίο παιχνίδι</string>
+    <string name="game_details_last_played">Παίχτηκε τελευταία</string>
     <string name="game_details_last_played_never">Ποτέ</string>
     <string name="game_details_playtime">Χρόνος παιχνιδιού</string>
     <string name="game_details_read_more">Περισσότερα</string>
@@ -1042,7 +1042,7 @@
     <string name="home_play_activity_sort_oldest">Παλαιότερα</string>
     <string name="home_play_activity_sort_longest">Μεγαλύτερης διάρκειας</string>
     <string name="home_play_activity_sort_shortest">Μικρότερης διάρκειας</string>
-    <string name="home_play_activity_sort_last_played">Τελευταίο παιχνίδι</string>
+    <string name="home_play_activity_sort_last_played">Παίχτηκε τελευταία</string>
     <string name="home_play_activity_sort_oldest_played">Παίχτηκαν λιγότερο πρόσφατα</string>
     <string name="home_play_activity_sort_most_played">Περισσότερος χρόνος παιχνιδιού</string>
     <string name="home_play_activity_sort_least_played">Λιγότερος χρόνος παιχνιδιού</string>
@@ -1069,13 +1069,13 @@
     <string name="stats_media_files_format">%1$s (αρχεία: %2$d)</string>
     <string name="stats_systems_breakdown">Παιχνίδια ανά σύστημα</string>
     <string name="settings_title_fast_forward_speed">Ταχύτητα παιχνιδιού</string>
-    <string name="settings_title_enable_rewind">Ενεργοποίηση επαναφοράς χρόνου</string>
-    <string name="settings_description_enable_rewind">Σε υποστηριζόμενα συστήματα, κρατήστε πατημένη ή εναλλάξτε την Επαναφορά χρόνου κατά το παιχνίδι</string>
-    <string name="settings_title_rewind_mode">Λειτουργία κουμπιού επαναφοράς</string>
-    <string name="settings_rewind_mode_hold">Κρατήστε πατημένο για επαναφορά</string>
+    <string name="settings_title_enable_rewind">Ενεργοποίηση κίνησης προς τα πίσω</string>
+    <string name="settings_description_enable_rewind">Σε υποστηριζόμενα συστήματα, κρατήστε πατημένη ή εναλλάξτε την Κίνηση προς τα πίσω κατά το παιχνίδι</string>
+    <string name="settings_title_rewind_mode">Λειτουργία κουμπιού κίνησης προς τα πίσω</string>
+    <string name="settings_rewind_mode_hold">Κρατήστε πατημένο για κίνηση προς τα πίσω</string>
     <string name="settings_rewind_mode_toggle">Πατήστε για εναλλαγή</string>
-    <string name="settings_title_rewind_speed">Ταχύτητα επαναφοράς</string>
-    <string name="settings_title_rewind_buffer">Όριο μνήμης επαναφοράς</string>
+    <string name="settings_title_rewind_speed">Ταχύτητα κίνησης προς τα πίσω</string>
+    <string name="settings_title_rewind_buffer">Όριο μνήμης κίνησης προς τα πίσω</string>
     <string name="rewind_buffer_32mb">32 MB</string>
     <string name="rewind_buffer_64mb">64 MB</string>
     <string name="rewind_buffer_128mb">128 MB</string>
@@ -1593,7 +1593,7 @@
     <string name="settings_group_theme_colors">Θέμα και χρώματα</string>
     <string name="settings_group_library_grid">Πλέγμα και διάταξη βιβλιοθήκης</string>
     <string name="settings_group_quick_play_speed">Γρήγορη έναρξη και ταχύτητα</string>
-    <string name="settings_group_rewind">Επαναφορά χρόνου</string>
+    <string name="settings_group_rewind">Κίνηση προς τα πίσω</string>
     <string name="settings_group_rendering_shaders">Απόδοση γραφικών και shader</string>
     <string name="settings_group_screen_layout">Οθόνη και διάταξη</string>
     <string name="settings_group_touch_controls">Χειριστήρια αφής</string>

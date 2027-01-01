@@ -29,7 +29,7 @@
     <string name="installing_core_notification_title">Uppdaterar kärnor från Play</string>
     <string name="installing_core_notification_message">Kontrollera Google Play Store-appen för att se aktuell status</string>
     <string name="game_loader_error_load_core">Libretro-kärnan laddades inte. Prova följande:\n
-        \n\u2022 Aktivera internetanslutningen och skanna om dina spel
+        \n\u2022 Aktivera internetanslutningen och sök igenom dina spel på nytt
         \n\u2022 Se till att Google Play Butik är installerat och körs
         \n\u2022 Vänta tills pågående åtgärder i Google Play Butik-appen är klara</string>
 </resources>

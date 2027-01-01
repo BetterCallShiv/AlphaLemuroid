@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">需要重新启动</string>
     <string name="vulkan_restart_required_message">重新启动游戏以应用新的分辨率。</string>
     <string name="vulkan_restart_required_renderer_message">重新启动游戏以应用新的渲染器。</string>
-    <string name="settings_title_immersive_mode">全屏模式</string>
+    <string name="settings_title_immersive_mode">沉浸模式</string>
     <string name="settings_description_immersive_mode">根据游戏画面动态为背景着色</string>
     <string name="settings_title_gamepad_settings">外部设备</string>
     <string name="settings_description_gamepad_settings">配置外接手柄和键盘</string>
@@ -525,7 +525,7 @@
     <string name="vita_firmware_part_preinst">预装包</string>
     <string name="vita_firmware_part_font">字体包</string>
     <string name="game_loader_error_vita_firmware_space">可用空间不足，无法安装 PS Vita 固件。需要 %1$s，可用 %2$s。</string>
-    <string name="vita_run_mode_question">从压缩包运行还是安装？</string>
+    <string name="vita_run_mode_question">从文件运行还是安装？</string>
     <string name="vita_run_mode_install_note">安装可能会提升性能，但会多保留一份游戏副本（占用双倍空间）。</string>
     <string name="vita_run_mode_space">还需要 %1$s · 可用 %2$s</string>
     <string name="vita_run_mode_no_space">安装需要 %1$s，但仅有 %2$s 可用。</string>
@@ -683,7 +683,7 @@
     <string name="shader_filter_desc_smuberstep">带圆润过渡的五次埃尔米特像素缩放</string>
     <string name="shader_filter_desc_pixellate">精确的像素面积积分，无内部模糊</string>
     <string name="shader_filter_desc_sharp_bilinear">锐利的整数预缩放，分数边缘干净</string>
-    <string name="shader_filter_desc_crt_geom">曲面边框、Lanczos 扫描线、光晕和阴影遮罩</string>
+    <string name="shader_filter_desc_crt_geom">曲面边框、Lanczos 扫描线、光晕和孔径栅格遮罩</string>
     <string name="shader_filter_desc_fake_crt_geom">快速 CRT 曲面，带圆角和 RGB 遮罩</string>
     <string name="shader_filter_desc_zfast_crt">快速 CRT 扫描线，遮罩随亮度变化</string>
     <string name="shader_filter_desc_dot">带背光辉光的点阵网格</string>
@@ -715,7 +715,7 @@
     <string name="shader_filter_tv_names_scalefx">抗锯齿 — ScaleFX</string>
     <string name="shader_filter_tv_names_scalefx_hybrid">抗锯齿 — ScaleFX-Hybrid</string>
     <string name="shader_filter_tv_names_scalefx_raa">抗锯齿 — ScaleFX+rAA</string>
-    <string name="shader_filter_tv_names_ffx_cas">锐度 — FidelityFX CAS</string>
+    <string name="shader_filter_tv_names_ffx_cas">锐化 — FidelityFX CAS</string>
     <string name="shader_filter_gles2_note">动态模糊需要 OpenGL ES 3.0+</string>
     <string name="shader_filter_cas_gles2_note">FidelityFX CAS 锐化需要 OpenGL ES 3.0+</string>
     <string name="viewport_alignment_names_top">上</string>
@@ -1335,7 +1335,7 @@
     <string name="about_category_developer">开发者</string>
     <string name="about_author_subtitle">GitHub 上的 @BetterCallShiv</string>
     <string name="about_source_title">源代码</string>
-    <string name="about_category_credits">鸣谢与致谢</string>
+    <string name="about_category_credits">鸣谢</string>
     <string name="about_credit_swordfish_subtitle">原版 Lemuroid 与 LibretroDroid</string>
     <string name="about_credit_libretro_subtitle">模拟器核心与 Libretro API</string>
     <string name="about_credit_ra_subtitle">成就与进度跟踪</string>
@@ -1350,7 +1350,7 @@
     <string name="handheld_compact_mode_always">始终</string>
     <string name="handheld_compact_mode_off">关闭</string>
     <string name="menu_compact_grid">紧凑封面网格</string>
-    <string name="menu_standard_grid">默认网格</string>
+    <string name="menu_standard_grid">标准网格</string>
     <string name="menu_original_cover_grid">原始网格</string>
     <string name="menu_uniform_cover_grid">统一网格</string>
     <string name="settings_title_original_cover_grid">原始封面网格</string>
@@ -1392,7 +1392,7 @@
     <string name="settings_description_hide_top_bar_on_scroll">向下滚动时隐藏顶栏</string>
     <string name="settings_title_ui_launch_animations">启动动画</string>
     <string name="settings_description_ui_launch_animations">游戏启动时显示缩放动画</string>
-    <string name="settings_group_home_screen">主屏幕</string>
+    <string name="settings_group_home_screen">首页</string>
     <string name="settings_title_home_show_top_rated">显示评分最高</string>
     <string name="settings_description_home_show_top_rated">在首页显示“评分最高”一栏</string>
     <string name="settings_title_home_show_collections">显示合集</string>
@@ -1420,7 +1420,7 @@
     <string name="toast_recent_history_cleared">已清除最近游玩历史</string>
     <string name="toast_play_history_action_failed">无法更新游玩历史</string>
     <string name="settings_play_history_busy_background">请等待后台任务完成</string>
-    <string name="home_all_sections_hidden_title">主屏幕是空的</string>
+    <string name="home_all_sections_hidden_title">首页是空的</string>
     <string name="home_all_sections_hidden_message">没有最近或收藏的游戏，且所有可选栏目都已隐藏。</string>
     <string name="home_manage_sections_action">在“外观”中管理</string>
     <string name="theme_dialog_title">选择主题颜色</string>
@@ -1637,7 +1637,7 @@
     <string name="threeds_nand_importing">正在导入 3DS 系统文件…</string>
     <string name="threeds_nand_clear_button">移除</string>
     <string name="threeds_nand_clear_confirm_title">移除 3DS 系统程序？</string>
-    <string name="threeds_nand_clear_confirm_message">将移除已导入的 3DS NAND 系统程序、唯一文件和 sysdata。3DS 游戏存档、SD 数据和配置不会被删除。</string>
+    <string name="threeds_nand_clear_confirm_message">将移除已导入的 3DS NAND 系统程序、主机专属文件和 sysdata。3DS 游戏存档、SD 数据和配置不会被删除。</string>
     <string name="threeds_nand_cleared_toast">已移除 3DS 系统程序</string>
     <string name="threeds_nand_cleared_restart_toast">已移除 3DS 系统程序（重新启动游戏后生效）</string>
     <string name="threeds_nand_clear_failed_toast">无法移除部分 3DS 系统文件</string>

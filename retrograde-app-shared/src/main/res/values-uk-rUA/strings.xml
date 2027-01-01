@@ -182,7 +182,7 @@
     <string name="value_stella_filter_composite">Композитний</string>
     <string name="value_stella_filter_svideo">S-Video</string>
     <string name="value_stella_filter_rgb">RGB</string>
-    <string name="value_stella_filter_badlyadjusted">Неправильне налаштування</string>
+    <string name="value_stella_filter_badlyadjusted">Погано налаштований</string>
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_disabled">Вимкнено</string>
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_monochrome">Монохромний</string>
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_composite">Композитний</string>
@@ -296,14 +296,14 @@
     <string name="value_opera_region_pal1">PAL1 (320×288 @ 50 Гц)</string>
     <string name="value_opera_region_pal2">PAL2 (384×288 @ 50 Гц)</string>
     <string name="value_opera_cd_1x">1x (~150 КБ/с)</string>
-    <string name="value_opera_cd_2x">2x (~300 KB/s, типово)</string>
+    <string name="value_opera_cd_2x">2x (~300 КБ/с, типово)</string>
     <string name="value_opera_cd_4x">4x (~600 КБ/с)</string>
     <string name="value_opera_cd_8x">8x (~1200 КБ/с)</string>
     <string name="value_opera_cd_16x">16x (2400 КБ/с)</string>
     <string name="value_opera_cd_24x">24x (3600 КБ/с)</string>
     <string name="value_opera_cd_32x">32x (4800 КБ/с)</string>
     <string name="value_opera_cd_unbounded">Без обмеження</string>
-    <string name="value_opera_cpu_1_0x">1.0x (12.5 MHz, типово)</string>
+    <string name="value_opera_cpu_1_0x">1.0x (12.5 МГц, типово)</string>
     <string name="value_opera_cpu_1_2x">1.2x (15.0 МГц)</string>
     <string name="value_opera_cpu_1_5x">1.5x (18.75 МГц)</string>
     <string name="value_opera_cpu_1_8x">1.8x (22.5 МГц)</string>
@@ -451,7 +451,7 @@
     <string name="setting_dolphin_dsp_hle">Емуляція звуку (перезапуск)</string>
     <string name="setting_dolphin_wait_for_shaders">Компілювати шейдери до запуску (перезапуск)</string>
     <string name="setting_dolphin_skip_gc_bios">Пропускати заставку BIOS (перезапуск)</string>
-    <string name="setting_dolphin_sensor_bar_position">Положення сенсорної панелі (перезапуск)</string>
+    <string name="setting_dolphin_sensor_bar_position">Положення Sensor Bar (перезапуск)</string>
     <string name="setting_dolphin_ir_offset">Вертикальний зсув вказівника</string>
     <string name="setting_dolphin_ir_yaw">Горизонтальний діапазон вказівника</string>
     <string name="setting_dolphin_ir_pitch">Вертикальний діапазон вказівника</string>
@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">Сповіщення про компіляцію шейдерів</string>
     <string name="setting_vita3k_cpu_opt">Оптимізація ЦП (перезапуск)</string>
     <string name="setting_vita3k_content_subdirs">Оновлення та DLC у вкладених папках (перезапуск)</string>
-    <string name="value_vita3k_pkg_mode_run">Запустити з архіву</string>
+    <string name="value_vita3k_pkg_mode_run">Запустити з файлу</string>
     <string name="value_vita3k_pkg_mode_install">Встановити</string>
     <string name="value_vita3k_lang_english_us">Англійська (США)</string>
     <string name="value_vita3k_lang_english_uk">Англійська (Велика Британія)</string>

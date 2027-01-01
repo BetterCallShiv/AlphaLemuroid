@@ -193,9 +193,9 @@
     <string name="settings_title_direct_game_load">Carga directa del juego</string>
     <string name="settings_description_direct_game_load">Reduce el tiempo de carga y el uso de la caché en consolas admitidas.</string>
     <string name="settings_title_enable_rumble">Vibración</string>
-    <string name="settings_description_enable_rumble">Habilita la vibración en juegos y controladores compatibles</string>
+    <string name="settings_description_enable_rumble">Habilita la vibración en juegos y mandos compatibles</string>
     <string name="settings_title_enable_device_rumble">Vibración del dispositivo</string>
-    <string name="settings_description_enable_device_rumble">Cuando ningún controlador esté conectado vibrar el dispositivo en su lugar</string>
+    <string name="settings_description_enable_device_rumble">Cuando no haya ningún mando conectado, vibra el dispositivo en su lugar</string>
     <string name="reset_settings_warning_message_title">¿Estás seguro?</string>
     <string name="reset_settings_warning_message_description">Esto restablecerá AlphaLemuroid a su configuración de fábrica. Se conservarán los estados y las partidas guardadas.</string>
     <string name="settings_title_save_sync">Guardados en la nube</string>
@@ -208,7 +208,7 @@
     <string name="settings_save_sync_include_saves">Sincronizar las partidas guardadas en el juego</string>
     <string name="settings_save_sync_include_saves_description">%1$s en el dispositivo</string>
     <string name="settings_save_sync_include_states">Sincronizar estados</string>
-    <string name="settings_save_sync_include_states_description">Más conveniente, pero más pesado y menos fiable. Elige qué núcleo/sistemas quieres sincronizar</string>
+    <string name="settings_save_sync_include_states_description">Más conveniente, pero más pesado y menos fiable. Elige qué núcleos/sistemas quieres sincronizar</string>
     <string name="game_context_menu_add_to_favorites">Añadir a favoritos</string>
     <string name="game_context_menu_remove_from_favorites">Quitar de favoritos</string>
     <string name="game_context_menu_remove_from_recents">Quitar de recientes</string>
@@ -556,7 +556,7 @@
     <string name="game_loader_error_encrypted_3ds">Esta ROM de Nintendo 3DS está cifrada y no se puede iniciar. Usa una ROM descifrada (.3ds, .cci o .cxi).</string>
     <string name="game_loader_error_azahar_required">Este formato de Nintendo 3DS (.zcci, .zcxi, .z3dsx, .bcci, .bcxi) requiere el núcleo Azahar. Cambia el núcleo de 3DS a Azahar en Configuración.</string>
     <string name="game_shortcut_error">Se produjo un error al cargar el juego. Asegúrate de que el juego todavía exista en tu biblioteca.</string>
-    <string name="dialog_saf_not_found">Este dispositivo no es compatible con el selector de archivos StorageAccessFramework. Por favor, copia manualmente los archivos ROM sin comprimir en %1$s y pulsa Reescanear.</string>
+    <string name="dialog_saf_not_found">Este dispositivo no es compatible con el selector de archivos StorageAccessFramework. Por favor, copia manualmente los archivos ROM sin comprimir en %1$s y pulsa Re-escanear.</string>
     <plurals name="system_grid_details">
         <item quantity="one">%1$s juego</item>
         <item quantity="many">%1$s juegos</item>
@@ -652,7 +652,7 @@
         \n\u2022 Ve a los ajustes de AlphaLemuroid y realiza un restablecimiento de fábrica
         \n\n Si nada de lo anterior funciona, es posible que este juego/núcleo no sea compatible con este dispositivo.
     </string>
-    <string name="ps2_state_other_core_version_title">No se puede cargar la partida</string>
+    <string name="ps2_state_other_core_version_title">No se puede cargar el estado guardado</string>
     <string name="ps2_state_other_core_version">Este estado se creó con otra versión del núcleo de PS2 y no se puede cargar. Las partidas de tu memory card siguen funcionando.</string>
     <string name="java_state_not_loaded">Este estado guardado probablemente se creó con otra versión del núcleo de Java o con otros ajustes, por lo que no se puede cargar. Las partidas guardadas dentro del juego siguen funcionando.</string>
     <string name="java_restart_required_message">Los nuevos ajustes se usarán después de reiniciar el juego. Continuarás donde estás ahora.</string>
@@ -919,7 +919,7 @@
     <string name="controller_letter_jump_requires_name_sort">Ordena por nombre para saltar por letra</string>
     <string name="sort_order_rating_desc">Valoración (mayor → menor)</string>
     <string name="sort_order_rating_asc">Valoración (menor → mayor)</string>
-    <string name="sort_order_most_rated">Con más votos</string>
+    <string name="sort_order_most_rated">Mejor valorados</string>
     <string name="sort_order_recently_played">Jugados recientemente</string>
     <string name="sort_order_most_played">Más jugados</string>
     <string name="sort_order_favorites_first">Favoritos primero</string>
@@ -981,8 +981,8 @@
     <string name="home_play_activity_calendar_today">Hoy</string>
     <string name="home_play_activity_calendar_clear_date">Borrar fecha</string>
     <string name="home_play_activity_streak_hint">Las rachas cuentan los días con al menos 10 minutos</string>
-    <string name="home_play_activity_top_game_label">Juego principal</string>
-    <string name="home_play_activity_top_platform_label">Sistema principal</string>
+    <string name="home_play_activity_top_game_label">Juego más jugado</string>
+    <string name="home_play_activity_top_platform_label">Sistema más jugado</string>
     <string name="home_play_activity_longest_label">Partida más larga</string>
     <string name="home_play_activity_streak_label">Racha actual</string>
     <string name="home_play_activity_best_streak_label">Mejor racha</string>
@@ -1037,7 +1037,7 @@
         <item quantity="many">%1$d juegos</item>
         <item quantity="other">%1$d juegos</item>
     </plurals>
-    <string name="home_play_activity_dialog_top_game_label">Juego principal</string>
+    <string name="home_play_activity_dialog_top_game_label">Juego más jugado</string>
     <string name="home_play_activity_dialog_filter_system">Filtrar</string>
     <string name="game_details_play_activity_empty">No hay actividad registrada para este juego.</string>
     <string name="home_play_activity_range_7_days">7 días</string>
@@ -1512,7 +1512,7 @@
     <string name="data_folder_action_switch_anyway">Cambiar de todos modos</string>
     <string name="game_menu_overlay">Overlay</string>
     <string name="settings_title_overlays">Overlays y marcos</string>
-    <string name="settings_description_overlays">Marcos .cfg de RetroArch, marcos de imagen y mandos táctiles personalizados</string>
+    <string name="settings_description_overlays">Marcos .cfg de RetroArch, marcos de imagen y controles táctiles personalizados</string>
     <string name="overlay_none">Ninguno</string>
     <string name="overlay_enable">Habilitar overlays</string>
     <string name="overlay_import">Importar (.zip / .png / .cfg)</string>
@@ -1526,7 +1526,7 @@
     <string name="overlay_filter_all">Todos</string>
     <string name="overlay_filter_bezels">Marcos</string>
     <string name="overlay_filter_effects">Efectos</string>
-    <string name="overlay_filter_gamepads">Mandos táctiles</string>
+    <string name="overlay_filter_gamepads">Controles táctiles</string>
     <string name="overlay_badge_bezel">Marco</string>
     <string name="overlay_badge_effect">Efecto</string>
     <string name="overlay_badge_touch">Táctil</string>

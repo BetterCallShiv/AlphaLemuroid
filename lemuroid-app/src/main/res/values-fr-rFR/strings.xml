@@ -193,9 +193,9 @@
     <string name="settings_title_direct_game_load">Chargement direct du jeu</string>
     <string name="settings_description_direct_game_load">Réduire le temps de chargement et l\'utilisation du cache sur les consoles supportées.</string>
     <string name="settings_title_enable_rumble">Vibrations</string>
-    <string name="settings_description_enable_rumble">Activer les vibrations dans les jeux et les contrôleurs pris en charge</string>
+    <string name="settings_description_enable_rumble">Activer les vibrations dans les jeux et les manettes pris en charge</string>
     <string name="settings_title_enable_device_rumble">Vibrations de l\'appareil</string>
-    <string name="settings_description_enable_device_rumble">Quand aucun contrôleur n\'est connecté, utiliser les vibrations de l\'appareil</string>
+    <string name="settings_description_enable_device_rumble">Quand aucune manette n\'est connectée, utiliser les vibrations de l\'appareil</string>
     <string name="reset_settings_warning_message_title">Êtes-vous sûr(e) ?</string>
     <string name="reset_settings_warning_message_description">Cela réinitialisera AlphaLemuroid à ses paramètres d\'origine. Les sauvegardes et les sauvegardes instantanées seront préservées.</string>
     <string name="settings_title_save_sync">Sauvegarde dans le Nuage</string>
@@ -287,7 +287,7 @@
     <string name="game_menu_restart">Redémarrer</string>
     <string name="game_menu_quit">Quitter</string>
     <string name="game_menu_settings">Paramètres</string>
-    <string name="game_menu_state">Sauvegarde Instantanée %1$s</string>
+    <string name="game_menu_state">Sauvegarde instantanée %1$s</string>
     <string name="game_menu_state_quick">Sauvegarde rapide</string>
     <string name="game_menu_state_new">Nouvelle sauvegarde instantanée</string>
     <string name="game_menu_state_new_desc">Sauvegarder dans l\'emplacement %1$s</string>
@@ -516,7 +516,7 @@
         \n\u2022 Allez dans les paramètres d\'AlphaLemuroid et effectuez une réinitialisation d\'usine
         \n\nSi rien de tout cela ne fonctionne, il est possible que ce jeu/cœur ne soit pas pris en charge par cet appareil.
     </string>
-    <string name="game_loader_error_missing_bios">Il semble que vous n\'ayez pas le BIOS requis, mettez-les dans votre répertoire ROMs et effectuez un rescan. Fichiers requis : %1$s</string>
+    <string name="game_loader_error_missing_bios">Il semble que vous n\'ayez pas le BIOS requis ; placez-le dans votre dossier de ROMs et relancez un scan. Fichiers requis : %1$s</string>
     <string name="ps2_error_missing_bios">Ce jeu nécessite un BIOS PS2. Toutes les régions conviennent. Appuyez sur Importer un BIOS pour l\'ajouter.</string>
     <string name="ps2_bios_not_found">Aucun BIOS PS2 trouvé dans les fichiers sélectionnés.</string>
     <string name="ps2_bios_refused_ps1">Non importé : BIOS PS1, pas PS2</string>
@@ -650,7 +650,7 @@
         \n\u2022 Désactivez la sauvegarde automatique et relancez le jeu
         \n\u2022 Allez dans les paramètres Android et videz le cache de l\'application
         \n\u2022 Allez dans les paramètres de AlphaLemuroid et effectuez une réinitialisation aux réglages d\'origine
-        \n\n Si aucun des éléments ci-dessus ne fonctionne, Il est possible que ce jeu/cœur n\'est pas pris en charge par votre appareil.
+        \n\n Si aucun des éléments ci-dessus ne fonctionne, il est possible que ce jeu/cœur ne soit pas pris en charge par votre appareil.
     </string>
     <string name="ps2_state_other_core_version_title">Impossible de charger la sauvegarde instantanée</string>
     <string name="ps2_state_other_core_version">Cette sauvegarde instantanée provient d\'une autre version du cœur PS2 et ne peut pas être chargée. Vos sauvegardes sur carte mémoire fonctionnent toujours.</string>
@@ -981,8 +981,8 @@
     <string name="home_play_activity_calendar_today">Aujourd\'hui</string>
     <string name="home_play_activity_calendar_clear_date">Effacer la date</string>
     <string name="home_play_activity_streak_hint">Les séries comptent les jours avec au moins 10 minutes de jeu</string>
-    <string name="home_play_activity_top_game_label">Jeu principal</string>
-    <string name="home_play_activity_top_platform_label">Système principal</string>
+    <string name="home_play_activity_top_game_label">Jeu le plus joué</string>
+    <string name="home_play_activity_top_platform_label">Système le plus joué</string>
     <string name="home_play_activity_longest_label">Plus longue partie</string>
     <string name="home_play_activity_streak_label">Série actuelle</string>
     <string name="home_play_activity_best_streak_label">Meilleure série</string>
@@ -1037,7 +1037,7 @@
         <item quantity="many">%1$d jeux</item>
         <item quantity="other">%1$d jeux</item>
     </plurals>
-    <string name="home_play_activity_dialog_top_game_label">Jeu principal</string>
+    <string name="home_play_activity_dialog_top_game_label">Jeu le plus joué</string>
     <string name="home_play_activity_dialog_filter_system">Filtrer</string>
     <string name="game_details_play_activity_empty">Aucune activité enregistrée pour ce jeu.</string>
     <string name="home_play_activity_range_7_days">7 jours</string>
@@ -1521,7 +1521,7 @@
     <string name="overlay_importing">Importation…</string>
     <string name="overlay_imported_count">Overlays importés : %1$d</string>
     <string name="overlay_scope_game">Ce jeu</string>
-    <string name="overlay_scope_system">Tout %1$s</string>
+    <string name="overlay_scope_system">Tous les jeux %1$s</string>
     <string name="overlay_scope_global">Global</string>
     <string name="overlay_filter_all">Tous</string>
     <string name="overlay_filter_bezels">Cadres</string>

@@ -132,7 +132,7 @@
     <string name="setting_yabasanshiro_resolution_mode">Εσωτερική ανάλυση (επανεκκίνηση)</string>
     <string name="setting_yabasanshiro_frameskip">Αυτόματη παράλειψη καρέ</string>
     <string name="setting_yabasanshiro_polygon_mode">Λειτουργία πολυγώνων (επανεκκίνηση)</string>
-    <string name="setting_yabasanshiro_addon_cart">Κασέτα RAM (επανεκκίνηση)</string>
+    <string name="setting_yabasanshiro_addon_cart">Κάρτριτζ RAM (επανεκκίνηση)</string>
     <string name="setting_yabasanshiro_force_hle_bios">Επιβολή HLE BIOS (επανεκκίνηση)</string>
     <string name="setting_gearcoleco_overscan">Περιθώρια</string>
     <string name="setting_gearcoleco_aspect_ratio">Αναλογία διαστάσεων</string>
@@ -160,8 +160,8 @@
     <string name="setting_virtualjaguar_frameskip">Παράλειψη καρέ</string>
     <string name="setting_virtualjaguar_m68k_clock_scale">Πολλαπλασιαστής ρολογιού M68K</string>
     <string name="setting_virtualjaguar_risc_clock_scale">Πολλαπλασιαστής ρολογιού RISC (GPU/DSP)</string>
-    <string name="setting_virtualjaguar_bios">Λειτουργία BIOS κασέτας (επανεκκίνηση)</string>
-    <string name="setting_virtualjaguar_bios_type">Τύπος BIOS κασέτας (επανεκκίνηση)</string>
+    <string name="setting_virtualjaguar_bios">Λειτουργία BIOS κάρτριτζ (επανεκκίνηση)</string>
+    <string name="setting_virtualjaguar_bios_type">Τύπος BIOS κάρτριτζ (επανεκκίνηση)</string>
     <string name="setting_virtualjaguar_cd_boot_mode">Λειτουργία εκκίνησης CD (επανεκκίνηση)</string>
     <!-- Core settings values. Duplicated here to ease the translation process. -->
     <string name="value_gambatte_mix_frames_disabled">Απενεργοποιημένο</string>
@@ -230,7 +230,7 @@
     <string name="value_ppsspp_cpu_core_irjit">IR JIT</string>
     <string name="value_ppsspp_cpu_core_interpreter">Διερμηνέας</string>
     <string name="value_wswan_rotate_display_landscape">Οριζόντια</string>
-    <string name="value_wswan_rotate_display_portrait">Πορτρέτο</string>
+    <string name="value_wswan_rotate_display_portrait">Κατακόρυφα</string>
     <string name="value_handy_rot_none">0</string>
     <string name="value_handy_rot_90">90</string>
     <string name="value_handy_rot_270">270</string>
@@ -424,8 +424,8 @@
     <string name="setting_bluemsx_overscan">Περικοπή overscan</string>
     <string name="setting_bluemsx_nospritelimits">Χωρίς όριο sprite</string>
     <string name="setting_bluemsx_ym2413_enable">Ήχος FM YM2413 (επανεκκίνηση)</string>
-    <string name="setting_bluemsx_additional_cart">Κασέτα ήχου (επανεκκίνηση)</string>
-    <string name="setting_bluemsx_cartmapper">Mapper κασέτας (επανεκκίνηση)</string>
+    <string name="setting_bluemsx_additional_cart">Κάρτριτζ ήχου (επανεκκίνηση)</string>
+    <string name="setting_bluemsx_cartmapper">Mapper κάρτριτζ (επανεκκίνηση)</string>
     <string name="setting_bluemsx_auto_rewind_cas">Αυτόματη επαναφορά κασέτας στην αρχή</string>
     <string name="setting_bluemsx_rtc_source">Ρολόι πραγματικού χρόνου (επανεκκίνηση)</string>
     <string name="setting_bluemsx_sound_io_enable">Ήχος I/O</string>
@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">Ειδοποιήσεις μεταγλώττισης shader</string>
     <string name="setting_vita3k_cpu_opt">Βελτιστοποιήσεις CPU (επανεκκίνηση)</string>
     <string name="setting_vita3k_content_subdirs">Ενημερώσεις και DLC σε υποφακέλους (επανεκκίνηση)</string>
-    <string name="value_vita3k_pkg_mode_run">Εκτέλεση από συμπιεσμένο αρχείο</string>
+    <string name="value_vita3k_pkg_mode_run">Εκτέλεση από το αρχείο</string>
     <string name="value_vita3k_pkg_mode_install">Εγκατάσταση</string>
     <string name="value_vita3k_lang_english_us">Αγγλικά (Ηνωμένες Πολιτείες)</string>
     <string name="value_vita3k_lang_english_uk">Αγγλικά (Ηνωμένο Βασίλειο)</string>
@@ -523,7 +523,7 @@
     <string name="value_vita3k_button_cross">Σταυρός</string>
     <string name="value_vita3k_button_circle">Κύκλος</string>
     <string name="value_vita3k_mapping_double_buffer">Διπλό buffer</string>
-    <string name="value_vita3k_mapping_external_host">Εξωτερικός κεντρικός υπολογιστής</string>
+    <string name="value_vita3k_mapping_external_host">Εξωτερικός host</string>
     <string name="value_vita3k_mapping_page_table">Πίνακας σελίδων</string>
     <string name="value_vita3k_aniso_off">Ανενεργό</string>
     <string name="value_vita3k_delay_off">Ανενεργό</string>

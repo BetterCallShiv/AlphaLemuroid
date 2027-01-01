@@ -164,7 +164,7 @@
     <string name="setting_virtualjaguar_bios_type">Tipus de BIOS del cartutx (reinici)</string>
     <string name="setting_virtualjaguar_cd_boot_mode">Mode d\'arrencada del CD (reinici)</string>
     <!-- Core settings values. Duplicated here to ease the translation process. -->
-    <string name="value_gambatte_mix_frames_disabled">Deshabilitat</string>
+    <string name="value_gambatte_mix_frames_disabled">Desactivat</string>
     <string name="value_gambatte_mix_frames_mix">Simple</string>
     <string name="value_gambatte_mix_frames_lcd_ghosting">Efecte fantasma LCD (precís)</string>
     <string name="value_gambatte_mix_frames_lcd_ghosting_fast">Efecte fantasma LCD (ràpid)</string>
@@ -183,12 +183,12 @@
     <string name="value_stella_filter_svideo">S-Video</string>
     <string name="value_stella_filter_rgb">RGB</string>
     <string name="value_stella_filter_badlyadjusted">Mal ajustat</string>
-    <string name="value_genesis_plus_gx_blargg_ntsc_filter_disabled">Deshabilitat</string>
+    <string name="value_genesis_plus_gx_blargg_ntsc_filter_disabled">Desactivat</string>
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_monochrome">Monocrom</string>
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_composite">Composició</string>
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_svideo">S-Video</string>
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_rgb">RGB</string>
-    <string name="value_genesis_plus_gx_overscan_disabled">Deshabilitat</string>
+    <string name="value_genesis_plus_gx_overscan_disabled">Desactivat</string>
     <string name="value_genesis_plus_gx_overscan_topbottom">Superior/Inferior</string>
     <string name="value_genesis_plus_gx_overscan_leftright">Esquerra / dreta</string>
     <string name="value_genesis_plus_gx_overscan_full">Complet</string>
@@ -375,7 +375,7 @@
     <string name="setting_atari800_artifacting_mode">Artifacting d\'alta resolució</string>
     <string name="setting_atari800_sioaccel">Acceleració SIO</string>
     <string name="setting_atari800_pokey_stereo">POKEY estèreo (reinici)</string>
-    <string name="setting_atari800_autofire">Dispar automàtic del joystick</string>
+    <string name="setting_atari800_autofire">Foc automàtic del joystick</string>
     <string name="setting_atari800_resolution">Resolució interna</string>
     <string name="setting_atari800_os_xl">ROM del SO XL/XE (reinici)</string>
     <string name="setting_atari800_os_800">ROM del SO 400/800 (reinici)</string>
@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">Avís de compilació de shaders</string>
     <string name="setting_vita3k_cpu_opt">Optimitzacions de la CPU (reinici)</string>
     <string name="setting_vita3k_content_subdirs">Actualitzacions i DLC en subcarpetes (reinici)</string>
-    <string name="value_vita3k_pkg_mode_run">Executa des de l\'arxiu</string>
+    <string name="value_vita3k_pkg_mode_run">Executa des del fitxer</string>
     <string name="value_vita3k_pkg_mode_install">Instal·la</string>
     <string name="value_vita3k_lang_english_us">Anglès (Estats Units)</string>
     <string name="value_vita3k_lang_english_uk">Anglès (Regne Unit)</string>

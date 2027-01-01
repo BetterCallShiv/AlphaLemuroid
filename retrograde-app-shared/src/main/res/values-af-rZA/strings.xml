@@ -126,7 +126,7 @@
     <string name="setting_flycast_widescreen_hack">Breëskermhack</string>
     <string name="setting_flycast_alpha_sorting">Alfasortering</string>
     <string name="setting_flycast_cable_type">Kabeltipe (herbegin)</string>
-    <string name="setting_flycast_threaded_rendering">Multidraad-weergawe</string>
+    <string name="setting_flycast_threaded_rendering">Multidraad-weergewing</string>
     <string name="setting_flycast_auto_skip_frame">Frameskip</string>
     <string name="setting_yabasanshiro_resolution_mode">Interne resolusie (herbegin)</string>
     <string name="setting_yabasanshiro_frameskip">Outomatiese frameskip</string>
@@ -143,7 +143,7 @@
     <string name="setting_a5200_input_hack">Kontrolehack</string>
     <string name="setting_a5200_analog_response">Analoogrespons</string>
     <string name="setting_a5200_enable_new_pokey">Hoëtrou-POKEY (herbegin)</string>
-    <string name="setting_opera_high_resolution">CEL-weergawe in hoë resolusie</string>
+    <string name="setting_opera_high_resolution">CEL-weergewing in hoë resolusie</string>
     <string name="setting_opera_region">Streek / videomodus</string>
     <string name="setting_opera_cd_speed">CD-ROM-spoed</string>
     <string name="setting_opera_cpu_overclock">Stelseloorkloking</string>
@@ -159,8 +159,8 @@
     <string name="setting_virtualjaguar_frameskip">Frameskip</string>
     <string name="setting_virtualjaguar_m68k_clock_scale">M68K-klokskaal</string>
     <string name="setting_virtualjaguar_risc_clock_scale">RISC-klokskaal (GPU/DSP)</string>
-    <string name="setting_virtualjaguar_bios">Kasset-BIOS-modus (herbegin)</string>
-    <string name="setting_virtualjaguar_bios_type">Kasset-BIOS-tipe (herbegin)</string>
+    <string name="setting_virtualjaguar_bios">Cartridge-BIOS-modus (herbegin)</string>
+    <string name="setting_virtualjaguar_bios_type">Cartridge-BIOS-tipe (herbegin)</string>
     <string name="setting_virtualjaguar_cd_boot_mode">CD-beginmodus (herbegin)</string>
     <string name="value_gambatte_mix_frames_disabled">Gedeaktiveer</string>
     <string name="value_gambatte_mix_frames_mix">Eenvoudig</string>
@@ -423,7 +423,7 @@
     <string name="setting_bluemsx_nospritelimits">Geen sprite-limiet nie</string>
     <string name="setting_bluemsx_ym2413_enable">YM2413 FM-klank (herbegin)</string>
     <string name="setting_bluemsx_additional_cart">Klankmodule (herbegin)</string>
-    <string name="setting_bluemsx_cartmapper">Kasset-mapper (herbegin)</string>
+    <string name="setting_bluemsx_cartmapper">Cartridge-mapper (herbegin)</string>
     <string name="setting_bluemsx_auto_rewind_cas">Spoel kasset outomaties terug</string>
     <string name="setting_bluemsx_rtc_source">Intydse klok (herbegin)</string>
     <string name="setting_bluemsx_sound_io_enable">I/O-klank</string>
@@ -495,7 +495,7 @@
     <string name="setting_vita3k_fps_hack">FPS-hack (30 na 60)</string>
     <string name="setting_vita3k_pstv_mode">PS TV-modus (herbegin)</string>
     <string name="setting_vita3k_memory_mapping">Geheuekartering (herbegin)</string>
-    <string name="setting_vita3k_high_accuracy">Weergawe met hoë presisie (herbegin)</string>
+    <string name="setting_vita3k_high_accuracy">Weergewing met hoë presisie (herbegin)</string>
     <string name="setting_vita3k_disable_surface_sync">Deaktiveer oppervlaksinkronisering</string>
     <string name="setting_vita3k_async_pipeline">Asinchrone kompilering van pyplyne</string>
     <string name="setting_vita3k_anisotropic_filtering">Anisotropiese filtrering</string>

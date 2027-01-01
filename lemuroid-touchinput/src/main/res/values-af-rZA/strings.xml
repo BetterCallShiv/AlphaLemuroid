@@ -82,7 +82,7 @@
     <string name="touch_hud_editor_combo_turbo_rate_taps_per_sec">%1$d drukke/s</string>
     <string name="touch_hud_editor_combo_primary_section">Knoppies</string>
     <string name="touch_hud_editor_combo_more_section">DPAD en stelsel</string>
-    <string name="touch_hud_editor_combo_trigger_mode">Snellermodus</string>
+    <string name="touch_hud_editor_combo_trigger_mode">Aktiveermodus</string>
     <string name="touch_hud_editor_combo_custom_label">Eie etiket (opsioneel)</string>
     <string name="touch_hud_editor_combo_add_action">Voeg by</string>
 </resources>

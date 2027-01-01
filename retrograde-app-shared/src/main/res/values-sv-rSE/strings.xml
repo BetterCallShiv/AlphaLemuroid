@@ -196,8 +196,8 @@
     <string name="value_genesis_plus_gx_left_border_left">Endast vänster kant</string>
     <string name="value_genesis_plus_gx_left_border_left_right">Vänster och höger kant</string>
     <string name="value_mupen64plus_cpucore_dynamicrecompiler">Dynamisk omkompilator</string>
-    <string name="value_mupen64plus_cpucore_pureinterpreter">Ren tolkare</string>
-    <string name="value_mupen64plus_cpucore_cachedinterpreter">Cachad tolkare</string>
+    <string name="value_mupen64plus_cpucore_pureinterpreter">Ren interpretator</string>
+    <string name="value_mupen64plus_cpucore_cachedinterpreter">Cachad interpretator</string>
     <string name="value_mupen64plus_bilinearmode_standard">Standard</string>
     <string name="value_mupen64plus_bilinearmode_3point">3-punkts</string>
     <string name="value_mupen64plus_mupen64plus_pak1_memory">Minne</string>
@@ -228,7 +228,7 @@
     <string name="value_desmume_screens_layout_leftright">Vänster - Höger</string>
     <string name="value_ppsspp_cpu_core_jit">JIT</string>
     <string name="value_ppsspp_cpu_core_irjit">IR JIT</string>
-    <string name="value_ppsspp_cpu_core_interpreter">Tolkare</string>
+    <string name="value_ppsspp_cpu_core_interpreter">Interpretator</string>
     <string name="value_wswan_rotate_display_landscape">Liggande</string>
     <string name="value_wswan_rotate_display_portrait">Stående</string>
     <string name="value_handy_rot_none">0</string>
@@ -367,8 +367,8 @@
     <string name="value_swanstation_aspect_native">Korrigerad (egen region)</string>
     <string name="value_swanstation_msaa_1">Inaktiverad</string>
     <string name="value_swanstation_cpu_recompiler">Omkompilator (snabbast)</string>
-    <string name="value_swanstation_cpu_cached">Cachad tolkare</string>
-    <string name="value_swanstation_cpu_interpreter">Tolkare</string>
+    <string name="value_swanstation_cpu_cached">Cachad interpretator</string>
+    <string name="value_swanstation_cpu_interpreter">Interpretator</string>
     <string name="setting_atari800_system">Atari-system (omstart)</string>
     <string name="setting_atari800_ntscpal">Videostandard</string>
     <string name="setting_atari800_internalbasic">Intern BASIC (omstart)</string>

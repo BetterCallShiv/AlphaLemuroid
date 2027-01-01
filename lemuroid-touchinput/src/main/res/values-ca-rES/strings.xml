@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="touch_customize_button_done">Fet</string>
-    <string name="touch_customize_button_reset">Reinicia</string>
+    <string name="touch_customize_button_reset">Restableix</string>
     <string name="touch_customize_button_advanced_hud">Editor avançat d\'HUD</string>
     <string name="touch_customize_info">Arrossegueu i pinceu els controls per canviar-ne la posició i la mida</string>
     <string name="touch_hud_editor_game_screen">Pantalla del joc</string>

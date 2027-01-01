@@ -27,8 +27,8 @@
     <string name="touch_hud_editor_group_dpad">Ομαδοποίηση DPAD</string>
     <string name="touch_hud_editor_split_arrows">Διαχωρισμός βελών</string>
     <string name="touch_hud_editor_group_arrows">Ομαδοποίηση βελών</string>
-    <string name="touch_hud_editor_split_keypad">Διαχωρισμός πληκτρολογίου</string>
-    <string name="touch_hud_editor_group_keypad">Ομαδοποίηση πληκτρολογίου</string>
+    <string name="touch_hud_editor_split_keypad">Διαχωρισμός αριθμητικού πληκτρολογίου</string>
+    <string name="touch_hud_editor_group_keypad">Ομαδοποίηση αριθμητικού πληκτρολογίου</string>
     <string name="touch_hud_editor_split_buttons">Διαχωρισμός κουμπιών</string>
     <string name="touch_hud_editor_group_buttons">Ομαδοποίηση κουμπιών</string>
     <string name="touch_hud_editor_split_cpad">Διαχωρισμός κουμπιών C</string>

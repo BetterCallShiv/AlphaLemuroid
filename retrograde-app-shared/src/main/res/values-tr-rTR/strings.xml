@@ -55,8 +55,8 @@
     <string name="setting_mupen64plus_overscan_right">Çekirdek sağ overscan (yeniden başlatma gerekir)</string>
     <string name="setting_mupen64plus_cpucore">Dinamik yeniden derleyici</string>
     <string name="setting_mupen64plus_BilinearMode">Bilineer modu</string>
-    <string name="setting_mupen64plus_pak1">Pak Oyuncu 1</string>
-    <string name="setting_mupen64plus_pak2">Pak Oyuncu 2</string>
+    <string name="setting_mupen64plus_pak1">1. Oyuncu Pak</string>
+    <string name="setting_mupen64plus_pak2">2. Oyuncu Pak</string>
     <string name="setting_pcsx_rearmed_frameskip">Kare atlama</string>
     <string name="setting_pcsx_rearmed_neon_enhancement_enable">Geliştirilmiş çözünürlük (2x)</string>
     <string name="setting_pcsx_rearmed_psxclock">CPU hızı (%)</string>
@@ -65,9 +65,9 @@
     <string name="setting_pcsx_rearmed_dithering">Dithering</string>
     <string name="setting_pcsx_rearmed_drc">Dinamik yeniden derleyici</string>
     <string name="setting_pcsx_rearmed_show_bios_bootlogo">BIOS açılış logosunu göster</string>
-    <string name="setting_pcsx_rearmed_neon_enhancement_no_main">Geliştirilmiş çözünürlük hız hilesi</string>
+    <string name="setting_pcsx_rearmed_neon_enhancement_no_main">Geliştirilmiş çözünürlük hız hack\'i</string>
     <string name="setting_pcsx_rearmed_neon_enhancement_tex_adj_v2">Geliştirilmiş çözünürlük doku düzeltmesi</string>
-    <string name="setting_pcsx_rearmed_neon_interlace_enable_v2">Geliştirilmiş çözünürlük interlace</string>
+    <string name="setting_pcsx_rearmed_neon_interlace_enable_v2">Geliştirilmiş çözünürlükte geçmeli tarama</string>
     <string name="setting_pcsx_rearmed_cd_readahead">CD önden okuma</string>
     <string name="setting_pcsx_rearmed_cd_turbo">CD-ROM turbo</string>
     <string name="setting_pcsx_rearmed_spu_interpolation">Ses interpolasyonu</string>
@@ -124,7 +124,7 @@
     <string name="setting_vecx_res_hw">Donanım çözünürlüğü</string>
     <string name="setting_vecx_bloom_width">Bloom genişliği</string>
     <string name="setting_flycast_internal_resolution">İç çözünürlük (yeniden başlatma)</string>
-    <string name="setting_flycast_widescreen_hack">Geniş ekran hilesi</string>
+    <string name="setting_flycast_widescreen_hack">Geniş ekran hack\'i</string>
     <string name="setting_flycast_alpha_sorting">Alfa sıralama</string>
     <string name="setting_flycast_cable_type">Kablo türü (yeniden başlatma)</string>
     <string name="setting_flycast_threaded_rendering">Çok iş parçacıklı oluşturma</string>
@@ -141,7 +141,7 @@
     <string name="setting_a5200_bios">BIOS (yeniden başlatma)</string>
     <string name="setting_a5200_mix_frames">Kare harmanlama</string>
     <string name="setting_a5200_pause_is_reset">Pause, Reset gibi çalışır</string>
-    <string name="setting_a5200_input_hack">Kontrolcü hilesi</string>
+    <string name="setting_a5200_input_hack">Kontrolcü hack\'i</string>
     <string name="setting_a5200_analog_response">Analog tepkisi</string>
     <string name="setting_a5200_enable_new_pokey">Yüksek kaliteli POKEY (yeniden başlatma)</string>
     <string name="setting_opera_high_resolution">Yüksek çözünürlüklü CEL oluşturma</string>
@@ -254,8 +254,8 @@
     <string name="value_vb_color_black_yellow">Siyah ve sarı</string>
     <string name="value_vb_3dmode_anaglyph">Anaglif</string>
     <string name="value_vb_3dmode_sidebyside">Yan yana</string>
-    <string name="value_vb_3dmode_vli">Dikey interlace</string>
-    <string name="value_vb_3dmode_hli">Yatay interlace</string>
+    <string name="value_vb_3dmode_vli">Dikey geçmeli tarama</string>
+    <string name="value_vb_3dmode_hli">Yatay geçmeli tarama</string>
     <string name="value_vb_anaglyph_disabled">Devre dışı</string>
     <string name="value_vb_anaglyph_red_blue">Kırmızı ve mavi</string>
     <string name="value_vb_anaglyph_red_cyan">Kırmızı ve camgöbeği</string>
@@ -343,7 +343,7 @@
     <string name="setting_swanstation_gpu_resolution_scale">İç çözünürlük ölçeği</string>
     <string name="setting_swanstation_gpu_pgxp_enable">PGXP geometri düzeltmesi</string>
     <string name="setting_swanstation_gpu_texture_filter">Doku filtreleme</string>
-    <string name="setting_swanstation_gpu_widescreen_hack">Geniş ekran hilesi (3D)</string>
+    <string name="setting_swanstation_gpu_widescreen_hack">Geniş ekran hack\'i (3D)</string>
     <string name="setting_swanstation_display_aspect_ratio">Çekirdek en boy oranı</string>
     <string name="setting_swanstation_bios_fastboot">BIOS girişini atla</string>
     <string name="setting_swanstation_gpu_software_readbacks">Yazılımsal VRAM okuma (yeniden başlatma)</string>
@@ -381,7 +381,7 @@
     <string name="setting_atari800_os_800">400/800 sistem ROM\'u (yeniden başlatma)</string>
     <string name="setting_atari800_basic_version">BASIC ROM\'u (yeniden başlatma)</string>
     <string name="setting_atari800_cassboot">Kasetten başlat (yeniden başlatma)</string>
-    <string name="setting_atari800_opt2">Kontrolcü hilesi</string>
+    <string name="setting_atari800_opt2">Kontrolcü hack\'i</string>
     <string name="setting_atari800_show_diskled">Disk/kaset etkinliğini göster</string>
     <string name="setting_atari800_slowxex">DOS ikili dosyalarını yavaş yükle</string>
     <string name="value_atari800_auto">Otomatik</string>
@@ -455,11 +455,11 @@
     <string name="setting_dolphin_ir_offset">İmleç dikey kayması</string>
     <string name="setting_dolphin_ir_yaw">İmleç yatay aralığı</string>
     <string name="setting_dolphin_ir_pitch">İmleç dikey aralığı</string>
-    <string name="setting_dolphin_vi_skip">VI Skip (hız hilesi)</string>
+    <string name="setting_dolphin_vi_skip">VI Skip (hız hack\'i)</string>
     <string name="setting_dolphin_efb_to_texture">EFB kopyalarını yalnızca doku olarak sakla</string>
     <string name="setting_dolphin_efb_access_enable">CPU\'dan EFB erişimi</string>
     <string name="setting_dolphin_efb_access_defer_invalidation">EFB önbelleği geçersiz kılmayı ertele</string>
-    <string name="setting_dolphin_override_game_hacks">Oyuna özel hile ayarlarını yok say</string>
+    <string name="setting_dolphin_override_game_hacks">Oyuna özel hack ayarlarını yok say</string>
     <string name="value_dolphin_shaders_sync">Eşzamanlı</string>
     <string name="value_dolphin_shaders_async_skip">Eşzamansız (çizimi atla)</string>
     <string name="value_dolphin_shaders_sync_uber">Eşzamanlı (ubershader)</string>
@@ -494,7 +494,7 @@
     <string name="value_dolphin_sensor_bar_top">Ekranın üstünde</string>
     <string name="setting_vita3k_pkg_mode">Başlatma modu (yeniden başlatma)</string>
     <string name="setting_vita3k_sys_button">Onay düğmesi (yeniden başlatma)</string>
-    <string name="setting_vita3k_fps_hack">FPS hilesi (30\'dan 60\'a)</string>
+    <string name="setting_vita3k_fps_hack">FPS hack\'i (30\'dan 60\'a)</string>
     <string name="setting_vita3k_pstv_mode">PS TV modu (yeniden başlatma)</string>
     <string name="setting_vita3k_memory_mapping">Bellek eşleme (yeniden başlatma)</string>
     <string name="setting_vita3k_high_accuracy">Yüksek hassasiyetli oluşturma (yeniden başlatma)</string>
@@ -533,10 +533,10 @@
     <string name="value_vita3k_delay_20">20 ms</string>
     <string name="value_vita3k_delay_25">25 ms</string>
     <string name="value_vita3k_delay_30">30 ms</string>
-    <string name="setting_armsx2_ee_cycle_skip">CPU döngüsü atlama (hız hilesi)</string>
+    <string name="setting_armsx2_ee_cycle_skip">CPU döngüsü atlama (hız hack\'i)</string>
     <string name="setting_armsx2_widescreen_patches">Geniş ekran yamaları (yeniden başlatma)</string>
-    <string name="setting_armsx2_no_interlacing_patches">Interlace giderme yamaları (yeniden başlatma)</string>
-    <string name="setting_armsx2_deinterlacing">Interlace giderme</string>
+    <string name="setting_armsx2_no_interlacing_patches">Geçmeli taramayı giderme yamaları (yeniden başlatma)</string>
+    <string name="setting_armsx2_deinterlacing">Geçmeli taramayı giderme</string>
     <string name="setting_armsx2_fast_boot">Hızlı açılış (yeniden başlatma)</string>
     <string name="setting_armsx2_blending_accuracy">Harmanlama doğruluğu</string>
     <string name="setting_armsx2_hw_download_mode">Donanım indirme modu (GPU geri okuma)</string>

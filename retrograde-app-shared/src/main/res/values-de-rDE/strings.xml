@@ -200,7 +200,7 @@
     <string name="value_mupen64plus_cpucore_cachedinterpreter">Zwischengespeicherter Interpreter</string>
     <string name="value_mupen64plus_bilinearmode_standard">Standard</string>
     <string name="value_mupen64plus_bilinearmode_3point">3-Punkt</string>
-    <string name="value_mupen64plus_mupen64plus_pak1_memory">Arbeitsspeicher</string>
+    <string name="value_mupen64plus_mupen64plus_pak1_memory">Speicher</string>
     <string name="value_mupen64plus_mupen64plus_pak1_rumble">Vibration</string>
     <string name="value_mupen64plus_mupen64plus_pak1_none">Nichts</string>
     <string name="value_mupen64plus_mupen64plus_pak2_none">Nichts</string>
@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">Hinweis bei Shader-Kompilierung</string>
     <string name="setting_vita3k_cpu_opt">CPU-Optimierungen (Neustart)</string>
     <string name="setting_vita3k_content_subdirs">Updates und DLC in Unterordnern (Neustart)</string>
-    <string name="value_vita3k_pkg_mode_run">Aus dem Archiv starten</string>
+    <string name="value_vita3k_pkg_mode_run">Direkt aus der Datei starten</string>
     <string name="value_vita3k_pkg_mode_install">Installieren</string>
     <string name="value_vita3k_lang_english_us">Englisch (USA)</string>
     <string name="value_vita3k_lang_english_uk">Englisch (Vereinigtes Königreich)</string>

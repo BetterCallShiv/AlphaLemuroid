@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Omstart kreves</string>
     <string name="vulkan_restart_required_message">Den nye oppløsningen brukes når spillet er startet på nytt.</string>
     <string name="vulkan_restart_required_renderer_message">Den nye rendereren brukes når spillet er startet på nytt.</string>
-    <string name="settings_title_immersive_mode">Fullskjermsmodus</string>
+    <string name="settings_title_immersive_mode">Immersiv modus</string>
     <string name="settings_description_immersive_mode">Dynamisk farger bakgrunnen basert på spillbilder</string>
     <string name="settings_title_gamepad_settings">Eksterne enheter</string>
     <string name="settings_description_gamepad_settings">Konfigurer eksterne spillkontrollere og tastaturer</string>
@@ -133,7 +133,7 @@
     <string name="settings_description_core_settings">Konfigurer eller tilbakestill alternativer og tilpasninger for hver kjerne</string>
     <string name="settings_core_action_download">Last ned</string>
     <string name="settings_core_action_update">Oppdater</string>
-    <string name="settings_core_action_revert">Gå tilbake</string>
+    <string name="settings_core_action_revert">Tilbakestill versjon</string>
     <string name="settings_core_action_retry">Prøv igjen</string>
     <string name="settings_core_action_delete">Slett</string>
     <string name="settings_core_action_check_updates">Se etter oppdateringer</string>
@@ -500,7 +500,7 @@
     <string name="library_index_notification_message">Dette kan ta noen minutter</string>
     <string name="core_download_progress">Laster ned %1$s (%2$d/%3$d)</string>
     <string name="save_sync_notification_title">Lagringer synkroniseres med skyen</string>
-    <string name="save_sync_notification_message">Dette kan ta opp til flere minutter</string>
+    <string name="save_sync_notification_message">Dette kan ta noen minutter</string>
     <string name="game_running_notification_title_alternative">Spillet kjører</string>
     <string name="game_running_notification_message">Husk å lagre fremgangen din</string>
     <string name="game_loader_error_gl_incompatible">Denne kjernen krever en OpenGL ES-versjon som ikke støttes av enheten din.</string>
@@ -597,7 +597,7 @@
     <string name="gamepad_combo_bind_button">Fysisk knapp</string>
     <string name="gamepad_combo_binding_title">Tilknytt knappekombinasjon</string>
     <string name="gamepad_combo_binding_title_named">Tilknytt \"%1$s\"</string>
-    <string name="gamepad_combo_binding_description">Trykk på en knapp eller avtrekker på \"%1$s\"</string>
+    <string name="gamepad_combo_binding_description">Trykk på en knapp eller trigger på \"%1$s\"</string>
     <string name="gamepad_combo_reserved_key">%1$s kan ikke brukes til å utløse en kombinasjon.</string>
     <string name="gamepad_combo_unassigned">Ikke tildelt</string>
     <string name="gamepad_combo_tap_to_bind">Trykk for å tildele en knapp</string>
@@ -647,7 +647,7 @@
         \n\u2022 Deaktiver automatisk lagring og start spillet på nytt
         \n\u2022 Gå til Android-innstillinger og tøm appbufferen
         \n\u2022 Gå til AlphaLemuroid-innstillinger og utfør en fabrikkgjenoppretting
-        \n\n Hvis ingen av disse fungerer, kan det hende at denne spillkjernen ikke støttes av enheten din.
+        \n\n Hvis ingen av disse fungerer, kan det hende at enheten din ikke støtter dette spillet eller denne kjernen.
     </string>
     <string name="ps2_state_other_core_version_title">Kunne ikke laste inn tilstanden</string>
     <string name="ps2_state_other_core_version">Denne tilstanden er fra en annen versjon av PS2-kjernen og kan ikke lastes inn. Lagringene på minnekortet fungerer fortsatt.</string>
@@ -957,7 +957,7 @@
     <string name="home_play_activity_metric_month">Denne måneden</string>
     <string name="home_play_activity_metric_year">I år</string>
     <string name="home_play_activity_metric_sessions">Økter</string>
-    <string name="home_play_activity_avg_session">Snittøkt</string>
+    <string name="home_play_activity_avg_session">Snitt per økt</string>
     <string name="home_play_activity_empty">Aktiviteten din vises her når du har spilt i minst 1 minutt.</string>
     <string name="home_play_activity_empty_for_range">Ingen spillaktivitet i denne perioden.</string>
     <string name="home_play_activity_empty_filtered">Ingen aktivitet samsvarer med gjeldende filtre.</string>
@@ -1168,7 +1168,7 @@
     <string name="ra_game_details_hardcore">HARDCORE</string>
     <string name="ra_game_details_softcore">CASUAL</string>
     <string name="ra_type_progression">Fremgang</string>
-    <string name="ra_type_missable">Kan gå glipp av</string>
+    <string name="ra_type_missable">Kan gås glipp av</string>
     <string name="ra_type_win_condition">Seiersbetingelse</string>
     <string name="ra_status_locked">Låst</string>
     <string name="ra_rarity_format">%1$.1f %% av spillerne</string>
@@ -1492,8 +1492,8 @@
     <string name="data_folder_error_already_default">Standard datamappe er allerede i bruk.</string>
     <string name="data_folder_error_busy">Vent til skanning av biblioteket, scraping eller sikkerhetskopiering/gjenoppretting er ferdig.</string>
     <string name="data_folder_error_generic">Kunne ikke flytte datamappen: %1$s. De originale filene er uendret.</string>
-    <string name="game_data_folder_missing_permission">Den egne datamappen din (%1$s) trenger tilgang til alle filer før du starter spill, slik at lagringer og BIOS forblir tilgjengelige.</string>
-    <string name="game_data_folder_unavailable">Den egne datamappen din (%1$s) er ikke tilgjengelig akkurat nå. Koble til lagringen igjen eller tilbakestill datamappen i Innstillinger.</string>
+    <string name="game_data_folder_missing_permission">Den egendefinerte datamappen din (%1$s) trenger tilgang til alle filer før du starter spill, slik at lagringer og BIOS forblir tilgjengelige.</string>
+    <string name="game_data_folder_unavailable">Den egendefinerte datamappen din (%1$s) er ikke tilgjengelig akkurat nå. Koble til lagringen igjen eller tilbakestill datamappen i Innstillinger.</string>
     <string name="data_folder_unreachable_source_title">Den forrige mappen er utilgjengelig</string>
     <string name="data_folder_unreachable_source_message">Den forrige datamappen din (%1$s) er ikke tilgjengelig akkurat nå, så eksisterende filer kan ikke flyttes automatisk.\n\nBytte til %2$s likevel?</string>
     <string name="data_folder_action_switch_anyway">Bytt likevel</string>
@@ -1508,7 +1508,7 @@
     <string name="overlay_importing">Importerer…</string>
     <string name="overlay_imported_count">Importerte overlegg: %1$d</string>
     <string name="overlay_scope_game">Dette spillet</string>
-    <string name="overlay_scope_system">Hele %1$s</string>
+    <string name="overlay_scope_system">Alle %1$s-spill</string>
     <string name="overlay_scope_global">Globalt</string>
     <string name="overlay_filter_all">Alle</string>
     <string name="overlay_filter_bezels">Rammer</string>
@@ -1719,8 +1719,8 @@
     <string name="settings_gpu_driver_inherit_global_label">Bruk global (%1$s)</string>
     <string name="settings_gpu_driver_picker_unavailable">Filvelgeren er ikke tilgjengelig på denne enheten</string>
     <string name="restart_required_gpu_driver_message">Den nye GPU-driveren brukes når spillet er startet på nytt.</string>
-    <string name="game_crash_custom_gpu_driver_failed">Den egne GPU-driveren \"%1$s\" kunne ikke initialiseres (%2$s). Bytt tilbake til systemdriveren for å starte dette spillet.</string>
-    <string name="game_crash_custom_gpu_driver_crashed">Den egne GPU-driveren \"%1$s\" krasjet eller mistet Vulkan-enheten ved oppstart. Bytt tilbake til systemdriveren for å løse problemet.</string>
+    <string name="game_crash_custom_gpu_driver_failed">Den egendefinerte GPU-driveren \"%1$s\" kunne ikke initialiseres (%2$s). Bytt tilbake til systemdriveren for å starte dette spillet.</string>
+    <string name="game_crash_custom_gpu_driver_crashed">Den egendefinerte GPU-driveren \"%1$s\" krasjet eller mistet Vulkan-enheten ved oppstart. Bytt tilbake til systemdriveren for å løse problemet.</string>
     <string name="game_crash_switch_to_system_driver">Bytt tilbake til systemdriver</string>
     <string name="game_crash_switched_to_system_driver_done">Systemdriveren er gjenopprettet. Gå tilbake og start spillet på nytt.</string>
     <string name="settings_tv_storage_data_folder">Lagring og datamappe</string>

@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">Notificare la compilarea shaderelor</string>
     <string name="setting_vita3k_cpu_opt">Optimizări CPU (repornire)</string>
     <string name="setting_vita3k_content_subdirs">Actualizări și DLC în subdosare (repornire)</string>
-    <string name="value_vita3k_pkg_mode_run">Rulează din arhivă</string>
+    <string name="value_vita3k_pkg_mode_run">Rulează din fișier</string>
     <string name="value_vita3k_pkg_mode_install">Instalează</string>
     <string name="value_vita3k_lang_english_us">Engleză (Statele Unite)</string>
     <string name="value_vita3k_lang_english_uk">Engleză (Regatul Unit)</string>

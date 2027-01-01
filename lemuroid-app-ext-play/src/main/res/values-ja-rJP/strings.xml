@@ -18,7 +18,7 @@
   ~  along with this program.  If not, see <http://www.gnu.org/licenses/>.
   -->
 <resources>
-    <string name="gdrive_sign_in_failed">Google サインインに失敗しました: %s (%s)</string>
+    <string name="gdrive_sign_in_failed">Googleへのログインに失敗しました: %s (%s)</string>
     <string name="gdrive_sign_in_success">%s としてGoogleにログインしました</string>
     <string name="gdrive_sign_out_success">Googleからログアウトしました</string>
     <string name="gdrive_missing_play_services">Googleドライブには、お使いの端末でサポートされていないGoogle Playサービスが必要です</string>
@@ -28,7 +28,7 @@
     <string name="game_loading_download_core">コアをダウンロード中…</string>
     <string name="installing_core_notification_title">Playからコアを更新中</string>
     <string name="installing_core_notification_message">Google Playストアアプリで現在の状況を確認してください</string>
-    <string name="game_loader_error_load_core">Libretroコアがロードされていません。次の操作をお試しください。:\n
+    <string name="game_loader_error_load_core">Libretroコアがロードされていません。次の操作をお試しください:\n
         \n\u2022 インターネット接続を有効にし、ゲームを再スキャンする
         \n\u2022 Google Playストアがインストールされ、実行されていることを確認する
         \n\u2022 Google Playストアアプリの保留中の操作が完了するまで待つ</string>

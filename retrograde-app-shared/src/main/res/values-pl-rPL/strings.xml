@@ -393,7 +393,7 @@
     <string name="value_atari800_system_1088k">Nowoczesny XL/XE (1088K)</string>
     <string name="value_atari800_artifact_bb1">Niebieski/Brązowy 1</string>
     <string name="value_atari800_artifact_bb2">Niebieski/Brązowy 2</string>
-    <string name="value_atari800_autofire_fire">Gdy ogień jest przytrzymany</string>
+    <string name="value_atari800_autofire_fire">Gdy przycisk strzału jest wciśnięty</string>
     <string name="value_atari800_autofire_always">Ciągły</string>
     <string name="value_atari800_altirra_os">AltirraOS (wbudowany)</string>
     <string name="value_atari800_altirra_basic">Altirra BASIC (wbudowany)</string>
@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">Powiadomienie o kompilacji shaderów</string>
     <string name="setting_vita3k_cpu_opt">Optymalizacje CPU (restart)</string>
     <string name="setting_vita3k_content_subdirs">Aktualizacje i DLC w podfolderach (restart)</string>
-    <string name="value_vita3k_pkg_mode_run">Uruchom z archiwum</string>
+    <string name="value_vita3k_pkg_mode_run">Uruchom z pliku</string>
     <string name="value_vita3k_pkg_mode_install">Zainstaluj</string>
     <string name="value_vita3k_lang_english_us">Angielski (Stany Zjednoczone)</string>
     <string name="value_vita3k_lang_english_uk">Angielski (Wielka Brytania)</string>

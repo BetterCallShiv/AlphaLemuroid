@@ -512,7 +512,7 @@
         \n\u2022 Schakel automatisch opslaan uit en herstart het spel
         \n\u2022 Ga naar Android instellingen en wis de app cache
         \n\u2022 Ga naar AlphaLemuroid instellingen en voer een reset uit
-        \n\nals geen van de bovenstaande werkt kan het zijn dat dit Spel/Core niet wordt ondersteund door dit apparaat.
+        \n\nAls geen van bovenstaande opties werkt, wordt dit spel of deze core mogelijk niet ondersteund door dit apparaat.
     </string>
     <string name="game_loader_error_missing_bios">Het lijkt erop dat de vereiste BIOS ontbreekt. Plaats deze in je ROM-map en scan opnieuw. Vereiste bestanden: %1$s</string>
     <string name="ps2_error_missing_bios">Dit spel heeft een PS2-BIOS nodig. Elke regio werkt. Tik op BIOS importeren om deze toe te voegen.</string>
@@ -556,8 +556,8 @@
     <string name="game_shortcut_error">Er is iets misgegaan tijdens het laden van het spel. Controleer of dit spel nog in je bibliotheek staat.</string>
     <string name="dialog_saf_not_found">Dit apparaat ondersteunt de bestandskiezer van StorageAccessFramework niet. Kopieer ongecomprimeerde ROM-bestanden handmatig naar %1$s en druk op Herscannen.</string>
     <plurals name="system_grid_details">
-        <item quantity="one">%1$s game</item>
-        <item quantity="other">%1$s games</item>
+        <item quantity="one">%1$s spel</item>
+        <item quantity="other">%1$s spellen</item>
     </plurals>
     <string name="system_all_title">Alle spellen</string>
     <string name="system_all_games_title">Alle spellen</string>
@@ -615,7 +615,7 @@
     <string name="game_shortcut_toggle_speed">Snelheid wisselen</string>
     <string name="game_shortcut_quit">Terug naar bibliotheek</string>
     <string name="game_shortcut_exit_app">App afsluiten</string>
-    <string name="game_shortcut_reset">Herstellen</string>
+    <string name="game_shortcut_reset">Resetten</string>
     <string name="game_shortcut_capture_screenshot">Screenshot maken</string>
     <string name="game_shortcut_toggle_audio_mute">Geluid uit / aan</string>
     <string name="ui_shortcut_previous_tab">Vorig tabblad</string>
@@ -647,7 +647,7 @@
         \n\u2022 Schakel automatisch opslaan uit en herstart het spel
         \n\u2022 Ga naar Android instellingen en wis de app cache
         \n\u2022 Ga naar AlphaLemuroid instellingen en voer een reset uit
-        \n\nals geen van de bovenstaande werkt kan het zijn dat dit Spel/Core niet wordt ondersteund door dit apparaat.
+        \n\nAls geen van bovenstaande opties werkt, wordt dit spel of deze core mogelijk niet ondersteund door dit apparaat.
     </string>
     <string name="ps2_state_other_core_version_title">Kan de save state niet laden</string>
     <string name="ps2_state_other_core_version">Deze save state komt van een andere versie van de PS2-core en kan niet worden geladen. Je saves op de memory card werken nog wel.</string>
@@ -902,7 +902,7 @@
     <string name="edit_metadata_remove_image">Verwijderen</string>
     <string name="edit_metadata_screenshots_title">Screenshots (%1$d / 12)</string>
     <string name="edit_metadata_add_screenshots">Screenshots toevoegen</string>
-    <string name="edit_metadata_reset">Wijzigingen herstellen</string>
+    <string name="edit_metadata_reset">Wijzigingen ongedaan maken</string>
     <string name="edit_metadata_rating_error">Voer een waarde van 0 tot 5 in</string>
     <string name="toast_custom_metadata_saved">Eigen details opgeslagen</string>
     <string name="toast_custom_metadata_reset">Eigen wijzigingen verwijderd</string>
@@ -1419,12 +1419,12 @@
     <string name="settings_group_play_history">Speelgeschiedenis en statistieken</string>
     <string name="settings_title_record_play_activity">Speelactiviteit bijhouden</string>
     <string name="settings_description_record_play_activity">Bewaart sessies voor de geschiedenis en activiteitsgrafieken</string>
-    <string name="settings_title_reset_total_playtime">Totale speeltijd herstellen</string>
+    <string name="settings_title_reset_total_playtime">Totale speeltijd wissen</string>
     <string name="settings_description_reset_total_playtime">Zet de tijd van elk spel op 0 en wist de speelactiviteit</string>
-    <string name="settings_reset_total_playtime_confirm_title">Totale speeltijd herstellen?</string>
+    <string name="settings_reset_total_playtime_confirm_title">Totale speeltijd wissen?</string>
     <string name="settings_reset_total_playtime_confirm_message">De tijd van elk spel wordt op 0 gezet en alle speelactiviteit wordt verwijderd. Je saves, favorieten en recente spellen blijven behouden.</string>
-    <string name="settings_reset_total_playtime_action">Speeltijd herstellen</string>
-    <string name="toast_playtime_reset">Totale speeltijd hersteld</string>
+    <string name="settings_reset_total_playtime_action">Speeltijd wissen</string>
+    <string name="toast_playtime_reset">Totale speeltijd gewist</string>
     <string name="settings_title_clear_recent_history">Recente geschiedenis wissen</string>
     <string name="settings_description_clear_recent_history">Verwijdert alle spellen uit Verder spelen en Recent</string>
     <string name="settings_clear_recent_history_confirm_title">Recente geschiedenis wissen?</string>
@@ -1508,7 +1508,7 @@
     <string name="overlay_importing">Importeren…</string>
     <string name="overlay_imported_count">Geïmporteerde overlays: %1$d</string>
     <string name="overlay_scope_game">Dit spel</string>
-    <string name="overlay_scope_system">Heel %1$s</string>
+    <string name="overlay_scope_system">Alle %1$s-spellen</string>
     <string name="overlay_scope_global">Algemeen</string>
     <string name="overlay_filter_all">Alles</string>
     <string name="overlay_filter_bezels">Bezels</string>
@@ -1535,7 +1535,7 @@
     <string name="overlay_show_bezel_on_gamepad">Bezels zichtbaar houden met gamepad</string>
     <string name="overlay_show_bezel_on_gamepad_desc">Toont decoratieve bezels ook wanneer je met een controller speelt</string>
     <string name="overlay_show_on_tv">Bezels tonen op Android TV</string>
-    <string name="overlay_reset_adjustments">Aanpassingen herstellen</string>
+    <string name="overlay_reset_adjustments">Aanpassingen resetten</string>
     <string name="overlay_empty_title">Nog geen overlays geïnstalleerd</string>
     <string name="overlay_empty_message">Tik op Importeren om een RetroArch-overlaypakket (.zip) of een .png/.webp-bezel toe te voegen, of kopieer .cfg-pakketten naar:\n%1$s</string>
     <string name="overlay_delete_title">Overlay verwijderen?</string>

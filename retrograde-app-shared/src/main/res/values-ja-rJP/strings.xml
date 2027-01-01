@@ -388,9 +388,9 @@
     <string name="value_atari800_disabled">無効</string>
     <string name="value_atari800_enabled">有効</string>
     <string name="value_atari800_none">なし</string>
-    <string name="value_atari800_system_320k">改良型XL/XE (320K CS)</string>
-    <string name="value_atari800_system_576k">改良型XL/XE (576K)</string>
-    <string name="value_atari800_system_1088k">改良型XL/XE (1088K)</string>
+    <string name="value_atari800_system_320k">モダンXL/XE (320K CS)</string>
+    <string name="value_atari800_system_576k">モダンXL/XE (576K)</string>
+    <string name="value_atari800_system_1088k">モダンXL/XE (1088K)</string>
     <string name="value_atari800_artifact_bb1">青/茶 1</string>
     <string name="value_atari800_artifact_bb2">青/茶 2</string>
     <string name="value_atari800_autofire_fire">ボタンを押している間</string>
@@ -419,7 +419,7 @@
     <string name="controller_msx_keyboard">キーパッドの配列</string>
     <string name="controller_j2me_phone">電話</string>
     <string name="controller_j2me_keypad">テンキー + 矢印</string>
-    <string name="setting_bluemsx_msxtype">機種の種類 (再起動)</string>
+    <string name="setting_bluemsx_msxtype">本体の種類 (再起動)</string>
     <string name="setting_bluemsx_vdp_synctype">映像同期 (再起動)</string>
     <string name="setting_bluemsx_overscan">オーバースキャンの切り取り</string>
     <string name="setting_bluemsx_nospritelimits">スプライト制限なし</string>
@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">シェーダーコンパイルの通知</string>
     <string name="setting_vita3k_cpu_opt">CPUの最適化 (再起動)</string>
     <string name="setting_vita3k_content_subdirs">サブフォルダ内のアップデートとDLC (再起動)</string>
-    <string name="value_vita3k_pkg_mode_run">アーカイブから実行</string>
+    <string name="value_vita3k_pkg_mode_run">ファイルから実行</string>
     <string name="value_vita3k_pkg_mode_install">インストール</string>
     <string name="value_vita3k_lang_english_us">英語 (アメリカ)</string>
     <string name="value_vita3k_lang_english_uk">英語 (イギリス)</string>

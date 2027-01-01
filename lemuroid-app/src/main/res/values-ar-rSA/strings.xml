@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">إعادة التشغيل مطلوبة</string>
     <string name="vulkan_restart_required_message">أعد تشغيل اللعبة لتطبيق الدقة الجديدة.</string>
     <string name="vulkan_restart_required_renderer_message">أعد تشغيل اللعبة لتطبيق العارض الجديد.</string>
-    <string name="settings_title_immersive_mode">وضع ملء الشاشة</string>
+    <string name="settings_title_immersive_mode">الوضع الغامر</string>
     <string name="settings_description_immersive_mode">يلوّن الخلفية ديناميكياً استناداً إلى صور اللعبة</string>
     <string name="settings_title_gamepad_settings">أجهزة خارجية</string>
     <string name="settings_description_gamepad_settings">إعداد وحدات التحكم ولوحات المفاتيح الخارجية</string>
@@ -417,7 +417,7 @@
     <string name="cheat_clear_all_action">حذف الكل</string>
     <string name="cheat_clear_all_failed">تعذّر حذف رموز الغش: %1$s</string>
     <string name="cheat_menu_more">المزيد من الخيارات</string>
-    <string name="game_loading_preparing_game">جاري إعداد اللعبة…</string>
+    <string name="game_loading_preparing_game">جارٍ إعداد اللعبة…</string>
     <string name="game_toast_settings_button_using_gamepad">تم اكتشاف وحدة تحكم. افتح قائمة الإعدادات باستخدام %1$s.</string>
     <string name="game_toast_save_state_failed">لا يمكن إنشاء حالة حفظ لهذه اللعبة</string>
     <string name="game_toast_load_state_failed">لا يمكن تحميل هذه الحالة</string>
@@ -535,7 +535,7 @@
     <string name="vita_firmware_part_preinst">حزمة التثبيت المسبق</string>
     <string name="vita_firmware_part_font">حزمة الخطوط</string>
     <string name="game_loader_error_vita_firmware_space">لا توجد مساحة كافية للبرنامج الثابت لـ PS Vita. المطلوب %1$s والمتاح %2$s.</string>
-    <string name="vita_run_mode_question">هل تريد التشغيل من الأرشيف أم التثبيت؟</string>
+    <string name="vita_run_mode_question">هل تريد التشغيل من الملف أم التثبيت؟</string>
     <string name="vita_run_mode_install_note">قد يحسّن التثبيت الأداء، لكنه يحتفظ بنسخة ثانية من اللعبة (ضعف المساحة).</string>
     <string name="vita_run_mode_space">مطلوب %1$s إضافية · المتاح %2$s</string>
     <string name="vita_run_mode_no_space">يتطلب التثبيت %1$s، لكن المتاح %2$s فقط.</string>
@@ -579,7 +579,7 @@
     <string name="tv_folder_storage_primary">وحدة التخزين الرئيسية</string>
     <string name="tv_folder_storage_secondary">وحدة التخزين الثانوية %1$s</string>
     <string name="tv_folder_storage_title">اختر وحدة التخزين</string>
-    <string name="tv_home_section_favorites">المفضلات</string>
+    <string name="tv_home_section_favorites">المفضلة</string>
     <string name="tv_home_section_recents">المستخدمة مؤخّراً</string>
     <string name="tv_home_section_systems">الأنظمة</string>
     <string name="tv_home_section_settings">الإعدادات</string>
@@ -698,7 +698,7 @@
     <string name="shader_filter_desc_smuberstep">تكبير Hermite خماسي للبكسلات بانتقالات مستديرة</string>
     <string name="shader_filter_desc_pixellate">تكامل دقيق لمساحة البكسل بلا ضبابية داخلية</string>
     <string name="shader_filter_desc_sharp_bilinear">تكبير أولي حاد بعدد صحيح مع حواف كسرية نقية</string>
-    <string name="shader_filter_desc_crt_geom">إطار منحنٍ وخطوط مسح Lanczos وهالة ضوئية وقناع ظل</string>
+    <string name="shader_filter_desc_crt_geom">إطار منحنٍ وخطوط مسح Lanczos وهالة ضوئية وقناع فتحة</string>
     <string name="shader_filter_desc_fake_crt_geom">انحناء CRT سريع بزوايا مستديرة وقناع RGB</string>
     <string name="shader_filter_desc_zfast_crt">خطوط مسح CRT سريعة مع قناع يتبع السطوع</string>
     <string name="shader_filter_desc_dot">شبكة نقطية مع توهج الإضاءة الخلفية</string>
@@ -948,7 +948,7 @@
     <string name="home_continue_details">التفاصيل</string>
     <string name="home_top_rated">الأعلى تقييماً</string>
     <string name="home_collections">المجموعات</string>
-    <string name="home_collections_new">جديد</string>
+    <string name="home_collections_new">جديدة</string>
     <string name="home_collections_empty_title">نظّم مكتبتك</string>
     <string name="home_collections_empty_subtitle">أنشئ قوائمك الخاصة أو ابدأ بقائمة جاهزة أدناه.</string>
     <string name="home_collection_empty_hint">اضغط مطولاً على أي لعبة لإضافتها هنا.</string>
@@ -1762,7 +1762,7 @@
     <string name="settings_gpu_driver_import_duplicate">برنامج التشغيل مثبت بالفعل: %1$s</string>
     <string name="settings_gpu_driver_import_invalid">حزمة برنامج تشغيل غير صالحة: %1$s</string>
     <string name="settings_gpu_driver_import_unsupported_api">يتطلب Android API %1$d+‎ (الجهاز API %2$d)</string>
-    <string name="settings_gpu_driver_import_unsupported_binary">أرشيف برنامج تشغيل غير مدعوم: %1$s</string>
+    <string name="settings_gpu_driver_import_unsupported_binary">ملف برنامج تشغيل غير مدعوم: %1$s</string>
     <string name="settings_gpu_driver_import_error">فشل الاستيراد: %1$s</string>
     <string name="settings_gpu_driver_test_passed">تم التحقق من برنامج التشغيل: %1$s ‏(Vulkan %2$s)</string>
     <string name="settings_gpu_driver_test_failed">فشل تحميل برنامج التشغيل (%1$s)</string>

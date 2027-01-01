@@ -11,7 +11,7 @@
     <string name="rescan">Verificar novamente</string>
     <string name="stop">Parar</string>
     <string name="none">Nenhuma</string>
-    <string name="directory">Diretório</string>
+    <string name="directory">Pasta</string>
     <string name="rom_folders">Pastas de ROMs</string>
     <string name="rom_folders_count">Pastas de ROMs (%1$d)</string>
     <string name="add_rom_folder">Adicionar pasta</string>
@@ -208,7 +208,7 @@
     <string name="settings_save_sync_include_saves">Sincronizar saves no jogo</string>
     <string name="settings_save_sync_include_saves_description">%1$s no dispositivo</string>
     <string name="settings_save_sync_include_states">Sincronizar estados</string>
-    <string name="settings_save_sync_include_states_description">Mais conveniente, mas mais pesada e menos confiável. Escolha quais cores/sistemas você deseja sincronizar</string>
+    <string name="settings_save_sync_include_states_description">Mais conveniente, mas mais pesado e menos confiável. Escolha quais núcleos/sistemas você deseja sincronizar</string>
     <string name="game_context_menu_add_to_favorites">Adicionar aos Favoritos</string>
     <string name="game_context_menu_remove_from_favorites">Remover dos favoritos</string>
     <string name="game_context_menu_remove_from_recents">Remover dos recentes</string>
@@ -241,9 +241,9 @@
     <string name="home_all_files_message">Conceda acesso total ao armazenamento para verificar a biblioteca mais rápido e carregar jogos de disco grandes na hora.</string>
     <string name="settings_title_all_files_access">Acesso a todos os arquivos</string>
     <string name="settings_description_all_files_access_granted">Ativado — usando acesso total a arquivos nas pastas de ROMs</string>
-    <string name="home_empty_title">Selecionar diretório das ROMs</string>
-    <string name="home_empty_message">AlphaLemuroid precisa verificar um diretório contendo arquivos da ROM.\nIsto pode levar alguns minutos.</string>
-    <string name="home_empty_action">Selecione o diretório</string>
+    <string name="home_empty_title">Selecionar pasta das ROMs</string>
+    <string name="home_empty_message">AlphaLemuroid precisa verificar uma pasta contendo arquivos de ROM.\nIsto pode levar alguns minutos.</string>
+    <string name="home_empty_action">Selecione a pasta</string>
     <string name="home_notification_desmume_deprecated_title">DeSmuME se aposentando em breve</string>
     <string name="home_notification_desmume_deprecated_message">Salve dentro do jogo e depois mude para o melonDS para manter seu progresso. Os estados salvos não serão transferidos e só poderão ser usados no DeSmuME.</string>
     <string name="home_notification_desmume_deprecated_action">Alternar para melonDS</string>
@@ -506,7 +506,7 @@
     <string name="game_running_notification_title_alternative">O jogo está em execução</string>
     <string name="game_running_notification_message">Certifique-se de salvar o seu progresso</string>
     <string name="game_loader_error_gl_incompatible">Este Núcleo requer uma versão OpenGL ES que não é suportada pelo seu dispositivo.</string>
-    <string name="game_loader_error_load_game">Algo ruim aconteceu durante o carregamento da sua partida. Certifique-se de que a ROM é suportada pelo AlphaLemuroid e escaneie seus jogos.</string>
+    <string name="game_loader_error_load_game">Ocorreu um problema ao carregar o jogo. Verifique se a ROM é compatível com o AlphaLemuroid e escaneie seus jogos novamente.</string>
     <string name="game_loader_error_core_missing">O núcleo deste jogo não está instalado ou não pôde ser carregado. Conecte-se à internet e tente novamente ou abra o Gerenciador de núcleos.</string>
     <string name="game_loader_error_save">Algo ruim aconteceu com o seu arquivo salvo. Se o problema persistir, tente desativar o salvamento automático.</string>
     <string name="game_loader_error_unsupported_architecture">Este Núcleo não é suportado pelo seu dispositivo.</string>
@@ -516,7 +516,7 @@
         \n\u2022 Vá até as configurações do AlphaLemuroid e restaure as configurações de fábrica
         \n\nSe nenhuma das opções acima funcionar, é possível que este jogo/núcleo não seja compatível com este dispositivo.
     </string>
-    <string name="game_loader_error_missing_bios">Parece que você está faltando a BIOS necessária, coloque-a no diretório das suas ROMs e tente novamente. Arquivos necessários: %1$s</string>
+    <string name="game_loader_error_missing_bios">Parece que falta a BIOS necessária. Coloque-a na pasta das suas ROMs e verifique novamente. Arquivos necessários: %1$s</string>
     <string name="ps2_error_missing_bios">Este jogo precisa de uma BIOS de PS2. Qualquer região funciona. Toque em Importar BIOS para adicioná-la.</string>
     <string name="ps2_bios_not_found">Nenhuma BIOS de PS2 encontrada nos arquivos selecionados.</string>
     <string name="ps2_bios_refused_ps1">Não importada: BIOS de PS1, não de PS2</string>
@@ -564,7 +564,7 @@
     </plurals>
     <string name="system_all_title">Todos os jogos</string>
     <string name="system_all_games_title">Todos os jogos</string>
-    <string name="tv_folder_picker_title">Selecionar diretório das ROMs</string>
+    <string name="tv_folder_picker_title">Selecionar pasta das ROMs</string>
     <string name="tv_folder_picker_action_choose">Selecionar</string>
     <string name="tv_folder_picker_action_cancel">Cancelar</string>
     <string name="tv_folder_storage_primary">Armazenamento Principal</string>
@@ -919,7 +919,7 @@
     <string name="controller_letter_jump_requires_name_sort">Ordene por nome para saltar por letra</string>
     <string name="sort_order_rating_desc">Avaliação (maior → menor)</string>
     <string name="sort_order_rating_asc">Avaliação (menor → maior)</string>
-    <string name="sort_order_most_rated">Mais avaliados</string>
+    <string name="sort_order_most_rated">Mais bem avaliados</string>
     <string name="sort_order_recently_played">Jogados recentemente</string>
     <string name="sort_order_most_played">Mais jogados</string>
     <string name="sort_order_favorites_first">Favoritos primeiro</string>
@@ -981,8 +981,8 @@
     <string name="home_play_activity_calendar_today">Hoje</string>
     <string name="home_play_activity_calendar_clear_date">Limpar data</string>
     <string name="home_play_activity_streak_hint">As sequências contam dias com pelo menos 10 minutos</string>
-    <string name="home_play_activity_top_game_label">Jogo principal</string>
-    <string name="home_play_activity_top_platform_label">Sistema principal</string>
+    <string name="home_play_activity_top_game_label">Jogo mais jogado</string>
+    <string name="home_play_activity_top_platform_label">Sistema mais jogado</string>
     <string name="home_play_activity_longest_label">Partida mais longa</string>
     <string name="home_play_activity_streak_label">Sequência atual</string>
     <string name="home_play_activity_best_streak_label">Melhor sequência</string>
@@ -1037,7 +1037,7 @@
         <item quantity="many">%1$d jogos</item>
         <item quantity="other">%1$d jogos</item>
     </plurals>
-    <string name="home_play_activity_dialog_top_game_label">Jogo principal</string>
+    <string name="home_play_activity_dialog_top_game_label">Jogo mais jogado</string>
     <string name="home_play_activity_dialog_filter_system">Filtrar</string>
     <string name="game_details_play_activity_empty">Nenhuma atividade registrada para este jogo.</string>
     <string name="home_play_activity_range_7_days">7 dias</string>
@@ -1521,7 +1521,7 @@
     <string name="overlay_importing">Importando…</string>
     <string name="overlay_imported_count">Overlays importados: %1$d</string>
     <string name="overlay_scope_game">Este jogo</string>
-    <string name="overlay_scope_system">Todo o %1$s</string>
+    <string name="overlay_scope_system">Todos os jogos de %1$s</string>
     <string name="overlay_scope_global">Global</string>
     <string name="overlay_filter_all">Todos</string>
     <string name="overlay_filter_bezels">Molduras</string>
@@ -1574,7 +1574,7 @@
     <string name="profile_scope_game">Este jogo</string>
     <string name="profile_scope_global">Global</string>
     <string name="profile_apply_to_system">Aplicar a %1$s</string>
-    <string name="profile_apply_to_global">Aplicar ao global</string>
+    <string name="profile_apply_to_global">Aplicar globalmente</string>
     <string name="profile_clear_overrides">Limpar personalizações</string>
     <string name="profile_applied_toast">Aplicado a %1$s</string>
     <string name="profile_cleared_toast">Personalizações removidas</string>

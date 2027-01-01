@@ -64,11 +64,11 @@
     <string name="touch_hud_editor_style_glass">ガラス</string>
     <string name="touch_hud_editor_style_flat">フラット</string>
     <string name="touch_hud_editor_set_global">全体に設定</string>
-    <string name="touch_hud_editor_add_combo">コンボ</string>
+    <string name="touch_hud_editor_add_combo">組み合わせ</string>
     <string name="touch_hud_editor_add_quick_save">クイックセーブ</string>
     <string name="touch_hud_editor_add_quick_load">クイックロード</string>
-    <string name="touch_hud_editor_combo_create_title">コンボボタンを追加</string>
-    <string name="touch_hud_editor_combo_edit_title">コンボボタンを編集</string>
+    <string name="touch_hud_editor_combo_create_title">ボタンの組み合わせを追加</string>
+    <string name="touch_hud_editor_combo_edit_title">ボタンの組み合わせを編集</string>
     <string name="touch_hud_editor_combo_edit">編集</string>
     <string name="touch_hud_editor_combo_delete">削除</string>
     <string name="touch_hud_editor_combo_mode_hold">長押し</string>

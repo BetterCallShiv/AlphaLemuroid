@@ -64,7 +64,7 @@
     <string name="setting_pcsx_rearmed_dithering">Phối màu dither</string>
     <string name="setting_pcsx_rearmed_drc">Trình biên dịch lại động</string>
     <string name="setting_pcsx_rearmed_show_bios_bootlogo">Hiện logo khởi động BIOS</string>
-    <string name="setting_pcsx_rearmed_neon_enhancement_no_main">Mẹo tăng tốc cho độ phân giải nâng cao</string>
+    <string name="setting_pcsx_rearmed_neon_enhancement_no_main">Hack tăng tốc cho độ phân giải nâng cao</string>
     <string name="setting_pcsx_rearmed_neon_enhancement_tex_adj_v2">Sửa họa tiết cho độ phân giải nâng cao</string>
     <string name="setting_pcsx_rearmed_neon_interlace_enable_v2">Quét xen kẽ cho độ phân giải nâng cao</string>
     <string name="setting_pcsx_rearmed_cd_readahead">Đọc trước CD</string>
@@ -123,7 +123,7 @@
     <string name="setting_vecx_res_hw">Độ phân giải phần cứng</string>
     <string name="setting_vecx_bloom_width">Độ rộng quầng sáng</string>
     <string name="setting_flycast_internal_resolution">Độ phân giải nội bộ (khởi động lại)</string>
-    <string name="setting_flycast_widescreen_hack">Mẹo màn hình rộng</string>
+    <string name="setting_flycast_widescreen_hack">Hack màn hình rộng</string>
     <string name="setting_flycast_alpha_sorting">Sắp xếp alpha</string>
     <string name="setting_flycast_cable_type">Loại cáp (khởi động lại)</string>
     <string name="setting_flycast_threaded_rendering">Kết xuất đa luồng</string>
@@ -140,7 +140,7 @@
     <string name="setting_a5200_bios">BIOS (khởi động lại)</string>
     <string name="setting_a5200_mix_frames">Hòa trộn khung hình</string>
     <string name="setting_a5200_pause_is_reset">Dùng Pause làm Reset</string>
-    <string name="setting_a5200_input_hack">Mẹo tay cầm</string>
+    <string name="setting_a5200_input_hack">Hack tay cầm</string>
     <string name="setting_a5200_analog_response">Phản hồi cần analog</string>
     <string name="setting_a5200_enable_new_pokey">POKEY độ trung thực cao (khởi động lại)</string>
     <string name="setting_opera_high_resolution">Kết xuất CEL độ phân giải cao</string>
@@ -341,7 +341,7 @@
     <string name="setting_swanstation_gpu_resolution_scale">Tỷ lệ độ phân giải nội bộ</string>
     <string name="setting_swanstation_gpu_pgxp_enable">Hiệu chỉnh hình học PGXP</string>
     <string name="setting_swanstation_gpu_texture_filter">Lọc họa tiết</string>
-    <string name="setting_swanstation_gpu_widescreen_hack">Mẹo màn hình rộng (3D)</string>
+    <string name="setting_swanstation_gpu_widescreen_hack">Hack màn hình rộng (3D)</string>
     <string name="setting_swanstation_display_aspect_ratio">Tỷ lệ khung hình của lõi</string>
     <string name="setting_swanstation_bios_fastboot">Bỏ qua đoạn giới thiệu BIOS</string>
     <string name="setting_swanstation_gpu_software_readbacks">Đọc lại VRAM bằng phần mềm (khởi động lại)</string>
@@ -379,7 +379,7 @@
     <string name="setting_atari800_os_800">ROM hệ điều hành 400/800 (khởi động lại)</string>
     <string name="setting_atari800_basic_version">ROM BASIC (khởi động lại)</string>
     <string name="setting_atari800_cassboot">Khởi động từ băng cassette (khởi động lại)</string>
-    <string name="setting_atari800_opt2">Mẹo tay cầm</string>
+    <string name="setting_atari800_opt2">Hack tay cầm</string>
     <string name="setting_atari800_show_diskled">Hiện hoạt động của đĩa/băng</string>
     <string name="setting_atari800_slowxex">Tải chậm tệp nhị phân DOS</string>
     <string name="value_atari800_auto">Tự động</string>
@@ -422,7 +422,7 @@
     <string name="setting_bluemsx_overscan">Cắt vùng quét thừa</string>
     <string name="setting_bluemsx_nospritelimits">Không giới hạn sprite</string>
     <string name="setting_bluemsx_ym2413_enable">Âm thanh FM YM2413 (khởi động lại)</string>
-    <string name="setting_bluemsx_additional_cart">Băng âm thanh (khởi động lại)</string>
+    <string name="setting_bluemsx_additional_cart">Hộp băng âm thanh (khởi động lại)</string>
     <string name="setting_bluemsx_cartmapper">Bộ ánh xạ băng (khởi động lại)</string>
     <string name="setting_bluemsx_auto_rewind_cas">Tự động tua lại băng cassette</string>
     <string name="setting_bluemsx_rtc_source">Đồng hồ thời gian thực (khởi động lại)</string>
@@ -453,11 +453,11 @@
     <string name="setting_dolphin_ir_offset">Độ lệch dọc của con trỏ</string>
     <string name="setting_dolphin_ir_yaw">Phạm vi ngang của con trỏ</string>
     <string name="setting_dolphin_ir_pitch">Phạm vi dọc của con trỏ</string>
-    <string name="setting_dolphin_vi_skip">Bỏ qua VI (mẹo tăng tốc)</string>
+    <string name="setting_dolphin_vi_skip">Bỏ qua VI (hack tăng tốc)</string>
     <string name="setting_dolphin_efb_to_texture">Chỉ lưu bản sao EFB vào họa tiết</string>
     <string name="setting_dolphin_efb_access_enable">CPU truy cập EFB</string>
     <string name="setting_dolphin_efb_access_defer_invalidation">Trì hoãn vô hiệu hóa bộ nhớ đệm EFB</string>
-    <string name="setting_dolphin_override_game_hacks">Bỏ qua cài đặt mẹo riêng của từng trò chơi</string>
+    <string name="setting_dolphin_override_game_hacks">Bỏ qua cài đặt hack riêng của từng trò chơi</string>
     <string name="value_dolphin_shaders_sync">Đồng bộ</string>
     <string name="value_dolphin_shaders_async_skip">Không đồng bộ (bỏ qua vẽ)</string>
     <string name="value_dolphin_shaders_sync_uber">Đồng bộ (ubershader)</string>
@@ -492,7 +492,7 @@
     <string name="value_dolphin_sensor_bar_top">Phía trên màn hình</string>
     <string name="setting_vita3k_pkg_mode">Chế độ chạy (khởi động lại)</string>
     <string name="setting_vita3k_sys_button">Nút xác nhận (khởi động lại)</string>
-    <string name="setting_vita3k_fps_hack">Mẹo FPS (30 lên 60)</string>
+    <string name="setting_vita3k_fps_hack">Hack FPS (30 lên 60)</string>
     <string name="setting_vita3k_pstv_mode">Chế độ PS TV (khởi động lại)</string>
     <string name="setting_vita3k_memory_mapping">Ánh xạ bộ nhớ (khởi động lại)</string>
     <string name="setting_vita3k_high_accuracy">Kết xuất độ chính xác cao (khởi động lại)</string>
@@ -531,7 +531,7 @@
     <string name="value_vita3k_delay_20">20 ms</string>
     <string name="value_vita3k_delay_25">25 ms</string>
     <string name="value_vita3k_delay_30">30 ms</string>
-    <string name="setting_armsx2_ee_cycle_skip">Bỏ qua chu kỳ CPU (mẹo tăng tốc)</string>
+    <string name="setting_armsx2_ee_cycle_skip">Bỏ qua chu kỳ CPU (hack tăng tốc)</string>
     <string name="setting_armsx2_widescreen_patches">Bản vá màn hình rộng (khởi động lại)</string>
     <string name="setting_armsx2_no_interlacing_patches">Bản vá bỏ quét xen kẽ (khởi động lại)</string>
     <string name="setting_armsx2_deinterlacing">Khử xen kẽ</string>

@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">셰이더 컴파일 알림</string>
     <string name="setting_vita3k_cpu_opt">CPU 최적화(다시 시작)</string>
     <string name="setting_vita3k_content_subdirs">하위 폴더의 업데이트 및 DLC(다시 시작)</string>
-    <string name="value_vita3k_pkg_mode_run">압축 파일에서 실행</string>
+    <string name="value_vita3k_pkg_mode_run">파일에서 실행</string>
     <string name="value_vita3k_pkg_mode_install">설치</string>
     <string name="value_vita3k_lang_english_us">영어(미국)</string>
     <string name="value_vita3k_lang_english_uk">영어(영국)</string>

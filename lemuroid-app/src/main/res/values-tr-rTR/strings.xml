@@ -5,7 +5,7 @@
     <string name="title_systems">Sistemler</string>
     <string name="title_games">Oyunlar</string>
     <string name="title_settings">Ayarlar</string>
-    <string name="recent">En son</string>
+    <string name="recent">Son Oynananlar</string>
     <string name="favorites">Favoriler</string>
     <string name="discover">Keşfet</string>
     <string name="rescan">Tekrar tara</string>
@@ -421,7 +421,7 @@
     <string name="empty_view_default">Öğe bulunamadı</string>
     <string name="core_settings_title">Çekirdek ayarları</string>
     <string name="core_settings_category_preferences">Tercihler</string>
-    <string name="core_settings_category_controllers">Kontroller</string>
+    <string name="core_settings_category_controllers">Kontrolcüler</string>
     <string name="core_settings_controller">Kontrolcü %1$s</string>
     <string name="core_settings_active_core_label">Etkin Çekirdek</string>
     <string name="core_settings_all_options_title">Tüm Çekirdek Seçenekleri (%1$d)</string>
@@ -568,15 +568,15 @@
     <string name="tv_folder_storage_secondary">İkincil depolama %1$s</string>
     <string name="tv_folder_storage_title">Depolama alanını seçin</string>
     <string name="tv_home_section_favorites">Favoriler</string>
-    <string name="tv_home_section_recents">En son</string>
+    <string name="tv_home_section_recents">Son Oynananlar</string>
     <string name="tv_home_section_systems">Sistemler</string>
     <string name="tv_home_section_settings">Ayarlar</string>
     <string name="gamepad_binding_update_title">\"RetroPad %1$s\" tuşunu ata</string>
-    <string name="gamepad_binding_update_description">\"%1$s\" üzerinde bir tuşa basın</string>
+    <string name="gamepad_binding_update_description">\"%1$s\" üzerinde bir düğmeye basın</string>
     <string name="java_phone_key_update_title">\"%1$s\" ata</string>
     <string name="java_phone_key_update_description">\"%1$s\" üzerinde bir düğmeye basın veya sağ çubuğu hareket ettirin</string>
     <string name="shortcut_binding_update_title">\"Kısayol %1$s\" tuşunu ata</string>
-    <string name="shortcut_binding_update_description">\"%1$s\" üzerinde bir tuşa veya tuş kombinasyonuna basın</string>
+    <string name="shortcut_binding_update_description">\"%1$s\" üzerinde bir düğmeye veya düğme kombinasyonuna basın</string>
     <string name="shortcut_binding_live_keys">Algılandı: %1$s</string>
     <string name="shortcut_binding_reserved_key">%1$s, uygulamada gezinme için ayrılmıştır.</string>
     <string name="shortcut_binding_clear">Temizle</string>
@@ -1706,7 +1706,7 @@
     <string name="settings_gpu_driver_import_duplicate">Sürücü zaten yüklü: %1$s</string>
     <string name="settings_gpu_driver_import_invalid">Geçersiz sürücü paketi: %1$s</string>
     <string name="settings_gpu_driver_import_unsupported_api">Android API %1$d+ gerekli (cihaz API %2$d)</string>
-    <string name="settings_gpu_driver_import_unsupported_binary">Desteklenmeyen sürücü arşivi: %1$s</string>
+    <string name="settings_gpu_driver_import_unsupported_binary">Desteklenmeyen sürücü dosyası: %1$s</string>
     <string name="settings_gpu_driver_import_error">İçe aktarma başarısız: %1$s</string>
     <string name="settings_gpu_driver_test_passed">Sürücü doğrulandı: %1$s (Vulkan %2$s)</string>
     <string name="settings_gpu_driver_test_failed">Sürücü yüklenemedi (%1$s)</string>

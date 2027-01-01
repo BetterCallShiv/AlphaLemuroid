@@ -27,8 +27,8 @@
     <string name="touch_hud_editor_group_dpad">Gruppér DPAD</string>
     <string name="touch_hud_editor_split_arrows">Opdel pile</string>
     <string name="touch_hud_editor_group_arrows">Gruppér pile</string>
-    <string name="touch_hud_editor_split_keypad">Opdel tastatur</string>
-    <string name="touch_hud_editor_group_keypad">Gruppér tastatur</string>
+    <string name="touch_hud_editor_split_keypad">Opdel taltastatur</string>
+    <string name="touch_hud_editor_group_keypad">Gruppér taltastatur</string>
     <string name="touch_hud_editor_split_buttons">Opdel knapper</string>
     <string name="touch_hud_editor_group_buttons">Gruppér knapper</string>
     <string name="touch_hud_editor_split_cpad">Opdel C-knapper</string>

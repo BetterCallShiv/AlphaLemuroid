@@ -18,7 +18,7 @@
   ~  along with this program.  If not, see <http://www.gnu.org/licenses/>.
   -->
 <resources>
-    <string name="gdrive_sign_in_failed">Google Anmeldung fehlgeschlagen: %s (%s)</string>
+    <string name="gdrive_sign_in_failed">Google-Anmeldung fehlgeschlagen: %s (%s)</string>
     <string name="gdrive_sign_in_success">Bei Google angemeldet als %s</string>
     <string name="gdrive_sign_out_success">Von Google abgemeldet</string>
     <string name="gdrive_missing_play_services">Google Drive benötigt die Google Play-Dienste, die auf deinem Gerät nicht unterstützt werden</string>
@@ -28,7 +28,7 @@
     <string name="game_loading_download_core">Core wird heruntergeladen…</string>
     <string name="installing_core_notification_title">Cores werden über Google Play aktualisiert</string>
     <string name="installing_core_notification_message">Den aktuellen Status siehst du in der Google Play Store-App</string>
-    <string name="game_loader_error_load_core">Der Libretro-Kern wurde nicht geladen. Versuche Folgendes:\n
+    <string name="game_loader_error_load_core">Der Libretro-Core wurde nicht geladen. Versuche Folgendes:\n
         \n\u2022 Internetverbindung aktivieren und Spieleverzeichnis erneut scannen
         \n\u2022 Stelle sicher, dass der Google Play Store installiert ist und ausgeführt wird
         \n\u2022 Warte bis ausstehende Aktionen im Google Play Store vollendet sind</string>

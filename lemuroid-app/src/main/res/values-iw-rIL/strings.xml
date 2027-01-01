@@ -35,8 +35,8 @@
     <string name="settings_category_misc">שונות</string>
     <string name="settings_title_enable_autosave">שמירה אוטומטית של המצב</string>
     <string name="settings_description_enable_autosave">שמירת המצב ביציאה דרך תפריט המשחק</string>
-    <string name="settings_title_back_opens_menu">כפתור החזרה פותח את תפריט ההשהיה</string>
-    <string name="settings_description_back_opens_menu">מחוות החזרה או כפתור החזרה פותחים את תפריט ההשהיה במקום לצאת מיד</string>
+    <string name="settings_title_back_opens_menu">לחצן החזרה פותח את תפריט ההשהיה</string>
+    <string name="settings_description_back_opens_menu">מחוות החזרה או לחצן החזרה פותחים את תפריט ההשהיה במקום לצאת מיד</string>
     <string name="settings_title_vita_exit_warning">אזהרה ביציאה ממשחקי PS Vita</string>
     <string name="settings_description_vita_exit_warning">למשחקי PS Vita אין מצבים שמורים</string>
     <string name="settings_title_enable_touch_feedback">רטט במגע</string>
@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">נדרשת הפעלה מחדש</string>
     <string name="vulkan_restart_required_message">הפעל מחדש את המשחק כדי להחיל את הרזולוציה החדשה.</string>
     <string name="vulkan_restart_required_renderer_message">הפעל מחדש את המשחק כדי להחיל את מנוע הרינדור החדש.</string>
-    <string name="settings_title_immersive_mode">מצב מסך מלא</string>
+    <string name="settings_title_immersive_mode">מצב סוחף</string>
     <string name="settings_description_immersive_mode">צובע את הרקע באופן דינמי לפי תמונת המשחק</string>
     <string name="settings_title_gamepad_settings">התקנים חיצוניים</string>
     <string name="settings_description_gamepad_settings">הגדר מקלדות ובקרים חיצוניים</string>
@@ -202,7 +202,7 @@
     <string name="settings_description_save_sync">גבה וסנכרן את השמירות שלך אל הענן</string>
     <string name="settings_save_sync_refresh">סנכרון ידני</string>
     <string name="settings_save_sync_refresh_description">בצע סנכרון ידני כעת.\n%1$s</string>
-    <string name="settings_save_sync_enable_auto">סינכרון אוטומטי</string>
+    <string name="settings_save_sync_enable_auto">סנכרון אוטומטי</string>
     <string name="settings_save_sync_enable_auto_description">סנכרון אוטומטי לפני ואחרי משחק בעת חיבור ל-Wi-Fi</string>
     <string name="settings_save_sync_configure">הגדר את %1$s</string>
     <string name="settings_save_sync_include_saves">סנכרון שמירות מתוך המשחק</string>
@@ -506,8 +506,8 @@
     <string name="save_sync_notification_title">מסנכרן שמירות בענן</string>
     <string name="save_sync_notification_message">הפעולה עשויה להימשך כמה דקות</string>
     <string name="game_running_notification_title_alternative">המשחק פועל כעת</string>
-    <string name="game_running_notification_message">אנא וודא ששמרת את ההתקדמות שלך</string>
-    <string name="game_loader_error_gl_incompatible">ליבה זו דורשת גירסה של OpenGL ES שמכשירך אינו תומך בה.</string>
+    <string name="game_running_notification_message">ודא ששמרת את ההתקדמות שלך</string>
+    <string name="game_loader_error_gl_incompatible">ליבה זו דורשת גרסה של OpenGL ES שמכשירך אינו תומך בה.</string>
     <string name="game_loader_error_load_game">אירעה שגיאה בטעינת המשחק. ודא שקובץ ה-ROM נתמך על ידי AlphaLemuroid וסרוק מחדש את המשחקים שלך.</string>
     <string name="game_loader_error_core_missing">הליבה של המשחק הזה אינה מותקנת או שלא ניתן היה לטעון אותה. התחבר לאינטרנט ונסה שוב, או פתח את מנהל הליבות.</string>
     <string name="game_loader_error_save">אירעה שגיאה בקובץ השמירה. אם הבעיה נמשכת, נסה להשבית את השמירה האוטומטית.</string>
@@ -531,7 +531,7 @@
     <string name="vita_firmware_part_preinst">חבילת ההתקנה המוקדמת</string>
     <string name="vita_firmware_part_font">חבילת הגופנים</string>
     <string name="game_loader_error_vita_firmware_space">אין מספיק מקום פנוי לקושחת PS Vita. נדרשים %1$s, פנויים %2$s.</string>
-    <string name="vita_run_mode_question">להפעיל מהארכיון או להתקין?</string>
+    <string name="vita_run_mode_question">להפעיל מהקובץ או להתקין?</string>
     <string name="vita_run_mode_install_note">התקנה עשויה לשפר את הביצועים, אך שומרת עותק שני של המשחק (כפול מקום).</string>
     <string name="vita_run_mode_space">נדרשים עוד %1$s · פנויים %2$s</string>
     <string name="vita_run_mode_no_space">להתקנה נדרשים %1$s, אך פנויים רק %2$s.</string>
@@ -573,7 +573,7 @@
     <string name="tv_folder_storage_primary">מקום אחסון ראשי</string>
     <string name="tv_folder_storage_secondary">מקום אחסון משני %1$s</string>
     <string name="tv_folder_storage_title">בחר מקום אחסון</string>
-    <string name="tv_home_section_favorites">אהובים</string>
+    <string name="tv_home_section_favorites">מועדפים</string>
     <string name="tv_home_section_recents">אחרונים</string>
     <string name="tv_home_section_systems">מערכות</string>
     <string name="tv_home_section_settings">הגדרות</string>
@@ -692,7 +692,7 @@
     <string name="shader_filter_desc_smuberstep">הגדלת פיקסלים Hermite ממעלה חמישית עם מעברים מעוגלים</string>
     <string name="shader_filter_desc_pixellate">אינטגרציה מדויקת של שטח הפיקסל ללא טשטוש פנימי</string>
     <string name="shader_filter_desc_sharp_bilinear">הגדלה מקדימה חדה במספר שלם עם קצוות שבריים נקיים</string>
-    <string name="shader_filter_desc_crt_geom">מסגרת מעוקלת, קווי סריקה Lanczos, הילה ומסכת צל</string>
+    <string name="shader_filter_desc_crt_geom">מסגרת מעוקלת, קווי סריקה Lanczos, הילה ומסכת צמצם</string>
     <string name="shader_filter_desc_fake_crt_geom">עקמומיות CRT מהירה עם פינות מעוגלות ומסכת RGB</string>
     <string name="shader_filter_desc_zfast_crt">קווי סריקה CRT מהירים עם מסכה לפי בהירות</string>
     <string name="shader_filter_desc_dot">רשת נקודות עם זוהר תאורה אחורית</string>
@@ -759,7 +759,7 @@
     <string name="settings_screenscraper_error_server_busy">השרת עמוס או שהמכסה נוצלה (HTTP %1$d)</string>
     <string name="settings_screenscraper_error_connection">בדוק את החיבור שלך</string>
     <plurals name="settings_screenscraper_thread_count">
-        <item quantity="one">תהליכון %1$d</item>
+        <item quantity="one">תהליכון אחד</item>
         <item quantity="two">%1$d תהליכונים</item>
         <item quantity="many">%1$d תהליכונים</item>
         <item quantity="other">%1$d תהליכונים</item>
@@ -991,19 +991,19 @@
     <string name="home_play_activity_streak_label">רצף נוכחי</string>
     <string name="home_play_activity_best_streak_label">הרצף הטוב ביותר</string>
     <plurals name="home_play_activity_days_count">
-        <item quantity="one">יום %1$d</item>
+        <item quantity="one">יום אחד</item>
         <item quantity="two">%1$d ימים</item>
         <item quantity="many">%1$d ימים</item>
         <item quantity="other">%1$d ימים</item>
     </plurals>
     <plurals name="home_play_activity_dialog_streak_title">
-        <item quantity="one">רצף של יום %1$d</item>
+        <item quantity="one">רצף של יום אחד</item>
         <item quantity="two">רצף של %1$d ימים</item>
         <item quantity="many">רצף של %1$d ימים</item>
         <item quantity="other">רצף של %1$d ימים</item>
     </plurals>
     <plurals name="home_play_activity_dialog_best_streak_title">
-        <item quantity="one">הרצף הטוב ביותר: יום %1$d</item>
+        <item quantity="one">הרצף הטוב ביותר: יום אחד</item>
         <item quantity="two">הרצף הטוב ביותר: %1$d ימים</item>
         <item quantity="many">הרצף הטוב ביותר: %1$d ימים</item>
         <item quantity="other">הרצף הטוב ביותר: %1$d ימים</item>
@@ -1013,13 +1013,13 @@
     <string name="home_play_activity_dialog_total_format">סה\"כ: %1$s</string>
     <string name="home_play_activity_dialog_daily_avg_format">ממוצע יומי: %1$s</string>
     <plurals name="home_play_activity_dialog_best_days">
-        <item quantity="one">שיא: יום %1$d</item>
+        <item quantity="one">שיא: יום אחד</item>
         <item quantity="two">שיא: %1$d ימים</item>
         <item quantity="many">שיא: %1$d ימים</item>
         <item quantity="other">שיא: %1$d ימים</item>
     </plurals>
     <plurals name="home_play_activity_dialog_current_days">
-        <item quantity="one">נוכחי: יום %1$d</item>
+        <item quantity="one">נוכחי: יום אחד</item>
         <item quantity="two">נוכחי: %1$d ימים</item>
         <item quantity="many">נוכחי: %1$d ימים</item>
         <item quantity="other">נוכחי: %1$d ימים</item>
@@ -1029,7 +1029,7 @@
     <string name="home_play_activity_dialog_today_goal_done">היעד היומי של 10 דק\' הושג • זמן משחק: %1$s</string>
     <string name="home_play_activity_dialog_today_goal_remaining">שחק היום עוד %1$s כדי לשמור על הרצף</string>
     <plurals name="home_play_activity_dialog_best_progress">
-        <item quantity="one">%1$d / %2$d ימים • נותר יום %3$d להשוואת השיא</item>
+        <item quantity="one">%1$d / %2$d ימים • נותר יום אחד להשוואת השיא</item>
         <item quantity="two">%1$d / %2$d ימים • נותרו %3$d ימים להשוואת השיא</item>
         <item quantity="many">%1$d / %2$d ימים • נותרו %3$d ימים להשוואת השיא</item>
         <item quantity="other">%1$d / %2$d ימים • נותרו %3$d ימים להשוואת השיא</item>
@@ -1043,7 +1043,7 @@
     <string name="home_play_activity_dialog_top_game_subtitle_format">הכי משוחק • %1$s</string>
     <string name="home_play_activity_dialog_top_system_subtitle_format">המערכת המובילה • %1$s</string>
     <plurals name="home_play_activity_dialog_games_count">
-        <item quantity="one">משחק %1$d</item>
+        <item quantity="one">משחק אחד</item>
         <item quantity="two">%1$d משחקים</item>
         <item quantity="many">%1$d משחקים</item>
         <item quantity="other">%1$d משחקים</item>
@@ -1057,7 +1057,7 @@
     <string name="home_play_activity_range_all_time">כל הזמנים</string>
     <string name="home_play_activity_platform_all">כל הפלטפורמות</string>
     <plurals name="home_play_activity_platforms_selected">
-        <item quantity="one">פלטפורמה %1$d</item>
+        <item quantity="one">פלטפורמה אחת</item>
         <item quantity="two">%1$d פלטפורמות</item>
         <item quantity="many">%1$d פלטפורמות</item>
         <item quantity="other">%1$d פלטפורמות</item>
@@ -1080,7 +1080,7 @@
     <string name="home_play_activity_delete_all_title">לנקות את כל פעילות המשחק?</string>
     <string name="home_play_activity_delete_all_message">להסיר הכול (%1$s) מפעילות המשחק? שמירות המשחקים וזמן המשחק הכולל לא יושפעו.</string>
     <plurals name="home_play_activity_count">
-        <item quantity="one">סשן %1$d</item>
+        <item quantity="one">סשן אחד</item>
         <item quantity="two">%1$d סשנים</item>
         <item quantity="many">%1$d סשנים</item>
         <item quantity="other">%1$d סשנים</item>
@@ -1508,7 +1508,7 @@
     <string name="data_folder_success_background_cleanup_toast">תיקיית הנתונים עודכנה (קבצים שהועברו: %1$d). מסיר את הקבצים הישנים ברקע…</string>
     <string name="data_folder_success_empty_toast">תיקיית הנתונים עודכנה</string>
     <string name="data_folder_error_title">לא ניתן היה לשנות את תיקיית הנתונים</string>
-    <string name="data_folder_error_unsupported">לליבות האמולטורים המקוריות אין גישה ישירה למיקום הזה.</string>
+    <string name="data_folder_error_unsupported">לליבות האמולטורים ה-native אין גישה ישירה למיקום הזה.</string>
     <string name="data_folder_error_disallowed">לא ניתן להשתמש בתיקיית מערכת או בתיקייה פרטית של אפליקציה כתיקיית נתונים מותאמת אישית.</string>
     <string name="data_folder_error_same">זו כבר תיקיית הנתונים הפעילה שלך.</string>
     <string name="data_folder_error_overlap_data">בחר תיקייה מחוץ לתיקיית הנתונים הפעילה.</string>
@@ -1577,7 +1577,7 @@
     <string name="overlay_clear_all">ניקוי הכול</string>
     <string name="overlay_clear_all_title">למחוק את כל שכבות-העל?</string>
     <string name="overlay_clear_all_message">להסיר את כל שכבות-העל המותקנות (%1$d) מתיקיית שכבות-העל?</string>
-    <string name="game_toast_overlay_back_for_menu">לחץ על כפתור החזרה כדי לפתוח את תפריט ההשהיה</string>
+    <string name="game_toast_overlay_back_for_menu">לחץ על לחצן החזרה כדי לפתוח את תפריט ההשהיה</string>
     <string name="game_toast_audio_muted">השמע הושתק</string>
     <string name="game_toast_audio_unmuted">השתקת השמע בוטלה</string>
     <string name="backup_option_overlays">שכבות-על ומסגרות</string>
@@ -1702,12 +1702,12 @@
     <string name="logging_copied_toast">שורות שהועתקו: %1$d</string>
     <string name="logging_filter_errors">שגיאות</string>
     <string name="logging_filter_warnings">אזהרות+</string>
-    <string name="logging_filter_native">מקורי</string>
+    <string name="logging_filter_native">Native</string>
     <string name="logging_filter_app">אפליקציה</string>
     <string name="logging_search_hint">סינון יומנים…</string>
     <string name="logging_empty_state">אין רשומות יומן להצגה</string>
     <plurals name="logging_line_count">
-        <item quantity="one">שורה %1$d</item>
+        <item quantity="one">שורה אחת</item>
         <item quantity="two">%1$d שורות</item>
         <item quantity="many">%1$d שורות</item>
         <item quantity="other">%1$d שורות</item>
@@ -1734,7 +1734,7 @@
     <string name="settings_gpu_driver_import_duplicate">מנהל ההתקן כבר מותקן: %1$s</string>
     <string name="settings_gpu_driver_import_invalid">חבילת מנהל התקן לא תקינה: %1$s</string>
     <string name="settings_gpu_driver_import_unsupported_api">נדרש Android API %1$d+‎ (במכשיר API %2$d)</string>
-    <string name="settings_gpu_driver_import_unsupported_binary">ארכיון מנהל התקן לא נתמך: %1$s</string>
+    <string name="settings_gpu_driver_import_unsupported_binary">קובץ מנהל התקן לא נתמך: %1$s</string>
     <string name="settings_gpu_driver_import_error">הייבוא נכשל: %1$s</string>
     <string name="settings_gpu_driver_test_passed">מנהל ההתקן אומת: %1$s ‏(Vulkan %2$s)</string>
     <string name="settings_gpu_driver_test_failed">טעינת מנהל ההתקן נכשלה (%1$s)</string>

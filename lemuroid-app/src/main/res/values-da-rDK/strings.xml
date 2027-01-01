@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">Genstart påkrævet</string>
     <string name="vulkan_restart_required_message">Den nye opløsning bruges, når spillet er genstartet.</string>
     <string name="vulkan_restart_required_renderer_message">Den nye renderer bruges, når spillet er genstartet.</string>
-    <string name="settings_title_immersive_mode">Fuldskærmstilstand</string>
+    <string name="settings_title_immersive_mode">Immersiv tilstand</string>
     <string name="settings_description_immersive_mode">Farver baggrunden dynamisk ud fra spillets billede</string>
     <string name="settings_title_gamepad_settings">Eksterne enheder</string>
     <string name="settings_description_gamepad_settings">Konfigurér eksterne gamepads og tastaturer</string>
@@ -496,7 +496,7 @@
     <string name="core_settings_import_3ds_active_game_hint">Luk det kørende spil for at ændre 3DS-kaldenavnet.</string>
     <string name="game_menu_title">Spilmenu</string>
     <string name="notification_channel_name">Alle notifikationer</string>
-    <string name="library_index_notification_title">ROMs skanning i gang</string>
+    <string name="library_index_notification_title">Scanner ROM\'er</string>
     <string name="library_index_notification_message">Dette kan tage nogle minutter</string>
     <string name="core_download_progress">Downloader %1$s (%2$d/%3$d)</string>
     <string name="save_sync_notification_title">Gemte spil synkroniseres med skyen</string>
@@ -597,7 +597,7 @@
     <string name="gamepad_combo_bind_button">Fysisk knap</string>
     <string name="gamepad_combo_binding_title">Tilknyt knapkombination</string>
     <string name="gamepad_combo_binding_title_named">Tilknyt \"%1$s\"</string>
-    <string name="gamepad_combo_binding_description">Tryk på en knap eller aftrækker på \"%1$s\"</string>
+    <string name="gamepad_combo_binding_description">Tryk på en knap eller trigger på \"%1$s\"</string>
     <string name="gamepad_combo_reserved_key">%1$s kan ikke bruges til at udløse en kombination.</string>
     <string name="gamepad_combo_unassigned">Ikke tildelt</string>
     <string name="gamepad_combo_tap_to_bind">Tryk for at tildele en knap</string>
@@ -1450,13 +1450,13 @@
     <string name="settings_data_folder_default">Standard</string>
     <string name="settings_data_folder_description">Gemte spil, BIOS, teksturer og medier</string>
     <string name="settings_data_folder_change">Skift datamappe</string>
-    <string name="settings_data_folder_change_subtitle">Vælg en egen mappe, og flyt eksisterende data automatisk</string>
+    <string name="settings_data_folder_change_subtitle">Vælg en brugerdefineret mappe, og flyt eksisterende data automatisk</string>
     <string name="settings_data_folder_reset">Gendan standarddatamappe</string>
     <string name="settings_data_folder_reset_subtitle">Flytter alle data tilbage til appens private lager</string>
     <string name="settings_data_folder_status_missing_permission">Adgang til alle filer påkrævet: %1$s</string>
     <string name="settings_data_folder_status_unavailable">Ikke tilgængelig (tjek lager/SD-kort): %1$s</string>
     <string name="data_folder_all_files_required_title">Adgang til alle filer påkrævet</string>
-    <string name="data_folder_all_files_required_message">AlphaLemuroid har brug for adgang til alle filer for at læse og skrive gemte spil, egne teksturer og systemfiler i en egen mappe.</string>
+    <string name="data_folder_all_files_required_message">AlphaLemuroid har brug for adgang til alle filer for at læse og skrive gemte spil, brugerdefinerede teksturer og systemfiler i en brugerdefineret mappe.</string>
     <string name="data_folder_grant_permission">Giv tilladelse</string>
     <string name="data_folder_confirm_title">Flyt datamappe?</string>
     <string name="data_folder_confirm_reset_title">Gendan standarddatamappe?</string>
@@ -1719,8 +1719,8 @@
     <string name="settings_gpu_driver_inherit_global_label">Brug global (%1$s)</string>
     <string name="settings_gpu_driver_picker_unavailable">Filvælgeren er ikke tilgængelig på denne enhed</string>
     <string name="restart_required_gpu_driver_message">Den nye GPU-driver bruges, når spillet er genstartet.</string>
-    <string name="game_crash_custom_gpu_driver_failed">Den egne GPU-driver \"%1$s\" kunne ikke initialiseres (%2$s). Skift tilbage til systemdriveren for at starte dette spil.</string>
-    <string name="game_crash_custom_gpu_driver_crashed">Den egne GPU-driver \"%1$s\" gik ned eller mistede Vulkan-enheden ved start. Skift tilbage til systemdriveren for at løse problemet.</string>
+    <string name="game_crash_custom_gpu_driver_failed">Den brugerdefinerede GPU-driver \"%1$s\" kunne ikke initialiseres (%2$s). Skift tilbage til systemdriveren for at starte dette spil.</string>
+    <string name="game_crash_custom_gpu_driver_crashed">Den brugerdefinerede GPU-driver \"%1$s\" gik ned eller mistede Vulkan-enheden ved start. Skift tilbage til systemdriveren for at løse problemet.</string>
     <string name="game_crash_switch_to_system_driver">Skift tilbage til systemdriver</string>
     <string name="game_crash_switched_to_system_driver_done">Systemdriver gendannet. Gå tilbage, og start spillet igen.</string>
     <string name="settings_tv_storage_data_folder">Lager og datamappe</string>

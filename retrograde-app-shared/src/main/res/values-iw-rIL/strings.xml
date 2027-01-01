@@ -506,7 +506,7 @@
     <string name="setting_vita3k_compile_overlay">התראות על הידור שיידרים</string>
     <string name="setting_vita3k_cpu_opt">אופטימיזציות CPU (הפעלה מחדש)</string>
     <string name="setting_vita3k_content_subdirs">עדכונים ו-DLC בתיקיות משנה (הפעלה מחדש)</string>
-    <string name="value_vita3k_pkg_mode_run">הפעלה מהארכיון</string>
+    <string name="value_vita3k_pkg_mode_run">הפעלה מהקובץ</string>
     <string name="value_vita3k_pkg_mode_install">התקנה</string>
     <string name="value_vita3k_lang_english_us">אנגלית (ארצות הברית)</string>
     <string name="value_vita3k_lang_english_uk">אנגלית (בריטניה)</string>

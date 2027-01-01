@@ -27,8 +27,8 @@
     <string name="touch_hud_editor_group_dpad">Сгруппировать DPAD</string>
     <string name="touch_hud_editor_split_arrows">Разделить стрелки</string>
     <string name="touch_hud_editor_group_arrows">Сгруппировать стрелки</string>
-    <string name="touch_hud_editor_split_keypad">Разделить клавиатуру</string>
-    <string name="touch_hud_editor_group_keypad">Сгруппировать клавиатуру</string>
+    <string name="touch_hud_editor_split_keypad">Разделить цифровую панель</string>
+    <string name="touch_hud_editor_group_keypad">Сгруппировать цифровую панель</string>
     <string name="touch_hud_editor_split_buttons">Разделить кнопки</string>
     <string name="touch_hud_editor_group_buttons">Сгруппировать кнопки</string>
     <string name="touch_hud_editor_split_cpad">Разделить кнопки C</string>

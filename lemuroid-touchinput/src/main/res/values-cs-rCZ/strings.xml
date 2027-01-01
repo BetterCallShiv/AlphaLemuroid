@@ -27,8 +27,8 @@
     <string name="touch_hud_editor_group_dpad">Seskupit DPAD</string>
     <string name="touch_hud_editor_split_arrows">Rozdělit šipky</string>
     <string name="touch_hud_editor_group_arrows">Seskupit šipky</string>
-    <string name="touch_hud_editor_split_keypad">Rozdělit klávesnici</string>
-    <string name="touch_hud_editor_group_keypad">Seskupit klávesnici</string>
+    <string name="touch_hud_editor_split_keypad">Rozdělit číselník</string>
+    <string name="touch_hud_editor_group_keypad">Seskupit číselník</string>
     <string name="touch_hud_editor_split_buttons">Rozdělit tlačítka</string>
     <string name="touch_hud_editor_group_buttons">Seskupit tlačítka</string>
     <string name="touch_hud_editor_split_cpad">Rozdělit tlačítka C</string>

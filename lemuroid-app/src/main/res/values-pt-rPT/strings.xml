@@ -4,7 +4,7 @@
     <string name="title_search">Pesquisar</string>
     <string name="title_systems">Sistemas</string>
     <string name="title_games">Jogos</string>
-    <string name="title_settings">Configurações</string>
+    <string name="title_settings">Definições</string>
     <string name="recent">Recentes</string>
     <string name="favorites">Favoritos</string>
     <string name="discover">Descobrir</string>
@@ -120,7 +120,7 @@
     <string name="settings_title_gamepad_settings">Dispositivos externos</string>
     <string name="settings_description_gamepad_settings">Configurar comandos externos e teclados</string>
     <string name="settings_retropad_button_name">RetroPad %1$s</string>
-    <string name="settings_gamepad_category_enabled">Dispositivos habilitados</string>
+    <string name="settings_gamepad_category_enabled">Dispositivos ativados</string>
     <string name="settings_gamepad_category_general">Geral</string>
     <string name="settings_gamepad_title_reset_bindings">Redefinir combinações</string>
     <string name="settings_gamepad_title_game_menu">Menu</string>
@@ -129,7 +129,7 @@
     <string name="settings_core_manager_tab_switch">Trocar núcleos</string>
     <string name="settings_core_manager_tab_updates">Todos os núcleos</string>
     <string name="settings_core_manager_tab_updates_count">Todos os núcleos (%1$d↑)</string>
-    <string name="settings_title_core_settings">Configurações dos núcleos</string>
+    <string name="settings_title_core_settings">Definições dos núcleos</string>
     <string name="settings_description_core_settings">Configure ou reponha opções e personalizações de cada núcleo</string>
     <string name="settings_core_action_download">Transferir</string>
     <string name="settings_core_action_update">Atualizar</string>
@@ -168,7 +168,7 @@
     <string name="settings_core_changelog_empty">As notas detalhadas estão disponíveis no GitHub.</string>
     <string name="settings_core_changelog_close">Fechar</string>
     <string name="settings_title_display_bios_info">BIOS</string>
-    <string name="settings_description_display_bios_info">Exibir arquivos BIOS detectados e suportados</string>
+    <string name="settings_description_display_bios_info">Mostrar ficheiros BIOS detetados e suportados</string>
     <string name="settings_bios_category_actions">Importar</string>
     <string name="settings_bios_import_title">Importar ficheiro de BIOS ou arquivo</string>
     <string name="settings_bios_import_description">Escolha ficheiros .bin, .rom, .img, .pup, .zip ou .7z do armazenamento</string>
@@ -183,9 +183,9 @@
     <string name="game_crash_vulkan_try_again_done">O Vulkan foi reativado para %1$s. Prima Voltar e inicie o jogo novamente.</string>
     <string name="game_crash_import_bios_done">BIOS importada (%1$s). Prima Voltar e inicie o jogo novamente.</string>
     <string name="settings_title_reset_settings">Redefinição de fábrica</string>
-    <string name="settings_description_reset_settings">Redefinir AlphaLemuroid para as suas configurações de fábrica</string>
-    <string name="settings_title_advanced_settings">Configurações avançadas</string>
-    <string name="settings_description_advanced_settings">Exibir configurações avançadas</string>
+    <string name="settings_description_reset_settings">Redefinir AlphaLemuroid para as suas definições de fábrica</string>
+    <string name="settings_title_advanced_settings">Definições avançadas</string>
+    <string name="settings_description_advanced_settings">Exibir definições avançadas</string>
     <string name="settings_title_low_latency_audio">Preferir áudio de baixa latência</string>
     <string name="settings_description_low_latency_audio">Usa o caminho de áudio rápido do Android (AAudio) para um som mais fluido e com menor latência. Desative apenas se ocorrerem falhas de áudio em dispositivos mais antigos.</string>
     <string name="settings_title_low_latency_video">Preferir vídeo de baixa latência</string>
@@ -193,7 +193,7 @@
     <string name="settings_title_direct_game_load">Carregamento direto do jogo</string>
     <string name="settings_description_direct_game_load">Reduzir o tempo de carregamento e o uso de cache em consolas suportadas.</string>
     <string name="settings_title_enable_rumble">Vibração</string>
-    <string name="settings_description_enable_rumble">Habilitar vibração em jogos e comandos suportados</string>
+    <string name="settings_description_enable_rumble">Ativar vibração em jogos e comandos suportados</string>
     <string name="settings_title_enable_device_rumble">Vibração do dispositivo</string>
     <string name="settings_description_enable_device_rumble">Vibrar o dispositivo quando nenhum comando estiver conectado</string>
     <string name="reset_settings_warning_message_title">Tem a certeza?</string>
@@ -208,7 +208,7 @@
     <string name="settings_save_sync_include_saves">Sincronizar gravações dos jogos</string>
     <string name="settings_save_sync_include_saves_description">%1$s no dispositivo</string>
     <string name="settings_save_sync_include_states">Sincronizar estados</string>
-    <string name="settings_save_sync_include_states_description">Mais conveniente, mas mais pesado e menos confiável. Escolha quais os núcleos/sistemas que você deseja sincronizar</string>
+    <string name="settings_save_sync_include_states_description">Mais conveniente, mas mais pesado e menos fiável. Escolha os núcleos/sistemas que deseja sincronizar</string>
     <string name="game_context_menu_add_to_favorites">Adicionar aos Favoritos</string>
     <string name="game_context_menu_remove_from_favorites">Remover dos favoritos</string>
     <string name="game_context_menu_remove_from_recents">Remover dos recentes</string>
@@ -232,7 +232,7 @@
     <string name="game_context_menu_custom_name_dialog_title">Definir nome personalizado</string>
     <string name="home_notification_title">Permitir notificações</string>
     <string name="home_notification_message">AlphaLemuroid usa notificações para alertar quando um jogo ou operação está em execução em segundo plano.</string>
-    <string name="home_notification_action">Habilitar</string>
+    <string name="home_notification_action">Ativar</string>
     <string name="home_microphone_title">Ativar microfone</string>
     <string name="home_microphone_message">Os jogos de Nintendo DS podem usar o microfone para fornecer algumas funcionalidades.</string>
     <string name="home_microphone_action">Ativar</string>
@@ -241,9 +241,9 @@
     <string name="home_all_files_message">Conceda acesso total ao armazenamento para analisar a biblioteca mais depressa e carregar jogos de disco grandes de imediato.</string>
     <string name="settings_title_all_files_access">Acesso a todos os ficheiros</string>
     <string name="settings_description_all_files_access_granted">Ativado — a usar acesso total a ficheiros nas pastas de ROMs</string>
-    <string name="home_empty_title">Selecionar diretório de ROMs</string>
-    <string name="home_empty_message">O AlphaLemuroid precisa de analisar um diretório com ficheiros de ROM.\nIsto pode demorar alguns minutos.</string>
-    <string name="home_empty_action">Selecionar diretório</string>
+    <string name="home_empty_title">Selecionar pasta de ROMs</string>
+    <string name="home_empty_message">O AlphaLemuroid precisa de analisar uma pasta com ficheiros de ROM.\nIsto pode demorar alguns minutos.</string>
+    <string name="home_empty_action">Selecionar pasta</string>
     <string name="home_notification_desmume_deprecated_title">O DeSmuME será descontinuado em breve</string>
     <string name="home_notification_desmume_deprecated_message">Guarde dentro do jogo e depois mude para o melonDS para manter o seu progresso. Os estados guardados não são transferidos e só podem ser usados com o DeSmuME.</string>
     <string name="home_notification_desmume_deprecated_action">Alternar para melonDS</string>
@@ -404,15 +404,15 @@
     <string name="cheat_status_duplicate">Duplicada (ignorada)</string>
     <string name="cheat_status_unsupported">Não suportada</string>
     <string name="cheat_status_invalid">Inválida</string>
-    <string name="cheat_disabled">Desabilitado</string>
+    <string name="cheat_disabled">Desativado</string>
     <string name="cheat_clear_all">Limpar todas as batotas</string>
     <string name="cheat_clear_all_title">Limpar todas as batotas?</string>
     <string name="cheat_clear_all_message">Tem a certeza de que quer eliminar todas as %1$d batotas deste jogo? Esta ação não pode ser anulada.</string>
     <string name="cheat_clear_all_action">Limpar tudo</string>
     <string name="cheat_clear_all_failed">Falha ao limpar as batotas: %1$s</string>
     <string name="cheat_menu_more">Mais opções</string>
-    <string name="game_loading_preparing_game">Preparando o jogo…</string>
-    <string name="game_toast_settings_button_using_gamepad">Comando detectado. Aceda ao menu de configurações com %1$s.</string>
+    <string name="game_loading_preparing_game">A preparar o jogo…</string>
+    <string name="game_toast_settings_button_using_gamepad">Comando detetado. Aceda ao menu de definições com %1$s.</string>
     <string name="game_toast_save_state_failed">Não é possível guardar o estado deste jogo</string>
     <string name="game_toast_load_state_failed">Não é possível carregar este estado</string>
     <string name="game_toast_quick_save_loaded">Carregamento rápido concluído</string>
@@ -421,10 +421,10 @@
     <string name="game_toast_screenshot_saved">Captura de ecrã guardada em %1$s</string>
     <string name="game_toast_screenshot_failed">Falha ao guardar a captura de ecrã</string>
     <string name="empty_view_default">Nenhum item</string>
-    <string name="core_settings_title">Configurações do Núcleo</string>
+    <string name="core_settings_title">Definições do núcleo</string>
     <string name="core_settings_category_preferences">Preferências</string>
-    <string name="core_settings_category_controllers">Controladores</string>
-    <string name="core_settings_controller">Controlador %1$s</string>
+    <string name="core_settings_category_controllers">Comandos</string>
+    <string name="core_settings_controller">Comando %1$s</string>
     <string name="core_settings_active_core_label">Núcleo ativo</string>
     <string name="core_settings_all_options_title">Todas as opções do núcleo (%1$d)</string>
     <string name="core_settings_all_options_subtitle">Mostra todas as definições disponíveis para este núcleo</string>
@@ -498,14 +498,14 @@
     <string name="core_settings_import_3ds_active_game_hint">Feche o jogo em execução para atualizar a alcunha da 3DS.</string>
     <string name="game_menu_title">Menu do jogo</string>
     <string name="notification_channel_name">Todas as notificações</string>
-    <string name="library_index_notification_title">Verificação de ROMs em andamento</string>
+    <string name="library_index_notification_title">Análise de ROMs em curso</string>
     <string name="library_index_notification_message">Isto pode levar alguns minutos</string>
     <string name="core_download_progress">A transferir %1$s (%2$d/%3$d)</string>
     <string name="save_sync_notification_title">Sincronização das gravações da cloud em curso</string>
     <string name="save_sync_notification_message">Isto pode levar alguns minutos</string>
     <string name="game_running_notification_title_alternative">O jogo está em execução</string>
     <string name="game_running_notification_message">Não se esqueça de guardar o seu progresso</string>
-    <string name="game_loader_error_gl_incompatible">Este Núcleo requer uma versão do OpenGL ES que não é suportada pelo seu dispositivo.</string>
+    <string name="game_loader_error_gl_incompatible">Este núcleo requer uma versão do OpenGL ES que não é suportada pelo seu dispositivo.</string>
     <string name="game_loader_error_load_game">Ocorreu um erro ao carregar o jogo. Certifique-se de que a ROM é suportada pelo AlphaLemuroid e volte a analisar os seus jogos.</string>
     <string name="game_loader_error_core_missing">O núcleo deste jogo não está instalado ou não pôde ser carregado. Ligue-se à Internet e tente novamente ou abra o Gestor de núcleos.</string>
     <string name="game_loader_error_save">Ocorreu um erro com as suas gravações. Se o problema persistir, tente desativar a gravação automática.</string>
@@ -516,7 +516,7 @@
         \n\u2022 Vá às definições do AlphaLemuroid e reponha as definições de fábrica
         \n\nSe nada disto funcionar, é possível que este jogo/núcleo não seja suportado por este dispositivo.
     </string>
-    <string name="game_loader_error_missing_bios">Parece que falta a BIOS necessária. Coloque-a no diretório das suas ROMs e tente novamente. Ficheiros necessários: %1$s</string>
+    <string name="game_loader_error_missing_bios">Parece que falta a BIOS necessária. Coloque-a na pasta das suas ROMs e analise novamente. Ficheiros necessários: %1$s</string>
     <string name="ps2_error_missing_bios">Este jogo precisa de uma BIOS da PS2. Qualquer região serve. Toque em Importar BIOS para a adicionar.</string>
     <string name="ps2_bios_not_found">Nenhuma BIOS da PS2 encontrada nos ficheiros selecionados.</string>
     <string name="ps2_bios_refused_ps1">Não importada: BIOS da PS1, não da PS2</string>
@@ -529,7 +529,7 @@
     <string name="vita_firmware_part_preinst">pacote pré-instalado</string>
     <string name="vita_firmware_part_font">pacote de tipos de letra</string>
     <string name="game_loader_error_vita_firmware_space">Não há espaço livre suficiente para instalar o firmware da PS Vita. Necessário: %1$s, disponível: %2$s.</string>
-    <string name="vita_run_mode_question">Executar do arquivo ou instalar?</string>
+    <string name="vita_run_mode_question">Executar a partir do ficheiro ou instalar?</string>
     <string name="vita_run_mode_install_note">A instalação pode melhorar o desempenho, mas mantém uma segunda cópia do jogo (o dobro do espaço).</string>
     <string name="vita_run_mode_space">Precisa de mais %1$s · %2$s livres</string>
     <string name="vita_run_mode_no_space">A instalação precisa de %1$s, mas só há %2$s livres.</string>
@@ -554,7 +554,7 @@
     <string name="dialog_delete_vita_message_calculating">Eliminar permanentemente \"%1$s\" (%2$s) do dispositivo? A calcular o espaço a libertar… As suas gravações mantêm-se. Esta ação não pode ser anulada.</string>
     <string name="dialog_delete_vita_message_unknown">Eliminar permanentemente \"%1$s\" (%2$s) do dispositivo? As suas gravações mantêm-se. Esta ação não pode ser anulada.</string>
     <string name="game_loader_error_encrypted_3ds">Esta ROM da Nintendo 3DS está encriptada e não pode ser iniciada. Use uma ROM desencriptada (.3ds, .cci ou .cxi).</string>
-    <string name="game_loader_error_azahar_required">Este formato da Nintendo 3DS (.zcci, .zcxi, .z3dsx, .bcci, .bcxi) requer o núcleo Azahar. Mude o núcleo da 3DS para Azahar nas Configurações.</string>
+    <string name="game_loader_error_azahar_required">Este formato da Nintendo 3DS (.zcci, .zcxi, .z3dsx, .bcci, .bcxi) requer o núcleo Azahar. Mude o núcleo da 3DS para Azahar nas Definições.</string>
     <string name="game_shortcut_error">Aconteceu algo errado durante o carregamento do seu jogo. Por favor, certifique-se de que este jogo ainda existe na sua biblioteca.</string>
     <string name="dialog_saf_not_found">Este dispositivo não suporta o seletor de ficheiros StorageAccessFramework. Copie manualmente os ficheiros de ROM descomprimidos para %1$s e volte a analisar.</string>
     <plurals name="system_grid_details">
@@ -564,7 +564,7 @@
     </plurals>
     <string name="system_all_title">Todos os jogos</string>
     <string name="system_all_games_title">Todos os jogos</string>
-    <string name="tv_folder_picker_title">Selecionar diretório de ROMs</string>
+    <string name="tv_folder_picker_title">Selecionar pasta de ROMs</string>
     <string name="tv_folder_picker_action_choose">Selecionar</string>
     <string name="tv_folder_picker_action_cancel">Cancelar</string>
     <string name="tv_folder_storage_primary">Armazenamento principal</string>
@@ -609,7 +609,7 @@
     <string name="settings_title_controller_scroll_stick">Deslocamento com o analógico</string>
     <string name="controller_scroll_stick_right">Analógico direito (predefinição)</string>
     <string name="controller_scroll_stick_left">Analógico esquerdo</string>
-    <string name="controller_scroll_stick_off">Desabilitado</string>
+    <string name="controller_scroll_stick_off">Desativado</string>
     <string name="settings_title_swap_menu_buttons">Trocar A e B nos menus</string>
     <string name="settings_description_swap_menu_buttons">B confirma, A recua. Os jogos não são afetados.</string>
     <string name="shortcut_list_empty">Nenhuma associação configurada.</string>
@@ -627,7 +627,7 @@
     <string name="ui_shortcut_quick_jump_forward">Salto rápido para a frente (A-Z)</string>
     <string name="ui_shortcut_game_details">Detalhes do jogo</string>
     <string name="tv_search_results">Jogos</string>
-    <string name="tv_game_message_missing_gamepad">É necessário comandos para jogar. Por favor, conecte um.</string>
+    <string name="tv_game_message_missing_gamepad">É necessário um comando para jogar. Ligue um, por favor.</string>
     <string name="tv_game_message_vita_touch">Os jogos da PS Vita que precisam do ecrã tátil não podem ser jogados na TV.</string>
     <string name="vita_pkg_licence_missing">Licença em falta. Coloque o ficheiro .zrif, .rif ou work.bin do jogo junto ao PKG.</string>
     <string name="vita_pkg_licence_invalid">Licença inválida. Substitua o ficheiro .zrif, .rif ou work.bin junto ao PKG pelo deste jogo.</string>
@@ -730,7 +730,7 @@
     <string name="haptic_feedback_mode_names_none">Nenhum</string>
     <string name="haptic_feedback_mode_names_press">Premir</string>
     <string name="haptic_feedback_mode_names_press_release">Premir e soltar</string>
-    <string name="tilt_configuration_disabled">Desabilitado</string>
+    <string name="tilt_configuration_disabled">Desativado</string>
     <string name="tilt_configuration_cross">DPAD</string>
     <string name="tilt_configuration_analog_left">Analógico esquerdo</string>
     <string name="tilt_configuration_analog_right">Analógico direito</string>
@@ -981,8 +981,8 @@
     <string name="home_play_activity_calendar_today">Hoje</string>
     <string name="home_play_activity_calendar_clear_date">Limpar data</string>
     <string name="home_play_activity_streak_hint">As sequências contam os dias com pelo menos 10 minutos</string>
-    <string name="home_play_activity_top_game_label">Jogo principal</string>
-    <string name="home_play_activity_top_platform_label">Sistema principal</string>
+    <string name="home_play_activity_top_game_label">Jogo mais jogado</string>
+    <string name="home_play_activity_top_platform_label">Sistema mais jogado</string>
     <string name="home_play_activity_longest_label">Partida mais longa</string>
     <string name="home_play_activity_streak_label">Sequência atual</string>
     <string name="home_play_activity_best_streak_label">Melhor sequência</string>
@@ -1037,7 +1037,7 @@
         <item quantity="many">%1$d jogos</item>
         <item quantity="other">%1$d jogos</item>
     </plurals>
-    <string name="home_play_activity_dialog_top_game_label">Jogo principal</string>
+    <string name="home_play_activity_dialog_top_game_label">Jogo mais jogado</string>
     <string name="home_play_activity_dialog_filter_system">Filtrar</string>
     <string name="game_details_play_activity_empty">Nenhuma atividade registada para este jogo.</string>
     <string name="home_play_activity_range_7_days">7 dias</string>
@@ -1268,7 +1268,7 @@
     <string name="backup_create_success">Cópia de segurança criada!</string>
     <string name="backup_overwrite_saves">Substituir gravações e estados existentes</string>
     <string name="backup_overwrite_saves_desc">Substitui as gravações locais se já existirem no ficheiro de cópia de segurança</string>
-    <string name="backup_action_backup">Copiar</string>
+    <string name="backup_action_backup">Criar cópia</string>
     <string name="backup_action_restore">Restaurar</string>
     <string name="backup_title_analyzing">A analisar a cópia de segurança</string>
     <string name="backup_step_preparing">A preparar a cópia de segurança…</string>
@@ -1460,7 +1460,7 @@
     <string name="theme_option_ocean_teal">Azul-petróleo oceano</string>
     <string name="settings_category_data_folder">Pasta de dados</string>
     <string name="settings_title_data_folder">Pasta de dados ativa</string>
-    <string name="settings_data_folder_default">Padrão</string>
+    <string name="settings_data_folder_default">Predefinição</string>
     <string name="settings_data_folder_description">Gravações, BIOS, texturas e multimédia</string>
     <string name="settings_data_folder_change">Alterar pasta de dados</string>
     <string name="settings_data_folder_change_subtitle">Escolha uma pasta personalizada e mova automaticamente os dados existentes</string>
@@ -1506,7 +1506,7 @@
     <string name="data_folder_error_busy">Aguarde a conclusão da análise da biblioteca, da obtenção de dados ou da cópia/restauro.</string>
     <string name="data_folder_error_generic">Falha ao mover a pasta de dados: %1$s. Os seus ficheiros originais não foram alterados.</string>
     <string name="game_data_folder_missing_permission">A sua pasta de dados personalizada (%1$s) requer acesso a todos os ficheiros antes de iniciar jogos, para que as gravações e a BIOS se mantenham acessíveis.</string>
-    <string name="game_data_folder_unavailable">A sua pasta de dados personalizada (%1$s) está indisponível de momento. Volte a ligar o armazenamento ou reponha a pasta de dados nas Configurações.</string>
+    <string name="game_data_folder_unavailable">A sua pasta de dados personalizada (%1$s) está indisponível de momento. Volte a ligar o armazenamento ou reponha a pasta de dados nas Definições.</string>
     <string name="data_folder_unreachable_source_title">Pasta anterior inacessível</string>
     <string name="data_folder_unreachable_source_message">A sua pasta de dados anterior (%1$s) está indisponível de momento, por isso os ficheiros existentes não podem ser movidos automaticamente.\n\nMudar para %2$s mesmo assim?</string>
     <string name="data_folder_action_switch_anyway">Mudar mesmo assim</string>
@@ -1521,7 +1521,7 @@
     <string name="overlay_importing">A importar…</string>
     <string name="overlay_imported_count">Overlays importados: %1$d</string>
     <string name="overlay_scope_game">Este jogo</string>
-    <string name="overlay_scope_system">Todo o %1$s</string>
+    <string name="overlay_scope_system">Todos os jogos de %1$s</string>
     <string name="overlay_scope_global">Global</string>
     <string name="overlay_filter_all">Todos</string>
     <string name="overlay_filter_bezels">Molduras</string>
@@ -1587,7 +1587,7 @@
     <string name="settings_title_scraper_mode">Modo do scraper</string>
     <string name="settings_scraper_mode_automatic">Automático</string>
     <string name="settings_scraper_mode_manual">Manual</string>
-    <string name="settings_scraper_mode_disabled">Desabilitado</string>
+    <string name="settings_scraper_mode_disabled">Desativado</string>
     <string name="settings_media_storage_metadata_present">0 ficheiros multimédia • Registos na base de dados: %1$d</string>
     <string name="settings_media_storage_also_clear_metadata">Limpar também informações e classificações obtidas</string>
     <string name="settings_media_storage_also_clear_metadata_desc">Mantém nomes e capas personalizados, favoritos e tempo de jogo</string>
@@ -1623,9 +1623,9 @@
     <string name="settings_hub_summary_amoled_suffix">Preto AMOLED</string>
     <string name="settings_hub_summary_ra_connected">Sessão iniciada como %1$s</string>
     <string name="settings_hub_summary_ra_not_signed_in">Ativado • Sem sessão iniciada</string>
-    <string name="settings_hub_summary_ra_disabled">Desabilitado</string>
-    <string name="search_hint_settings">Pesquisar configurações…</string>
-    <string name="settings_search_empty">Nenhuma configuração encontrada</string>
+    <string name="settings_hub_summary_ra_disabled">Desativado</string>
+    <string name="search_hint_settings">Pesquisar definições…</string>
+    <string name="settings_search_empty">Nenhuma definição encontrada</string>
     <string name="settings_search_in_category">em %1$s</string>
     <string name="threeds_system_section_title">Sistema 3DS e teclado no ecrã</string>
     <string name="threeds_nickname_title">Alcunha da 3DS</string>

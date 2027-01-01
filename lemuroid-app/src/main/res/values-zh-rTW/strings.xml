@@ -115,7 +115,7 @@
     <string name="vulkan_restart_required_title">需要重新啟動</string>
     <string name="vulkan_restart_required_message">重新啟動遊戲以套用新的解析度。</string>
     <string name="vulkan_restart_required_renderer_message">重新啟動遊戲以套用新的渲染器。</string>
-    <string name="settings_title_immersive_mode">全螢幕模式</string>
+    <string name="settings_title_immersive_mode">沉浸模式</string>
     <string name="settings_description_immersive_mode">根據遊戲畫面動態為背景著色</string>
     <string name="settings_title_gamepad_settings">外部裝置</string>
     <string name="settings_description_gamepad_settings">設定外接遊戲手把和鍵盤</string>
@@ -408,7 +408,7 @@
     <string name="cheat_clear_all_failed">無法刪除金手指：%1$s</string>
     <string name="cheat_menu_more">更多選項</string>
     <string name="game_loading_preparing_game">正在準備遊戲…</string>
-    <string name="game_toast_settings_button_using_gamepad">偵測到遊戲控制器。請前往選單設定 %1$s</string>
+    <string name="game_toast_settings_button_using_gamepad">偵測到遊戲手把。按 %1$s 可開啟設定選單。</string>
     <string name="game_toast_save_state_failed">無法為此遊戲建立即時存檔</string>
     <string name="game_toast_load_state_failed">無法載入此即時存檔</string>
     <string name="game_toast_quick_save_loaded">已快速讀取</string>
@@ -525,7 +525,7 @@
     <string name="vita_firmware_part_preinst">預先安裝套件</string>
     <string name="vita_firmware_part_font">字型套件</string>
     <string name="game_loader_error_vita_firmware_space">可用空間不足，無法安裝 PS Vita 韌體。需要 %1$s，可用 %2$s。</string>
-    <string name="vita_run_mode_question">要從壓縮檔執行還是安裝？</string>
+    <string name="vita_run_mode_question">要從檔案執行還是安裝？</string>
     <string name="vita_run_mode_install_note">安裝可能會提升效能，但會多保留一份遊戲副本（佔用雙倍空間）。</string>
     <string name="vita_run_mode_space">還需要 %1$s · 可用 %2$s</string>
     <string name="vita_run_mode_no_space">安裝需要 %1$s，但僅有 %2$s 可用。</string>
@@ -683,7 +683,7 @@
     <string name="shader_filter_desc_smuberstep">帶圓潤過渡的五次 Hermite 像素縮放</string>
     <string name="shader_filter_desc_pixellate">精確的像素面積積分，無內部模糊</string>
     <string name="shader_filter_desc_sharp_bilinear">銳利的整數預縮放，分數邊緣乾淨</string>
-    <string name="shader_filter_desc_crt_geom">曲面邊框、Lanczos 掃描線、光暈和陰影遮罩</string>
+    <string name="shader_filter_desc_crt_geom">曲面邊框、Lanczos 掃描線、光暈和孔徑柵格遮罩</string>
     <string name="shader_filter_desc_fake_crt_geom">快速 CRT 曲面，帶圓角和 RGB 遮罩</string>
     <string name="shader_filter_desc_zfast_crt">快速 CRT 掃描線，遮罩隨亮度變化</string>
     <string name="shader_filter_desc_dot">帶背光輝光的點陣格線</string>
@@ -715,7 +715,7 @@
     <string name="shader_filter_tv_names_scalefx">抗鋸齒 — ScaleFX</string>
     <string name="shader_filter_tv_names_scalefx_hybrid">抗鋸齒 — ScaleFX-Hybrid</string>
     <string name="shader_filter_tv_names_scalefx_raa">抗鋸齒 — ScaleFX+rAA</string>
-    <string name="shader_filter_tv_names_ffx_cas">銳度 — FidelityFX CAS</string>
+    <string name="shader_filter_tv_names_ffx_cas">銳化 — FidelityFX CAS</string>
     <string name="shader_filter_gles2_note">動態模糊需要 OpenGL ES 3.0+</string>
     <string name="shader_filter_cas_gles2_note">FidelityFX CAS 銳化需要 OpenGL ES 3.0+</string>
     <string name="viewport_alignment_names_top">上</string>
@@ -1271,8 +1271,8 @@
     <string name="backup_item_detail_plural">• %1$d 個已擷取詳細資料的遊戲</string>
     <string name="backup_item_collection_singular">• 1 個收藏集</string>
     <string name="backup_item_collection_plural">• %1$d 個收藏集</string>
-    <string name="backup_item_play_activity_singular">• 1 條遊玩紀錄</string>
-    <string name="backup_item_play_activity_plural">• %1$d 條遊玩紀錄</string>
+    <string name="backup_item_play_activity_singular">• 1 筆遊玩紀錄</string>
+    <string name="backup_item_play_activity_plural">• %1$d 筆遊玩紀錄</string>
     <string name="backup_item_custom_cover_singular">• 1 個自訂封面</string>
     <string name="backup_item_custom_cover_plural">• %1$d 個自訂封面</string>
     <string name="backup_item_cheat_singular">• 1 個金手指</string>
@@ -1299,8 +1299,8 @@
     <string name="backup_restore_summary_details_plural">• 已還原 %1$d 個遊戲的詳細資料\n</string>
     <string name="backup_restore_summary_collections_singular">• 已還原 1 個收藏集\n</string>
     <string name="backup_restore_summary_collections_plural">• 已還原 %1$d 個收藏集\n</string>
-    <string name="backup_restore_summary_play_activity_singular">• 已還原 1 條遊玩紀錄\n</string>
-    <string name="backup_restore_summary_play_activity_plural">• 已還原 %1$d 條遊玩紀錄\n</string>
+    <string name="backup_restore_summary_play_activity_singular">• 已還原 1 筆遊玩紀錄\n</string>
+    <string name="backup_restore_summary_play_activity_plural">• 已還原 %1$d 筆遊玩紀錄\n</string>
     <string name="backup_restore_summary_custom_covers_singular">• 已還原 1 個自訂封面\n</string>
     <string name="backup_restore_summary_custom_covers_plural">• 已還原 %1$d 個自訂封面\n</string>
     <string name="backup_restore_summary_cheats_singular">• 已匯入 1 個金手指\n</string>
@@ -1335,7 +1335,7 @@
     <string name="about_category_developer">開發者</string>
     <string name="about_author_subtitle">GitHub 上的 @BetterCallShiv</string>
     <string name="about_source_title">原始碼</string>
-    <string name="about_category_credits">鳴謝與致謝</string>
+    <string name="about_category_credits">鳴謝</string>
     <string name="about_credit_swordfish_subtitle">原版 Lemuroid 與 LibretroDroid</string>
     <string name="about_credit_libretro_subtitle">模擬器核心與 Libretro API</string>
     <string name="about_credit_ra_subtitle">成就與進度追蹤</string>
@@ -1349,11 +1349,11 @@
     <string name="handheld_compact_mode_auto">自動</string>
     <string name="handheld_compact_mode_always">始終</string>
     <string name="handheld_compact_mode_off">關閉</string>
-    <string name="menu_compact_grid">精簡封面格狀</string>
-    <string name="menu_standard_grid">預設格狀</string>
-    <string name="menu_original_cover_grid">原始格狀</string>
-    <string name="menu_uniform_cover_grid">統一格狀</string>
-    <string name="settings_title_original_cover_grid">原始封面格狀</string>
+    <string name="menu_compact_grid">精簡封面格狀檢視</string>
+    <string name="menu_standard_grid">標準格狀檢視</string>
+    <string name="menu_original_cover_grid">原始格狀檢視</string>
+    <string name="menu_uniform_cover_grid">統一格狀檢視</string>
+    <string name="settings_title_original_cover_grid">原始封面格狀檢視</string>
     <string name="settings_description_original_cover_grid">以原始比例顯示完整封面，不裁切</string>
     <string name="settings_title_game_icons">遊戲圖示</string>
     <string name="settings_game_icons_nintendo">DS 和 3DS</string>
@@ -1392,7 +1392,7 @@
     <string name="settings_description_hide_top_bar_on_scroll">向下捲動時隱藏頂端列</string>
     <string name="settings_title_ui_launch_animations">啟動動畫</string>
     <string name="settings_description_ui_launch_animations">遊戲啟動時顯示縮放動畫</string>
-    <string name="settings_group_home_screen">主畫面</string>
+    <string name="settings_group_home_screen">首頁</string>
     <string name="settings_title_home_show_top_rated">顯示評分最高</string>
     <string name="settings_description_home_show_top_rated">在首頁顯示「評分最高」區塊</string>
     <string name="settings_title_home_show_collections">顯示收藏集</string>
@@ -1420,7 +1420,7 @@
     <string name="toast_recent_history_cleared">已清除最近遊玩歷史</string>
     <string name="toast_play_history_action_failed">無法更新遊玩歷史</string>
     <string name="settings_play_history_busy_background">請等待背景工作完成</string>
-    <string name="home_all_sections_hidden_title">主畫面是空的</string>
+    <string name="home_all_sections_hidden_title">首頁是空的</string>
     <string name="home_all_sections_hidden_message">沒有最近或最愛的遊戲，且所有可選區塊都已隱藏。</string>
     <string name="home_manage_sections_action">在「外觀」中管理</string>
     <string name="theme_dialog_title">選擇主題顏色</string>
@@ -1473,7 +1473,7 @@
     <string name="data_folder_error_disallowed">系統資料夾或應用程式私有資料夾不能用作自訂資料目錄。</string>
     <string name="data_folder_error_same">這已經是您目前的資料目錄。</string>
     <string name="data_folder_error_overlap_data">請選擇目前資料目錄以外的資料夾。</string>
-    <string name="data_folder_error_overlap_rom">不能選擇 ROM 資料夾或包含 ROM 的上級資料夾。</string>
+    <string name="data_folder_error_overlap_rom">不能選擇 ROM 資料夾或包含 ROM 的上層資料夾。</string>
     <string name="data_folder_error_not_writable">AlphaLemuroid 無法寫入「%1$s」。</string>
     <string name="data_folder_error_space">「%1$s」的可用空間不足。需要 %2$s，可用 %3$s。</string>
     <string name="data_folder_error_already_default">已在使用預設資料目錄。</string>
@@ -1562,7 +1562,7 @@
     <string name="settings_scraper_mode_automatic">自動</string>
     <string name="settings_scraper_mode_manual">手動</string>
     <string name="settings_scraper_mode_disabled">已停用</string>
-    <string name="settings_media_storage_metadata_present">0 個媒體檔案 • %1$d 條資料庫記錄</string>
+    <string name="settings_media_storage_metadata_present">0 個媒體檔案 • %1$d 筆資料庫記錄</string>
     <string name="settings_media_storage_also_clear_metadata">同時刪除已擷取的遊戲資訊和評分</string>
     <string name="settings_media_storage_also_clear_metadata_desc">保留自訂標題、自訂封面、最愛和遊玩時間</string>
     <string name="settings_media_storage_clear_metadata_only">刪除已擷取的遊戲資訊</string>
@@ -1626,7 +1626,7 @@
     <string name="threeds_nand_banner_not_installed">尚未安裝 3DS 螢幕鍵盤小程式。請匯入已解密的 nand/sysdata 傾印檔（.zip、.7z 或資料夾）以啟用 3DS 螢幕鍵盤。</string>
     <string name="threeds_nand_row_swkbd">鍵盤小程式</string>
     <string name="threeds_nand_row_shared_font">3DS 共享字型</string>
-    <string name="threeds_nand_row_unique_data">主機唯一資料</string>
+    <string name="threeds_nand_row_unique_data">主機專屬資料</string>
     <string name="threeds_nand_value_detected_regions">已偵測到（%1$s）</string>
     <string name="threeds_nand_value_detected">已偵測到</string>
     <string name="threeds_nand_value_missing">遺失</string>
@@ -1637,7 +1637,7 @@
     <string name="threeds_nand_importing">正在匯入 3DS 系統檔案…</string>
     <string name="threeds_nand_clear_button">移除</string>
     <string name="threeds_nand_clear_confirm_title">移除 3DS 系統程式？</string>
-    <string name="threeds_nand_clear_confirm_message">將移除已匯入的 3DS NAND 系統程式、唯一檔案和 sysdata。3DS 遊戲存檔、SD 資料和設定不會被刪除。</string>
+    <string name="threeds_nand_clear_confirm_message">將移除已匯入的 3DS NAND 系統程式、主機專屬檔案和 sysdata。3DS 遊戲存檔、SD 資料和設定不會被刪除。</string>
     <string name="threeds_nand_cleared_toast">已移除 3DS 系統程式</string>
     <string name="threeds_nand_cleared_restart_toast">已移除 3DS 系統程式（重新啟動遊戲後生效）</string>
     <string name="threeds_nand_clear_failed_toast">無法移除部分 3DS 系統檔案</string>
@@ -1714,7 +1714,7 @@
     <string name="tv_all_files_settings_unavailable">無法在此裝置上開啟儲存空間權限設定。</string>
     <string name="tv_all_files_unavailable_title">無法使用「所有檔案存取權」權限</string>
     <string name="tv_all_files_unavailable_summary">電視設定中不可用 — 選擇以檢視說明</string>
-    <string name="tv_all_files_unavailable_message">此 Android TV 沒有「所有檔案存取權」的設定頁面。\n\n請將 ROM 檔案複製到：\n%1$s\n然後選擇「重新掃描」。\n\n要為自訂 ROM 和資料資料夾授予所有檔案存取權，請透過 ADB 執行此命令：\n%2$s</string>
+    <string name="tv_all_files_unavailable_message">此 Android TV 沒有「所有檔案存取權」的設定頁面。\n\n請將 ROM 檔案複製到：\n%1$s\n然後選擇「重新掃描」。\n\n要為自訂 ROM 資料夾和資料目錄授予所有檔案存取權，請透過 ADB 執行此命令：\n%2$s</string>
     <string name="tv_storage_denied_title">需要儲存空間存取權限</string>
     <string name="tv_storage_denied_message">AlphaLemuroid 需要儲存空間存取權限才能找到您的遊戲。請開啟應用程式設定，選擇「權限」，然後允許「儲存空間」。</string>
     <string name="tv_storage_denied_open_settings">開啟設定</string>

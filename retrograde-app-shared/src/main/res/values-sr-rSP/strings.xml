@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">Обавештења о компајлирању шејдера</string>
     <string name="setting_vita3k_cpu_opt">CPU оптимизације (поновно покретање)</string>
     <string name="setting_vita3k_content_subdirs">Ажурирања и DLC у потфасциклама (поновно покретање)</string>
-    <string name="value_vita3k_pkg_mode_run">Покрени из архиве</string>
+    <string name="value_vita3k_pkg_mode_run">Покрени из датотеке</string>
     <string name="value_vita3k_pkg_mode_install">Инсталирај</string>
     <string name="value_vita3k_lang_english_us">Енглески (Сједињене Државе)</string>
     <string name="value_vita3k_lang_english_uk">Енглески (Уједињено Краљевство)</string>
@@ -523,7 +523,7 @@
     <string name="value_vita3k_button_cross">Крст</string>
     <string name="value_vita3k_button_circle">Круг</string>
     <string name="value_vita3k_mapping_double_buffer">Двоструки бафер</string>
-    <string name="value_vita3k_mapping_external_host">Спољни домаћин</string>
+    <string name="value_vita3k_mapping_external_host">Спољни хост</string>
     <string name="value_vita3k_mapping_page_table">Табела страница</string>
     <string name="value_vita3k_aniso_off">Искључено</string>
     <string name="value_vita3k_delay_off">Искључено</string>

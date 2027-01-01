@@ -118,7 +118,7 @@
     <string name="setting_vb_anaglyph_preset">Предустановка анаглифа</string>
     <string name="setting_vb_right_analog_to_digital">Правый стик как правый DPAD</string>
     <string name="setting_pokemini_palette">Цветовая палитра</string>
-    <string name="setting_pokemini_lcdmode">Режим LCD</string>
+    <string name="setting_pokemini_lcdmode">Режим ЖК</string>
     <string name="setting_vecx_use_hw">Рендерер (перезапуск)</string>
     <string name="setting_vecx_res_multi">Внутреннее разрешение</string>
     <string name="setting_vecx_res_hw">Аппаратное разрешение</string>
@@ -182,7 +182,7 @@
     <string name="value_stella_filter_composite">Композит</string>
     <string name="value_stella_filter_svideo">S-Video</string>
     <string name="value_stella_filter_rgb">RGB</string>
-    <string name="value_stella_filter_badlyadjusted">Плохая корректировка</string>
+    <string name="value_stella_filter_badlyadjusted">Плохо настроенный</string>
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_disabled">Отключено</string>
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_monochrome">Монохром</string>
     <string name="value_genesis_plus_gx_blargg_ntsc_filter_composite">Композит</string>
@@ -271,7 +271,7 @@
     <string name="value_pokemini_palette_monochrome">Чёрный и белый</string>
     <string name="value_pokemini_palette_green">Зелёный</string>
     <string name="value_pokemini_palette_red">Красный</string>
-    <string name="value_pokemini_palette_blue_lcd">Синий LCD</string>
+    <string name="value_pokemini_palette_blue_lcd">Синий ЖК</string>
     <string name="value_pokemini_palette_led_backlight">Светодиодная подсветка</string>
     <string name="value_pokemini_palette_sepia">Сепия</string>
     <string name="value_pokemini_lcdmode_analog">Аналоговый</string>
@@ -296,14 +296,14 @@
     <string name="value_opera_region_pal1">PAL1 (320×288 @ 50 Гц)</string>
     <string name="value_opera_region_pal2">PAL2 (384×288 @ 50 Гц)</string>
     <string name="value_opera_cd_1x">1x (~150 КБ/с)</string>
-    <string name="value_opera_cd_2x">2x (~300 KB/s, по умолчанию)</string>
+    <string name="value_opera_cd_2x">2x (~300 КБ/с, по умолчанию)</string>
     <string name="value_opera_cd_4x">4x (~600 КБ/с)</string>
     <string name="value_opera_cd_8x">8x (~1200 КБ/с)</string>
     <string name="value_opera_cd_16x">16x (2400 КБ/с)</string>
     <string name="value_opera_cd_24x">24x (3600 КБ/с)</string>
     <string name="value_opera_cd_32x">32x (4800 КБ/с)</string>
     <string name="value_opera_cd_unbounded">Без ограничения</string>
-    <string name="value_opera_cpu_1_0x">1.0x (12.5 MHz, по умолчанию)</string>
+    <string name="value_opera_cpu_1_0x">1.0x (12.5 МГц, по умолчанию)</string>
     <string name="value_opera_cpu_1_2x">1.2x (15.0 МГц)</string>
     <string name="value_opera_cpu_1_5x">1.5x (18.75 МГц)</string>
     <string name="value_opera_cpu_1_8x">1.8x (22.5 МГц)</string>
@@ -451,7 +451,7 @@
     <string name="setting_dolphin_dsp_hle">Эмуляция звука (перезапуск)</string>
     <string name="setting_dolphin_wait_for_shaders">Компилировать шейдеры до запуска (перезапуск)</string>
     <string name="setting_dolphin_skip_gc_bios">Пропускать заставку BIOS (перезапуск)</string>
-    <string name="setting_dolphin_sensor_bar_position">Положение сенсорной панели (перезапуск)</string>
+    <string name="setting_dolphin_sensor_bar_position">Положение Sensor Bar (перезапуск)</string>
     <string name="setting_dolphin_ir_offset">Вертикальное смещение указателя</string>
     <string name="setting_dolphin_ir_yaw">Горизонтальный диапазон указателя</string>
     <string name="setting_dolphin_ir_pitch">Вертикальный диапазон указателя</string>
@@ -507,7 +507,7 @@
     <string name="setting_vita3k_compile_overlay">Уведомления о компиляции шейдеров</string>
     <string name="setting_vita3k_cpu_opt">Оптимизация ЦП (перезапуск)</string>
     <string name="setting_vita3k_content_subdirs">Обновления и DLC во вложенных папках (перезапуск)</string>
-    <string name="value_vita3k_pkg_mode_run">Запустить из архива</string>
+    <string name="value_vita3k_pkg_mode_run">Запустить из файла</string>
     <string name="value_vita3k_pkg_mode_install">Установить</string>
     <string name="value_vita3k_lang_english_us">Английский (США)</string>
     <string name="value_vita3k_lang_english_uk">Английский (Великобритания)</string>
