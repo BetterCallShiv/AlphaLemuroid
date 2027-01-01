@@ -13,7 +13,7 @@
     <string name="controller_standard">Standard</string>
     <string name="controller_landscape">Landscape</string>
     <string name="controller_portrait">Portrait</string>
-    <string name="controller_saturn_3d">3D Control Pad</string>
+    <string name="controller_saturn_3d" translatable="false">3D Control Pad</string>
     <string name="controller_atari5200_analog">Analog Joystick</string>
     <string name="controller_wii_nunchuk">Wii Remote + Nunchuk</string>
     <string name="controller_wii_sideways">Wii Remote (sideways)</string>
@@ -155,7 +155,7 @@
     <string name="setting_opera_cpu_overclock">System overclock</string>
     <string name="setting_opera_cel_speed">CEL engine speed</string>
     <string name="setting_opera_madam_matrix_engine">MADAM matrix engine (restart)</string>
-    <string name="setting_opera_swi_hle">OperaOS SWI HLE</string>
+    <string name="setting_opera_swi_hle" translatable="false">OperaOS SWI HLE</string>
     <string name="setting_opera_dsp_threaded">Threaded DSP audio</string>
     <string name="setting_virtualjaguar_internal_resolution">Internal resolution (restart)</string>
     <string name="setting_virtualjaguar_true_color">True color (24-bit Gouraud)</string>
@@ -265,9 +265,9 @@
     <string name="value_picodrive_frameskip_auto">Auto</string>
     <string name="value_picodrive_frameskip_manual">Manual</string>
     <string name="value_picodrive_overclk_disabled">Disabled</string>
-    <string name="value_picodrive_overclk_25">+25%</string>
-    <string name="value_picodrive_overclk_50">+50%</string>
-    <string name="value_picodrive_overclk_100">+100%</string>
+    <string name="value_picodrive_overclk_25" translatable="false">+25%</string>
+    <string name="value_picodrive_overclk_50" translatable="false">+50%</string>
+    <string name="value_picodrive_overclk_100" translatable="false">+100%</string>
 
     <string name="value_gearsystem_overscan_disabled">Disabled</string>
     <string name="value_gearsystem_overscan_topbottom">Top/Bottom</string>
@@ -284,7 +284,7 @@
     <string name="value_vb_color_black_yellow">Black &amp; Yellow</string>
     <string name="value_vb_3dmode_anaglyph">Anaglyph</string>
     <string name="value_vb_3dmode_sidebyside">Side-by-Side</string>
-    <string name="value_vb_3dmode_cyberscope">Cyberscope</string>
+    <string name="value_vb_3dmode_cyberscope" translatable="false">Cyberscope</string>
     <string name="value_vb_3dmode_vli">Vertical Interlace</string>
     <string name="value_vb_3dmode_hli">Horizontal Interlace</string>
     <string name="value_vb_anaglyph_disabled">Disabled</string>
@@ -312,15 +312,15 @@
 
     <string name="value_vecx_use_hw_software">Software</string>
     <string name="value_vecx_use_hw_hardware">Hardware</string>
-    <string name="value_vecx_res_multi_1">1x (330×410)</string>
-    <string name="value_vecx_res_multi_2">2x (660×820)</string>
-    <string name="value_vecx_res_multi_3">3x (990×1230)</string>
-    <string name="value_vecx_res_multi_4">4x (1320×1640)</string>
+    <string name="value_vecx_res_multi_1" translatable="false">1x (330×410)</string>
+    <string name="value_vecx_res_multi_2" translatable="false">2x (660×820)</string>
+    <string name="value_vecx_res_multi_3" translatable="false">3x (990×1230)</string>
+    <string name="value_vecx_res_multi_4" translatable="false">4x (1320×1640)</string>
 
-    <string name="value_gearcoleco_aspect_1_1">1:1 PAR</string>
-    <string name="value_gearcoleco_aspect_4_3">4:3 DAR</string>
-    <string name="value_gearcoleco_aspect_16_9">16:9 DAR</string>
-    <string name="value_gearcoleco_aspect_16_10">16:10 DAR</string>
+    <string name="value_gearcoleco_aspect_1_1" translatable="false">1:1 PAR</string>
+    <string name="value_gearcoleco_aspect_4_3" translatable="false">4:3 DAR</string>
+    <string name="value_gearcoleco_aspect_16_9" translatable="false">16:9 DAR</string>
+    <string name="value_gearcoleco_aspect_16_10" translatable="false">16:10 DAR</string>
 
     <string name="value_a5200_disabled">Disabled</string>
     <string name="value_a5200_enabled">Enabled</string>
@@ -354,33 +354,33 @@
     <string name="value_opera_cpu_2_0x">2.0x (25.0 MHz)</string>
     <string name="value_opera_cpu_3_0x">3.0x (37.5 MHz)</string>
     <string name="value_opera_cel_1x">1x (stock)</string>
-    <string name="value_opera_cel_1_5x">1.5x</string>
-    <string name="value_opera_cel_2x">2x</string>
-    <string name="value_opera_cel_3x">3x</string>
+    <string name="value_opera_cel_1_5x" translatable="false">1.5x</string>
+    <string name="value_opera_cel_2x" translatable="false">2x</string>
+    <string name="value_opera_cel_3x" translatable="false">3x</string>
     <string name="value_opera_cel_unlimited">Unlimited</string>
     <string name="value_opera_madam_hardware">Hardware</string>
     <string name="value_opera_madam_software">Software</string>
 
     <string name="value_vj_res_1x">1x (Native)</string>
-    <string name="value_vj_res_2x">2x</string>
+    <string name="value_vj_res_2x" translatable="false">2x</string>
     <string name="value_vj_blitter_accurate">Accurate</string>
     <string name="value_vj_blitter_fast">Fast</string>
     <string name="value_vj_frameskip_disabled">Disabled</string>
     <string name="value_vj_frameskip_auto">Auto</string>
-    <string name="value_vj_frameskip_15">Auto (15% buffer)</string>
-    <string name="value_vj_frameskip_30">Auto (30% buffer)</string>
-    <string name="value_vj_frameskip_45">Auto (45% buffer)</string>
-    <string name="value_vj_clock_0_5x">0.5x</string>
+    <string name="value_vj_frameskip_15" formatted="false">Auto (15% buffer)</string>
+    <string name="value_vj_frameskip_30" formatted="false">Auto (30% buffer)</string>
+    <string name="value_vj_frameskip_45" formatted="false">Auto (45% buffer)</string>
+    <string name="value_vj_clock_0_5x" translatable="false">0.5x</string>
     <string name="value_vj_clock_1x">1x (stock)</string>
-    <string name="value_vj_clock_1_5x">1.5x</string>
-    <string name="value_vj_clock_2x">2x</string>
-    <string name="value_vj_clock_3x">3x</string>
+    <string name="value_vj_clock_1_5x" translatable="false">1.5x</string>
+    <string name="value_vj_clock_2x" translatable="false">2x</string>
+    <string name="value_vj_clock_3x" translatable="false">3x</string>
     <string name="value_vj_bios_hle">HLE (Fast)</string>
     <string name="value_vj_bios_real">Real Boot ROM</string>
     <string name="value_vj_bios_type_k">Series K</string>
     <string name="value_vj_bios_type_m">Model M</string>
     <string name="value_vj_bios_type_custom">Custom (external file)</string>
-    <string name="value_vj_cd_boot_hle">HLE</string>
+    <string name="value_vj_cd_boot_hle" translatable="false">HLE</string>
     <string name="value_vj_cd_boot_auto">Auto (Real BIOS)</string>
     <string name="value_vj_cd_boot_bios">Real BIOS</string>
 
@@ -420,23 +420,23 @@
     <string name="value_swanstation_renderer_software">Software</string>
     <string name="value_swanstation_renderer_auto">Auto</string>
     <string name="value_swanstation_res_1x">1x (Native)</string>
-    <string name="value_swanstation_res_2x">2x (480p)</string>
-    <string name="value_swanstation_res_3x">3x (720p)</string>
-    <string name="value_swanstation_res_4x">4x (960p)</string>
-    <string name="value_swanstation_res_5x">5x (1080p)</string>
-    <string name="value_swanstation_res_6x">6x (1440p)</string>
+    <string name="value_swanstation_res_2x" translatable="false">2x (480p)</string>
+    <string name="value_swanstation_res_3x" translatable="false">3x (720p)</string>
+    <string name="value_swanstation_res_4x" translatable="false">4x (960p)</string>
+    <string name="value_swanstation_res_5x" translatable="false">5x (1080p)</string>
+    <string name="value_swanstation_res_6x" translatable="false">6x (1440p)</string>
     <string name="value_swanstation_tex_nearest">Nearest-Neighbor</string>
     <string name="value_swanstation_tex_bilinear">Bilinear</string>
     <string name="value_swanstation_tex_bilinear_bin_alpha">Bilinear (No Edge Blending)</string>
-    <string name="value_swanstation_tex_jinc2">JINC2</string>
-    <string name="value_swanstation_tex_xbr">xBR</string>
-    <string name="value_swanstation_aspect_4_3">4:3</string>
-    <string name="value_swanstation_aspect_16_9">16:9</string>
+    <string name="value_swanstation_tex_jinc2" translatable="false">JINC2</string>
+    <string name="value_swanstation_tex_xbr" translatable="false">xBR</string>
+    <string name="value_swanstation_aspect_4_3" translatable="false">4:3</string>
+    <string name="value_swanstation_aspect_16_9" translatable="false">16:9</string>
     <string name="value_swanstation_aspect_auto">Corrected (NTSC)</string>
     <string name="value_swanstation_aspect_native">Corrected (Region Native)</string>
     <string name="value_swanstation_msaa_1">Disabled</string>
-    <string name="value_swanstation_msaa_2">2x MSAA</string>
-    <string name="value_swanstation_msaa_4">4x MSAA</string>
+    <string name="value_swanstation_msaa_2" translatable="false">2x MSAA</string>
+    <string name="value_swanstation_msaa_4" translatable="false">4x MSAA</string>
     <string name="value_swanstation_cpu_recompiler">Recompiler (Fastest)</string>
     <string name="value_swanstation_cpu_cached">Cached Interpreter</string>
     <string name="value_swanstation_cpu_interpreter">Interpreter</string>
@@ -461,42 +461,42 @@
     <string name="value_atari800_disabled">Disabled</string>
     <string name="value_atari800_enabled">Enabled</string>
     <string name="value_atari800_none">None</string>
-    <string name="value_atari800_system_800xl">Atari 800XL (64K)</string>
-    <string name="value_atari800_system_130xe">Atari 130XE (128K)</string>
-    <string name="value_atari800_system_400_800">Atari 400/800 (OS B)</string>
+    <string name="value_atari800_system_800xl" translatable="false">Atari 800XL (64K)</string>
+    <string name="value_atari800_system_130xe" translatable="false">Atari 130XE (128K)</string>
+    <string name="value_atari800_system_400_800" translatable="false">Atari 400/800 (OS B)</string>
     <string name="value_atari800_system_320k">Modern XL/XE (320K CS)</string>
     <string name="value_atari800_system_576k">Modern XL/XE (576K)</string>
     <string name="value_atari800_system_1088k">Modern XL/XE (1088K)</string>
-    <string name="value_atari800_system_xegs">Atari XEGS</string>
-    <string name="value_atari800_ntsc">NTSC</string>
-    <string name="value_atari800_pal">PAL</string>
+    <string name="value_atari800_system_xegs" translatable="false">Atari XEGS</string>
+    <string name="value_atari800_ntsc" translatable="false">NTSC</string>
+    <string name="value_atari800_pal" translatable="false">PAL</string>
     <string name="value_atari800_artifact_bb1">Blue/Brown 1</string>
     <string name="value_atari800_artifact_bb2">Blue/Brown 2</string>
-    <string name="value_atari800_artifact_gtia">GTIA</string>
-    <string name="value_atari800_artifact_ctia">CTIA</string>
+    <string name="value_atari800_artifact_gtia" translatable="false">GTIA</string>
+    <string name="value_atari800_artifact_ctia" translatable="false">CTIA</string>
     <string name="value_atari800_autofire_fire">While fire held</string>
     <string name="value_atari800_autofire_always">Continuous</string>
-    <string name="value_atari800_res_336x240">336x240</string>
-    <string name="value_atari800_res_320x240">320x240</string>
-    <string name="value_atari800_res_384x240">384x240</string>
-    <string name="value_atari800_res_384x272">384x272</string>
-    <string name="value_atari800_res_384x288">384x288</string>
-    <string name="value_atari800_res_400x300">400x300</string>
+    <string name="value_atari800_res_336x240" translatable="false">336x240</string>
+    <string name="value_atari800_res_320x240" translatable="false">320x240</string>
+    <string name="value_atari800_res_384x240" translatable="false">384x240</string>
+    <string name="value_atari800_res_384x272" translatable="false">384x272</string>
+    <string name="value_atari800_res_384x288" translatable="false">384x288</string>
+    <string name="value_atari800_res_400x300" translatable="false">400x300</string>
     <string name="value_atari800_altirra_os">AltirraOS (built-in)</string>
-    <string name="value_atari800_os_bb01_r2">BB01 Rev. 2</string>
-    <string name="value_atari800_os_bb01_r4">BB01 Rev. 4</string>
-    <string name="value_atari800_os_bb02_r3">BB02 Rev. 3</string>
-    <string name="value_atari800_os_bb00_r1">BB00 Rev. 1</string>
-    <string name="value_atari800_os_rev_b_ntsc">Rev. B NTSC</string>
-    <string name="value_atari800_os_rev_a_ntsc">Rev. A NTSC</string>
-    <string name="value_atari800_os_rev_a_pal">Rev. A PAL</string>
+    <string name="value_atari800_os_bb01_r2" translatable="false">BB01 Rev. 2</string>
+    <string name="value_atari800_os_bb01_r4" translatable="false">BB01 Rev. 4</string>
+    <string name="value_atari800_os_bb02_r3" translatable="false">BB02 Rev. 3</string>
+    <string name="value_atari800_os_bb00_r1" translatable="false">BB00 Rev. 1</string>
+    <string name="value_atari800_os_rev_b_ntsc" translatable="false">Rev. B NTSC</string>
+    <string name="value_atari800_os_rev_a_ntsc" translatable="false">Rev. A NTSC</string>
+    <string name="value_atari800_os_rev_a_pal" translatable="false">Rev. A PAL</string>
     <string name="value_atari800_altirra_basic">Altirra BASIC (built-in)</string>
-    <string name="value_atari800_basic_rev_c">Rev. C</string>
-    <string name="value_atari800_basic_rev_b">Rev. B</string>
-    <string name="value_atari800_basic_rev_a">Rev. A</string>
+    <string name="value_atari800_basic_rev_c" translatable="false">Rev. C</string>
+    <string name="value_atari800_basic_rev_b" translatable="false">Rev. B</string>
+    <string name="value_atari800_basic_rev_a" translatable="false">Rev. A</string>
     <string name="value_atari800_hack_dual_stick">Dual Stick</string>
     <string name="value_atari800_hack_swap_ports">Swap Ports</string>
-    <string name="value_atari800_hack_joy2b">Joy 2B+</string>
+    <string name="value_atari800_hack_joy2b" translatable="false">Joy 2B+</string>
 
     <string name="setting_pce_fast_cdspeed">CD speed</string>
     <string name="setting_pce_fast_palette">Color palette</string>
@@ -511,25 +511,25 @@
     <string name="value_pce_fast_disabled">Disabled</string>
     <string name="value_pce_fast_enabled">Enabled</string>
     <string name="value_pce_fast_cdspeed_1x">1x (Native)</string>
-    <string name="value_pce_fast_cdspeed_2x">2x</string>
-    <string name="value_pce_fast_cdspeed_4x">4x</string>
-    <string name="value_pce_fast_cdspeed_8x">8x</string>
-    <string name="value_pce_fast_palette_rgb">RGB</string>
+    <string name="value_pce_fast_cdspeed_2x" translatable="false">2x</string>
+    <string name="value_pce_fast_cdspeed_4x" translatable="false">4x</string>
+    <string name="value_pce_fast_cdspeed_8x" translatable="false">8x</string>
+    <string name="value_pce_fast_palette_rgb" translatable="false">RGB</string>
     <string name="value_pce_fast_palette_composite">Composite</string>
     <string name="value_pce_fast_joypad_2btn">2 Buttons</string>
     <string name="value_pce_fast_joypad_6btn">6 Buttons</string>
-    <string name="value_pce_fast_cdbios_3">System Card 3</string>
-    <string name="value_pce_fast_cdbios_3_us">System Card 3 (US)</string>
-    <string name="value_pce_fast_cdbios_2">System Card 2</string>
-    <string name="value_pce_fast_cdbios_2_us">System Card 2 (US)</string>
-    <string name="value_pce_fast_cdbios_1">System Card 1</string>
-    <string name="value_pce_fast_cdbios_ge">Games Express</string>
+    <string name="value_pce_fast_cdbios_3" translatable="false">System Card 3</string>
+    <string name="value_pce_fast_cdbios_3_us" translatable="false">System Card 3 (US)</string>
+    <string name="value_pce_fast_cdbios_2" translatable="false">System Card 2</string>
+    <string name="value_pce_fast_cdbios_2_us" translatable="false">System Card 2 (US)</string>
+    <string name="value_pce_fast_cdbios_1" translatable="false">System Card 1</string>
+    <string name="value_pce_fast_cdbios_ge" translatable="false">Games Express</string>
     <string name="value_pce_fast_oc_1x">1x (Native)</string>
-    <string name="value_pce_fast_oc_2x">2x</string>
-    <string name="value_pce_fast_oc_3x">3x</string>
-    <string name="value_pce_fast_oc_4x">4x</string>
-    <string name="value_pce_fast_oc_6x">6x</string>
-    <string name="value_pce_fast_oc_8x">8x</string>
+    <string name="value_pce_fast_oc_2x" translatable="false">2x</string>
+    <string name="value_pce_fast_oc_3x" translatable="false">3x</string>
+    <string name="value_pce_fast_oc_4x" translatable="false">4x</string>
+    <string name="value_pce_fast_oc_6x" translatable="false">6x</string>
+    <string name="value_pce_fast_oc_8x" translatable="false">8x</string>
 
     <string name="controller_msx_joystick">Joystick</string>
     <string name="controller_msx_keyboard">Keyboard Map</string>
@@ -550,27 +550,27 @@
     <string name="value_bluemsx_auto">Auto</string>
     <string name="value_bluemsx_disabled">Disabled</string>
     <string name="value_bluemsx_enabled">Enabled</string>
-    <string name="value_bluemsx_type_msx">MSX</string>
-    <string name="value_bluemsx_type_msx2">MSX2</string>
-    <string name="value_bluemsx_type_msx2p">MSX2+</string>
-    <string name="value_bluemsx_type_turbor">MSXturboR</string>
+    <string name="value_bluemsx_type_msx" translatable="false">MSX</string>
+    <string name="value_bluemsx_type_msx2" translatable="false">MSX2</string>
+    <string name="value_bluemsx_type_msx2p" translatable="false">MSX2+</string>
+    <string name="value_bluemsx_type_turbor" translatable="false">MSXturboR</string>
     <string name="value_bluemsx_sync_60hz">60Hz (NTSC)</string>
     <string name="value_bluemsx_sync_50hz">50Hz (PAL)</string>
-    <string name="value_bluemsx_cart_scc">SCC</string>
+    <string name="value_bluemsx_cart_scc" translatable="false">SCC</string>
     <string name="value_bluemsx_cart_scc_expanded">SCC Expanded</string>
     <string name="value_bluemsx_cart_scc_mirrored">SCC Mirrored</string>
-    <string name="value_bluemsx_cart_scc_plus">SCC+</string>
-    <string name="value_bluemsx_cart_snatcher">Snatcher</string>
-    <string name="value_bluemsx_cart_sdsnatcher">SD Snatcher</string>
+    <string name="value_bluemsx_cart_scc_plus" translatable="false">SCC+</string>
+    <string name="value_bluemsx_cart_snatcher" translatable="false">Snatcher</string>
+    <string name="value_bluemsx_cart_sdsnatcher" translatable="false">SD Snatcher</string>
     <string name="value_bluemsx_mapper_normal">Normal</string>
     <string name="value_bluemsx_mapper_mirrored">Mirrored</string>
-    <string name="value_bluemsx_mapper_basic">BASIC</string>
-    <string name="value_bluemsx_mapper_ascii8">ASCII 8K</string>
-    <string name="value_bluemsx_mapper_ascii8sram">ASCII 8K + SRAM</string>
-    <string name="value_bluemsx_mapper_ascii16">ASCII 16K</string>
-    <string name="value_bluemsx_mapper_ascii16sram">ASCII 16K + SRAM</string>
-    <string name="value_bluemsx_mapper_konami4">Konami 4</string>
-    <string name="value_bluemsx_mapper_konami5">Konami 5 (SCC)</string>
+    <string name="value_bluemsx_mapper_basic" translatable="false">BASIC</string>
+    <string name="value_bluemsx_mapper_ascii8" translatable="false">ASCII 8K</string>
+    <string name="value_bluemsx_mapper_ascii8sram" translatable="false">ASCII 8K + SRAM</string>
+    <string name="value_bluemsx_mapper_ascii16" translatable="false">ASCII 16K</string>
+    <string name="value_bluemsx_mapper_ascii16sram" translatable="false">ASCII 16K + SRAM</string>
+    <string name="value_bluemsx_mapper_konami4" translatable="false">Konami 4</string>
+    <string name="value_bluemsx_mapper_konami5" translatable="false">Konami 5 (SCC)</string>
     <string name="value_bluemsx_rtc_host">Host Clock</string>
     <string name="value_bluemsx_rtc_fixed">Fixed Epoch</string>
 
@@ -595,11 +595,11 @@
     <string name="setting_dolphin_efb_access_defer_invalidation">Defer EFB cache invalidation</string>
     <string name="setting_dolphin_override_game_hacks">Ignore per-game hack settings</string>
 
-    <string name="value_dolphin_res_2x">2x (720p)</string>
-    <string name="value_dolphin_res_3x">3x (1080p)</string>
-    <string name="value_dolphin_res_4x">4x (1440p)</string>
-    <string name="value_dolphin_res_5x">5x (1800p)</string>
-    <string name="value_dolphin_res_6x">6x (4K)</string>
+    <string name="value_dolphin_res_2x" translatable="false">2x (720p)</string>
+    <string name="value_dolphin_res_3x" translatable="false">3x (1080p)</string>
+    <string name="value_dolphin_res_4x" translatable="false">4x (1440p)</string>
+    <string name="value_dolphin_res_5x" translatable="false">5x (1800p)</string>
+    <string name="value_dolphin_res_6x" translatable="false">6x (4K)</string>
     <string name="value_dolphin_shaders_sync">Synchronous</string>
     <string name="value_dolphin_shaders_async_skip">Asynchronous (skip drawing)</string>
     <string name="value_dolphin_shaders_sync_uber">Synchronous (ubershaders)</string>
@@ -632,19 +632,19 @@
     <string name="value_dolphin_cpu_jit_x86_64">Recompiler (x86_64)</string>
     <string name="value_dolphin_sensor_bar_bottom">Bottom</string>
     <string name="value_dolphin_sensor_bar_top">Top</string>
-    <string name="value_dolphin_ir_minus_20">-20</string>
-    <string name="value_dolphin_ir_minus_15">-15</string>
-    <string name="value_dolphin_ir_minus_10">-10</string>
-    <string name="value_dolphin_ir_minus_5">-5</string>
-    <string name="value_dolphin_ir_0">0</string>
-    <string name="value_dolphin_ir_5">5</string>
-    <string name="value_dolphin_ir_10">10</string>
-    <string name="value_dolphin_ir_15">15</string>
-    <string name="value_dolphin_ir_20">20</string>
-    <string name="value_dolphin_ir_25">25</string>
-    <string name="value_dolphin_ir_30">30</string>
-    <string name="value_dolphin_ir_35">35</string>
-    <string name="value_dolphin_ir_40">40</string>
+    <string name="value_dolphin_ir_minus_20" translatable="false">-20</string>
+    <string name="value_dolphin_ir_minus_15" translatable="false">-15</string>
+    <string name="value_dolphin_ir_minus_10" translatable="false">-10</string>
+    <string name="value_dolphin_ir_minus_5" translatable="false">-5</string>
+    <string name="value_dolphin_ir_0" translatable="false">0</string>
+    <string name="value_dolphin_ir_5" translatable="false">5</string>
+    <string name="value_dolphin_ir_10" translatable="false">10</string>
+    <string name="value_dolphin_ir_15" translatable="false">15</string>
+    <string name="value_dolphin_ir_20" translatable="false">20</string>
+    <string name="value_dolphin_ir_25" translatable="false">25</string>
+    <string name="value_dolphin_ir_30" translatable="false">30</string>
+    <string name="value_dolphin_ir_35" translatable="false">35</string>
+    <string name="value_dolphin_ir_40" translatable="false">40</string>
     <string name="setting_vita3k_pkg_mode">Run mode (restart)</string>
     <string name="setting_vita3k_sys_button">Confirm button (restart)</string>
     <string name="setting_vita3k_fps_hack">FPS hack (30 to 60)</string>
@@ -660,9 +660,9 @@
     <string name="setting_vita3k_compile_overlay">Shader compilation overlay</string>
     <string name="setting_vita3k_cpu_opt">CPU optimizations (restart)</string>
     <string name="setting_vita3k_content_subdirs">Updates and DLC in subfolders (restart)</string>
-    <string name="value_vita3k_res_2x">2x (1088p)</string>
-    <string name="value_vita3k_res_3x">3x (1632p)</string>
-    <string name="value_vita3k_res_4x">4x (2176p)</string>
+    <string name="value_vita3k_res_2x" translatable="false">2x (1088p)</string>
+    <string name="value_vita3k_res_3x" translatable="false">3x (1632p)</string>
+    <string name="value_vita3k_res_4x" translatable="false">4x (2176p)</string>
     <string name="value_vita3k_pkg_mode_run">Run from file</string>
     <string name="value_vita3k_pkg_mode_install">Install</string>
     <string name="value_vita3k_lang_english_us">English (United States)</string>
@@ -682,10 +682,10 @@
     <string name="value_vita3k_mapping_external_host">External host</string>
     <string name="value_vita3k_mapping_page_table">Page table</string>
     <string name="value_vita3k_aniso_off">Off</string>
-    <string name="value_vita3k_aniso_2x">2x</string>
-    <string name="value_vita3k_aniso_4x">4x</string>
-    <string name="value_vita3k_aniso_8x">8x</string>
-    <string name="value_vita3k_aniso_16x">16x</string>
+    <string name="value_vita3k_aniso_2x" translatable="false">2x</string>
+    <string name="value_vita3k_aniso_4x" translatable="false">4x</string>
+    <string name="value_vita3k_aniso_8x" translatable="false">8x</string>
+    <string name="value_vita3k_aniso_16x" translatable="false">16x</string>
     <string name="value_vita3k_delay_off">Off</string>
     <string name="value_vita3k_delay_5">5 ms</string>
     <string name="value_vita3k_delay_10">10 ms</string>
@@ -704,9 +704,9 @@
     <string name="setting_armsx2_instant_vu1">Instant VU1</string>
     <string name="setting_armsx2_trilinear_filtering">Trilinear filtering</string>
     <string name="setting_armsx2_mipmapping">Mipmapping</string>
-    <string name="setting_armsx2_fxaa">FXAA</string>
+    <string name="setting_armsx2_fxaa" translatable="false">FXAA</string>
     <string name="setting_armsx2_multitap">Multitap (restart)</string>
-    <string name="value_armsx2_res_3x">3x</string>
+    <string name="value_armsx2_res_3x" translatable="false">3x</string>
     <string name="value_armsx2_aspect_auto">Auto (4:3 or 3:2)</string>
     <string name="value_armsx2_aspect_stretch">Stretch</string>
     <string name="value_armsx2_clock_75" formatted="false">75%</string>
@@ -734,48 +734,48 @@
     <string name="setting_nano_j2me_font">Font (restart)</string>
     <string name="setting_nano_j2me_rumble">Vibration (restart)</string>
     <string name="value_nano_j2me_auto">Auto</string>
-    <string name="value_nano_j2me_screen_128x128">128x128</string>
-    <string name="value_nano_j2me_screen_128x160">128x160</string>
-    <string name="value_nano_j2me_screen_132x176">132x176</string>
-    <string name="value_nano_j2me_screen_176x208">176x208</string>
-    <string name="value_nano_j2me_screen_176x220">176x220</string>
-    <string name="value_nano_j2me_screen_208x208">208x208</string>
-    <string name="value_nano_j2me_screen_240x320">240x320</string>
-    <string name="value_nano_j2me_screen_240x400">240x400</string>
-    <string name="value_nano_j2me_screen_320x240">320x240</string>
-    <string name="value_nano_j2me_screen_320x480">320x480</string>
-    <string name="value_nano_j2me_screen_360x640">360x640</string>
-    <string name="value_nano_j2me_screen_480x800">480x800</string>
-    <string name="value_nano_j2me_screen_640x360">640x360</string>
+    <string name="value_nano_j2me_screen_128x128" translatable="false">128x128</string>
+    <string name="value_nano_j2me_screen_128x160" translatable="false">128x160</string>
+    <string name="value_nano_j2me_screen_132x176" translatable="false">132x176</string>
+    <string name="value_nano_j2me_screen_176x208" translatable="false">176x208</string>
+    <string name="value_nano_j2me_screen_176x220" translatable="false">176x220</string>
+    <string name="value_nano_j2me_screen_208x208" translatable="false">208x208</string>
+    <string name="value_nano_j2me_screen_240x320" translatable="false">240x320</string>
+    <string name="value_nano_j2me_screen_240x400" translatable="false">240x400</string>
+    <string name="value_nano_j2me_screen_320x240" translatable="false">320x240</string>
+    <string name="value_nano_j2me_screen_320x480" translatable="false">320x480</string>
+    <string name="value_nano_j2me_screen_360x640" translatable="false">360x640</string>
+    <string name="value_nano_j2me_screen_480x800" translatable="false">480x800</string>
+    <string name="value_nano_j2me_screen_640x360" translatable="false">640x360</string>
     <string name="value_nano_j2me_scale_1">Off</string>
-    <string name="value_nano_j2me_scale_2">2x</string>
-    <string name="value_nano_j2me_scale_3">3x</string>
-    <string name="value_nano_j2me_scale_4">4x</string>
+    <string name="value_nano_j2me_scale_2" translatable="false">2x</string>
+    <string name="value_nano_j2me_scale_3" translatable="false">3x</string>
+    <string name="value_nano_j2me_scale_4" translatable="false">4x</string>
     <string name="value_nano_j2me_filter_nearest">None</string>
     <string name="value_nano_j2me_filter_smooth">Smooth</string>
     <string name="value_nano_j2me_filter_pixel_art">Pixel art</string>
-    <string name="value_nano_j2me_filter_fsr1">FSR</string>
+    <string name="value_nano_j2me_filter_fsr1" translatable="false">FSR</string>
     <string name="value_nano_j2me_device_generic">Generic</string>
-    <string name="value_nano_j2me_device_nokia3650">Nokia 3650</string>
-    <string name="value_nano_j2me_device_nokia5800">Nokia 5800</string>
-    <string name="value_nano_j2me_device_nokia6230">Nokia 6230</string>
-    <string name="value_nano_j2me_device_nokia6600">Nokia 6600</string>
-    <string name="value_nano_j2me_device_ngage">Nokia N-Gage</string>
-    <string name="value_nano_j2me_device_k750">Sony Ericsson K750</string>
-    <string name="value_nano_j2me_device_k800">Sony Ericsson K800</string>
-    <string name="value_nano_j2me_device_k850">Sony Ericsson K850</string>
-    <string name="value_nano_j2me_device_e398">Motorola E398</string>
-    <string name="value_nano_j2me_device_e700">Samsung SGH-E700</string>
-    <string name="value_nano_j2me_device_s65">Siemens S65</string>
-    <string name="value_nano_j2me_fps_15">15 fps</string>
-    <string name="value_nano_j2me_fps_20">20 fps</string>
-    <string name="value_nano_j2me_fps_30">30 fps</string>
-    <string name="value_nano_j2me_fps_60">60 fps</string>
+    <string name="value_nano_j2me_device_nokia3650" translatable="false">Nokia 3650</string>
+    <string name="value_nano_j2me_device_nokia5800" translatable="false">Nokia 5800</string>
+    <string name="value_nano_j2me_device_nokia6230" translatable="false">Nokia 6230</string>
+    <string name="value_nano_j2me_device_nokia6600" translatable="false">Nokia 6600</string>
+    <string name="value_nano_j2me_device_ngage" translatable="false">Nokia N-Gage</string>
+    <string name="value_nano_j2me_device_k750" translatable="false">Sony Ericsson K750</string>
+    <string name="value_nano_j2me_device_k800" translatable="false">Sony Ericsson K800</string>
+    <string name="value_nano_j2me_device_k850" translatable="false">Sony Ericsson K850</string>
+    <string name="value_nano_j2me_device_e398" translatable="false">Motorola E398</string>
+    <string name="value_nano_j2me_device_e700" translatable="false">Samsung SGH-E700</string>
+    <string name="value_nano_j2me_device_s65" translatable="false">Siemens S65</string>
+    <string name="value_nano_j2me_fps_15" translatable="false">15 fps</string>
+    <string name="value_nano_j2me_fps_20" translatable="false">20 fps</string>
+    <string name="value_nano_j2me_fps_30" translatable="false">30 fps</string>
+    <string name="value_nano_j2me_fps_60" translatable="false">60 fps</string>
     <string name="value_nano_j2me_fps_unlimited">Unlimited</string>
     <string name="value_nano_j2me_rotation_0">Off</string>
-    <string name="value_nano_j2me_rotation_90">90°</string>
-    <string name="value_nano_j2me_rotation_180">180°</string>
-    <string name="value_nano_j2me_rotation_270">270°</string>
+    <string name="value_nano_j2me_rotation_90" translatable="false">90°</string>
+    <string name="value_nano_j2me_rotation_180" translatable="false">180°</string>
+    <string name="value_nano_j2me_rotation_270" translatable="false">270°</string>
     <string name="value_nano_j2me_heap_16">16 MB</string>
     <string name="value_nano_j2me_heap_32">32 MB</string>
     <string name="value_nano_j2me_heap_64">64 MB</string>

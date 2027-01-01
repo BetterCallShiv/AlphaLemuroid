@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -335,11 +336,11 @@ fun ScraperSettingsScreen(
                 title = { Text(text = stringResource(id = R.string.settings_title_screenscraper_account)) },
                 subtitle = {
                     val threadCount = threads.toIntOrNull() ?: ScreenScraperClient.DEFAULT_API_THREADS
-                    val threadLabel = if (threadCount == 1) "1 thread" else "$threadCount threads"
+                    val threadLabel = pluralStringResource(R.plurals.settings_screenscraper_thread_count, threadCount, threadCount)
                     Text(
                         text =
                             if (username.isNotBlank()) {
-                                "Logged in as: $username ($threadLabel)"
+                                stringResource(R.string.settings_screenscraper_account_summary, username, threadLabel)
                             } else {
                                 "${stringResource(id = R.string.settings_description_screenscraper_account)} ($threadLabel)"
                             },
@@ -1084,7 +1085,10 @@ fun ScraperSettingsScreen(
                         } else if (u.isEmpty() || p.isEmpty()) {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.settings_screenscraper_login_failed, "Enter both username and password"),
+                                context.getString(
+                                    R.string.settings_screenscraper_login_failed,
+                                    context.getString(R.string.settings_screenscraper_error_missing_credentials),
+                                ),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         } else if (u == username && p == password) {
@@ -1128,7 +1132,7 @@ fun ScraperSettingsScreen(
                                             context,
                                             context.getString(
                                                 R.string.settings_screenscraper_login_failed,
-                                                result.message ?: "Invalid username or password",
+                                                result.message ?: context.getString(R.string.settings_screenscraper_error_invalid_credentials),
                                             ),
                                             Toast.LENGTH_SHORT,
                                         ).show()
@@ -1138,7 +1142,7 @@ fun ScraperSettingsScreen(
                                             context,
                                             context.getString(
                                                 R.string.settings_screenscraper_login_failed,
-                                                "Server busy or quota limit (HTTP ${result.httpCode})",
+                                                context.getString(R.string.settings_screenscraper_error_server_busy, result.httpCode),
                                             ),
                                             Toast.LENGTH_SHORT,
                                         ).show()
@@ -1148,7 +1152,7 @@ fun ScraperSettingsScreen(
                                             context,
                                             context.getString(
                                                 R.string.settings_screenscraper_login_failed,
-                                                result.message ?: "Check your connection",
+                                                result.message ?: context.getString(R.string.settings_screenscraper_error_connection),
                                             ),
                                             Toast.LENGTH_SHORT,
                                         ).show()

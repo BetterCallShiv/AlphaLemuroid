@@ -1340,7 +1340,7 @@ private fun MenuEditTouchControls(
                             .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    MenuEditTouchControlRow(Icons.Default.OpenInFull, "Scale", 0f) {
+                    MenuEditTouchControlRow(Icons.Default.OpenInFull, stringResource(com.swordfish.lemuroid.R.string.overlay_scale), 0f) {
                         Slider(
                             value = touchControllerSettings.scale,
                             enabled = !isCustomActive,
@@ -1351,7 +1351,7 @@ private fun MenuEditTouchControls(
                             },
                         )
                     }
-                    MenuEditTouchControlRow(Icons.Default.Height, "Horizontal Margin", 90f) {
+                    MenuEditTouchControlRow(Icons.Default.Height, stringResource(com.swordfish.lemuroid.R.string.touch_controls_horizontal_margin), 90f) {
                         Slider(
                             value = touchControllerSettings.marginX,
                             enabled = !isCustomActive,
@@ -1362,7 +1362,7 @@ private fun MenuEditTouchControls(
                             },
                         )
                     }
-                    MenuEditTouchControlRow(Icons.Default.Height, "Vertical Margin", 0f) {
+                    MenuEditTouchControlRow(Icons.Default.Height, stringResource(com.swordfish.lemuroid.R.string.touch_controls_vertical_margin), 0f) {
                         Slider(
                             value = (touchControllerSettings.marginY / maxVerticalMargin).coerceIn(0f, 1f),
                             enabled = !isCustomActive,
@@ -1377,7 +1377,7 @@ private fun MenuEditTouchControls(
                         val canRotateInCustomHud =
                             !touchControllerSettings.ungroupFaceButtons &&
                                 controllerConfig.touchControllerID in CUSTOM_HUD_ROTATABLE_IDS
-                        MenuEditTouchControlRow(Icons.Default.RotateLeft, "Rotate", 0f) {
+                        MenuEditTouchControlRow(Icons.Default.RotateLeft, stringResource(com.swordfish.lemuroid.R.string.touch_controls_rotate), 0f) {
                             Slider(
                                 value = touchControllerSettings.rotation,
                                 enabled = !isCustomActive || canRotateInCustomHud,

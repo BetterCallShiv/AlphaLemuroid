@@ -765,9 +765,9 @@ private fun ThreeDsModsSection(
                                         )
                                         val kindLabel =
                                             when (mod.kind) {
-                                                ThreeDsModKind.EXEFS_PATCH -> "ExeFS Patch"
-                                                ThreeDsModKind.MOD_ARCHIVE -> "Mod Archive"
-                                                ThreeDsModKind.MANUAL_FILE -> "Manual ExeFS"
+                                                ThreeDsModKind.EXEFS_PATCH -> stringResource(R.string.cheat_3ds_mods_kind_exefs_patch)
+                                                ThreeDsModKind.MOD_ARCHIVE -> stringResource(R.string.cheat_3ds_mods_kind_archive)
+                                                ThreeDsModKind.MANUAL_FILE -> stringResource(R.string.cheat_3ds_mods_kind_manual)
                                             }
                                         val filesText = stringResource(R.string.cheat_3ds_mods_files_count, mod.fileCount)
                                         Text(

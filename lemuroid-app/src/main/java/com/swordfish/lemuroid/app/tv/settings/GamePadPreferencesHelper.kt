@@ -198,7 +198,7 @@ class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManage
     ): Preference? {
         val preference = Preference(context)
         preference.key = InputDeviceManager.computeGameShortcutPreference(inputDevice, type)
-        preference.title = type.displayName()
+        preference.title = type.displayName(context)
         preference.setOnPreferenceClickListener {
             displayShortcutChangeDialog(context, inputDevice, type)
             true

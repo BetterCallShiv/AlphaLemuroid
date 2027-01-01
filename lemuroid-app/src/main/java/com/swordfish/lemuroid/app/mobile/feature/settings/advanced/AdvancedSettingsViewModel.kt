@@ -136,7 +136,7 @@ class AdvancedSettingsViewModel(
             } catch (t: Throwable) {
                 _loggingEvents.emit(
                     LoggingUiEvent.ShowToast(
-                        context.getString(R.string.logging_export_failed, t.message ?: "unknown error"),
+                        context.getString(R.string.logging_export_failed, t.message ?: context.getString(R.string.backup_unknown_error)),
                     ),
                 )
             } finally {
@@ -156,7 +156,7 @@ class AdvancedSettingsViewModel(
             } catch (t: Throwable) {
                 _loggingEvents.emit(
                     LoggingUiEvent.ShowToast(
-                        context.getString(R.string.logging_export_failed, t.message ?: "unknown error"),
+                        context.getString(R.string.logging_export_failed, t.message ?: context.getString(R.string.backup_unknown_error)),
                     ),
                 )
             } finally {

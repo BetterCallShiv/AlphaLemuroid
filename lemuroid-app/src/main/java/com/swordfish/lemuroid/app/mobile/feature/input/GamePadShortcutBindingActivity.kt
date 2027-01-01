@@ -297,7 +297,7 @@ private fun ShortcutListScreen(
                 } else {
                     items(gameShortcuts, key = { "game_${it.type.name}" }) { shortcut ->
                         ShortcutRow(
-                            title = shortcut.type.displayName(),
+                            title = shortcut.type.displayName(context),
                             subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
                             onClick = { onBindGameShortcut(shortcut.type) },
                         )
@@ -324,7 +324,7 @@ private fun ShortcutListScreen(
                 }
                 items(uiShortcuts, key = { "ui_${it.type.name}" }) { shortcut ->
                     ShortcutRow(
-                        title = shortcut.type.displayName(),
+                        title = shortcut.type.displayName(context),
                         subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
                         onClick = { onBindUiShortcut(shortcut.type) },
                     )
@@ -482,7 +482,7 @@ private fun CaptureDialog(
                         stringResource(
                             R.string.binding_conflict_message,
                             pendingConflict.keysLabel,
-                            pendingConflict.conflictTargetLabel,
+                            pendingConflict.conflictTargetLabel(context),
                         ),
                 )
             } else {

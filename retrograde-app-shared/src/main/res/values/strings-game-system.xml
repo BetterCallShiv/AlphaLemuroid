@@ -19,97 +19,97 @@
   -->
 
 <resources>
-    <string name="game_system_abbr_nes">NES</string>
-    <string name="game_system_abbr_atari2600">A26</string>
-    <string name="game_system_abbr_snes">SNES</string>
-    <string name="game_system_abbr_genesis">Genesis</string>
-    <string name="game_system_abbr_scd">SCD</string>
-    <string name="game_system_abbr_gg">GG</string>
-    <string name="game_system_abbr_gb">GB</string>
-    <string name="game_system_abbr_gbc">GBC</string>
-    <string name="game_system_abbr_gba">GBA</string>
-    <string name="game_system_abbr_n64">N64</string>
-    <string name="game_system_abbr_psx">PSX</string>
-    <string name="game_system_abbr_nds">NDS</string>
-    <string name="game_system_abbr_sms">SMS</string>
-    <string name="game_system_abbr_psp">PSP</string>
-    <string name="game_system_abbr_arcade_fbneo">FBNeo</string>
-    <string name="game_system_abbr_arcade_mame2003_plus">MAME2003</string>
-    <string name="game_system_abbr_atari7800">A78</string>
-    <string name="game_system_abbr_lynx">Lynx</string>
-    <string name="game_system_abbr_pce">PCE</string>
-    <string name="game_system_abbr_pcecd">PCE-CD</string>
-    <string name="game_system_abbr_ngp">NGP</string>
-    <string name="game_system_abbr_ngc">NGC</string>
-    <string name="game_system_abbr_ws">WS</string>
-    <string name="game_system_abbr_wsc">WSC</string>
-    <string name="game_system_abbr_dos">DOS</string>
-    <string name="game_system_abbr_3ds">3DS</string>
-    <string name="game_system_abbr_32x">32X</string>
-    <string name="game_system_abbr_sg1000">SG-1000</string>
-    <string name="game_system_abbr_sgx">SGX</string>
-    <string name="game_system_abbr_vb">VB</string>
-    <string name="game_system_abbr_pokemini">PM</string>
-    <string name="game_system_abbr_vecx">VECTREX</string>
-    <string name="game_system_abbr_dreamcast">DC</string>
-    <string name="game_system_abbr_saturn">SATURN</string>
-    <string name="game_system_abbr_colecovision">COLECO</string>
-    <string name="game_system_abbr_atari5200">A52</string>
-    <string name="game_system_abbr_3do">3DO</string>
-    <string name="game_system_abbr_atari_jaguar">JAG</string>
-    <string name="game_system_abbr_atari800">A800</string>
-    <string name="game_system_abbr_msx">MSX</string>
-    <string name="game_system_abbr_msx2">MSX2</string>
-    <string name="game_system_abbr_gc">GC</string>
-    <string name="game_system_abbr_wii">Wii</string>
-    <string name="game_system_abbr_psvita">Vita</string>
-    <string name="game_system_abbr_ps2">PS2</string>
-    <string name="game_system_abbr_j2me">J2ME</string>
-    <string name="game_system_title_nes">Nintendo</string>
-    <string name="game_system_title_atari2600">Atari 2600</string>
-    <string name="game_system_title_snes">Super Nintendo</string>
-    <string name="game_system_title_genesis">Sega Genesis</string>
-    <string name="game_system_title_scd">Sega CD</string>
-    <string name="game_system_title_gg">Game Gear</string>
-    <string name="game_system_title_gb">Game Boy</string>
-    <string name="game_system_title_gbc">Game Boy Color</string>
-    <string name="game_system_title_gba">Game Boy Advance</string>
-    <string name="game_system_title_n64">Nintendo 64</string>
-    <string name="game_system_title_psx">PlayStation</string>
-    <string name="game_system_title_nds">Nintendo DS</string>
-    <string name="game_system_title_sms">Sega Master System</string>
-    <string name="game_system_title_psp">PlayStation Portable</string>
-    <string name="game_system_title_arcade_fbneo">FBNeo</string>
-    <string name="game_system_title_arcade_mame2003_plus">MAME2003 Plus</string>
-    <string name="game_system_title_atari7800">Atari 7800</string>
-    <string name="game_system_title_lynx">Atari Lynx</string>
-    <string name="game_system_title_pce">PCEngine</string>
-    <string name="game_system_title_pcecd">PC Engine CD</string>
-    <string name="game_system_title_ngp">Neo Geo Pocket</string>
-    <string name="game_system_title_ngc">Neo Geo Pocket Color</string>
-    <string name="game_system_title_ws">WonderSwan</string>
-    <string name="game_system_title_wsc">WonderSwan Color</string>
-    <string name="game_system_title_dos">DOS</string>
-    <string name="game_system_title_3ds">Nintendo 3DS</string>
-    <string name="game_system_title_32x">Sega 32X</string>
-    <string name="game_system_title_sg1000">Sega SG-1000</string>
-    <string name="game_system_title_sgx">SuperGrafx</string>
-    <string name="game_system_title_vb">Virtual Boy</string>
-    <string name="game_system_title_pokemini">Pokémon mini</string>
-    <string name="game_system_title_vecx">Vectrex</string>
-    <string name="game_system_title_dreamcast">Sega Dreamcast</string>
-    <string name="game_system_title_saturn">Sega Saturn</string>
-    <string name="game_system_title_colecovision">ColecoVision</string>
-    <string name="game_system_title_atari5200">Atari 5200</string>
-    <string name="game_system_title_3do">3DO</string>
-    <string name="game_system_title_atari_jaguar">Atari Jaguar</string>
-    <string name="game_system_title_atari800">Atari 8-bit</string>
-    <string name="game_system_title_msx">MSX / MSX2</string>
-    <string name="game_system_title_msx2">MSX2</string>
-    <string name="game_system_title_gc">GameCube</string>
-    <string name="game_system_title_wii">Wii</string>
-    <string name="game_system_title_psvita">PlayStation Vita</string>
-    <string name="game_system_title_ps2">PlayStation 2</string>
-    <string name="game_system_title_j2me">J2ME</string>
+    <string name="game_system_abbr_nes" translatable="false">NES</string>
+    <string name="game_system_abbr_atari2600" translatable="false">A26</string>
+    <string name="game_system_abbr_snes" translatable="false">SNES</string>
+    <string name="game_system_abbr_genesis" translatable="false">Genesis</string>
+    <string name="game_system_abbr_scd" translatable="false">SCD</string>
+    <string name="game_system_abbr_gg" translatable="false">GG</string>
+    <string name="game_system_abbr_gb" translatable="false">GB</string>
+    <string name="game_system_abbr_gbc" translatable="false">GBC</string>
+    <string name="game_system_abbr_gba" translatable="false">GBA</string>
+    <string name="game_system_abbr_n64" translatable="false">N64</string>
+    <string name="game_system_abbr_psx" translatable="false">PSX</string>
+    <string name="game_system_abbr_nds" translatable="false">NDS</string>
+    <string name="game_system_abbr_sms" translatable="false">SMS</string>
+    <string name="game_system_abbr_psp" translatable="false">PSP</string>
+    <string name="game_system_abbr_arcade_fbneo" translatable="false">FBNeo</string>
+    <string name="game_system_abbr_arcade_mame2003_plus" translatable="false">MAME2003</string>
+    <string name="game_system_abbr_atari7800" translatable="false">A78</string>
+    <string name="game_system_abbr_lynx" translatable="false">Lynx</string>
+    <string name="game_system_abbr_pce" translatable="false">PCE</string>
+    <string name="game_system_abbr_pcecd" translatable="false">PCE-CD</string>
+    <string name="game_system_abbr_ngp" translatable="false">NGP</string>
+    <string name="game_system_abbr_ngc" translatable="false">NGC</string>
+    <string name="game_system_abbr_ws" translatable="false">WS</string>
+    <string name="game_system_abbr_wsc" translatable="false">WSC</string>
+    <string name="game_system_abbr_dos" translatable="false">DOS</string>
+    <string name="game_system_abbr_3ds" translatable="false">3DS</string>
+    <string name="game_system_abbr_32x" translatable="false">32X</string>
+    <string name="game_system_abbr_sg1000" translatable="false">SG-1000</string>
+    <string name="game_system_abbr_sgx" translatable="false">SGX</string>
+    <string name="game_system_abbr_vb" translatable="false">VB</string>
+    <string name="game_system_abbr_pokemini" translatable="false">PM</string>
+    <string name="game_system_abbr_vecx" translatable="false">VECTREX</string>
+    <string name="game_system_abbr_dreamcast" translatable="false">DC</string>
+    <string name="game_system_abbr_saturn" translatable="false">SATURN</string>
+    <string name="game_system_abbr_colecovision" translatable="false">COLECO</string>
+    <string name="game_system_abbr_atari5200" translatable="false">A52</string>
+    <string name="game_system_abbr_3do" translatable="false">3DO</string>
+    <string name="game_system_abbr_atari_jaguar" translatable="false">JAG</string>
+    <string name="game_system_abbr_atari800" translatable="false">A800</string>
+    <string name="game_system_abbr_msx" translatable="false">MSX</string>
+    <string name="game_system_abbr_msx2" translatable="false">MSX2</string>
+    <string name="game_system_abbr_gc" translatable="false">GC</string>
+    <string name="game_system_abbr_wii" translatable="false">Wii</string>
+    <string name="game_system_abbr_psvita" translatable="false">Vita</string>
+    <string name="game_system_abbr_ps2" translatable="false">PS2</string>
+    <string name="game_system_abbr_j2me" translatable="false">J2ME</string>
+    <string name="game_system_title_nes" translatable="false">Nintendo</string>
+    <string name="game_system_title_atari2600" translatable="false">Atari 2600</string>
+    <string name="game_system_title_snes" translatable="false">Super Nintendo</string>
+    <string name="game_system_title_genesis" translatable="false">Sega Genesis</string>
+    <string name="game_system_title_scd" translatable="false">Sega CD</string>
+    <string name="game_system_title_gg" translatable="false">Game Gear</string>
+    <string name="game_system_title_gb" translatable="false">Game Boy</string>
+    <string name="game_system_title_gbc" translatable="false">Game Boy Color</string>
+    <string name="game_system_title_gba" translatable="false">Game Boy Advance</string>
+    <string name="game_system_title_n64" translatable="false">Nintendo 64</string>
+    <string name="game_system_title_psx" translatable="false">PlayStation</string>
+    <string name="game_system_title_nds" translatable="false">Nintendo DS</string>
+    <string name="game_system_title_sms" translatable="false">Sega Master System</string>
+    <string name="game_system_title_psp" translatable="false">PlayStation Portable</string>
+    <string name="game_system_title_arcade_fbneo" translatable="false">FBNeo</string>
+    <string name="game_system_title_arcade_mame2003_plus" translatable="false">MAME2003 Plus</string>
+    <string name="game_system_title_atari7800" translatable="false">Atari 7800</string>
+    <string name="game_system_title_lynx" translatable="false">Atari Lynx</string>
+    <string name="game_system_title_pce" translatable="false">PCEngine</string>
+    <string name="game_system_title_pcecd" translatable="false">PC Engine CD</string>
+    <string name="game_system_title_ngp" translatable="false">Neo Geo Pocket</string>
+    <string name="game_system_title_ngc" translatable="false">Neo Geo Pocket Color</string>
+    <string name="game_system_title_ws" translatable="false">WonderSwan</string>
+    <string name="game_system_title_wsc" translatable="false">WonderSwan Color</string>
+    <string name="game_system_title_dos" translatable="false">DOS</string>
+    <string name="game_system_title_3ds" translatable="false">Nintendo 3DS</string>
+    <string name="game_system_title_32x" translatable="false">Sega 32X</string>
+    <string name="game_system_title_sg1000" translatable="false">Sega SG-1000</string>
+    <string name="game_system_title_sgx" translatable="false">SuperGrafx</string>
+    <string name="game_system_title_vb" translatable="false">Virtual Boy</string>
+    <string name="game_system_title_pokemini" translatable="false">Pokémon mini</string>
+    <string name="game_system_title_vecx" translatable="false">Vectrex</string>
+    <string name="game_system_title_dreamcast" translatable="false">Sega Dreamcast</string>
+    <string name="game_system_title_saturn" translatable="false">Sega Saturn</string>
+    <string name="game_system_title_colecovision" translatable="false">ColecoVision</string>
+    <string name="game_system_title_atari5200" translatable="false">Atari 5200</string>
+    <string name="game_system_title_3do" translatable="false">3DO</string>
+    <string name="game_system_title_atari_jaguar" translatable="false">Atari Jaguar</string>
+    <string name="game_system_title_atari800" translatable="false">Atari 8-bit</string>
+    <string name="game_system_title_msx" translatable="false">MSX / MSX2</string>
+    <string name="game_system_title_msx2" translatable="false">MSX2</string>
+    <string name="game_system_title_gc" translatable="false">GameCube</string>
+    <string name="game_system_title_wii" translatable="false">Wii</string>
+    <string name="game_system_title_psvita" translatable="false">PlayStation Vita</string>
+    <string name="game_system_title_ps2" translatable="false">PlayStation 2</string>
+    <string name="game_system_title_j2me" translatable="false">J2ME</string>
     <string name="game_system_title_arcade">Arcade</string>
 </resources>

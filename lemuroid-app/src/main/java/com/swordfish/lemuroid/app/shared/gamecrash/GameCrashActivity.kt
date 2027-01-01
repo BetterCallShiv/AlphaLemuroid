@@ -227,7 +227,7 @@ private fun GameCrashScreen(
                 }.onFailure { err ->
                     Toast.makeText(
                         context,
-                        context.getString(R.string.logging_export_failed, err.message ?: "unknown error"),
+                        context.getString(R.string.logging_export_failed, err.message ?: context.getString(R.string.backup_unknown_error)),
                         Toast.LENGTH_LONG,
                     ).show()
                 }

@@ -40,7 +40,7 @@ class ShortcutBindingUpdater<T : Enum<T>>(
         private set
 
     fun getTitle(context: Context): String {
-        return context.getString(R.string.shortcut_binding_update_title, handler.displayName(extras.shortcutType))
+        return context.getString(R.string.shortcut_binding_update_title, handler.displayName(context, extras.shortcutType))
     }
 
     fun getMessage(context: Context): String {
@@ -208,11 +208,12 @@ class ShortcutBindingUpdater<T : Enum<T>>(
             if (conflicts.isNotEmpty() || comboConflicts.isNotEmpty()) {
                 heldHardwareKeys.clear()
                 activeMotionKeys = emptySet()
-                val conflictTargetLabel =
+                val conflictTargetLabel = { context: Context ->
                     buildList {
-                        conflicts.forEach { add(handler.displayName(it)) }
+                        conflicts.forEach { add(handler.displayName(context, it)) }
                         comboConflicts.forEach { add(it.displayTitle()) }
                     }.joinToString(", ")
+                }
                 pendingConflict =
                     PendingShortcutConflict(
                         keys = keys,
@@ -264,7 +265,7 @@ class ShortcutBindingUpdater<T : Enum<T>>(
         val keys: List<InputKey>,
         val keysLabel: String,
         val conflictingTypes: List<T>,
-        val conflictTargetLabel: String,
+        val conflictTargetLabel: (Context) -> String,
     )
 
     companion object {
@@ -301,7 +302,7 @@ enum class KeyCapturePolicy {
  */
 interface ShortcutBindingHandler<T : Enum<T>> {
     val typeParser: (String) -> T
-    val displayName: (T) -> String
+    val displayName: (Context, T) -> String
 
     fun keyCapturePolicy(keyCode: Int): KeyCapturePolicy = KeyCapturePolicy.CAPTURE
 
@@ -344,7 +345,7 @@ interface ShortcutBindingHandler<T : Enum<T>> {
 
 class GameShortcutHandler : ShortcutBindingHandler<GameShortcutType> {
     override val typeParser: (String) -> GameShortcutType = { GameShortcutType.valueOf(it) }
-    override val displayName: (GameShortcutType) -> String = { it.displayName() }
+    override val displayName: (Context, GameShortcutType) -> String = { context, type -> type.displayName(context) }
 
     override suspend fun clearBinding(
         inputDeviceManager: InputDeviceManager,
@@ -395,7 +396,7 @@ class GameShortcutHandler : ShortcutBindingHandler<GameShortcutType> {
 
 class UiNavigationShortcutHandler : ShortcutBindingHandler<UiNavigationShortcutType> {
     override val typeParser: (String) -> UiNavigationShortcutType = { UiNavigationShortcutType.valueOf(it) }
-    override val displayName: (UiNavigationShortcutType) -> String = { it.displayName() }
+    override val displayName: (Context, UiNavigationShortcutType) -> String = { context, type -> type.displayName(context) }
 
     private val reservedHintKeys =
         setOf(

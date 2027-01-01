@@ -79,7 +79,7 @@
     <string name="touch_hud_editor_combo_buttons_hint">Select 2–4 buttons to press simultaneously</string>
     <string name="touch_hud_editor_combo_turbo_buttons_hint">Select 1–4 buttons for rapid-fire</string>
     <string name="touch_hud_editor_combo_turbo_speed">Speed</string>
-    <string name="touch_hud_editor_combo_turbo_rate_hz">%1$d</string>
+    <string name="touch_hud_editor_combo_turbo_rate_hz" translatable="false">%1$d</string>
     <string name="touch_hud_editor_combo_turbo_rate_taps_per_sec">%1$d taps/sec</string>
     <string name="touch_hud_editor_combo_primary_section">Buttons</string>
     <string name="touch_hud_editor_combo_more_section">D-Pad &amp; System</string>

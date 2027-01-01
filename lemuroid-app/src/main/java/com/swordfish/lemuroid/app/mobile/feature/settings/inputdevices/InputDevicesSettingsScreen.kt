@@ -158,7 +158,7 @@ private fun DeviceBindingCategory(
             )
             bindings.shortcuts.forEach {
                 DeviceShortcutBinding(
-                    title = it.type.displayName(),
+                    title = it.type.displayName(context),
                     subtitle = it.name.ifBlank { context.getString(R.string.none) },
                     onClick = {
                         val intent =
@@ -259,7 +259,7 @@ private fun UiNavigationBindingsCategory(
     ) {
         bindings.uiShortcuts.forEach { shortcut ->
             DeviceShortcutBinding(
-                title = shortcut.type.displayName(),
+                title = shortcut.type.displayName(context),
                 subtitle = shortcut.name.ifBlank { context.getString(R.string.none) },
                 onClick = {
                     val intent =

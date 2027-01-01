@@ -300,7 +300,7 @@ class InputDeviceManager(
         fun formatTargetLabel(context: Context): String {
             return buildList {
                 retroKey?.let { add(it.displayName(context)) }
-                shortcuts.forEach { add(it.type.displayName()) }
+                shortcuts.forEach { add(it.type.displayName(context)) }
                 combos.forEach { add(it.displayTitle()) }
             }.joinToString(", ")
         }

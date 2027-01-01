@@ -1,7 +1,9 @@
 package com.swordfish.lemuroid.app.shared.settings
 
+import android.content.Context
 import android.view.InputDevice
 import android.view.KeyEvent
+import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.input.InputKey
 
 data class GameShortcut(
@@ -40,13 +42,19 @@ enum class GameShortcutType {
     TOGGLE_AUDIO_MUTE,
     ;
 
-    fun displayName(): String =
-        when (this) {
-            QUIT -> "Exit to Library"
-            EXIT_APP -> "Exit App"
-            CAPTURE_SCREENSHOT -> "Capture Screenshot"
-            TOGGLE_AUDIO_MUTE -> "Mute / Unmute Audio"
-            TOGGLE_FAST_FORWARD -> "Toggle Speed"
-            else -> name.split('_').joinToString(" ") { it.lowercase().replaceFirstChar { c -> c.uppercase() } }
-        }
+    fun displayName(context: Context): String =
+        context.getString(
+            when (this) {
+                MENU -> R.string.game_shortcut_menu
+                QUICK_LOAD -> R.string.game_shortcut_quick_load
+                QUICK_SAVE -> R.string.game_menu_state_quick
+                TOGGLE_FAST_FORWARD -> R.string.game_shortcut_toggle_speed
+                REWIND -> R.string.game_menu_rewind
+                QUIT -> R.string.game_shortcut_quit
+                EXIT_APP -> R.string.game_shortcut_exit_app
+                RESET -> R.string.game_shortcut_reset
+                CAPTURE_SCREENSHOT -> R.string.game_shortcut_capture_screenshot
+                TOGGLE_AUDIO_MUTE -> R.string.game_shortcut_toggle_audio_mute
+            },
+        )
 }

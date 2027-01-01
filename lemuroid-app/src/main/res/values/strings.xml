@@ -92,8 +92,8 @@
     <string name="settings_title_aspect_ratio_mode">Aspect ratio</string>
     <string name="aspect_ratio_mode_original">Original</string>
     <string name="aspect_ratio_mode_stretch">Full Screen (Stretch)</string>
-    <string name="aspect_ratio_mode_4_3">4:3</string>
-    <string name="aspect_ratio_mode_16_9">16:9</string>
+    <string name="aspect_ratio_mode_4_3" translatable="false">4:3</string>
+    <string name="aspect_ratio_mode_16_9" translatable="false">16:9</string>
     <string name="settings_title_avoid_display_cutout">Avoid display cutout</string>
     <string name="settings_description_avoid_display_cutout">Keep game video clear of camera punch-holes and notches in portrait and landscape</string>
     <string name="settings_title_screen_rotation">Screen rotation</string>
@@ -103,24 +103,24 @@
     <string name="screen_rotation_reverse_landscape">Reverse landscape</string>
     <string name="settings_title_graphics_api">Renderer</string>
     <string name="settings_graphics_api_opengl">OpenGL (default)</string>
-    <string name="settings_graphics_api_vulkan">Vulkan</string>
+    <string name="settings_graphics_api_vulkan" translatable="false">Vulkan</string>
     <string name="settings_graphics_api_not_supported">Vulkan is not supported on this device</string>
     <string name="settings_graphics_api_driver_not_supported">Vulkan does not work with the selected GPU driver</string>
     <string name="settings_graphics_api_blocked">Vulkan stopped working on this device for %1$s; using OpenGL.</string>
     <string name="settings_graphics_api_try_again">Try Vulkan again</string>
     <string name="settings_graphics_api_device_support">Device supports %1$s and %2$s</string>
-    <string name="settings_graphics_api_device_opengl">OpenGL ES %1$s</string>
-    <string name="settings_graphics_api_device_vulkan">Vulkan %1$s</string>
+    <string name="settings_graphics_api_device_opengl" translatable="false">OpenGL ES %1$s</string>
+    <string name="settings_graphics_api_device_vulkan" translatable="false">Vulkan %1$s</string>
     <string name="settings_graphics_api_device_support_no_vulkan">Device supports %1$s, no Vulkan</string>
     <string name="core_settings_controlled_by_graphics_api">Controlled by Renderer setting</string>
     <string name="core_settings_renderer_only">Only works with %1$s</string>
-    <string name="core_settings_renderer_name_opengl">OpenGL</string>
-    <string name="core_settings_renderer_name_vulkan">Vulkan</string>
+    <string name="core_settings_renderer_name_opengl" translatable="false">OpenGL</string>
+    <string name="core_settings_renderer_name_vulkan" translatable="false">Vulkan</string>
     <string name="core_settings_renderer_name_software">Software renderer</string>
-    <string name="core_settings_renderer_badge_sw">SW</string>
-    <string name="core_settings_renderer_name_gliden64">GLideN64</string>
-    <string name="core_settings_renderer_name_angrylion">Angrylion</string>
-    <string name="core_settings_renderer_name_parallel">ParaLLEl-RDP</string>
+    <string name="core_settings_renderer_badge_sw" translatable="false">SW</string>
+    <string name="core_settings_renderer_name_gliden64" translatable="false">GLideN64</string>
+    <string name="core_settings_renderer_name_angrylion" translatable="false">Angrylion</string>
+    <string name="core_settings_renderer_name_parallel" translatable="false">ParaLLEl-RDP</string>
     <string name="vulkan_device_lost_error">Vulkan stopped responding. The game was closed; it will use OpenGL next time.</string>
     <string name="ps2_vulkan_device_lost_error">Vulkan stopped responding and the game was closed. PS2 will use OpenGL next time, which is much slower. Tap Try Vulkan again to keep Vulkan.</string>
     <string name="ps2_opengl_after_vulkan_crash">Vulkan crashed: PS2 uses slower OpenGL</string>
@@ -184,7 +184,7 @@
     <string name="settings_core_updates_download_progress">%1$d%%</string>
     <string name="settings_core_action_whats_new">What\'s new</string>
     <string name="settings_core_changelog_title">%1$s — What\'s new</string>
-    <string name="settings_core_changelog_open_github">GitHub</string>
+    <string name="settings_core_changelog_open_github" translatable="false">GitHub</string>
     <string name="settings_core_changelog_empty">Detailed notes are available on GitHub.</string>
     <string name="settings_core_changelog_close">Close</string>
 
@@ -203,7 +203,7 @@
     <string name="game_crash_import_bios">Import BIOS</string>
     <string name="game_crash_vulkan_try_again_done">Vulkan is on again for %1$s. Press Back and launch the game again.</string>
     <string name="game_crash_import_bios_done">BIOS imported (%1$s). Press Back and launch the game again.</string>
-    <string name="game_crash_import_vita_progress">%1$s (%2$d/%3$d)</string>
+    <string name="game_crash_import_vita_progress" translatable="false">%1$s (%2$d/%3$d)</string>
 
     <string name="settings_title_reset_settings">Factory reset</string>
     <string name="settings_description_reset_settings">Reset AlphaLemuroid to its factory settings</string>
@@ -281,7 +281,7 @@
     <string name="home_empty_action">Select Directory</string>
 
     <string name="home_notification_desmume_deprecated_title">DeSmuME is being retired</string>
-    <string name="home_notification_desmume_deprecated_message">Save in-game, then switch to melonDS to keep your progress. Save states won\’t transfer and will remain usable only in DeSmuME.</string>
+    <string name="home_notification_desmume_deprecated_message">Save in-game, then switch to melonDS to keep your progress. Save states won’t transfer and will remain usable only in DeSmuME.</string>
     <string name="home_notification_desmume_deprecated_action">Switch to melonDS</string>
 
     <string name="missing_cores_dialog_title">Download cores</string>
@@ -344,6 +344,9 @@
     <string name="game_menu_state_action_overwrite">Overwrite</string>
     <string name="game_menu_change_disk_button">Change Disk</string>
     <string name="game_menu_edit_touch_controls">Edit Controls</string>
+    <string name="touch_controls_horizontal_margin">Horizontal Margin</string>
+    <string name="touch_controls_vertical_margin">Vertical Margin</string>
+    <string name="touch_controls_rotate">Rotate</string>
     <string name="game_menu_mute_audio">Mute</string>
     <string name="game_menu_fast_forward">Speed</string>
     <string name="game_toast_fast_forward_on">Speed: %1$s</string>
@@ -406,6 +409,12 @@
     <string name="cheat_3ds_mods_import_success">Installed mod \"%1$s\"</string>
     <string name="cheat_3ds_mods_delete_title">Delete Mod</string>
     <string name="cheat_3ds_mods_delete_message">Remove \"%1$s\" from this game\'s 3DS mods?</string>
+    <string name="cheat_3ds_mods_kind_exefs_patch">ExeFS Patch</string>
+    <string name="cheat_3ds_mods_kind_archive">Mod Archive</string>
+    <string name="cheat_3ds_mods_kind_manual">Manual ExeFS</string>
+    <string name="cheat_3ds_mods_import_failed">Failed to import 3DS mod</string>
+    <string name="cheat_3ds_mods_toggle_failed">Failed to toggle mod: %1$s</string>
+    <string name="cheat_3ds_mods_delete_failed">Failed to delete mod: %1$s</string>
     <string name="cheat_3ds_mods_files_count">%1$d file(s)</string>
     <string name="cheat_3ds_mods_need_title_id">Link a Title ID via Search online before importing 3DS mods.</string>
     <string name="cheat_search_online">Search online</string>
@@ -441,6 +450,7 @@
     <string name="cheat_clear_all_title">Clear all cheats?</string>
     <string name="cheat_clear_all_message">Are you sure you want to delete all %1$d cheats for this game? This action cannot be undone.</string>
     <string name="cheat_clear_all_action">Clear All</string>
+    <string name="cheat_clear_all_failed">Failed to clear cheats: %1$s</string>
     <string name="cheat_menu_more">More options</string>
 
     <string name="game_loading_preparing_game">Preparing game…</string>
@@ -461,8 +471,8 @@
     <string name="core_settings_category_controllers">Controllers</string>
     <string name="core_settings_controller">Controller %1$s</string>
     <string name="core_settings_active_core_label">Active Core</string>
-    <string name="core_settings_renderer_gles3">OpenGL ES 3.0</string>
-    <string name="core_settings_renderer_gles2">OpenGL ES 2.0</string>
+    <string name="core_settings_renderer_gles3" translatable="false">OpenGL ES 3.0</string>
+    <string name="core_settings_renderer_gles2" translatable="false">OpenGL ES 2.0</string>
     <string name="core_settings_all_options_title">All Core Options (%1$d)</string>
     <string name="core_settings_all_options_subtitle">Show all available settings for this core</string>
     <string name="core_settings_search_hint">Search core options…</string>
@@ -662,6 +672,19 @@
     <string name="settings_title_swap_menu_buttons">Swap A and B in menus</string>
     <string name="settings_description_swap_menu_buttons">B confirms, A goes back. Games are not affected.</string>
     <string name="shortcut_list_empty">No bindings configured.</string>
+    <string name="game_shortcut_menu">Menu</string>
+    <string name="game_shortcut_quick_load">Quick Load</string>
+    <string name="game_shortcut_toggle_speed">Toggle Speed</string>
+    <string name="game_shortcut_quit">Exit to Library</string>
+    <string name="game_shortcut_exit_app">Exit App</string>
+    <string name="game_shortcut_reset">Reset</string>
+    <string name="game_shortcut_capture_screenshot">Capture Screenshot</string>
+    <string name="game_shortcut_toggle_audio_mute">Mute / Unmute Audio</string>
+    <string name="ui_shortcut_previous_tab">Previous Tab</string>
+    <string name="ui_shortcut_next_tab">Next Tab</string>
+    <string name="ui_shortcut_quick_jump_back">Quick Jump Back (A-Z)</string>
+    <string name="ui_shortcut_quick_jump_forward">Quick Jump Forward (A-Z)</string>
+    <string name="ui_shortcut_game_details">Game Details</string>
 
     <string name="tv_search_results">Games</string>
     <string name="tv_game_message_missing_gamepad">Gamepads are required to play. Please connect one.</string>
@@ -720,7 +743,7 @@
 
     <string name="shader_filter_category_classic">Classic</string>
     <string name="shader_filter_category_interpolation">Interpolation</string>
-    <string name="shader_filter_category_crt">CRT</string>
+    <string name="shader_filter_category_crt" translatable="false">CRT</string>
     <string name="shader_filter_category_handheld">Handheld</string>
     <string name="shader_filter_category_smoothing">Smoothing</string>
     <string name="shader_filter_category_sharpening">Sharpening</string>
@@ -732,46 +755,46 @@
     <string name="shader_filter_desc_crt">Classic lightweight scanline effect</string>
     <string name="shader_filter_desc_lcd">Classic lightweight handheld grid effect</string>
 
-    <string name="shader_filter_names_aann">AANN</string>
+    <string name="shader_filter_names_aann" translatable="false">AANN</string>
     <string name="shader_filter_desc_aann">Anti-aliased nearest neighbor with linear-gamma edge blending</string>
-    <string name="shader_filter_names_pixel_aa">Pixel AA</string>
+    <string name="shader_filter_names_pixel_aa" translatable="false">Pixel AA</string>
     <string name="shader_filter_desc_pixel_aa">Smooth sub-pixel edge anti-aliasing for uneven screen scales</string>
-    <string name="shader_filter_names_smuberstep">Smuberstep</string>
+    <string name="shader_filter_names_smuberstep" translatable="false">Smuberstep</string>
     <string name="shader_filter_desc_smuberstep">Quintic Hermite pixel scaling with rounded transitions</string>
-    <string name="shader_filter_names_pixellate">Pixellate</string>
+    <string name="shader_filter_names_pixellate" translatable="false">Pixellate</string>
     <string name="shader_filter_desc_pixellate">Exact area-coverage pixel integration without inner blur</string>
-    <string name="shader_filter_names_sharp_bilinear">Sharp-Bilinear</string>
+    <string name="shader_filter_names_sharp_bilinear" translatable="false">Sharp-Bilinear</string>
     <string name="shader_filter_desc_sharp_bilinear">Integer-prescaled sharpness with clean fractional borders</string>
 
-    <string name="shader_filter_names_crt_geom">CRT-Geom</string>
+    <string name="shader_filter_names_crt_geom" translatable="false">CRT-Geom</string>
     <string name="shader_filter_desc_crt_geom">Curved bezel, Lanczos scanlines, halation and aperture mask</string>
-    <string name="shader_filter_names_fake_crt_geom">Fake-CRT-Geom</string>
+    <string name="shader_filter_names_fake_crt_geom" translatable="false">Fake-CRT-Geom</string>
     <string name="shader_filter_desc_fake_crt_geom">Fast curved CRT tube with rounded corners and RGB mask</string>
-    <string name="shader_filter_names_zfast_crt">ZFastCRT</string>
+    <string name="shader_filter_names_zfast_crt" translatable="false">ZFastCRT</string>
     <string name="shader_filter_desc_zfast_crt">High-speed CRT scanlines with bright-adaptive beam mask</string>
 
-    <string name="shader_filter_names_dot">DOT</string>
+    <string name="shader_filter_names_dot" translatable="false">DOT</string>
     <string name="shader_filter_desc_dot">Backlit handheld dot-matrix pixel grid</string>
-    <string name="shader_filter_names_lcd_grid_v2">LCD-Grid-V2</string>
+    <string name="shader_filter_names_lcd_grid_v2" translatable="false">LCD-Grid-V2</string>
     <string name="shader_filter_desc_lcd_grid_v2">Accurate RGB subpixel LCD matrix with dark scan gaps</string>
-    <string name="shader_filter_names_retro_v2">Retro-V2</string>
+    <string name="shader_filter_names_retro_v2" translatable="false">Retro-V2</string>
     <string name="shader_filter_desc_retro_v2">Crisp backlit pixel grid with density-adaptive borders</string>
 
-    <string name="shader_filter_names_sabr">SABR</string>
+    <string name="shader_filter_names_sabr" translatable="false">SABR</string>
     <string name="shader_filter_desc_sabr">Single-pass 5x5 vector edge-directed pixel smoothing</string>
-    <string name="shader_filter_names_supereagle">SuperEagle</string>
+    <string name="shader_filter_names_supereagle" translatable="false">SuperEagle</string>
     <string name="shader_filter_desc_supereagle">Classic 2x diagonal sprite smoothing kernel</string>
-    <string name="shader_filter_names_xbrz_freescale">xBRZ Freescale</string>
+    <string name="shader_filter_names_xbrz_freescale" translatable="false">xBRZ Freescale</string>
     <string name="shader_filter_desc_xbrz_freescale">Vector edge smoothing scaled cleanly to any screen resolution</string>
-    <string name="shader_filter_names_3xbrz">3xBRZ</string>
+    <string name="shader_filter_names_3xbrz" translatable="false">3xBRZ</string>
     <string name="shader_filter_desc_3xbrz">Classic 3x pixel-art edge rounding paired with sharp-bilinear resolve</string>
-    <string name="shader_filter_names_scalefx">ScaleFX</string>
+    <string name="shader_filter_names_scalefx" translatable="false">ScaleFX</string>
     <string name="shader_filter_desc_scalefx">Multi-pass 6-level slope interpolation preserving original palette colors</string>
-    <string name="shader_filter_names_scalefx_hybrid">ScaleFX-Hybrid</string>
+    <string name="shader_filter_names_scalefx_hybrid" translatable="false">ScaleFX-Hybrid</string>
     <string name="shader_filter_desc_scalefx_hybrid">ScaleFX combined with reverse anti-aliasing on uninterpolated pixels</string>
-    <string name="shader_filter_names_scalefx_raa">ScaleFX+rAA</string>
+    <string name="shader_filter_names_scalefx_raa" translatable="false">ScaleFX+rAA</string>
     <string name="shader_filter_desc_scalefx_raa">3x ScaleFX upscaling refined with 2-pass post reverse anti-aliasing</string>
-    <string name="shader_filter_names_ffx_cas">FidelityFX CAS</string>
+    <string name="shader_filter_names_ffx_cas" translatable="false">FidelityFX CAS</string>
     <string name="shader_filter_desc_ffx_cas">AMD contrast-adaptive sharpening for crisp, halo-free detail</string>
 
     <string name="shader_filter_tv_names_aann">Interpolation — AANN</string>
@@ -819,8 +842,8 @@
     <string name="settings_description_grid_quick_play">Show a play button on game cards and list rows to launch games directly</string>
     <string name="settings_category_scraper">Metadata &amp; Scraper</string>
     <string name="settings_title_scraper_priority">Metadata scraper</string>
-    <string name="settings_scraper_priority_screenscraper">ScreenScraper</string>
-    <string name="settings_scraper_priority_igdb">IGDB</string>
+    <string name="settings_scraper_priority_screenscraper" translatable="false">ScreenScraper</string>
+    <string name="settings_scraper_priority_igdb" translatable="false">IGDB</string>
     <string name="settings_scraper_priority_mixed">Mixed</string>
     <string name="settings_title_screenscraper_account">ScreenScraper account</string>
     <string name="settings_description_screenscraper_account">Configure ScreenScraper.fr account for higher download limits</string>
@@ -828,6 +851,15 @@
     <string name="settings_screenscraper_password">Password</string>
     <string name="settings_screenscraper_login_success">Logged in as %1$s (%2$d threads)</string>
     <string name="settings_screenscraper_login_failed">ScreenScraper Login Failed: %1$s</string>
+    <string name="settings_screenscraper_account_summary">Logged in as: %1$s (%2$s)</string>
+    <string name="settings_screenscraper_error_missing_credentials">Enter both username and password</string>
+    <string name="settings_screenscraper_error_invalid_credentials">Invalid username or password</string>
+    <string name="settings_screenscraper_error_server_busy">Server busy or quota limit (HTTP %1$d)</string>
+    <string name="settings_screenscraper_error_connection">Check your connection</string>
+    <plurals name="settings_screenscraper_thread_count">
+        <item quantity="one">%1$d thread</item>
+        <item quantity="other">%1$d threads</item>
+    </plurals>
     <string name="settings_screenscraper_logged_out">Logged out</string>
     <string name="settings_screenscraper_threads">Threads (1–3)</string>
     <string name="settings_title_box_art_format">Box art format</string>
@@ -928,14 +960,14 @@
     <string name="scraper_notification_complete_all_message">Scraped %1$d of %2$d games across all platforms</string>
     <string name="scraper_notification_complete_all_already_up_to_date">All %1$d games across all platforms are already scraped</string>
     <string name="scraper_notification_complete_breakdown">ScreenScraper + IGDB: %1$d\nScreenScraper Only: %2$d\nIGDB Only: %3$d</string>
-    <string name="scraper_notification_complete_libretro">Libretro DB: %1$d</string>
+    <string name="scraper_notification_complete_libretro" translatable="false">Libretro DB: %1$d</string>
     <string name="scraper_notification_complete_failed">Failed: %1$d</string>
     <string name="game_details_about">About</string>
     <string name="game_details_file_info">File Information</string>
     <string name="game_details_system">System</string>
     <string name="game_details_filename">Filename</string>
     <string name="game_details_rom_size">Size</string>
-    <string name="game_details_crc32">CRC32</string>
+    <string name="game_details_crc32" translatable="false">CRC32</string>
     <string name="game_details_ra_game_id">RA Game ID</string>
     <string name="game_details_last_played">Last played</string>
     <string name="game_details_last_played_never">Never</string>
@@ -1035,17 +1067,17 @@
     <string name="home_play_activity_metric_year">This year</string>
     <string name="home_play_activity_metric_sessions">Sessions</string>
     <string name="home_play_activity_avg_session">Avg session</string>
-    <string name="home_play_activity_empty_metric">—</string>
+    <string name="home_play_activity_empty_metric" translatable="false">—</string>
     <string name="home_play_activity_empty">Your play activity will appear here once you play for at least 1 minute.</string>
     <string name="home_play_activity_empty_for_range">No play activity in this time range.</string>
     <string name="home_play_activity_empty_filtered">No play activity matches the current filters.</string>
     <string name="home_play_activity_view_all">View all</string>
-    <string name="home_play_activity_subtitle_format">%1$s • %2$s</string>
-    <string name="home_play_activity_grouped_subtitle_format">%1$s • %2$s • %3$s</string>
+    <string name="home_play_activity_subtitle_format" translatable="false">%1$s • %2$s</string>
+    <string name="home_play_activity_grouped_subtitle_format" translatable="false">%1$s • %2$s • %3$s</string>
     <string name="home_play_activity_avg_inline_format">Avg: %1$s</string>
     <string name="home_play_activity_date_today">Today</string>
     <string name="home_play_activity_date_yesterday">Yesterday</string>
-    <string name="home_play_activity_date_time_format">%1$s, %2$s</string>
+    <string name="home_play_activity_date_time_format" translatable="false">%1$s, %2$s</string>
     <string name="home_play_activity_search_hint">Search play activity…</string>
     <string name="home_play_activity_today">Today\'s activity</string>
     <string name="home_play_activity_7_days">Last 7 days</string>
@@ -1096,14 +1128,14 @@
         <item quantity="other">%1$d / %2$d days • %3$d more days to tie your record</item>
     </plurals>
     <string name="home_play_activity_dialog_open_calendar">Calendar</string>
-    <string name="home_play_activity_dialog_time_span_format">%1$s • %2$s – %3$s</string>
+    <string name="home_play_activity_dialog_time_span_format" translatable="false">%1$s • %2$s – %3$s</string>
     <string name="home_play_activity_dialog_avg_multiplier_format">%1$s× your avg</string>
     <string name="home_play_activity_dialog_longest_subtitle_format">Longest single session • %1$s</string>
     <string name="home_play_activity_dialog_period_share_format">%1$d%% of your playtime • %2$s</string>
     <string name="home_play_activity_dialog_removed_from_library">Removed from library</string>
     <string name="home_play_activity_dialog_game_details">Details</string>
     <string name="home_play_activity_dialog_top_game_subtitle_format">#1 Most Played • %1$s</string>
-    <string name="home_play_activity_dialog_runner_up_label">#2</string>
+    <string name="home_play_activity_dialog_runner_up_label" translatable="false">#2</string>
     <string name="home_play_activity_dialog_top_system_subtitle_format">#1 System • %1$s</string>
     <plurals name="home_play_activity_dialog_games_count">
         <item quantity="one">%1$d game</item>
@@ -1111,7 +1143,7 @@
     </plurals>
     <string name="home_play_activity_dialog_top_game_label">Top game</string>
     <string name="home_play_activity_dialog_filter_system">Filter</string>
-    <string name="game_details_playtime_with_activity_format">%1$s (%2$s)</string>
+    <string name="game_details_playtime_with_activity_format" translatable="false">%1$s (%2$s)</string>
     <string name="game_details_play_activity_empty">No recorded play activity for this game.</string>
     <string name="home_play_activity_range_7_days">7 days</string>
     <string name="home_play_activity_range_month">Month</string>
@@ -1161,9 +1193,9 @@
     <string name="settings_rewind_mode_hold">Hold to rewind</string>
     <string name="settings_rewind_mode_toggle">Tap to toggle</string>
     <string name="settings_title_rewind_speed">Rewind speed</string>
-    <string name="rewind_speed_1x">1x</string>
-    <string name="rewind_speed_2x">2x</string>
-    <string name="rewind_speed_3x">3x</string>
+    <string name="rewind_speed_1x" translatable="false">1x</string>
+    <string name="rewind_speed_2x" translatable="false">2x</string>
+    <string name="rewind_speed_3x" translatable="false">3x</string>
     <string name="settings_title_rewind_buffer">Rewind memory limit</string>
     <string name="rewind_buffer_32mb">32 MB</string>
     <string name="rewind_buffer_64mb">64 MB</string>
@@ -1229,7 +1261,7 @@
     <string name="starter_collection_completed">Completed</string>
 
     <!-- RetroAchievements -->
-    <string name="settings_category_retroachievements">RetroAchievements</string>
+    <string name="settings_category_retroachievements" translatable="false">RetroAchievements</string>
     <string name="settings_title_retroachievements_enable">Enable RetroAchievements</string>
     <string name="settings_desc_retroachievements_enable">Earn achievements and track progress live while playing supported games</string>
     <string name="settings_title_retroachievements_username">Username</string>
@@ -1286,7 +1318,7 @@
     <string name="ra_bar_hint_softcore_pct">Casual: %1$.2f%% of players</string>
     <string name="ra_bar_hint_locked_counts">Locked: %1$s players (%2$.2f%%)</string>
     <string name="ra_bar_hint_locked_pct">Locked: %1$.2f%% of players</string>
-    <string name="ra_unlocked_trophy_format">🏆 %1$s</string>
+    <string name="ra_unlocked_trophy_format" translatable="false">🏆 %1$s</string>
     <string name="ra_view_on_web">View</string>
     <string name="ra_game_details_progress">%1$d of %2$d Unlocked (%3$d/%4$d pts)</string>
     <string name="ra_game_details_view_all">View All (%1$d)</string>
@@ -1439,7 +1471,7 @@
     <string name="settings_title_auto_check_core_updates">Auto-check for core updates</string>
     <string name="settings_description_auto_check_core_updates">Show a card on Home when installed cores have updates</string>
     <string name="updater_dialog_title">Update Available</string>
-    <string name="updater_dialog_version_transition">v%1$s  →  v%2$s</string>
+    <string name="updater_dialog_version_transition" translatable="false">v%1$s  →  v%2$s</string>
     <string name="updater_dialog_apk_size">Size: %1$s</string>
     <string name="updater_dialog_changelog_label">What\'s new</string>
     <string name="updater_dialog_changelog_empty">No release notes provided.</string>
@@ -1451,25 +1483,25 @@
     <string name="updater_toast_error">Could not check for updates: %1$s</string>
     <string name="settings_title_about">About AlphaLemuroid</string>
     <string name="settings_description_about">Credits &amp; license</string>
-    <string name="about_app_name">AlphaLemuroid</string>
-    <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_app_name" translatable="false">AlphaLemuroid</string>
+    <string name="about_version_format" translatable="false">v%1$s (%2$d)</string>
     <string name="about_app_tagline">A fork of Lemuroid with many extra features, improvements and a modern UI.</string>
     <string name="about_category_help">Help &amp; Legal</string>
     <string name="about_help_title">Help &amp; ROM Setup Guide</string>
     <string name="about_help_subtitle">How to organize ROM folders and troubleshoot game scans</string>
     <string name="about_license_title">Open Source License</string>
-    <string name="about_license_subtitle">GPL-3.0</string>
+    <string name="about_license_subtitle" translatable="false">GPL-3.0</string>
     <string name="about_category_developer">Developer</string>
-    <string name="about_author_title">Shivam Raj</string>
+    <string name="about_author_title" translatable="false">Shivam Raj</string>
     <string name="about_author_subtitle">\@BetterCallShiv on GitHub</string>
     <string name="about_source_title">Source Code</string>
-    <string name="about_source_subtitle">github.com/BetterCallShiv/AlphaLemuroid</string>
+    <string name="about_source_subtitle" translatable="false">github.com/BetterCallShiv/AlphaLemuroid</string>
     <string name="about_category_credits">Credits &amp; Acknowledgements</string>
-    <string name="about_credit_swordfish_title">Swordfish90</string>
+    <string name="about_credit_swordfish_title" translatable="false">Swordfish90</string>
     <string name="about_credit_swordfish_subtitle">Original Lemuroid &amp; LibretroDroid</string>
-    <string name="about_credit_libretro_title">Libretro</string>
+    <string name="about_credit_libretro_title" translatable="false">Libretro</string>
     <string name="about_credit_libretro_subtitle">Emulation cores &amp; Libretro API</string>
-    <string name="about_credit_ra_title">RetroAchievements</string>
+    <string name="about_credit_ra_title" translatable="false">RetroAchievements</string>
     <string name="about_credit_ra_subtitle">Achievements &amp; progression tracking</string>
     <string name="about_credit_metadata_title">Metadata &amp; Artwork</string>
     <string name="about_credit_metadata_subtitle">ScreenScraper, IGDB &amp; Hasheous</string>
@@ -1490,12 +1522,12 @@
     <string name="settings_description_original_cover_grid">Display full uncropped game covers at their original aspect ratio</string>
     <string name="settings_title_game_icons">Game icons</string>
     <string name="settings_game_icons_nintendo">DS &amp; 3DS</string>
-    <string name="settings_game_icons_java">Java</string>
+    <string name="settings_game_icons_java" translatable="false">Java</string>
     <string name="settings_game_icons_psp_ps1">PSP &amp; PS1</string>
-    <string name="settings_game_icons_psvita">PS Vita</string>
-    <string name="settings_game_icons_dreamcast">Dreamcast</string>
-    <string name="settings_game_icons_gamecube">GameCube</string>
-    <string name="settings_game_icons_wii">Wii</string>
+    <string name="settings_game_icons_psvita" translatable="false">PS Vita</string>
+    <string name="settings_game_icons_dreamcast" translatable="false">Dreamcast</string>
+    <string name="settings_game_icons_gamecube" translatable="false">GameCube</string>
+    <string name="settings_game_icons_wii" translatable="false">Wii</string>
     <string name="settings_description_game_icons">Shows the icon from the game file instead of the cover</string>
     <string name="settings_title_carousel_view">Carousel view</string>
     <string name="settings_description_carousel_view">Browse systems and games in a horizontal carousel view</string>
@@ -1587,7 +1619,7 @@
     <string name="data_folder_confirm_title">Move Data Folder?</string>
     <string name="data_folder_confirm_reset_title">Reset Data Folder to Default?</string>
     <string name="data_folder_confirm_message">Target: %1$s\n\n%2$d files (%3$s) across system, saves, states, previews, covers and media will be moved automatically and verified.\n\nAvailable space: %4$s</string>
-    <string name="data_folder_auto_subfolder_note">Note: A dedicated "AlphaLemuroid" subfolder will be used so your other files remain separate.</string>
+    <string name="data_folder_auto_subfolder_note">Note: A dedicated \"AlphaLemuroid\" subfolder will be used so your other files remain separate.</string>
     <string name="data_folder_conflict_notice">The destination already contains %1$d existing files (%2$d matching paths).</string>
     <string name="data_folder_action_move">Move Data</string>
     <string name="data_folder_action_keep_existing">Keep Destination Files</string>
@@ -1613,8 +1645,8 @@
     <string name="data_folder_error_same">That folder is already your active Data Folder.</string>
     <string name="data_folder_error_overlap_data">Please choose a folder outside your current Data Folder.</string>
     <string name="data_folder_error_overlap_rom">You cannot choose a ROM folder or a parent folder that contains your ROMs.</string>
-    <string name="data_folder_error_not_writable">AlphaLemuroid cannot write to "%1$s".</string>
-    <string name="data_folder_error_space">Not enough free space in "%1$s". Required: %2$s, Available: %3$s.</string>
+    <string name="data_folder_error_not_writable">AlphaLemuroid cannot write to \"%1$s\".</string>
+    <string name="data_folder_error_space">Not enough free space in \"%1$s\". Required: %2$s, Available: %3$s.</string>
     <string name="data_folder_error_already_default">Already using the default Data Folder.</string>
     <string name="data_folder_error_busy">Please wait for library scan, scraping or backup/restore to finish first.</string>
     <string name="data_folder_error_generic">Failed to move Data Folder: %1$s. Your original files were kept untouched.</string>
@@ -1756,7 +1788,7 @@
     <string name="threeds_nickname_dialog_title">3DS System Nickname</string>
     <string name="threeds_nickname_dialog_hint">Up to 10 characters</string>
     <string name="threeds_nickname_field_label">Nickname</string>
-    <string name="threeds_nickname_char_count">%1$d / %2$d</string>
+    <string name="threeds_nickname_char_count" translatable="false">%1$d / %2$d</string>
     <string name="threeds_nickname_save">Save</string>
     <string name="threeds_nickname_saved">Saved 3DS nickname: %1$s</string>
     <string name="threeds_nickname_saved_restart_hint">Saved 3DS nickname: %1$s (restart game to apply)</string>
@@ -1817,6 +1849,10 @@
     <string name="logging_filter_app">App</string>
     <string name="logging_search_hint">Filter logs…</string>
     <string name="logging_empty_state">No logs to display</string>
+    <plurals name="logging_line_count">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
 
     <string name="settings_title_gpu_drivers">Custom GPU Driver</string>
     <string name="settings_gpu_driver_system">System Driver</string>

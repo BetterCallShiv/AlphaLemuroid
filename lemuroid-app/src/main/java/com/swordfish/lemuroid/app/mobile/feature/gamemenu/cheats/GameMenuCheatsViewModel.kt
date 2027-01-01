@@ -211,7 +211,7 @@ class GameMenuCheatsViewModel(
                 updateRestartRequiredFlag(hardcoreActive)
                 _modSuccessMessage.value = context.getString(R.string.cheat_3ds_mods_import_success, imported.displayName)
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to import 3DS mod"
+                _errorMessage.value = e.message ?: context.getString(R.string.cheat_3ds_mods_import_failed)
             }
         }
     }
@@ -232,7 +232,7 @@ class GameMenuCheatsViewModel(
                 refreshThreeDsModsState(titleId, captureInitialBaseline = false)
                 updateRestartRequiredFlag(hardcoreActive)
             } catch (e: Exception) {
-                _errorMessage.value = "Failed to toggle mod: ${e.message}"
+                _errorMessage.value = context.getString(R.string.cheat_3ds_mods_toggle_failed, e.message)
             }
         }
     }
@@ -252,7 +252,7 @@ class GameMenuCheatsViewModel(
                 refreshThreeDsModsState(titleId, captureInitialBaseline = false)
                 updateRestartRequiredFlag(hardcoreActive)
             } catch (e: Exception) {
-                _errorMessage.value = "Failed to delete mod: ${e.message}"
+                _errorMessage.value = context.getString(R.string.cheat_3ds_mods_delete_failed, e.message)
             }
         }
     }
@@ -275,7 +275,7 @@ class GameMenuCheatsViewModel(
                 cheatDao.deleteCheatsForGame(game.id)
                 syncNativeCheatsIfNeeded()
             } catch (e: Exception) {
-                _errorMessage.value = "Failed to clear cheats: ${e.message}"
+                _errorMessage.value = context.getString(R.string.cheat_clear_all_failed, e.message)
             }
         }
     }
@@ -516,12 +516,12 @@ class GameMenuCheatsViewModel(
                 val existing = cheatDao.getCheatsForGameSync(game.id)
                 val preview = importManager.generatePreview(content, fileName, game, existing)
                 if (preview.candidates.isEmpty()) {
-                    _errorMessage.value = "No cheat entries found in this file"
+                    _errorMessage.value = context.getString(R.string.cheat_import_error_empty)
                 } else {
                     _importPreview.value = preview
                 }
             } catch (e: Exception) {
-                _errorMessage.value = "Failed to parse cheat file: ${e.message}"
+                _errorMessage.value = context.getString(R.string.cheat_import_error_failed, e.message)
             }
         }
     }
@@ -534,7 +534,7 @@ class GameMenuCheatsViewModel(
             val content = inputStream.bufferedReader(Charsets.UTF_8).readText()
             loadChtContentForImport(content, fileName)
         } catch (e: Exception) {
-            _errorMessage.value = "Failed to parse cheat file: ${e.message}"
+            _errorMessage.value = context.getString(R.string.cheat_import_error_failed, e.message)
         }
     }
 
@@ -551,7 +551,7 @@ class GameMenuCheatsViewModel(
                 _importResult.value = result
                 _importPreview.value = null
             } catch (e: Exception) {
-                _errorMessage.value = "Import failed: ${e.message}"
+                _errorMessage.value = context.getString(R.string.settings_gpu_driver_import_error, e.message)
             }
         }
     }
@@ -600,7 +600,7 @@ class GameMenuCheatsViewModel(
                 } ?: throw java.io.IOException("Could not open destination file")
                 _exportSuccess.value = list.size
             } catch (e: Exception) {
-                _errorMessage.value = "Export failed: ${e.message}"
+                _errorMessage.value = context.getString(R.string.core_settings_export_failed, e.message)
             }
         }
     }
@@ -615,7 +615,7 @@ class GameMenuCheatsViewModel(
                 exportManager.export(outputStream, list, game.systemId)
                 _exportSuccess.value = list.size
             } catch (e: Exception) {
-                _errorMessage.value = "Export failed: ${e.message}"
+                _errorMessage.value = context.getString(R.string.core_settings_export_failed, e.message)
             }
         }
     }
