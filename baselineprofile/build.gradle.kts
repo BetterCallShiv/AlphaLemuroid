@@ -26,10 +26,8 @@ android {
 
     targetProjectPath = ":lemuroid-app"
 
-    flavorDimensions += listOf("brand", "opensource", "cores")
+    flavorDimensions += listOf("opensource", "cores")
     productFlavors {
-        create("alpha") { dimension = "brand" }
-        create("official") { dimension = "brand" }
         create("free") { dimension = "opensource" }
         create("play") { dimension = "opensource" }
         create("bundle") { dimension = "cores" }

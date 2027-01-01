@@ -579,7 +579,7 @@ class MainViewModel(
         if (startupUpdateCheckStarted) return
         startupUpdateCheckStarted = true
 
-        if (BuildConfig.DEBUG || BuildConfig.FLAVOR_brand != "alpha") return
+        if (BuildConfig.DEBUG) return
 
         viewModelScope.launch {
             if (!settingsManager.autoCheckUpdates()) return@launch

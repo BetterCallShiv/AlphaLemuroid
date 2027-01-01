@@ -10,9 +10,9 @@ plugins {
 
 android {
     defaultConfig {
-        versionCode = 100
-        versionName = "1.0.0"
-        applicationId = "com.swordfish.lemuroid"
+        versionCode = 210
+        versionName = "2.1.0"
+        applicationId = "com.bettercallshiv.alphalemuroid"
     }
 
     splits {
@@ -23,7 +23,7 @@ android {
             isUniversalApk = true
         }
     }
-    flavorDimensions += listOf("brand", "opensource", "cores")
+    flavorDimensions += listOf("opensource", "cores")
 
     if (usePlayDynamicFeatures()) {
         println("Building Google Play version. Bundling dynamic features.")
@@ -70,18 +70,6 @@ android {
     // Since some dependencies are closed source we make a completely free as in free speech variant.
 
     productFlavors {
-
-        create("alpha") {
-            dimension = "brand"
-            applicationId = "com.bettercallshiv.alphalemuroid"
-            versionCode = 200
-            versionName = "2.0.0"
-        }
-
-        create("official") {
-            dimension = "brand"
-            applicationId = "com.swordfish.lemuroid"
-        }
 
         create("free") {
             dimension = "opensource"
@@ -152,25 +140,16 @@ android {
     }
 
     applicationVariants.all {
-        val isAlpha = productFlavors.any { it.name == "alpha" }
         val isDebug = buildType.name == "debug"
-        val appName =
-            when {
-                isAlpha && isDebug -> "AlphaLemuroid Debug"
-                isAlpha -> "Alpha Lemuroid"
-                isDebug -> "LemuroiDebug"
-                else -> "Lemuroid"
-            }
+        val appName = if (isDebug) "AlphaLemuroid Debug" else "Alpha Lemuroid"
         resValue("string", "lemuroid_name", appName)
 
-        if (isAlpha) {
-            outputs.all {
-                val output = this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl
-                if (output != null) {
-                    val abi = output.getFilter(com.android.build.VariantOutput.FilterType.ABI.name) ?: "universal"
-                    val suffix = if (isDebug) "" else "-$abi"
-                    output.outputFileName = "AlphaLemuroid-v$versionName$suffix.apk"
-                }
+        outputs.all {
+            val output = this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            if (output != null) {
+                val abi = output.getFilter(com.android.build.VariantOutput.FilterType.ABI.name) ?: "universal"
+                val suffix = if (isDebug) "" else "-$abi"
+                output.outputFileName = "AlphaLemuroid-v$versionName$suffix.apk"
             }
         }
     }

@@ -18,6 +18,7 @@ project.properties
 local.properties
 release.jks
 lemuroid-app/alphaFreeBundle/
+lemuroid-app/freeBundle/
 
 .kotlin/
 *.salive

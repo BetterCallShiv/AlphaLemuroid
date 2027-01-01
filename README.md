@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Download_APK-00A843?style=for-the-badge&logo=android&logoColor=white" width="220">
 </a>
 
-**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like Vulkan Renderer, Custom GPU Drivers (AdrenoTools), RetroAchievements Tracking, Live Gameplay Rewind, 20+ Retro Display Shaders, RetroArch Overlays & Bezels, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Multi-Platform Cheats & 60 FPS Patches, 3DS Mods, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
+**AlphaLemuroid** is an enhanced feature-rich fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) adding extra features like Vulkan Renderer, Custom GPU Drivers (AdrenoTools), RetroAchievements Tracking, Play Activity, Live Gameplay Rewind, 20+ Retro Display Shaders, RetroArch Overlays & Bezels, 5-Step HD Upscaling, Advanced HUD Editor, Custom Combo & Turbo Buttons, Custom Data Folder, Game Media scraping, Multi-Platform Cheats & 60 FPS Patches, 3DS Mods, IPS Patching, Full App Backup & Restore, Unlimited Save States, Interactive UI and much more.
 
 
 </div>
@@ -70,6 +70,11 @@
   * **Auto-Save Bypassed:** Auto-save serialization and boot-time state restores are disabled.
   * **Slot Saves Blocked:** Manual slot operations are denied with an on-screen warning toast.
   * **Cheats & Rewind Disabled:** Native cheat injection and rewind buffers are strictly locked out during Hardcore gameplay.
+  * **Casual Fallback:** RetroAchievements doesn't count Hardcore unlocks for this app so games continue in Casual mode and achievements are earned there.
+
+* **Offline Achievements:** Games you opened or played online before keep their achievements without internet. Unlocks are saved on the device and sent to RetroAchievements as Casual unlocks when you're back online.
+
+* **Spectator Mode:** Optional switch that shows achievements but sends nothing to RetroAchievements. Unlocks stay on the device. An account is still needed to load the achievement list.
 
 * **Rich UI & Progression:**
   * **Game Details Badge Row:** Horizontal scrolling shelf displaying high-res unlocked and locked badge icons directly from RetroAchievements.
@@ -101,28 +106,34 @@
   * Top rated shelf featuring a Shuffle button to rotate through your highest-rated titles.
   * Discover shelf to highlight unplayed gems from your library.
 
+* **Play Activity & Insights:**
+  * Collapsible **Play Activity** card on Home showing **Today** (or active range), **Avg session**, **Total time** and recent sessions with quick range switching (**Today**, **7 days**, **This month**, **This year**, **All time**).
+  * Dedicated **Play Activity** screen with interactive bar charts (4-hour, daily, monthly and yearly views with period stepping), a color-shaded **Calendar heatmap** to jump to any date, tappable highlight pills (**Current Streak**, **Best Streak**, **Longest Play**, **Top Game**, **Top System**) with rich detail dialogs, multi-platform & search filters, sorting, **Group by game**.
+  * Preserves deleted games in history with grayscale cached thumbnails and lets you view or delete per-game sessions by tapping **Playtime** inside **Game Details**.
+
 * **Library Statistics Overview:**
   * Quick-stats pill on Home showing total games, systems, played count and offline media size.
   * Dialog featuring played/scraped progress bars, total playtime and a sorted games-by-system distribution chart.
 
-* **Landscape UI Mode:**
+* **Landscape UI Mode & Screen Rotation:**
   * Adaptive navigation rail and widescreen layouts across Home, Systems, Games, Favorites and Settings for phones and handhelds.
+  * Lock screen orientation to **Portrait**, **Landscape** or **Reverse landscape** globally for the app or per game and system in the in-game menu.
 
 * **UI & Launch Animations:**
   * **Launch animation** toggle under **Settings → Appearance** for the cover-zoom game launch transition, holding the zoomed box art seamlessly through game loading.
   * Synced horizontal tab slides, directional Systems ↔ Games transitions and a full-screen sliding **Settings** window.
 
-* **Independent Layouts, Vertical Carousel & AMOLED System Tray:**
+* **Independent Layouts, Carousels, Game Icons & AMOLED System Tray:**
   * Separate **Platforms** and **Games** layout selectors in **Appearance Settings** and top-bar menus (Grid / Carousel / Vertical Carousel / Original Cover / List).
-  * Optional **Vertical Carousel** layout for Platforms and Games with a 2-pane landscape view.
+  * Optional **Vertical Carousel** layout for Platforms and Games with a 2-pane landscape view, plus **Small**, **Medium** or **Large** cover size options for both carousels.
   * Optional **Carousel view** accessible via the 3-dot menu (`⋮`) or **Settings → Appearance** to browse systems and games in a horizontal coverflow layout with game artwork backdrops, release year, user ratings, developer/publisher info and genre tags.
   * Optional **AMOLED system tray** toggle (automatically enabled with **AMOLED Mode**) to remove colored card backgrounds on Systems for a clean AMOLED look.
   * **Systems Refresh & Scrape:** The `↻` button on Systems offers **Rescan** and **Scrape** actions with a dedicated per-system scrape icon.
-  * **Java (J2ME) Game Icons:** Automatically displays the game's own icon for Java games without a cover.
+  * **Game Icons:** New **Game icons** option in **Appearance Settings** shows a game's own icon instead of its cover for **DS**, **3DS**, **Java**, **PSP**, **PS1** (EBOOT), **PS Vita**, **Dreamcast**, **GameCube** and **Wii** (after the game has saved once) and automatically uses the icon when no cover is available.
 
 * **Home Screen Toggles & Play History Cleanup:**
-  * Independently show or hide **Top rated**, **Collections**, **Discover** and **Library Stats** sections under **Settings → Appearance → Home Screen**.
-  * Reset total accumulated playtime or clear recent play history (**Continue playing**, **Recent** and Played count) under **Settings → Appearance → Play History & Stats** without affecting saves or favorites.
+  * Independently show or hide **Top rated**, **Collections**, **Discover**, **Play Activity** and **Library Stats** sections under **Settings → Appearance → Home Screen**.
+  * Toggle **Record play activity**, reset total accumulated playtime (including play activity history) or clear recent play history (**Continue playing**, **Recent** and Played count) under **Settings → Library & Storage → Play History & Stats** without affecting saves or favorites.
 
 ---
 
@@ -170,7 +181,8 @@
   * Sort by Name (A–Z / Z–A), Recently Played, Most Played, Highest Rated, Most Rated (highest user rating count) or Release Date.
 
 * **Controller UI Navigation:**
-  * Navigate the entire interface with a physical controller using customizable **UI Navigation Shortcuts** (defaulting to **L1 / R1** tab switching, **L2 / R2** alphabetical quick-jump, **Start** for Search and **Select** for Home), right-stick scrolling and clear focus pop-out highlights across Home, Grids, Carousels, Search, Game Details and Settings.
+  * Navigate the entire interface with a physical controller using customizable **UI Navigation Shortcuts** (defaulting to **L1 / R1** tab switching, **L2 / R2** alphabetical quick-jump, **X** for Game Details, **Start** for Search and **Select** for Home), right-stick scrolling and clear focus pop-out highlights across Home, Grids, Carousels, Search, Game Details and Settings.
+  * Optional **Swap A and B in menus** toggle under **External devices** (**B** confirms and **A** goes back without affecting in-game controls).
 
 ---
 
@@ -182,7 +194,7 @@
 * **Native .7z & .zip Archive Support:**
   * Built-in native C++ extraction via LibretroDroid for fast and low-memory .zip/.7z playback from any storage folder.
   * Works with cartridge ROMs and multi-track / compressed disc archives. (.gdi, .cue + .bin, .chd, .cdi, .iso, .pbp, .rvz, .wbfs, .gcz)
-  * Note: Arcade romsets (`fbneo`, `mame2003plus` or versioned/named arcade folders) support .zip only.
+  * Note: Arcade romsets (**MAME 2003-Plus** & **FBNeo**) support `.zip` only and are detected automatically in any folder.
 
 ---
 
@@ -197,6 +209,7 @@
     * **Overlays & Bezels:** Imported RetroArch `.cfg` overlay packs, animated handheld skins and custom bezel images.
     * **Cheats (`.cht`):** Discovered, imported and custom cheat codes.
     * **Custom Collections:** User-created collections and playlist entries.
+    * **Play Activity History:** Recorded play sessions and cached session thumbnails with duplicate-safe restore.
     * **Game Database & Metadata:** Cache of scraped titles, genres, ratings, developer info, play statistics, plus custom user-edited details & artwork.
     * **Application Settings:** Core configurations, touch controller and custom HUD layouts and app preferences.
 
@@ -207,13 +220,14 @@
 * **HUD Visual Styles (Classic, Outline, Glass & Flat):** Switch between Classic, Outline, Glass and Flat button styles under **Settings → Controls → HUD style** or from the Edit Controls dialog.
 * **Bean-Shaped L/R Buttons:** Enable classic curved L / R bean buttons under **Settings → Controls → Bean-shaped L/R buttons**.
 * **3DS D-Pad & Joystick Swap:** Swap the on-screen D-pad and joystick positions for Nintendo 3DS under **Settings → Controls** or **Core Settings → Nintendo 3DS**.
+* **Quick Save & Quick Load HUD Buttons:** Add optional one-tap **Quick Save** and **Quick Load** buttons directly onto your touch layout from the **Advanced HUD Editor**.
 * **Custom Combo & Macro Buttons:** Add up to 8 custom on-screen combo buttons per console in the Advanced HUD Editor binding 2–4 inputs.
 * **Turbo (Rapid-Fire) & Trigger Modes:** Configure **Hold** or **Toggle** trigger modes alongside a **Turbo (Rapid-fire)** toggle for any buttons with 5 customizable rapid-fire speeds (`5`, `10`, `15`, `20`, `30 taps/sec`).
-* **Button Toggle / Latch & Analog Stick Hold-to-Lock:** Lock any gameplay button, D-Pad / C-Button direction, or analog stick direction held down hands-free.
-  * **How to use — Standalone buttons (`L`, `R`, `Z`, `ZL`, `ZR`, `Rear Touch`, `Start`, `Select`, `Mic`, `Close Lid`, `Shake`, ungrouped buttons):** Open **Pause Menu → Edit Controls → Advanced HUD Editor**, tap the button, switch **`Hold` → `Toggle`** (shows a **`T`** badge), and tap **Save**. In-game, quick taps still work normally; hold for **1.5 seconds** until the ring fills and vibrates to latch it held down, and tap once to release.
-  * **How to use — Grouped Face Buttons & D-Pad / C-Buttons:** Tap the Face Button cluster or D-Pad in the **Advanced HUD Editor**, tap the button(s) or direction(s) you want under **`Toggle:`** (e.g., `B` or `Right` — shows **`T·B`** / **`T·→`** / **`T·2`**), and tap **Save**. In-game, hold that button or direction for **1.5 seconds** to latch it and tap it again to release. Your picks sync automatically if you later **Split** or merge the group.
-  * **How to use — Analog Stick Hold-to-Lock (1.5s):** Tap **Left Analog** or **Right Analog** in the **Advanced HUD Editor**, enable **`Hold-to-lock (1.5s)`** (shows an **`L·1.5s`** badge), and tap **Save**. In-game, push and hold the stick steadily past center at any angle for **1.5 seconds** until the progress ring fills and vibrates, then lift your thumb — it stays locked at that exact position. Touch the stick again anytime to unlock immediately.
-  * **Safety:** Opening the pause menu, rotating the screen, opening the **Advanced HUD Editor**, hiding the control, or connecting a physical gamepad automatically releases all latched buttons, directions and sticks.
+* **Button Toggle / Latch & Analog Stick Hold-to-Lock:** Lock any gameplay button, D-Pad / C-Button direction or analog stick direction held down hands-free.
+  * **How to use — Standalone buttons (`L`, `R`, `Z`, `ZL`, `ZR`, `Rear Touch`, `Start`, `Select`, `Mic`, `Close Lid`, `Shake`, ungrouped buttons):** Open **Pause Menu → Edit Controls → Advanced HUD Editor**, tap the button, switch **`Hold` → `Toggle`** (shows a **`T`** badge) and tap **Save**. In-game, quick taps still work normally; hold for **1.5 seconds** until the ring fills and vibrates to latch it held down and tap once to release.
+  * **How to use — Grouped Face Buttons & D-Pad / C-Buttons:** Tap the Face Button cluster or D-Pad in the **Advanced HUD Editor**, tap the button(s) or direction(s) you want under **`Toggle:`** (e.g., `B` or `Right` — shows **`T·B`** / **`T·→`** / **`T·2`**) and tap **Save**. In-game, hold that button or direction for **1.5 seconds** to latch it and tap it again to release. Your picks sync automatically if you later **Split** or merge the group.
+  * **How to use — Analog Stick Hold-to-Lock (1.5s):** Tap **Left Analog** or **Right Analog** in the **Advanced HUD Editor**, enable **`Hold-to-lock (1.5s)`** (shows an **`L·1.5s`** badge) and tap **Save**. In-game, push and hold the stick steadily past center at any angle for **1.5 seconds** until the progress ring fills and vibrates, then lift your thumb — it stays locked at that exact position. Touch the stick again anytime to unlock immediately.
+  * **Safety:** Opening the pause menu, rotating the screen, opening the **Advanced HUD Editor**, hiding the control or connecting a physical gamepad automatically releases all latched buttons, directions and sticks.
 * **Move, Resize & Hide Buttons:** Drag individual buttons and sticks anywhere on screen, split D-Pad/face button groups, resize controls (`0.5x`–`2.2x`) or hide ones you don't need.
 * **Java Phone Touch Layouts:** Choose between **Phone** and **Keypad + Arrows** (number keys on the left, arrows with diagonals and OK on the right) under **Controller 1** in the in-game **Settings** and split the keypad and arrows of both layouts into single buttons.
 * **Custom HUD Opacity:** Adjust overall or per-control button transparency (`5%`–`100%`) per console and orientation from the Edit Controls dialog or Advanced HUD Editor.
@@ -230,12 +244,13 @@
   * Dedicated on-screen HUD Rewind button and gamepad shortcut to reverse gameplay in real time across 35 supported systems.
   * Choose between 1x / 2x / 3x rewind speeds and 32 MB / 64 MB / 128 MB / 256 MB rewind memory limit under **Settings → General**.
 
-* **In-Game HUD Fast-Forward Button:**
-  * Dedicated on-screen HUD button (`⏩`) for instant fast-forward toggling.
-  * Single Tap: Instantly toggles Fast-Forward ON / OFF.
-  * Long-Press: Opens the fast-forward speed selector dialog (2x / 3x / 4x / 5x / 8x / 10x).
+* **In-Game HUD Speed Button (Fast-Forward & Slow Motion):**
+  * Dedicated on-screen HUD button (`⏩`) to switch the selected game speed ON / OFF.
+  * Single Tap: Instantly toggles the selected speed.
+  * Long-Press: Opens the game speed dialog (0.25x / 0.50x / 0.75x / 2x / 3x / 4x / 5x / 8x / 10x).
+  * Slow motion keeps short button taps, so no press gets lost. It is disabled in RetroAchievements Hardcore Mode.
   * Smooth audio rate tracking during fast-forward prevents pitch wobble and keeps audio playing at higher speeds.
-  * Configure default speed globally under **Settings → General → Fast-forward speed**.
+  * Configure default speed globally under **Settings → General → Game speed**.
 
 * **In-Game HUD Screenshot Button:**
   * Dedicated on-screen HUD button built directly into the controls to capture instant screenshots.
@@ -268,7 +283,7 @@
 
 * **Expanded Keyboard & Controller Shortcuts:**
   * Bind Space, Backspace, Tab, number keys and Shift / Ctrl / Alt on external keyboards.
-  * Assign single gamepad buttons or multi-key combos across 10 hotkey actions like Pause Menu, Quick Save, Quick Load, Fast-Forward, Rewind, Reset, Capture Screenshot, Mute Audio, Exit to Library and Exit App with extra gamepad key compatibility and duplicate-binding override prompts.
+  * Assign single gamepad buttons or multi-key combos across 10 hotkey actions like Pause Menu, Quick Save, Quick Load, Speed, Rewind, Reset, Capture Screenshot, Mute Audio, Exit to Library and Exit App with extra gamepad key compatibility and duplicate-binding override prompts.
   * Configure whether swipe-back or system Back opens the pause menu under **Settings → Gameplay**.
 
 * **Gamepad Button Combos & Macros:**
@@ -276,11 +291,11 @@
   * Configure **Hold** or **Toggle** trigger modes, optional **Turbo (Rapid-fire)** speeds (`5`, `10`, `15`, `20`, `30 taps/sec`), custom labels and one-tap **Import from HUD** combo templates.
 
 * **DS & 3DS Dual-Screen Layouts & Stylus Multitouch:**
-  * Switch between **Top-Bottom**, **Left-Right / Side-by-Side**, **Hybrid Top**, **Hybrid Bottom**, **Large/Small** and **Single Screen (Top / Bottom Only)** layouts for Nintendo DS and Nintendo 3DS.
+  * Switch between **Top-Bottom**, **Left-Right / Side-by-Side**, **Hybrid Top**, **Hybrid Bottom**, **Flipped Hybrid** (DS, small screens on the left), **Large/Small** and **Single Screen (Top / Bottom Only)** layouts for Nintendo DS and Nintendo 3DS.
   * True multi-touch stylus support lets you use the touch screen while holding virtual buttons alongside dedicated DS Microphone and Close Screen controls.
 
 * **Playtime Tracking:**
-  * Automatically records total playtime per game across sessions.
+  * Accurately tracks foreground playtime (pausing when switching apps or locking the screen), automatically merges short breaks within 5 minutes on the same day and feeds both per-game totals and **Play Activity** history.
 
 ---
 
@@ -343,7 +358,7 @@
 
 ### 🎛️ 12. Per-Game & Per-System Settings Profile
 
-* **Per-Game & Per-System Settings:** Set different Display, HD Mode, Fast-Forward, Rewind and Core Options for each game, per system or globally right from the pause menu.
+* **Per-Game & Per-System Settings:** Set different Display, HD Mode, Game Speed, Rewind and Core Options for each game, per system or globally right from the pause menu.
 
 ---
 
@@ -380,9 +395,18 @@
 
 ---
 
+### 📺 16. Android TV Support
+
+* **Storage & Data Folder:** Manage multiple ROM folders and **Change / Reset Data Folder** directly in TV Settings with D-pad migration dialogs.
+* **Core Manager & On-Demand Downloads:** Missing-core downloads on launch or after library scans, plus a full **Core Manager** in TV Settings.
+* **Graphics API & Core Options:** Switch **Graphics API** (`Default` / `OpenGL` / `Vulkan`), edit **All Core Options** and reset core options from the TV pause menu.
+* **Game Speed & Rewind:** Full **Game Speed** (`0.25x`–`10x`) and **Rewind** support on Android TV.
+
+---
+
 ## 🕹️ Supported Systems (46)
 
-If you organize ROMs by folder, name each folder using the Folder column under **Systems & File Types** below. Cartridge ROMs can usually be detected automatically, while Arcade & Disc games files need their matching folder name to scan properly.
+If you organize ROMs by folder, name each folder using the Folder column under **Systems & File Types** below. Cartridge ROMs and Arcade `.zip` ROMs (**MAME 2003-Plus** & **FBNeo**) are detected automatically in any folder, while Disc games need their matching folder name to scan properly.
 
 > **Tip:** For faster loading of big size ROMS like GameCube, Wii, PS2, Dreamcast, Saturn, PSX, PSP and Sega CD games, keep ROMs in uncompressed or native disc formats (.rvz, .wbfs, .gcz, .chd, .iso, .pbp, .cue/.bin, .gdi) rather than .zip or .7z archives to skip extraction and also save cache space.
 
@@ -546,14 +570,14 @@ cd AlphaLemuroid
 
 Build the debug APK:
 ```bash
-./gradlew :lemuroid-app:assembleAlphaFreeDynamicDebug
+./gradlew :lemuroid-app:assembleFreeDynamicDebug
 ```
 
 Build the release APK:
 ```bash
-./gradlew :lemuroid-app:assembleAlphaFreeDynamicRelease
+./gradlew :lemuroid-app:assembleFreeDynamicRelease
 ```
-The bundled-cores variant (`./gradlew :lemuroid-app:assembleAlphaFreeBundleRelease`) remains available as a fallback.
+The bundled-cores variant (`./gradlew :lemuroid-app:assembleFreeBundleRelease`) remains available as a fallback.
 
 ---
 
