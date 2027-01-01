@@ -26,7 +26,7 @@
     <string name="gdrive_connected_none_summary">Δεν έχει ρυθμιστεί</string>
     <string name="gdrive_last_sync_completed">Τελευταίος συγχρονισμός: %s</string>
     <string name="game_loading_download_core">Λήψη πυρήνα…</string>
-    <string name="installing_core_notification_title">Ενημέρωση Πυρήνων από το παιχνίδι</string>
+    <string name="installing_core_notification_title">Ενημέρωση πυρήνων από το Play</string>
     <string name="installing_core_notification_message">Δείτε στο Google Play Store την τρέχουσα κατάσταση</string>
     <string name="game_loader_error_load_core">Ο πυρήνας του Libretro δεν φορτώθηκε. Δοκιμάστε τα παρακάτω:\n
         \n\u2022 Ενεργοποίηση του διαδίκτυου και επανασάρωση των παιχνιδιών σας

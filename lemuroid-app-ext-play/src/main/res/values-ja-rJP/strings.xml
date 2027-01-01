@@ -25,8 +25,8 @@
     <string name="gdrive_connected_summary">%s と連携されています</string>
     <string name="gdrive_connected_none_summary">未設定</string>
     <string name="gdrive_last_sync_completed">最終同期: %s</string>
-    <string name="game_loading_download_core">コアのダウンロード…</string>
-    <string name="installing_core_notification_title">Playからコアを更新する</string>
+    <string name="game_loading_download_core">コアをダウンロード中…</string>
+    <string name="installing_core_notification_title">Playからコアを更新中</string>
     <string name="installing_core_notification_message">Google Playストアアプリで現在の状況を確認してください</string>
     <string name="game_loader_error_load_core">Libretroコアがロードされていません。次の操作をお試しください。:\n
         \n\u2022 インターネット接続を有効にし、ゲームを再スキャンする

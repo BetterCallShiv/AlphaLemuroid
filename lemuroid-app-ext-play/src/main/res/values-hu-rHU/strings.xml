@@ -17,4 +17,19 @@
   ~  You should have received a copy of the GNU General Public License
   ~  along with this program.  If not, see <http://www.gnu.org/licenses/>.
   -->
-<resources></resources>
+<resources>
+    <string name="gdrive_sign_in_failed">A Google-bejelentkezés nem sikerült: %s (%s)</string>
+    <string name="gdrive_sign_in_success">Bejelentkezve a Google-ba: %s</string>
+    <string name="gdrive_sign_out_success">Kijelentkezve a Google-ból</string>
+    <string name="gdrive_missing_play_services">A Google Drive-hoz Google Play-szolgáltatások szükségesek, amelyeket az eszközöd nem támogat</string>
+    <string name="gdrive_connected_summary">Összekapcsolva: %s</string>
+    <string name="gdrive_connected_none_summary">Nincs beállítva</string>
+    <string name="gdrive_last_sync_completed">Utolsó szinkronizálás: %s</string>
+    <string name="game_loading_download_core">Mag letöltése…</string>
+    <string name="installing_core_notification_title">Magok frissítése a Playről</string>
+    <string name="installing_core_notification_message">Az aktuális állapotot a Google Play Áruház alkalmazásban láthatod</string>
+    <string name="game_loader_error_load_core">A Libretro mag nem töltődött be. Próbáld meg a következőket:\n
+        \n\u2022 Kapcsold be az internetkapcsolatot, és olvasd be újra a játékokat
+        \n\u2022 Ellenőrizd, hogy a Google Play Áruház telepítve van-e és fut-e
+        \n\u2022 Várd meg a Google Play Áruház alkalmazásban függőben lévő műveletek befejezését</string>
+</resources>

@@ -25,11 +25,11 @@
     <string name="gdrive_connected_summary">Conectat la %s</string>
     <string name="gdrive_connected_none_summary">Neconfigurat</string>
     <string name="gdrive_last_sync_completed">Ultima sincronizare: %s</string>
-    <string name="game_loading_download_core">Se descarcă Emulatorul…</string>
-    <string name="installing_core_notification_title">Actualizarea Emulatoarelor din Play</string>
+    <string name="game_loading_download_core">Se descarcă nucleul…</string>
+    <string name="installing_core_notification_title">Se actualizează nucleele din Play</string>
     <string name="installing_core_notification_message">Verificați aplicația Google Play pentru a vedea starea curentă</string>
-    <string name="game_loader_error_load_core">Emulatorul de la Libretro nu a putut fi încărcat. Încercați următoarele:\n
-\u2022 Asigurăți-va ca aveți o conexiune stabile la internet si încercați din nou
-\u2022 Asigurați-va ca Google Play este instalat si ca funcționează
-\u2022 Așteptați ca operațiunile de pe Google Play sa se finalizeze</string>
+    <string name="game_loader_error_load_core">Nucleul Libretro nu a fost încărcat. Încercați următoarele:\n
+        \n\u2022 Activați conexiunea la internet și scanați din nou jocurile
+        \n\u2022 Asigurați-vă că Magazinul Google Play este instalat și funcționează
+        \n\u2022 Așteptați finalizarea operațiunilor în curs din aplicația Magazin Google Play</string>
 </resources>

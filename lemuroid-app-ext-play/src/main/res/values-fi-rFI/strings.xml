@@ -18,18 +18,18 @@
   ~  along with this program.  If not, see <http://www.gnu.org/licenses/>.
   -->
 <resources>
-    <string name="gdrive_sign_in_failed">Google Kirjaudu epäonnistui: %s (%s)</string>
-    <string name="gdrive_sign_in_success">Kirjautuneena Googleen nimellä %s</string>
+    <string name="gdrive_sign_in_failed">Google-kirjautuminen epäonnistui: %s (%s)</string>
+    <string name="gdrive_sign_in_success">Kirjautuneena Googleen: %s</string>
     <string name="gdrive_sign_out_success">Kirjauduttu ulos Googlesta</string>
-    <string name="gdrive_missing_play_services">Google Drive vaatii Google Play -palvelut, joita ei tueta laitteessasi</string>
-    <string name="gdrive_connected_summary">Linkitetty %s</string>
+    <string name="gdrive_missing_play_services">Google Drive vaatii Google Play -palvelut, joita laitteesi ei tue</string>
+    <string name="gdrive_connected_summary">Linkitetty: %s</string>
     <string name="gdrive_connected_none_summary">Ei määritetty</string>
     <string name="gdrive_last_sync_completed">Viimeisin synkronointi: %s</string>
-    <string name="game_loading_download_core">Ladataan Ydin…</string>
-    <string name="installing_core_notification_title">Päivitetään ydintä pelistä</string>
-    <string name="installing_core_notification_message">Tarkista Google Play Store -sovellus nähdäksesi nykyisen tilan</string>
-    <string name="game_loader_error_load_core">Libretron ydintä ei ladattu. Kokeile seuraavia:\n
-        \n\u2022 Ota internet-yhteys käyttöön ja uudelleennimeä pelisi
-        \n\u2022 Varmista, että Google Play on asennettu ja käynnissä
-        \n\u2022 Odota käynnissä olevia toimintoja Google Play Store -sovelluksessa.</string>
+    <string name="game_loading_download_core">Ladataan ydintä…</string>
+    <string name="installing_core_notification_title">Päivitetään ytimiä Playsta</string>
+    <string name="installing_core_notification_message">Katso nykyinen tila Google Play Kauppa -sovelluksesta</string>
+    <string name="game_loader_error_load_core">Libretro-ydintä ei ladattu. Kokeile seuraavia:\n
+        \n\u2022 Ota internetyhteys käyttöön ja skannaa pelisi uudelleen
+        \n\u2022 Varmista, että Google Play Kauppa on asennettu ja käynnissä
+        \n\u2022 Odota, että Google Play Kauppa -sovelluksen keskeneräiset toiminnot valmistuvat</string>
 </resources>

@@ -25,11 +25,11 @@
     <string name="gdrive_connected_summary">Linket til %s</string>
     <string name="gdrive_connected_none_summary">Ikke konfigureret</string>
     <string name="gdrive_last_sync_completed">Seneste synkronisering: %s</string>
-    <string name="game_loading_download_core">Downloader Kerne…</string>
+    <string name="game_loading_download_core">Downloader kerne…</string>
     <string name="installing_core_notification_title">Opdaterer kerner fra Play</string>
     <string name="installing_core_notification_message">Tjek Google Play Butik appen for at se den aktuelle status</string>
-    <string name="game_loader_error_load_core">Libretro kernen blev ikke indlæst. Prøv følgende:\n
-        \n\u2022 Aktiver internetforbindelse og genskan dine spil
+    <string name="game_loader_error_load_core">Libretro-kernen blev ikke indlæst. Prøv følgende:\n
+        \n\u2022 Slå internetforbindelsen til, og scan dine spil igen
         \n\u2022 Sørg for, at Google Play Butik er installeret og kører
-        \n\u2022 Vent på afventende operationer i Google Play Butik appen for at fuldføre</string>
+        \n\u2022 Vent, til ventende handlinger i Google Play Butik-appen er fuldført</string>
 </resources>
