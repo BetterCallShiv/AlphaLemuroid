@@ -1,0 +1,290 @@
+# Values that are legitimately written the same way as in English.
+# Format: resource_name: locale locale ...   or   resource_name: *
+about_credit_metadata_subtitle: vi-rVN
+aspect_ratio_mode_original: ca-rES da-rDK de-rDE es-rES fr-rFR no-rNO pt-rBR pt-rPT ro-rRO sv-rSE
+backup_action_backup: it-rIT pt-rBR
+backup_dialog_error_title: ca-rES es-rES
+backup_file_name_label: it-rIT
+backup_item_cheat_plural: nl-rNL
+backup_item_cheat_singular: el-rGR nl-rNL
+backup_item_collection_plural: fr-rFR
+backup_item_collection_singular: fr-rFR
+backup_item_state_plural: nl-rNL
+backup_item_state_singular: nl-rNL
+backup_restore_summary_states_plural: nl-rNL
+backup_restore_summary_states_singular: nl-rNL
+carousel_cover_size_medium: af-rZA
+cheat_code: de-rDE fr-rFR nl-rNL
+cheat_description: fr-rFR
+cheat_import_file_label: it-rIT
+cheat_import_system_label: da-rDK de-rDE no-rNO pl-rPL sv-rSE
+cheat_is_master_code: it-rIT
+cheat_status_valid: ro-rRO
+content_desc_screenshot: de-rDE it-rIT nl-rNL
+controller_dos_auto: fr-rFR pt-rBR sv-rSE
+controller_dualshock: *
+controller_msx_joystick: ca-rES cs-rCZ da-rDK de-rDE el-rGR es-rES fi-rFI fr-rFR hu-rHU it-rIT nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO sv-rSE tr-rTR vi-rVN
+controller_portrait: fr-rFR
+controller_standard: da-rDK de-rDE it-rIT no-rNO ro-rRO sv-rSE
+controller_wii_classic: *
+controller_wii_classic_pro: *
+controller_wii_nunchuk: ar-rSA ca-rES el-rGR fr-rFR iw-rIL pt-rBR pt-rPT ro-rRO sr-rSP tr-rTR vi-rVN
+core_download_prompt_title: da-rDK
+core_settings_category_controllers: nl-rNL
+core_settings_controller: da-rDK de-rDE it-rIT nl-rNL ro-rRO
+core_settings_installed_count: nl-rNL
+core_settings_renderer_global_label: ca-rES da-rDK de-rDE es-rES fr-rFR pt-rBR pt-rPT ro-rRO
+dialog_customize_artwork_label: de-rDE nl-rNL
+dialog_customize_reset: it-rIT
+edit_metadata_field_genres: de-rDE fr-rFR nl-rNL
+edit_metadata_field_synopsis: fr-rFR
+edit_metadata_screenshots_title: de-rDE nl-rNL
+edit_metadata_slot_banner: cs-rCZ da-rDK de-rDE el-rGR es-rES hu-rHU it-rIT nl-rNL no-rNO pt-rBR pt-rPT ro-rRO sv-rSE tr-rTR
+edit_metadata_slot_logo: af-rZA cs-rCZ da-rDK de-rDE fi-rFI fr-rFR it-rIT nl-rNL no-rNO pl-rPL ro-rRO tr-rTR vi-rVN
+edit_metadata_tab_info: de-rDE nl-rNL
+edit_metadata_tab_media: de-rDE nl-rNL
+game_details_manual: ca-rES da-rDK es-rES no-rNO pt-rBR pt-rPT ro-rRO sv-rSE
+game_details_manual_page_counter: fr-rFR
+game_details_media_screenshots: de-rDE nl-rNL
+game_details_source: fr-rFR
+game_details_system: da-rDK de-rDE no-rNO pl-rPL sv-rSE
+game_menu_change_disk_disk: cs-rCZ da-rDK no-rNO sv-rSE tr-rTR
+game_menu_cheats: de-rDE nl-rNL
+game_menu_overlay: da-rDK de-rDE es-rES fr-rFR hu-rHU it-rIT nl-rNL pt-rBR pt-rPT ro-rRO
+game_menu_patches: da-rDK de-rDE nl-rNL pt-rBR pt-rPT
+game_menu_patches_source_folder: pl-rPL
+game_menu_state: nl-rNL
+game_menu_state_custom_subtitle: nl-rNL
+game_shortcut_menu: cs-rCZ da-rDK fr-rFR it-rIT nl-rNL pl-rPL pt-rBR pt-rPT vi-rVN
+game_shortcut_reset: it-rIT
+game_system_title_arcade: de-rDE el-rGR es-rES fr-rFR it-rIT nl-rNL pt-rBR ro-rRO tr-rTR vi-rVN
+grid_columns_auto: da-rDK fr-rFR no-rNO ro-rRO
+handheld_compact_mode_auto: da-rDK fr-rFR no-rNO ro-rRO
+home_collections: fr-rFR
+home_continue_details: de-rDE nl-rNL
+home_missing_cores_action: da-rDK
+home_play_activity_count: ca-rES fr-rFR
+home_play_activity_dialog_filter_system: de-rDE nl-rNL sv-rSE
+home_play_activity_dialog_game_details: de-rDE nl-rNL
+home_play_activity_dialog_open_calendar: ro-rRO
+home_play_activity_dialog_total_format: ca-rES es-rES pt-rBR pt-rPT ro-rRO
+home_play_activity_metric_sessions: ca-rES fr-rFR
+home_play_activity_platforms_selected: af-rZA nl-rNL
+java_phone_key_ok: af-rZA cs-rCZ de-rDE fi-rFI fr-rFR hu-rHU it-rIT ja-rJP nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO sv-rSE vi-rVN
+logging_filter_app: da-rDK de-rDE es-rES it-rIT nl-rNL no-rNO pt-rBR pt-rPT sv-rSE
+logging_filter_errors: ca-rES
+logging_filter_native: af-rZA cs-rCZ da-rDK nl-rNL no-rNO pl-rPL sv-rSE
+logging_start: da-rDK no-rNO
+media_type_banners: es-rES nl-rNL pt-rBR pt-rPT sv-rSE
+media_type_fanart: ca-rES da-rDK de-rDE es-rES it-rIT nl-rNL no-rNO pt-rBR pt-rPT sv-rSE vi-rVN
+media_type_logos: de-rDE fr-rFR
+media_type_manuals: ca-rES
+media_type_screenshots: de-rDE nl-rNL
+menu_layout_picker: da-rDK de-rDE it-rIT pt-rBR sv-rSE
+missing_cores_dialog_action_download: da-rDK
+missing_cores_dialog_action_later: af-rZA nl-rNL
+missing_cores_dialog_total_label: ca-rES es-rES fr-rFR pt-rBR pt-rPT ro-rRO
+mobile_settings_help: nl-rNL
+mobile_settings_support: da-rDK sv-rSE
+ok: af-rZA cs-rCZ de-rDE fi-rFI fr-rFR hu-rHU it-rIT ja-rJP nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO sv-rSE vi-rVN
+overlay_badge_bezel: de-rDE nl-rNL
+overlay_badge_effect: nl-rNL
+overlay_badge_touch: da-rDK de-rDE it-rIT
+overlay_filter_bezels: de-rDE nl-rNL
+overlay_pages_count: fr-rFR
+overlay_scope_global: ca-rES da-rDK de-rDE es-rES fr-rFR pt-rBR pt-rPT ro-rRO
+overlay_tab_library: da-rDK de-rDE es-rES fr-rFR nl-rNL pt-rBR pt-rPT
+overscan_crop_reset: it-rIT
+profile_scope_global: ca-rES da-rDK de-rDE es-rES fr-rFR pt-rBR pt-rPT ro-rRO
+ra_banner_category: nl-rNL
+ra_dialog_password_label: it-rIT
+ra_game_details_hardcore: *
+ra_game_details_header: nl-rNL
+ra_game_details_points_badge: ca-rES es-rES fr-rFR pt-rBR pt-rPT
+ra_game_details_softcore: *
+ra_settings_account_format: it-rIT nl-rNL
+ra_type_progression: fr-rFR
+recent: ca-rES
+rewind_buffer_128mb: *
+rewind_buffer_256mb: *
+rewind_buffer_32mb: *
+rewind_buffer_64mb: *
+roms: de-rDE el-rGR es-rES fr-rFR nl-rNL pt-rBR pt-rPT
+scrape: da-rDK no-rNO
+screen_rotation_auto: da-rDK fr-rFR no-rNO ro-rRO
+screen_rotation_portrait: fr-rFR
+setting_a5200_bios: cs-rCZ pl-rPL
+setting_armsx2_deinterlacing: da-rDK de-rDE nl-rNL
+setting_armsx2_mipmapping: *
+setting_armsx2_multitap: cs-rCZ pl-rPL
+setting_atari800_pokey_stereo: cs-rCZ pl-rPL
+setting_desmume_frameskip: af-rZA cs-rCZ da-rDK de-rDE fi-rFI it-rIT nl-rNL no-rNO pl-rPL pt-rBR ro-rRO
+setting_dolphin_fastmem: cs-rCZ pl-rPL
+setting_fbneo_frameskip: af-rZA cs-rCZ da-rDK de-rDE fi-rFI it-rIT nl-rNL no-rNO pl-rPL pt-rBR ro-rRO
+setting_flycast_auto_skip_frame: af-rZA cs-rCZ da-rDK de-rDE fi-rFI it-rIT nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO
+setting_gambatte_mix_frames: cs-rCZ nl-rNL pt-rBR
+setting_genesis_plus_gx_lcd_filter: cs-rCZ nl-rNL pt-rBR
+setting_mgba_frameskip: af-rZA cs-rCZ da-rDK de-rDE fi-rFI it-rIT nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO
+setting_mgba_interframe_blending: cs-rCZ nl-rNL pt-rBR
+setting_pce_fast_cdbios: cs-rCZ pl-rPL
+setting_pcsx_rearmed_cd_turbo: el-rGR tr-rTR vi-rVN
+setting_pcsx_rearmed_dithering: af-rZA ar-rSA cs-rCZ da-rDK de-rDE el-rGR fi-rFI hu-rHU it-rIT iw-rIL nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO sv-rSE tr-rTR
+setting_pcsx_rearmed_frameskip: af-rZA cs-rCZ da-rDK de-rDE fi-rFI it-rIT nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO
+setting_pcsx_rearmed_vibration: da-rDK de-rDE fr-rFR sv-rSE
+setting_picodrive_frameskip: af-rZA cs-rCZ da-rDK de-rDE fi-rFI it-rIT nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO
+setting_ppsspp_auto_frameskip: nl-rNL no-rNO pt-rPT ro-rRO
+setting_ppsspp_frameskip: af-rZA cs-rCZ da-rDK de-rDE fi-rFI it-rIT nl-rNL no-rNO pl-rPL pt-rBR ro-rRO
+setting_swanstation_gpu_true_color: da-rDK
+setting_vecx_use_hw: cs-rCZ pl-rPL
+setting_virtualjaguar_frameskip: af-rZA cs-rCZ da-rDK de-rDE fi-rFI it-rIT nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO
+setting_virtualjaguar_true_color: da-rDK
+setting_wswan_rotate_display: fr-rFR
+settings_category_general: ca-rES es-rES
+settings_category_input: da-rDK it-rIT
+settings_core_action_download: da-rDK
+settings_game_icons_nintendo: vi-rVN
+settings_game_icons_psp_ps1: vi-rVN
+settings_gamepad_category_general: ca-rES es-rES
+settings_gamepad_title_game_menu: cs-rCZ da-rDK fr-rFR it-rIT nl-rNL pl-rPL pt-rBR pt-rPT vi-rVN
+settings_gpu_driver_test: da-rDK no-rNO
+settings_hd_quality_medium: af-rZA
+settings_hd_quality_ultra: af-rZA ca-rES cs-rCZ da-rDK de-rDE el-rGR es-rES fi-rFI fr-rFR hu-rHU it-rIT nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO sv-rSE tr-rTR
+settings_media_quality_advanced_reset: it-rIT
+settings_media_quality_fanart: es-rES pt-rBR
+settings_media_quality_max: sv-rSE
+settings_media_quality_medium: af-rZA
+settings_media_source_fanart: es-rES pt-rBR
+settings_retropad_button_name: *
+settings_scraper_mode_manual: ca-rES es-rES pt-rBR pt-rPT ro-rRO
+settings_screenscraper_password: it-rIT
+settings_screenscraper_thread_count: fr-rFR nl-rNL pt-rBR pt-rPT
+settings_screenscraper_threads: de-rDE fr-rFR nl-rNL pt-rBR pt-rPT
+settings_search_in_category: af-rZA de-rDE it-rIT nl-rNL
+settings_title_display_bios_info: *
+settings_title_graphics_api: cs-rCZ da-rDK de-rDE el-rGR it-rIT nl-rNL no-rNO pl-rPL
+shader_filter_category_handheld: de-rDE nl-rNL
+shader_filter_category_interpolation: da-rDK de-rDE fr-rFR
+shader_filter_names_auto: da-rDK fr-rFR no-rNO ro-rRO
+shader_filter_names_crt: *
+shader_filter_names_lcd: *
+shader_filter_tv_names_aann: da-rDK de-rDE fr-rFR
+shader_filter_tv_names_crt_geom: *
+shader_filter_tv_names_dot: de-rDE nl-rNL
+shader_filter_tv_names_fake_crt_geom: *
+shader_filter_tv_names_lcd_grid_v2: de-rDE nl-rNL
+shader_filter_tv_names_pixel_aa: da-rDK de-rDE fr-rFR
+shader_filter_tv_names_pixellate: da-rDK de-rDE fr-rFR
+shader_filter_tv_names_retro_v2: de-rDE nl-rNL
+shader_filter_tv_names_sharp_bilinear: da-rDK de-rDE fr-rFR
+shader_filter_tv_names_smuberstep: da-rDK de-rDE fr-rFR
+shader_filter_tv_names_zfast_crt: *
+sort_order_name_asc: de-rDE
+sort_order_name_desc: de-rDE
+stats_media_storage: nl-rNL
+stop: af-rZA da-rDK it-rIT nl-rNL
+system_grid_details: nl-rNL
+threeds_nickname_field_label: it-rIT
+tilt_configuration_cross: *
+title_home: it-rIT
+touch_customize_button_reset: it-rIT pt-rPT ro-rRO
+touch_hud_editor_add_combo: el-rGR es-rES it-rIT nl-rNL pt-rBR
+touch_hud_editor_combo_mode_turbo: af-rZA ca-rES cs-rCZ da-rDK de-rDE el-rGR es-rES fi-rFI fr-rFR it-rIT nl-rNL no-rNO pl-rPL pt-rBR pt-rPT ro-rRO sv-rSE tr-rTR vi-rVN
+touch_hud_editor_style: fr-rFR
+touch_hud_editor_style_flat: no-rNO
+touch_hud_editor_style_glass: no-rNO
+touch_hud_editor_style_global: ca-rES da-rDK de-rDE es-rES fr-rFR pt-rBR pt-rPT ro-rRO
+touch_hud_style_flat: no-rNO
+touch_hud_style_glass: no-rNO
+tv_home_section_recents: nl-rNL
+ui_fullscreen_mode_portrait: fr-rFR
+updater_action_later: af-rZA nl-rNL
+value_a5200_mix_ghost_65: cs-rCZ da-rDK el-rGR es-rES it-rIT nl-rNL no-rNO pt-rBR pt-rPT ro-rRO sv-rSE
+value_a5200_mix_ghost_75: cs-rCZ da-rDK el-rGR es-rES it-rIT nl-rNL no-rNO pt-rBR pt-rPT ro-rRO sv-rSE
+value_a5200_mix_ghost_85: cs-rCZ da-rDK el-rGR es-rES it-rIT nl-rNL no-rNO pt-rBR pt-rPT ro-rRO sv-rSE
+value_a5200_mix_ghost_95: cs-rCZ da-rDK el-rGR es-rES it-rIT nl-rNL no-rNO pt-rBR pt-rPT ro-rRO sv-rSE
+value_a5200_mix_simple: ca-rES es-rES
+value_a5200_response_linear: de-rDE pt-rBR pt-rPT
+value_armsx2_blending_full: no-rNO sv-rSE
+value_armsx2_blending_medium: af-rZA
+value_armsx2_blending_minimum: af-rZA da-rDK hu-rHU no-rNO tr-rTR
+value_armsx2_maximum: fr-rFR hu-rHU
+value_armsx2_multitap_port2: ca-rES cs-rCZ da-rDK fr-rFR no-rNO pl-rPL ro-rRO sv-rSE
+value_atari800_auto: da-rDK fr-rFR no-rNO ro-rRO
+value_atari800_system_1088k: hu-rHU sv-rSE tr-rTR
+value_atari800_system_320k: hu-rHU sv-rSE tr-rTR
+value_atari800_system_576k: hu-rHU sv-rSE tr-rTR
+value_azahar_model_new: *
+value_azahar_model_old: *
+value_bluemsx_auto: da-rDK fr-rFR no-rNO ro-rRO
+value_bluemsx_mapper_normal: ca-rES da-rDK de-rDE es-rES fr-rFR no-rNO pt-rBR pt-rPT ro-rRO sv-rSE tr-rTR
+value_bluemsx_sync_50hz: *
+value_bluemsx_sync_60hz: *
+value_dolphin_aspect_exact: fr-rFR
+value_dolphin_cpu_jit_arm64: da-rDK nl-rNL
+value_dolphin_cpu_jit_x86_64: da-rDK nl-rNL
+value_dolphin_sensor_bar_top: da-rDK
+value_gambatte_mix_frames_mix: ca-rES es-rES
+value_genesis_plus_gx_blargg_ntsc_filter_composite: de-rDE el-rGR fr-rFR vi-rVN
+value_genesis_plus_gx_blargg_ntsc_filter_monochrome: fr-rFR
+value_genesis_plus_gx_blargg_ntsc_filter_rgb: *
+value_genesis_plus_gx_blargg_ntsc_filter_svideo: *
+value_genesis_plus_gx_overscan_full: no-rNO sv-rSE
+value_mgba_frameskip_auto: sv-rSE
+value_mgba_interframe_blending_mix: ca-rES es-rES
+value_mupen64plus_aspect_4_3: de-rDE
+value_mupen64plus_bilinearmode_standard: da-rDK de-rDE it-rIT no-rNO ro-rRO sv-rSE
+value_mupen64plus_cpucore_pureinterpreter: nl-rNL
+value_mupen64plus_mupen64plus_pak1_rumble: nl-rNL
+value_mupen64plus_mupen64plus_pak2_rumble: nl-rNL sv-rSE
+value_nano_j2me_auto: da-rDK fr-rFR no-rNO ro-rRO
+value_nano_j2me_device_generic: ro-rRO
+value_nano_j2me_filter_pixel_art: ca-rES cs-rCZ da-rDK el-rGR es-rES fr-rFR it-rIT pl-rPL pt-rBR pt-rPT ro-rRO vi-rVN
+value_nano_j2me_heap_128: *
+value_nano_j2me_heap_16: *
+value_nano_j2me_heap_32: *
+value_nano_j2me_heap_64: *
+value_nano_j2me_rumble_half: af-rZA
+value_opera_cd_16x: *
+value_opera_cd_1x: *
+value_opera_cd_24x: *
+value_opera_cd_32x: *
+value_opera_cd_4x: *
+value_opera_cd_8x: *
+value_opera_cpu_1_2x: *
+value_opera_cpu_1_5x: *
+value_opera_cpu_1_8x: *
+value_opera_cpu_2_0x: *
+value_opera_cpu_3_0x: *
+value_opera_madam_hardware: da-rDK de-rDE es-rES it-rIT nl-rNL pt-rBR pt-rPT ro-rRO
+value_opera_madam_software: da-rDK de-rDE es-rES it-rIT nl-rNL pt-rBR pt-rPT ro-rRO
+value_opera_region_ntsc: *
+value_opera_region_pal1: *
+value_opera_region_pal2: *
+value_pce_fast_palette_composite: de-rDE el-rGR fr-rFR vi-rVN
+value_picodrive_frameskip_auto: da-rDK fr-rFR no-rNO ro-rRO
+value_picodrive_frameskip_manual: ca-rES es-rES pt-rBR pt-rPT ro-rRO
+value_pokemini_lcdmode_analog: da-rDK de-rDE no-rNO sv-rSE tr-rTR vi-rVN
+value_pokemini_palette_sepia: af-rZA da-rDK de-rDE es-rES nl-rNL no-rNO pl-rPL ro-rRO sv-rSE
+value_ppsspp_cpu_core_interpreter: cs-rCZ de-rDE hu-rHU nl-rNL pl-rPL
+value_ppsspp_cpu_core_irjit: *
+value_ppsspp_cpu_core_jit: *
+value_stella_filter_composite: de-rDE el-rGR fr-rFR vi-rVN
+value_stella_filter_rgb: *
+value_stella_filter_svideo: *
+value_swanstation_cpu_interpreter: cs-rCZ de-rDE hu-rHU nl-rNL pl-rPL
+value_swanstation_renderer_auto: da-rDK fr-rFR no-rNO ro-rRO
+value_swanstation_renderer_software: da-rDK de-rDE es-rES it-rIT nl-rNL pt-rBR pt-rPT ro-rRO
+value_swanstation_tex_bilinear: de-rDE pt-rBR pt-rPT
+value_vb_3dmode_anaglyph: de-rDE nl-rNL vi-rVN
+value_vecx_use_hw_hardware: da-rDK de-rDE es-rES it-rIT nl-rNL pt-rBR pt-rPT ro-rRO
+value_vecx_use_hw_software: da-rDK de-rDE es-rES it-rIT nl-rNL pt-rBR pt-rPT ro-rRO
+value_vita3k_delay_10: *
+value_vita3k_delay_15: *
+value_vita3k_delay_20: *
+value_vita3k_delay_25: *
+value_vita3k_delay_30: *
+value_vita3k_delay_5: *
+value_vj_bios_type_m: af-rZA ca-rES cs-rCZ da-rDK fi-rFI nl-rNL no-rNO pl-rPL sv-rSE
+value_vj_frameskip_auto: da-rDK fr-rFR no-rNO ro-rRO
+value_wswan_rotate_display_portrait: fr-rFR
+viewport_alignment_names_top: da-rDK
